@@ -30,6 +30,7 @@
   function loadUniverse() {
     if (U.loaded) return Promise.resolve(U);
     if (U.loading) return U.loading;
+    U.error = null;
     U.loading = fetch("data/universe.json", { cache: "no-cache" }).then(function (r) {
       if (!r.ok) throw new Error("universe HTTP " + r.status);
       return r.json();
@@ -345,7 +346,7 @@
     if (U.error) {
       h += '<div class="sd-empty">股票名单加载失败（' + esc(U.error) + "）。请检查网络后重试。</div>";
     } else if (!U.loaded) {
-      h += '<div class="sd-empty">正在加载美股与港股名单…</div>';
+      h += '<div class="sd-empty">正在加载美股 / 港股搜索名单…</div>';
     } else if (!search.q.trim()) {
       var recent = lsGet(LS_RECENT, []);
       var recRows = (Array.isArray(recent) ? recent : []).map(function (s) { return U.bySymbol[s]; }).filter(Boolean);
@@ -384,10 +385,17 @@
     }
     renderDropdown();
   }
+  function ensureUniverse() {
+    if (U.loaded) return;
+    var retry = !!U.error;
+    loadUniverse().then(function () { if (search.open) updateResults(); }, function () { if (search.open) renderDropdown(); });
+    // 上次加载失败后重新尝试：立即刷新下拉，显示「正在加载」而不是旧的失败提示
+    if (retry && search.open) renderDropdown();
+  }
   function openDrop() {
     search.open = true;
     renderDropdown();
-    loadUniverse().then(function () { if (search.open) updateResults(); }, function () { if (search.open) renderDropdown(); });
+    ensureUniverse();
   }
   function closeDrop() { search.open = false; search.active = -1; renderDropdown(); }
 
@@ -437,8 +445,10 @@
     input = $("#sd-input");
     drop = $("#sd-drop");
 
+    // 名单改为按需加载：仅在用户与搜索框交互（按下 / 聚焦 / 输入）时才下载 data/universe.json
+    input.addEventListener("pointerdown", function () { ensureUniverse(); });
     input.addEventListener("focus", openDrop);
-    input.addEventListener("input", function () { search.q = input.value; if (!search.open) search.open = true; updateResults(); });
+    input.addEventListener("input", function () { search.q = input.value; if (!search.open) search.open = true; ensureUniverse(); updateResults(); });
     input.addEventListener("keydown", function (e) {
       if (e.key === "ArrowDown" || e.key === "ArrowUp") {
         e.preventDefault();
@@ -1032,9 +1042,7 @@
 
   loadPins();
   buildSearchDom();
-  // 预加载名单（空闲时），让首次搜索即时响应
-  if (window.requestIdleCallback) requestIdleCallback(function () { loadUniverse().catch(function () {}); }, { timeout: 3000 });
-  else setTimeout(function () { loadUniverse().catch(function () {}); }, 800);
+  // 不再在空闲时预下载 data/universe.json（约 905 KB / 压缩约 235 KB），手机首屏不加载搜索名单
   SD.searchReady = true;
   if (SD.onSearchReady) SD.onSearchReady();
 })();

@@ -1,5 +1,5 @@
 /* 股票投研看板 Service Worker — Network-First 离线壳 */
-const CACHE_NAME = "stockdash-shell-v202612212245";
+const CACHE_NAME = "stockdash-shell-v202612212315";
 const SHELL_URLS = [
   "./",
   "./index.html",

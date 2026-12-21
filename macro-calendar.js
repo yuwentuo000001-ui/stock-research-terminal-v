@@ -7,8 +7,11 @@
     FOMC: { key: "FOMC", short: "FOMC", label: "美联储 FOMC", cls: "mc-t-fomc", upcomingText: "暂时未开启会议", pubTag: "已召开", upTag: "未召开" },
     NFP:  { key: "NFP",  short: "NFP",  label: "非农 NFP",    cls: "mc-t-nfp",  upcomingText: "暂时未公布",     pubTag: "已公布", upTag: "即将公布" },
     CPI:  { key: "CPI",  short: "CPI",  label: "美国 CPI",    cls: "mc-t-cpi",  upcomingText: "暂时未公布",     pubTag: "已公布", upTag: "即将公布" },
-    PCE:  { key: "PCE",  short: "PCE",  label: "美国 PCE",    cls: "mc-t-pce",  upcomingText: "暂时未公布",     pubTag: "已公布", upTag: "即将公布" }
+    PCE:  { key: "PCE",  short: "PCE",  label: "美国 PCE",    cls: "mc-t-pce",  upcomingText: "暂时未公布",     pubTag: "已公布", upTag: "即将公布" },
+    EARNINGS: { key: "EARNINGS", short: "财报日 · 预计", label: "财报日（预计）", cls: "mc-t-earn", upcomingText: "预计财报日（Yahoo Finance）", pubTag: "预计日期已过", upTag: "预计" }
   };
+  var EARN_SOURCE = "Yahoo Finance（预计日期，以公司正式公告为准）";
+  var EARN_DISCLAIMER = "Yahoo Finance 预计日期，正式公布时间以公司 IR / SEC 公告为准";
 
   var cache = {
     loading: null,
@@ -302,11 +305,12 @@
     if (cache.loaded) return Promise.resolve(cache);
     if (cache.loading) return cache.loading;
     // 使用 allSettled：任一数据源加载失败时，其余数据源照常展示
-    cache.loading = Promise.allSettled(SOURCE_DEFS.map(function (d) { return fetchJson(d.path); })).then(function (res) {
+    var stocksPromise = loadStocksData();
+    cache.loading = Promise.allSettled(SOURCE_DEFS.map(function (d) { return fetchJson(d.path); }).concat([stocksPromise])).then(function (res) {
       var list = [];
       var failed = [];
       cache.sources = [];
-      res.forEach(function (r, i) {
+      res.slice(0, SOURCE_DEFS.length).forEach(function (r, i) {
         var d = SOURCE_DEFS[i];
         if (r.status === "fulfilled" && r.value && typeof r.value === "object") {
           var data = r.value;
@@ -323,7 +327,17 @@
           cache.sources.push({ type: d.type, name: d.name, url: d.fallback, updatedAt: "", failed: true, stale: false });
         }
       });
-      if (failed.length === SOURCE_DEFS.length) {
+      // 自选股 / 追踪股预计财报日（仅使用 stocks.json 中已核实的 nextEarnings）
+      var sr = res[SOURCE_DEFS.length];
+      cache.stocksData = sr && sr.status === "fulfilled" ? sr.value : null;
+      cache.stocksFailed = !(sr && sr.status === "fulfilled");
+      var earnEvents = [];
+      try { earnEvents = buildEarningsEvents(cache.stocksData); } catch (e) { earnEvents = []; }
+      cache.earningsCount = earnEvents.length;
+      if (cache.stocksFailed) failed.push("预计财报日");
+      list = list.concat(earnEvents);
+
+      if (failed.filter(function (f) { return f !== "预计财报日"; }).length === SOURCE_DEFS.length && !earnEvents.length) {
         throw new Error("4 个宏观数据源均加载失败");
       }
       cache.failedSources = failed;
@@ -341,13 +355,106 @@
     return cache.loading;
   }
 
+
+  function loadStocksData() {
+    var SD = window.StockDash;
+    if (SD && SD.state && SD.state.data && Array.isArray(SD.state.data.stocks)) {
+      return Promise.resolve(SD.state.data);
+    }
+    return fetchJson("data/stocks.json");
+  }
+
+  function beijingToday() {
+    try {
+      var parts = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Shanghai", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+      if (/^\d{4}-\d{2}-\d{2}$/.test(parts)) return parts;
+    } catch (e) {}
+    var d = new Date(Date.now() + 8 * 3600000);
+    return d.toISOString().slice(0, 10);
+  }
+
+  function yahooQuoteUrl(ticker) {
+    return "https://finance.yahoo.com/quote/" + encodeURIComponent(ticker) + "/";
+  }
+
+  // 仅解析 stocks.json 中 valuation.nextEarnings 的 YYYY-MM-DD（如 "2027-02-24（预计）"），不推算、不补时间
+  function buildEarningsEvents(data) {
+    if (!data || !Array.isArray(data.stocks)) return [];
+    var today = beijingToday();
+    var out = [];
+    data.stocks.forEach(function (st) {
+      if (!st || !st.ticker) return;
+      var v = st.valuation || {};
+      var raw = typeof v.nextEarnings === "string" ? v.nextEarnings : "";
+      var m = raw.match(/(\d{4})-(\d{2})-(\d{2})/);
+      if (!m) return; // 「官方未公布 / 暂无权威日程」等：不生成事件
+      var date = m[1] + "-" + m[2] + "-" + m[3];
+      var chk = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
+      if (chk.getUTCFullYear() !== Number(m[1]) || chk.getUTCMonth() !== Number(m[2]) - 1 || chk.getUTCDate() !== Number(m[3])) return;
+      var name = st.name || st.ticker;
+      var past = date < today;
+      out.push({
+        id: "earn-" + st.ticker,
+        type: "EARNINGS",
+        ticker: st.ticker,
+        stockName: name,
+        year: Number(m[1]),
+        beijingDate: date,
+        beijingTime: "",
+        beijingIso: "",
+        dateOnly: true,
+        usDateText: "",
+        usTimeText: "",
+        ts: Date.parse(date + "T00:00:00+08:00"),
+        sortTs: Date.parse(date + "T00:00:00+08:00"),
+        monthKey: date.slice(0, 7),
+        published: past,
+        title: name + " (" + st.ticker + ") 预计财报日",
+        metrics: [],
+        summaryZh: "",
+        takeawaysZh: [],
+        links: [{ label: "Yahoo Finance 个股页", url: yahooQuoteUrl(st.ticker), primary: true }],
+        updatedAt: data.updatedAt || "",
+        sourceName: EARN_SOURCE,
+        nextEarningsRaw: raw,
+        nextEarningsSource: v.nextEarningsSource || "Yahoo Finance",
+        raw: st
+      });
+    });
+    return out;
+  }
+
+  function isInWatchlist(ticker) {
+    try {
+      var SD = window.StockDash;
+      if (SD && SD.watchlist && SD.watchlist.isInWatchlist) return SD.watchlist.isInWatchlist(ticker);
+    } catch (e) {}
+    return false;
+  }
+
+  function evSortTs(e) {
+    return isNum(e.sortTs) ? e.sortTs : (isNum(e.ts) ? e.ts : 0);
+  }
+
   function nextUpcomingList() {
     var now = Date.now();
+    // 倒计时横幅只针对有精确公布时刻的宏观事件（不含仅有日期的预计财报日）
     var up = cache.events
-      .filter(function (e) { return !e.published; })
+      .filter(function (e) { return !e.published && e.type !== "EARNINGS"; })
       .sort(function (a, b) { return (a.ts || 0) - (b.ts || 0); });
     // 只取尚未到公布时间的事件：当前事件到点后自动顺延到下一项
     return up.filter(function (e) { return isNum(e.ts) && e.ts > now; });
+  }
+
+  // 后续预告：宏观事件 + 预计财报日，按日期 / 时间正序
+  function nextGlanceList(excludeId) {
+    var now = Date.now();
+    var today = beijingToday();
+    return cache.events.filter(function (e) {
+      if (e.published || e.id === excludeId) return false;
+      if (e.type === "EARNINGS") return e.beijingDate >= today;
+      return isNum(e.ts) && e.ts > now;
+    }).sort(function (a, b) { return evSortTs(a) - evSortTs(b); });
   }
 
   function renderCountdownBanner() {
@@ -362,7 +469,7 @@
     }
     var next = list[0];
     var tm = TYPE_META[next.type];
-    var chips = list.slice(1, 4);
+    var chips = nextGlanceList(next.id).slice(0, 3);
     var h = '<section class="mc-banner" aria-label="下一项重磅数据">' +
       '<div class="mc-banner-main" data-mc-open="' + esc(next.id) + '" role="button" tabindex="0">' +
       '<div class="mc-banner-top">' +
@@ -381,8 +488,8 @@
           var cm = TYPE_META[ev.type];
           return '<button type="button" class="mc-next-chip" data-mc-open="' + esc(ev.id) + '">' +
             '<span class="mc-badge ' + cm.cls + '">' + esc(cm.short) + "</span>" +
-            '<span class="mc-next-date">' + esc(fmtSlashDate(ev.beijingDate).slice(5)) + (ev.beijingTime ? " " + esc(ev.beijingTime) : "") + "</span>" +
-            '<span class="mc-next-title">' + esc(ev.title.replace(/^美国\s+|^美联储\s+/, "")) + "</span>" +
+            '<span class="mc-next-date">' + esc(fmtSlashDate(ev.beijingDate).slice(5)) + (ev.type === "EARNINGS" ? "（预计）" : (ev.beijingTime ? " " + esc(ev.beijingTime) : "")) + "</span>" +
+            '<span class="mc-next-title">' + esc(ev.type === "EARNINGS" ? ev.stockName + " " + ev.ticker + " 预计财报日" : ev.title.replace(/^美国\s+|^美联储\s+/, "")) + "</span>" +
             "</button>";
         }).join("") +
         "</div></div>";
@@ -393,6 +500,7 @@
 
   function renderCard(ev) {
     var tm = TYPE_META[ev.type];
+    if (ev.type === "EARNINGS") return renderEarningsCard(ev, tm);
     var dateStr = fmtSlashDate(ev.beijingDate) + (ev.beijingTime ? " " + ev.beijingTime : "") + " 北京时间";
     var bodyHtml = "";
     if (ev.published && ev.metrics.length) {
@@ -414,6 +522,23 @@
       "</div>" +
       '<div class="mc-card-title">' + esc(ev.title) + "</div>" +
       bodyHtml +
+      '<div class="mc-card-foot"><span>' + esc(ev.sourceName) + '</span><span class="mc-more">查看详情 ›</span></div>' +
+      "</article>";
+  }
+
+  function renderEarningsCard(ev, tm) {
+    var inWl = isInWatchlist(ev.ticker);
+    return '<article class="mc-card mc-card-earn ' + (ev.published ? "is-pub" : "is-up") + '" data-mc-open="' + esc(ev.id) + '" role="button" tabindex="0">' +
+      '<div class="mc-card-head">' +
+        '<div class="mc-card-badges">' +
+          '<span class="mc-badge ' + tm.cls + '">' + esc(tm.short) + "</span>" +
+          (inWl ? '<span class="mc-status mc-wl-tag">自选</span>' : "") +
+          (ev.published ? '<span class="mc-status pub">' + esc(tm.pubTag) + "</span>" : "") +
+        "</div>" +
+        '<time class="mc-card-time">' + esc(fmtSlashDate(ev.beijingDate)) + "（预计）</time>" +
+      "</div>" +
+      '<div class="mc-card-title">' + esc(ev.title) + "</div>" +
+      '<div class="mc-upcoming-note">' + esc(ev.published ? "预计日期已过，待数据更新下一次财报日" : "预计财报日 · 具体公布时间以公司正式公告为准") + "</div>" +
       '<div class="mc-card-foot"><span>' + esc(ev.sourceName) + '</span><span class="mc-more">查看详情 ›</span></div>' +
       "</article>";
   }
@@ -473,16 +598,21 @@
     });
 
     var upcoming = filtered.filter(function (e) { return !e.published; })
-      .sort(function (a, b) { return (a.ts || 0) - (b.ts || 0); });
+      .sort(function (a, b) { return evSortTs(a) - evSortTs(b); });
     var published = filtered.filter(function (e) { return e.published; })
-      .sort(function (a, b) { return (b.ts || 0) - (a.ts || 0); });
+      .sort(function (a, b) { return evSortTs(b) - evSortTs(a); });
+    var exportUpcoming = cache.events.filter(function (e) { return !e.published && matchYear(e) && matchType(e); })
+      .sort(function (a, b) { return evSortTs(a) - evSortTs(b); });
 
     var h = '<div class="section-head">' +
-      '<h2 class="stock-title">宏观日历 <span class="n">美联储 FOMC · 非农 NFP · 美国 CPI · 美国 PCE（北京时间 UTC+8）</span></h2>' +
+      '<h2 class="stock-title">宏观日历 <span class="n">美联储 FOMC · 非农 NFP · 美国 CPI · 美国 PCE · 自选股预计财报日（北京时间 UTC+8）</span></h2>' +
       "</div>";
 
     if (cache.failedSources && cache.failedSources.length) {
       h += '<div class="mc-load-warn" role="status">部分数据源加载失败：' + esc(cache.failedSources.join("、")) + '，其余数据源已正常显示。请稍后刷新重试。</div>';
+    }
+    if (exportStatus) {
+      h += '<div class="mc-ics-status" role="status">' + esc(exportStatus) + "</div>";
     }
 
     h += renderCountdownBanner();
@@ -500,7 +630,7 @@
       '<div class="mc-filter-row">' +
         '<span class="mc-filter-label">事件</span>' +
         '<div class="mc-pills" role="group" aria-label="事件类型筛选">' +
-          [["ALL", "全部", ""], ["FOMC", "美联储 FOMC", "mc-t-fomc"], ["NFP", "非农 NFP", "mc-t-nfp"], ["CPI", "美国 CPI", "mc-t-cpi"], ["PCE", "美国 PCE", "mc-t-pce"]].map(function (o) {
+          [["ALL", "全部", ""], ["FOMC", "美联储 FOMC", "mc-t-fomc"], ["NFP", "非农 NFP", "mc-t-nfp"], ["CPI", "美国 CPI", "mc-t-cpi"], ["PCE", "美国 PCE", "mc-t-pce"], ["EARNINGS", "财报日（预计）", "mc-t-earn"]].map(function (o) {
             return '<button type="button" class="mc-pill ' + o[2] + '" data-mc-type="' + o[0] + '" aria-pressed="' + (ui.type === o[0]) + '">' + esc(o[1]) + "</button>";
           }).join("") +
         "</div>" +
@@ -513,6 +643,7 @@
           }).join("") +
         "</div>" +
         '<div class="mc-fold-actions">' +
+          '<button type="button" class="btn mc-fold-btn mc-ics-btn" data-mc-ics-batch="1"' + (exportUpcoming.length ? "" : " disabled") + ' title="导出当前年份 / 事件筛选下所有即将公布的事件（含预计财报日），可导入手机日历并带提醒">📅 导出日历 (.ics) · 即将公布 (' + exportUpcoming.length + ")</button>" +
           (ui.status !== "published" ? '<button type="button" class="btn mc-fold-btn" data-mc-fold="upcoming" aria-expanded="' + (!ui.foldUpcoming) + '">' + (ui.foldUpcoming ? "展开未公布" : "折叠未公布") + " (" + upcoming.length + ")</button>" : "") +
           (ui.status !== "upcoming" ? '<button type="button" class="btn mc-fold-btn" data-mc-fold="published" aria-expanded="' + (!ui.foldPublished) + '">' + (ui.foldPublished ? "展开已公布" : "折叠已公布") + " (" + published.length + ")</button>" : "") +
         "</div>" +
@@ -553,6 +684,194 @@
       }).join("") + "</div></div>";
 
     return h;
+  }
+
+  // ---------------------------------------------------------------- RFC 5545 .ics 导出
+  var exportStatus = "";
+  var exportStatusTimer = null;
+
+  function icsEscape(s) {
+    return String(s === null || s === undefined ? "" : s)
+      .replace(/\\/g, "\\\\")
+      .replace(/;/g, "\\;")
+      .replace(/,/g, "\\,")
+      .replace(/\r\n|\r|\n/g, "\\n");
+  }
+  function utf8Len(cp) { return cp < 0x80 ? 1 : cp < 0x800 ? 2 : cp < 0x10000 ? 3 : 4; }
+  // RFC 5545 行折叠：每行不超过 75 字节（按 UTF-8 字节计，不拆开多字节字符），续行以空格开头
+  function icsFold(line) {
+    var out = [], cur = "", bytes = 0, limit = 75;
+    for (var ch of line) {
+      var b = utf8Len(ch.codePointAt(0));
+      if (bytes + b > limit) {
+        out.push(cur);
+        cur = " ";
+        bytes = 1;
+      }
+      cur += ch;
+      bytes += b;
+    }
+    out.push(cur);
+    return out.join("\r\n");
+  }
+  function pad2(n) { return (n < 10 ? "0" : "") + n; }
+  function icsUtc(ms) {
+    var d = new Date(ms);
+    return d.getUTCFullYear() + pad2(d.getUTCMonth() + 1) + pad2(d.getUTCDate()) + "T" +
+      pad2(d.getUTCHours()) + pad2(d.getUTCMinutes()) + pad2(d.getUTCSeconds()) + "Z";
+  }
+  function ymdCompact(ymd) { return String(ymd).replace(/-/g, ""); }
+  function nextDayCompact(ymd) {
+    var p = String(ymd).split("-").map(Number);
+    var d = new Date(Date.UTC(p[0], p[1] - 1, p[2] + 1));
+    return d.getUTCFullYear() + pad2(d.getUTCMonth() + 1) + pad2(d.getUTCDate());
+  }
+  function eventStartMs(ev) {
+    if (isNum(ev.ts)) return ev.ts;
+    if (ev.beijingIso) { var t = Date.parse(ev.beijingIso); if (isNum(t)) return t; }
+    if (ev.beijingDate && ev.beijingTime) {
+      var t2 = Date.parse(ev.beijingDate + "T" + ev.beijingTime + ":00+08:00");
+      if (isNum(t2)) return t2;
+    }
+    return NaN;
+  }
+  function primaryUrl(ev) {
+    var links = ev.links || [];
+    for (var i = 0; i < links.length; i++) if (links[i].primary && safeUrl(links[i].url)) return links[i].url;
+    for (var j = 0; j < links.length; j++) if (safeUrl(links[j].url)) return links[j].url;
+    return "";
+  }
+  function icsAlarm(trigger, desc) {
+    return [
+      "BEGIN:VALARM",
+      "ACTION:DISPLAY",
+      "DESCRIPTION:" + icsEscape(desc),
+      "TRIGGER:" + trigger,
+      "END:VALARM"
+    ];
+  }
+
+  function icsEventLines(ev, stamp) {
+    var tm = TYPE_META[ev.type];
+    var url = primaryUrl(ev);
+    var lines = ["BEGIN:VEVENT", "UID:" + icsEscape(ev.id + "@stock-research-terminal-v"), "DTSTAMP:" + stamp];
+    var summary, desc;
+    if (ev.type === "EARNINGS") {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(ev.beijingDate || "")) return null;
+      summary = ev.stockName + " (" + ev.ticker + ") 预计财报日（预计）";
+      desc = "预计财报日：" + fmtSlashDate(ev.beijingDate) + "（预计）\n" + EARN_DISCLAIMER + "。数据来源：" + ev.sourceName + (url ? "\n" + url : "");
+      lines.push("DTSTART;VALUE=DATE:" + ymdCompact(ev.beijingDate));
+      lines.push("DTEND;VALUE=DATE:" + nextDayCompact(ev.beijingDate));
+      lines.push("TRANSP:TRANSPARENT");
+    } else {
+      var start = eventStartMs(ev);
+      if (!isNum(start)) return null; // 没有精确时刻的宏观事件不导出，避免臆造时间
+      summary = "[" + tm.short + "] " + ev.title;
+      desc = ev.title + "\n北京时间：" + fmtSlashDate(ev.beijingDate) + (ev.beijingTime ? " " + ev.beijingTime : "") + "（UTC+8）" +
+        (ev.usTimeText ? "\n美国时间：" + (ev.usDateText || "") + " " + ev.usTimeText : "") +
+        "\n来源：" + ev.sourceName + (url ? "\n" + url : "");
+      lines.push("DTSTART:" + icsUtc(start));
+      lines.push("DTEND:" + icsUtc(start + 30 * 60000));
+    }
+    lines.push("SUMMARY:" + icsEscape(summary));
+    lines.push("DESCRIPTION:" + icsEscape(desc));
+    if (url) lines.push("URL:" + url);
+    lines.push("CATEGORIES:" + icsEscape(tm.label));
+    if (ev.type === "EARNINGS") {
+      lines = lines.concat(icsAlarm("-P1D", summary + "：提前 1 天提醒"));
+    } else {
+      lines = lines.concat(icsAlarm("-P1D", summary + "：提前 1 天提醒"));
+      lines = lines.concat(icsAlarm("-PT30M", summary + "：提前 30 分钟提醒"));
+    }
+    lines.push("END:VEVENT");
+    return lines;
+  }
+
+  function buildIcs(events, calName) {
+    var stamp = icsUtc(Date.now());
+    var lines = [
+      "BEGIN:VCALENDAR",
+      "VERSION:2.0",
+      "PRODID:-//Stock Research Terminal//Macro Calendar//ZH",
+      "CALSCALE:GREGORIAN",
+      "METHOD:PUBLISH"
+    ];
+    if (calName) lines.push("X-WR-CALNAME:" + icsEscape(calName));
+    var n = 0;
+    (events || []).forEach(function (ev) {
+      var el = icsEventLines(ev, stamp);
+      if (el) { lines = lines.concat(el); n++; }
+    });
+    lines.push("END:VCALENDAR");
+    return { text: lines.map(icsFold).join("\r\n") + "\r\n", count: n };
+  }
+
+  function downloadIcs(filename, text) {
+    var blob = new Blob([text], { type: "text/calendar;charset=utf-8" });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    a.rel = "noopener";
+    a.style.display = "none";
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function () {
+      if (a.parentNode) a.parentNode.removeChild(a);
+      URL.revokeObjectURL(url);
+    }, 4000);
+  }
+
+  function exportSingleIcs(id) {
+    var ev = cache.byId[id];
+    if (!ev) return;
+    var res = buildIcs([ev], "股票投研看板 · 宏观日历");
+    if (!res.count) return;
+    var fname = (ev.type === "EARNINGS" ? "earnings-" + ev.ticker : ev.id) + ".ics";
+    downloadIcs(fname.replace(/[^\w.\-]/g, "_"), res.text);
+  }
+
+  function exportBatchIcs() {
+    function matchYear(e) { return ui.year === "ALL" || String(e.year) === ui.year; }
+    function matchType(e) { return ui.type === "ALL" || e.type === ui.type; }
+    var list = cache.events.filter(function (e) { return !e.published && matchYear(e) && matchType(e); })
+      .sort(function (a, b) { return evSortTs(a) - evSortTs(b); });
+    var res = buildIcs(list, "股票投研看板 · 宏观日历");
+    if (!res.count) return;
+    var tag = (ui.year !== "ALL" ? "-" + ui.year : "") + (ui.type !== "ALL" ? "-" + ui.type.toLowerCase() : "");
+    downloadIcs("macro-calendar-upcoming" + tag + ".ics", res.text);
+    exportStatus = "已导出 " + res.count + " 项即将公布事件到 .ics 文件（宏观事件含提前 1 天 / 30 分钟提醒，预计财报日为全天事件并提前 1 天提醒）。";
+    rerenderIfActive();
+    if (exportStatusTimer) clearTimeout(exportStatusTimer);
+    exportStatusTimer = setTimeout(function () { exportStatus = ""; rerenderIfActive(); }, 8000);
+  }
+
+  function gotoStock(ticker) {
+    var SD = window.StockDash;
+    if (!SD || !SD.state || !ticker) return;
+    closeModal();
+    if (SD.findStock && SD.findStock(ticker)) {
+      SD.state.view = ticker;
+      if (SD.saveLayout) SD.saveLayout();
+      SD.render();
+    } else {
+      // 该追踪股已被移出自选：以「预览」方式打开（不自动加回自选），刷新后由 search.js 恢复预览
+      try {
+        var bm = SD.baseStockMap ? SD.baseStockMap() : {};
+        var bs = bm[ticker] || {};
+        localStorage.setItem("stockdash.adhoc.v1", JSON.stringify({
+          symbol: ticker, zh: bs.name || ticker, en: bs.nameEn || "",
+          ex: "", market: /\.KS$/i.test(ticker) ? "KR" : /\.HK$/i.test(ticker) ? "HK" : "US", base: true
+        }));
+        var lay = {};
+        try { lay = JSON.parse(localStorage.getItem("stockdash.layout.v1") || "{}") || {}; } catch (e2) { lay = {}; }
+        lay.view = ticker;
+        localStorage.setItem("stockdash.layout.v1", JSON.stringify(lay));
+      } catch (e) {}
+      location.reload();
+      return;
+    }
+    window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
   // ---------------------------------------------------------------- Detail Modal
@@ -621,9 +940,55 @@
     return modalEl;
   }
 
+  var icsSingleBtn = function (ev) {
+    return '<button type="button" class="btn mc-ics-btn" data-mc-ics="' + esc(ev.id) + '">📅 添加到手机日历 (.ics)</button>';
+  };
+
+  function openEarningsModal(ev) {
+    var m = ensureModal();
+    var tm = TYPE_META[ev.type];
+    var inWl = isInWatchlist(ev.ticker);
+    var rows = [
+      ["股票", ev.stockName + "（" + ev.ticker + "）"],
+      ["预计财报日", fmtSlashDate(ev.beijingDate) + "（预计）"],
+      ["公布时刻", "未公布具体时刻（仅日期）"],
+      ["当前状态", ev.published ? tm.pubTag : "预计 · 尚未公布"],
+      ["自选状态", inWl ? "在当前自选股中" : "当前未在自选股中"],
+      ["数据来源", ev.sourceName],
+      ["数据更新时间", fmtBeijingTime(ev.updatedAt)]
+    ];
+    var body = '<div class="em-summary">' + esc(ev.stockName) + "（" + esc(ev.ticker) + "）预计财报日：" + esc(fmtSlashDate(ev.beijingDate)) + "（预计）</div>" +
+      '<div class="mc-earn-disclaimer" role="note">' + esc(EARN_DISCLAIMER) + "</div>" +
+      '<div class="em-sec"><h4>预计财报日信息</h4><table class="em-table em-meta"><tbody>' +
+      rows.map(function (rw) { return "<tr><td>" + esc(rw[0]) + "</td><td>" + esc(rw[1]) + "</td></tr>"; }).join("") +
+      "</tbody></table></div>" +
+      '<div class="em-actions">' +
+        '<button type="button" class="btn em-btn-primary" data-mc-goto="' + esc(ev.ticker) + '">查看该股详情</button>' +
+        icsSingleBtn(ev) +
+        ev.links.map(function (lk) {
+          return '<a class="btn" href="' + esc(lk.url) + '" target="_blank" rel="noopener noreferrer">' + esc(lk.label) + " ↗</a>";
+        }).join("") +
+      "</div>" +
+      '<p class="muted small mc-ics-hint">日历文件为「全天事件」，提前 1 天提醒；重复导入会更新同一事件，不会重复创建。</p>';
+    m.innerHTML = '<div class="em-backdrop" data-mc-close></div>' +
+      '<div class="em-dialog">' +
+        '<div class="em-head">' +
+          '<div class="em-titles">' +
+            '<div class="em-company"><span class="mc-badge ' + tm.cls + '" style="margin-right:8px;vertical-align:middle">' + esc(tm.short) + "</span>" + esc(ev.title) + "</div>" +
+            '<div class="em-sub">' + esc(fmtSlashDate(ev.beijingDate)) + "（预计） · " + esc(ev.sourceName) + "</div>" +
+          "</div>" +
+          '<button type="button" class="em-close" data-mc-close aria-label="关闭">×</button>' +
+        "</div>" +
+        '<div class="em-body">' + body + "</div>" +
+      "</div>";
+    m.hidden = false;
+    document.documentElement.classList.add("earn-lock");
+  }
+
   function openModal(id) {
     var ev = cache.byId[id];
     if (!ev) return;
+    if (ev.type === "EARNINGS") { openEarningsModal(ev); return; }
     var m = ensureModal();
     var tm = TYPE_META[ev.type];
     var rows = detailRows(ev);
@@ -643,11 +1008,10 @@
         }).join("") +
         "</ul></div>";
     }
-    if (ev.links && ev.links.length) {
-      body += '<div class="em-actions">' + ev.links.map(function (lk) {
-        return '<a class="btn' + (lk.primary ? " em-btn-primary" : "") + '" href="' + esc(lk.url) + '" target="_blank" rel="noopener noreferrer">' + esc(lk.label) + " ↗</a>";
-      }).join("") + "</div>";
-    }
+    body += '<div class="em-actions">' + icsSingleBtn(ev) + (ev.links && ev.links.length ? ev.links.map(function (lk) {
+      return '<a class="btn' + (lk.primary ? " em-btn-primary" : "") + '" href="' + esc(lk.url) + '" target="_blank" rel="noopener noreferrer">' + esc(lk.label) + " ↗</a>";
+    }).join("") : "") + "</div>" +
+      '<p class="muted small mc-ics-hint">日历提醒：' + (ev.published ? "该事件已公布，仍可导出留存。" : "提前 1 天、提前 30 分钟各提醒一次。") + "重复导入会更新同一事件，不会重复创建。</p>";
 
     m.innerHTML = '<div class="em-backdrop" data-mc-close></div>' +
       '<div class="em-dialog">' +
@@ -740,6 +1104,12 @@
       rerenderIfActive();
       return;
     }
+    var ics1 = e.target.closest && e.target.closest("[data-mc-ics]");
+    if (ics1) { e.preventDefault(); exportSingleIcs(ics1.getAttribute("data-mc-ics")); return; }
+    var icsB = e.target.closest && e.target.closest("[data-mc-ics-batch]");
+    if (icsB) { e.preventDefault(); if (!icsB.disabled) exportBatchIcs(); return; }
+    var go = e.target.closest && e.target.closest("[data-mc-goto]");
+    if (go) { e.preventDefault(); gotoStock(go.getAttribute("data-mc-goto")); return; }
     var op = e.target.closest && e.target.closest("[data-mc-open]");
     if (op) { openModal(op.getAttribute("data-mc-open")); return; }
   });
@@ -761,6 +1131,7 @@
     mount: mount,
     loadAll: loadAll,
     openModal: openModal,
+    buildIcs: buildIcs,
     getState: function () { return { ui: ui, count: cache.events.length }; }
   };
 })();
