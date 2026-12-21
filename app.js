@@ -2,8 +2,8 @@
 (function () {
   "use strict";
 
-  var MODULES = ["price", "financials", "analysis", "valuation", "news"];
-  var MODULE_TITLES = { price: "股价波动", financials: "财报数据", analysis: "财报分析", valuation: "估值与催化", news: "情报搜集" };
+  var MODULES = ["price", "financials", "analysis", "valuation", "news", "sec"];
+  var MODULE_TITLES = { price: "股价波动", financials: "财报数据", analysis: "财报分析", valuation: "估值与催化", news: "情报搜集", sec: "SEC 官方公告" };
   var LS_LAYOUT = "stockdash.layout.v1";
   var LS_THEME = "stockdash.theme";
   var LS_PRICEMODE = "stockdash.priceMode";
@@ -695,7 +695,8 @@
           else if (m === "financials") body = moduleFinancials(s);
           else if (m === "analysis") body = moduleAnalysis(s);
           else if (m === "valuation") body = moduleValuation(s);
-          else body = moduleNews(s);
+          else if (m === "news") body = moduleNews(s);
+          else if (window.StockDashHooks && window.StockDashHooks.moduleHtml) body = window.StockDashHooks.moduleHtml(m, s) || "";
         }
         h += '<section class="card' + (col ? " collapsed" : "") + '" data-module="' + m + '">' +
           '<div class="card-head" draggable="true" data-drag="' + m + '">' +

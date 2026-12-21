@@ -41,16 +41,21 @@ jobs:
         continue-on-error: true
         run: python scripts/build_universe.py
 
+      - name: 更新 SEC EDGAR 数据（sec_cik.json 代码对照、sec_xbrl.json 官方 XBRL、sec_filings.json 公告快照；下载失败时保留旧文件）
+        continue-on-error: true
+        run: python scripts/build_sec.py
+
       - name: 校验 JSON
         run: |
           python -c "import json; json.load(open('data/stocks.json', encoding='utf-8')); json.load(open('data/config.json', encoding='utf-8'))"
           if [ -f data/universe.json ]; then python -c "import json; json.load(open('data/universe.json', encoding='utf-8'))"; fi
+          for f in data/sec_cik.json data/sec_xbrl.json data/sec_filings.json; do if [ -f $f ]; then python -c "import json; json.load(open('$f', encoding='utf-8'))"; fi; done
 
       - name: 如有变化则提交
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/stocks.json data/universe.json
+          git add data/stocks.json data/universe.json data/sec_cik.json data/sec_xbrl.json data/sec_filings.json
           if git diff --cached --quiet; then
             echo "数据无变化"
           else

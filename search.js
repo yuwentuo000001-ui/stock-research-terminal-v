@@ -620,7 +620,8 @@
           else if (mm === "financials") { body = dynFinancials(s); if (s.market !== "HK") mounts.push("financials"); }
           else if (mm === "analysis") { body = dynAnalysis(s); if (s.market !== "HK") mounts.push("profile"); }
           else if (mm === "valuation") { body = dynValuation(s); if (s.market !== "HK") mounts.push("info"); }
-          else { body = dynNews(s); if (s.market !== "HK") mounts.push("timeline"); }
+          else if (mm === "news") { body = dynNews(s); if (s.market !== "HK") mounts.push("timeline"); }
+          else if (window.StockDashHooks.moduleHtml) body = window.StockDashHooks.moduleHtml(mm, s) || "";
         }
         h += '<section class="card' + (col ? " collapsed" : "") + '" data-module="' + mm + '">' +
           '<div class="card-head" draggable="true" data-drag="' + mm + '">' +

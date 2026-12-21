@@ -1,0 +1,364 @@
+/* SEC 官方公告模块（第 6 个可拖拽模块）。
+ *  - 公告列表：浏览器直接请求 SEC EDGAR 官方接口 https://data.sec.gov/submissions/CIK##########.json
+ *    （实测该接口返回 Access-Control-Allow-Origin: *，普通 Chrome 可直接读取；公司提交后几分钟内即可看到）
+ *  - 官方 XBRL 财报：data.sec.gov/api/xbrl/* 的响应没有 CORS 头，浏览器无法直接读取，
+ *    因此使用 GitHub Actions 在服务端从 SEC 官方 companyfacts 批量包压缩生成的 data/sec_xbrl.json。
+ *  - 兜底：直连失败时，追踪中的美股显示 data/sec_filings.json 中的公告快照；其他美股显示 SEC 官网直达链接。
+ *  - 港股 / 韩股：SEC EDGAR 只覆盖在美国申报的公司，显示对应市场的公告入口。
+ */
+(function () {
+  "use strict";
+  var SD = window.StockDash;
+  if (!SD) return;
+  var esc = SD.esc;
+  var H = window.StockDashHooks = window.StockDashHooks || {};
+
+  var cikMap = null, cikLoading = null;
+  var xbrl = null, xbrlLoading = null;
+  var snap = null, snapLoading = null;
+  var subs = {};          // cik -> {status: loading|live|fail, data, at, error}
+  var filter = "all";     // all | periodic | current | xbrl
+  var TTL = 5 * 60 * 1000;
+  var seq = 0;
+
+  var KEY_FORMS = { "10-K": 1, "10-K/A": 1, "10-Q": 1, "10-Q/A": 1, "8-K": 1, "8-K/A": 1, "20-F": 1, "20-F/A": 1, "6-K": 1, "6-K/A": 1, "40-F": 1, "40-F/A": 1, "10-KT": 1, "10-QT": 1 };
+  var PERIODIC = { "10-K": 1, "10-K/A": 1, "10-Q": 1, "10-Q/A": 1, "20-F": 1, "20-F/A": 1, "40-F": 1, "40-F/A": 1, "10-KT": 1, "10-QT": 1 };
+  var CURRENT = { "8-K": 1, "8-K/A": 1, "6-K": 1, "6-K/A": 1 };
+  var FORM_DESC = {
+    "10-K": "年度报告", "10-K/A": "年度报告（修订）", "10-Q": "季度报告", "10-Q/A": "季度报告（修订）",
+    "8-K": "重大事件报告", "8-K/A": "重大事件报告（修订）", "20-F": "外国公司年度报告", "20-F/A": "外国公司年度报告（修订）",
+    "6-K": "外国公司报告", "6-K/A": "外国公司报告（修订）", "40-F": "加拿大公司年度报告", "40-F/A": "加拿大公司年度报告（修订）",
+    "10-KT": "过渡期年度报告", "10-QT": "过渡期季度报告"
+  };
+  var ITEMS = {
+    "1.01": "签订重大协议", "1.02": "终止重大协议", "1.03": "破产或接管", "1.05": "重大网络安全事件",
+    "2.01": "完成资产收购或处置", "2.02": "业绩公告（经营成果）", "2.03": "新增重大债务", "2.04": "债务加速到期",
+    "2.05": "重组费用", "2.06": "重大资产减值", "3.01": "退市或上市规则通知", "3.02": "未登记股权出售", "3.03": "股东权利变更",
+    "4.01": "更换会计师", "4.02": "此前财报不再可靠", "5.01": "控制权变更", "5.02": "董事或高管变动", "5.03": "章程或财年变更",
+    "5.07": "股东投票结果", "7.01": "公平披露（FD）", "8.01": "其他重大事件", "9.01": "财务报表与附件"
+  };
+
+  function getJson(url) {
+    return fetch(url, { cache: "no-cache" }).then(function (r) {
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      return r.json();
+    });
+  }
+  function loadCik() {
+    if (cikMap) return Promise.resolve(cikMap);
+    if (!cikLoading) cikLoading = getJson("data/sec_cik.json").then(function (d) { cikMap = d.map || {}; return cikMap; }, function (e) { cikLoading = null; throw e; });
+    return cikLoading;
+  }
+  function loadXbrl() {
+    if (xbrl) return Promise.resolve(xbrl);
+    if (!xbrlLoading) xbrlLoading = getJson("data/sec_xbrl.json").then(function (d) { xbrl = d; return d; }, function () { xbrlLoading = null; xbrl = { ciks: {}, failed: true }; return xbrl; });
+    return xbrlLoading;
+  }
+  function loadSnap() {
+    if (snap) return Promise.resolve(snap);
+    if (!snapLoading) snapLoading = getJson("data/sec_filings.json").then(function (d) { snap = d; return d; }, function () { snap = { ciks: {} }; return snap; });
+    return snapLoading;
+  }
+
+  function marketOf(s) {
+    var t = String(s.ticker || "").toUpperCase();
+    if (s.dynamic && s.meta) return s.meta.market === "HK" ? "HK" : "US";
+    if (/\.HK$/.test(t)) return "HK";
+    if (/\.(KS|KQ)$/.test(t)) return "KR";
+    if (/\.(SS|SZ|T|TW|L)$/.test(t)) return "OTHER";
+    return "US";
+  }
+  function lookupCik(t) {
+    if (!cikMap) return null;
+    t = String(t || "").toUpperCase();
+    return cikMap[t] || cikMap[t.replace(/\./g, "-")] || cikMap[t.replace(/-/g, ".")] || cikMap[t.replace(/\//g, "-")] || null;
+  }
+
+  // ------------------------------------------------------------ submissions
+  function cacheGet(cik) {
+    try {
+      var raw = sessionStorage.getItem("sec.sub." + cik);
+      if (!raw) return null;
+      var o = JSON.parse(raw);
+      if (Date.now() - o.at > TTL) return null;
+      return o;
+    } catch (e) { return null; }
+  }
+  function cacheSet(cik, o) {
+    try { sessionStorage.setItem("sec.sub." + cik, JSON.stringify(o)); } catch (e) {}
+  }
+  function compactSub(d) {
+    var r = (d.filings && d.filings.recent) || {};
+    var rows = [];
+    var n = (r.form || []).length;
+    for (var i = 0; i < n && rows.length < 60; i++) {
+      if (!KEY_FORMS[r.form[i]]) continue;
+      rows.push([r.form[i], r.filingDate[i], r.reportDate[i] || "", r.accessionNumber[i], r.primaryDocument[i] || "",
+        (r.items && r.items[i]) || "", (r.primaryDocDescription && r.primaryDocDescription[i]) || ""]);
+    }
+    return { name: d.name || "", rows: rows, at: Date.now() };
+  }
+  function fetchSub(cik, force) {
+    var cur = subs[cik];
+    if (!force && cur && cur.status === "live" && Date.now() - cur.at < TTL) return Promise.resolve(cur);
+    if (!force && cur && cur.status === "loading") return cur.promise;
+    if (!force) {
+      var c = cacheGet(cik);
+      if (c) { subs[cik] = { status: "live", data: c, at: c.at }; return Promise.resolve(subs[cik]); }
+    }
+    var entry = { status: "loading" };
+    entry.promise = fetch("https://data.sec.gov/submissions/CIK" + cik + ".json", { cache: force ? "reload" : "default" }).then(function (r) {
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      return r.json();
+    }).then(function (d) {
+      var c = compactSub(d);
+      cacheSet(cik, c);
+      subs[cik] = { status: "live", data: c, at: c.at };
+      return subs[cik];
+    }).catch(function (e) {
+      subs[cik] = { status: "fail", error: e && e.message ? e.message : String(e), at: Date.now() };
+      return subs[cik];
+    });
+    subs[cik] = entry;
+    return entry.promise;
+  }
+
+  // ------------------------------------------------------------ rendering helpers
+  function fmtD(d) {
+    if (!d) return "—";
+    var p = String(d).split("-");
+    return p.length === 3 ? p[0] + "/" + p[1] + "/" + p[2] : d;
+  }
+  function docUrl(cik, row) {
+    var acc = String(row[3] || "").replace(/-/g, "");
+    var base = "https://www.sec.gov/Archives/edgar/data/" + parseInt(cik, 10) + "/" + acc + "/";
+    var doc = row[4] || "";
+    if (doc.indexOf("/") >= 0) doc = doc.split("/").pop();   // xsl 渲染路径 -> 原始文件
+    return doc ? base + doc : base;
+  }
+  function formClass(f) {
+    f = String(f || "");
+    if (f.indexOf("10-K") === 0 || f.indexOf("20-F") === 0 || f.indexOf("40-F") === 0) return "sec-f-annual";
+    if (f.indexOf("10-Q") === 0) return "sec-f-quarter";
+    if (f.indexOf("8-K") === 0) return "sec-f-8k";
+    if (f.indexOf("6-K") === 0) return "sec-f-6k";
+    return "";
+  }
+  function itemText(row) {
+    var form = row[0], items = String(row[5] || "").split(",").map(function (x) { return x.trim(); }).filter(Boolean);
+    var parts = [];
+    if (items.length) {
+      items.forEach(function (it) { parts.push(it + (ITEMS[it] ? " " + ITEMS[it] : "")); });
+    }
+    var desc = FORM_DESC[form] || "";
+    var pd = row[6] && row[6] !== form ? row[6] : "";
+    var main = parts.length ? parts.join("；") : desc;
+    var earnings = items.indexOf("2.02") >= 0;
+    return { text: main, extra: parts.length && desc ? desc : pd, earnings: earnings };
+  }
+  function extLink(label, url) {
+    return '<a class="ext-link" href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">' + esc(label) + " ↗</a>";
+  }
+  function companyUrl(cik) { return "https://www.sec.gov/edgar/browse/?CIK=" + cik; }
+
+  function filingsHtml(cik, rows, kind) {
+    var list = rows.filter(function (r) {
+      if (kind === "periodic") return PERIODIC[r[0]];
+      if (kind === "current") return CURRENT[r[0]];
+      return true;
+    }).slice(0, 15);
+    if (!list.length) return '<p class="muted small" style="margin:0">最近的 SEC 申报记录中没有此类公告。</p>';
+    var h = '<ul class="sec-list">';
+    list.forEach(function (r) {
+      var it = itemText(r);
+      h += '<li class="sec-item">' +
+        '<span class="sec-form ' + formClass(r[0]) + '">' + esc(r[0]) + "</span>" +
+        '<div class="sec-item-main">' +
+        '<div class="sec-item-title"><a href="' + esc(docUrl(cik, r)) + '" target="_blank" rel="noopener noreferrer">' + esc(it.text || r[0]) + " ↗</a>" +
+        (it.earnings ? '<span class="sec-earn">业绩</span>' : "") + "</div>" +
+        '<div class="sec-item-meta muted small">申报日 ' + esc(fmtD(r[1])) + (r[2] ? " · 报告期 " + esc(fmtD(r[2])) : "") +
+        (it.extra ? " · " + esc(it.extra) : "") + " · " + esc(r[3]) + "</div>" +
+        "</div></li>";
+    });
+    return h + "</ul>";
+  }
+
+  var CUR_NAME = { USD: "美元", CNY: "人民币", TWD: "新台币", HKD: "港元", EUR: "欧元", JPY: "日元", KRW: "韩元", GBP: "英镑", CAD: "加元", ILS: "以色列谢克尔", BRL: "巴西雷亚尔", INR: "印度卢比" };
+  function bigNum(v, cur) {
+    if (typeof v !== "number" || !isFinite(v)) return "—";
+    var a = Math.abs(v), sign = v < 0 ? "−" : "";
+    if (cur === "USD" || !CUR_NAME[cur]) {
+      if (a >= 1e9) return sign + (a / 1e9).toFixed(2) + " B";
+      if (a >= 1e6) return sign + (a / 1e6).toFixed(1) + " M";
+    }
+    if (a >= 1e8) return sign + (a / 1e8).toFixed(2) + " 亿";
+    if (a >= 1e4) return sign + (a / 1e4).toFixed(1) + " 万";
+    return sign + a.toLocaleString("en-US");
+  }
+  function epsFmt(v) {
+    if (typeof v !== "number" || !isFinite(v)) return "—";
+    return (v < 0 ? "−" : "") + Math.abs(v).toFixed(2);
+  }
+  function xbrlTable(rows, cur, title) {
+    if (!rows || !rows.length) return "";
+    var h = '<div class="subhead"' + (title === "first" ? ' style="border-top:0;padding-top:0"' : "") + '><div class="h">' + (title === "q" ? "最近季度" : "最近财年") + "</div></div>";
+    h += '<div class="table-wrap"><table class="sec-xbrl"><thead><tr><th>报告期截止</th><th>营收</th><th>净利润</th><th>稀释每股收益</th><th>经营现金流</th><th>现金及等价物</th><th>来源</th></tr></thead><tbody>';
+    rows.forEach(function (r) {
+      h += "<tr><td>" + esc(fmtD(r[0])) + '</td><td>' + bigNum(r[2], cur) + "</td><td>" + bigNum(r[3], cur) + "</td><td>" + epsFmt(r[4]) + "</td><td>" +
+        bigNum(r[5], cur) + (r[9] ? '<span class="muted" title="由年初至今累计值推算的单季数">*</span>' : "") + "</td><td>" + bigNum(r[6], cur) + "</td><td>" +
+        esc(r[7] || "") + '<div class="muted small">' + esc(fmtD(r[8])) + "</div></td></tr>";
+    });
+    return h + "</tbody></table></div>";
+  }
+  function xbrlHtml(cik) {
+    if (!xbrl) return '<p class="muted small">正在加载 SEC XBRL 财报…</p>';
+    var c = xbrl.ciks && xbrl.ciks[cik];
+    if (!c) {
+      return '<div class="search-note">SEC 官方 XBRL 数据库中暂无该公司的结构化财务数据（部分新上市公司、基金或仅提交纸质/非 XBRL 文件的公司会出现这种情况）。可在 SEC 官网打开该公司的申报文件查看原始财报。</div>' +
+        '<div class="ext-links">' + extLink("SEC EDGAR 公司页面", companyUrl(cik)) + "</div>";
+    }
+    var cur = c.cur || "USD";
+    var h = '<div class="secondary small">SEC 官方 XBRL（' + esc(c.tax === "ifrs-full" ? "IFRS 准则" : "美国 GAAP 准则") + "）· 单位：" + esc(CUR_NAME[cur] ? CUR_NAME[cur] + " " : "") + esc(cur) +
+      (c.n ? " · " + esc(c.n) : "") + "</div>";
+    if (c.q && c.q.length) h += xbrlTable(c.q, cur, "q");
+    if (c.a && c.a.length) h += xbrlTable(c.a, cur, "a");
+    if (!(c.q && c.q.length)) {
+      h += '<p class="note">该公司在 SEC 的 XBRL 数据中只有年度数据（常见于以 20-F / 40-F 申报的外国公司，季度业绩多以 6-K 发布且不一定附带 XBRL）。</p>';
+    }
+    var derived = (c.q || []).some(function (r) { return r[9]; });
+    h += '<p class="note">数字直接取自公司向 SEC 提交的 XBRL 文件，为申报原值。' +
+      (derived ? "带 * 的经营现金流由年初至今累计披露值相减推算为单季数。" : "") +
+      "季度表中通常不含第四季度单季（多数公司不单独披露第四季度，全年数据见财年表）。" +
+      (xbrl.updatedAt ? "XBRL 数据更新于 " + esc(String(xbrl.updatedAt).slice(0, 10)) + "。" : "") + "</p>";
+    return h;
+  }
+
+  function pills() {
+    var opts = [["all", "全部重要公告"], ["periodic", "季报·年报 (10-Q/10-K/20-F)"], ["current", "业绩与重大公告 (8-K/6-K)"], ["xbrl", "官方 XBRL 财报"]];
+    return '<div class="filters sec-filters" role="group" aria-label="SEC 公告筛选">' + opts.map(function (o) {
+      return '<button type="button" data-sec-filter="' + o[0] + '" aria-pressed="' + (filter === o[0]) + '">' + o[1] + "</button>";
+    }).join("") + "</div>";
+  }
+
+  function hkHtml(s) {
+    var code = String(s.ticker || "").replace(/\.HK$/i, "");
+    var short = String(parseInt(code, 10) || code);
+    var ycode = ("0000" + short).slice(-4);
+    return '<div class="search-note">SEC EDGAR 只收录向美国证券交易委员会申报的公司。港股 ' + esc(s.ticker) + ' 的业绩公告与财报以港交所披露易为准，公司发布后即可在披露易看到原文：</div>' +
+      '<div class="ext-links">' +
+      extLink("港交所披露易（公告搜索）", "https://www1.hkexnews.hk/search/titlesearch.xhtml?lang=zh") +
+      extLink("雪球公告", "https://xueqiu.com/S/" + ("00000" + short).slice(-5)) +
+      extLink("东方财富港股财报", "https://emweb.securities.eastmoney.com/PC_HKF10/FinancialAnalysis/index?type=web&code=" + ("00000" + short).slice(-5)) +
+      extLink("Yahoo Finance 财务", "https://finance.yahoo.com/quote/" + ycode + ".HK/financials/") +
+      "</div>";
+  }
+  function krHtml(s) {
+    return '<div class="search-note">SEC EDGAR 只收录向美国证券交易委员会申报的公司。' + esc(s.name || s.ticker) + ' 在韩国交易所上市，法定公告请查看韩国金融监督院 DART 电子披露系统与公司 IR：</div>' +
+      '<div class="ext-links">' +
+      extLink("SK 海力士 IR", "https://www.skhynix.com/ir/UI-FR-IR01/") +
+      extLink("DART 电子披露", "https://dart.fss.or.kr/") +
+      extLink("Yahoo Finance", "https://finance.yahoo.com/quote/" + encodeURIComponent(s.ticker) + "/") +
+      extLink("TradingView", "https://www.tradingview.com/symbols/KRX-" + encodeURIComponent(String(s.ticker).split(".")[0]) + "/") +
+      "</div>";
+  }
+
+  function moduleHtml(m, s) {
+    if (m !== "sec") return "";
+    var mk = marketOf(s);
+    if (mk === "HK") return hkHtml(s);
+    if (mk === "KR" || mk === "OTHER") return krHtml(s);
+    return '<div class="sec-module" data-sec-ticker="' + esc(s.ticker) + '"><p class="muted small" style="margin:0">正在连接 SEC EDGAR…</p></div>';
+  }
+
+  function renderModule(box, ticker) {
+    var mySeq = ++seq;
+    Promise.all([loadCik().catch(function () { return null; }), loadXbrl(), loadSnap()]).then(function (res) {
+      if (!box.isConnected || box.getAttribute("data-sec-ticker") !== ticker) return;
+      if (!res[0]) {
+        box.innerHTML = '<div class="search-note">无法加载 SEC 代码对照表 data/sec_cik.json。</div>';
+        return;
+      }
+      var cik = lookupCik(ticker);
+      if (!cik) {
+        box.innerHTML = '<div class="search-note">在 SEC 官方公司代码表中没有找到 ' + esc(ticker) + ' 对应的 CIK（部分 ETF、权证或新上市证券没有独立的 SEC 申报主体）。</div>' +
+          '<div class="ext-links">' + extLink("在 SEC EDGAR 搜索", "https://www.sec.gov/edgar/search/#/q=" + encodeURIComponent(ticker)) + "</div>";
+        return;
+      }
+      paint(box, ticker, cik);
+      if (filter !== "xbrl") {
+        fetchSub(cik, false).then(function () {
+          if (box.isConnected && box.getAttribute("data-sec-ticker") === ticker) paint(box, ticker, cik);
+        });
+      }
+    });
+  }
+
+  function paint(box, ticker, cik) {
+    var st = subs[cik];
+    var h = "";
+    var name = (st && st.data && st.data.name) || (snap && snap.ciks[cik] && snap.ciks[cik].n) || (xbrl && xbrl.ciks[cik] && xbrl.ciks[cik].n) || ticker;
+    var badge, badgeCls;
+    if (filter === "xbrl") { badge = "SEC 官方 XBRL 数据"; badgeCls = "sec-b-cache"; }
+    else if (!st || st.status === "loading") { badge = "正在直连 SEC EDGAR…"; badgeCls = ""; }
+    else if (st.status === "live") { badge = "实时直连 SEC EDGAR"; badgeCls = "sec-b-live"; }
+    else { badge = "缓存数据"; badgeCls = "sec-b-cache"; }
+    h += '<div class="sec-head"><div class="sec-head-main"><b>' + esc(name) + '</b> <span class="muted small">CIK: ' + esc(cik) + "</span> " +
+      '<span class="sec-badge ' + badgeCls + '">' + esc(badge) + "</span></div>" +
+      '<div class="sec-head-actions"><button type="button" class="btn" data-sec-refresh="' + esc(cik) + '">刷新</button>' +
+      '<a class="btn" href="' + esc(companyUrl(cik)) + '" target="_blank" rel="noopener noreferrer">SEC EDGAR 公司页 ↗</a></div></div>';
+    if (st && st.status === "live" && st.data.at) {
+      h += '<div class="muted small">公告列表读取于 ' + esc(new Date(st.data.at).toLocaleString("zh-CN", { timeZone: "Asia/Shanghai", hour12: false })) + "（北京时间）；SEC 在收到申报后通常几分钟内更新。</div>";
+    }
+    h += pills();
+    if (filter === "xbrl") {
+      h += xbrlHtml(cik);
+    } else if (!st || st.status === "loading") {
+      h += '<p class="muted small" style="margin:0">正在从 SEC EDGAR 读取最新公告…</p>';
+    } else if (st.status === "live") {
+      h += filingsHtml(cik, st.data.rows, filter);
+    } else {
+      var sn = snap && snap.ciks[cik];
+      if (!sn && SD.state && SD.state.data) {
+        var emb = (SD.state.data.stocks || []).filter(function (x) { return x.secFilings && x.secFilings.cik === cik; })[0];
+        if (emb) sn = { n: emb.secFilings.name, f: emb.secFilings.filings, embedded: true };
+      }
+      h += '<div class="search-note">浏览器暂时无法直连 SEC EDGAR（' + esc(st.error || "网络错误") + "）。" +
+        (sn ? "以下为 GitHub 每日自动保存的 SEC 公告快照" + (snap.updatedAt ? "（" + esc(String(snap.updatedAt).slice(0, 10)) + "）" : "") + "。" : "可点击下方链接直接在 SEC 官网查看该公司的全部公告。") + "</div>";
+      if (sn) h += filingsHtml(cik, sn.f || [], filter);
+      h += '<div class="ext-links">' + extLink("SEC EDGAR 公司页面", companyUrl(cik)) + "</div>";
+    }
+    box.innerHTML = h;
+  }
+
+  H.moduleHtml = moduleHtml;
+
+  var prevAfter = H.afterRender;
+  H.afterRender = function (s, info) {
+    if (prevAfter) prevAfter(s, info);
+    var boxes = document.querySelectorAll(".sec-module[data-sec-ticker]");
+    for (var i = 0; i < boxes.length; i++) renderModule(boxes[i], boxes[i].getAttribute("data-sec-ticker"));
+  };
+
+  document.addEventListener("click", function (e) {
+    var t = e.target.closest && e.target.closest("[data-sec-filter],[data-sec-refresh]");
+    if (!t) return;
+    var box = t.closest(".sec-module");
+    if (!box) return;
+    var ticker = box.getAttribute("data-sec-ticker");
+    var cik = lookupCik(ticker);
+    if (t.hasAttribute("data-sec-filter")) {
+      filter = t.getAttribute("data-sec-filter");
+      if (cik) {
+        paint(box, ticker, cik);
+        if (filter !== "xbrl" && (!subs[cik] || subs[cik].status !== "live")) fetchSub(cik, false).then(function () { if (box.isConnected) paint(box, ticker, cik); });
+      }
+      return;
+    }
+    if (cik) {
+      subs[cik] = null;
+      try { sessionStorage.removeItem("sec.sub." + cik); } catch (err) {}
+      paint(box, ticker, cik);
+      fetchSub(cik, true).then(function () { if (box.isConnected) paint(box, ticker, cik); });
+    }
+  });
+})();

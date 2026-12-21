@@ -59,6 +59,11 @@
 | `data/stocks.json` | 看板数据（价格、周线、季度财报、分析、估值、新闻） |
 | `search.js` | 搜索框与搜索打开的美股/港股视图 |
 | `data/universe.json` | 搜索用的美股 + 港股名单 |
+| `sec.js` | 「SEC 官方公告」模块：浏览器直连 SEC EDGAR 读取最新公告，展示官方 XBRL 财报 |
+| `data/sec_cik.json` | 美股代码 -> SEC CIK 对照表（来自 SEC company_tickers.json） |
+| `data/sec_xbrl.json` | 各公司核心 XBRL 财务科目（由 SEC companyfacts 批量包压缩生成；XBRL 接口不允许浏览器跨域读取） |
+| `data/sec_filings.json` | 追踪中美股的 SEC 公告快照（浏览器无法直连 SEC 时的兜底） |
+| `scripts/build_sec.py` / `scripts/sec_xbrl.py` | 生成上述 SEC 数据文件 |
 | `scripts/build_universe.py` | 生成 `data/universe.json`（附繁简转换表 `scripts/t2s_*.txt`） |
 | `scripts/update_data.py` | 每日更新脚本（yfinance + Google News RSS 回退，按字段安全合并） |
 | `requirements.txt` | Python 依赖（仅 yfinance） |

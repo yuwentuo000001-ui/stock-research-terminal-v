@@ -361,6 +361,14 @@ def main():
         "t2s": compact_t2s(),
         "rows": us + hk,
     }
+    # SEC EDGAR：同步生成美股代码 -> CIK 对照表 data/sec_cik.json（失败时保留旧文件，不影响本脚本）
+    try:
+        sys.path.insert(0, HERE)
+        import build_sec
+        build_sec.build_cik()
+    except Exception as e:
+        log("SEC CIK map update skipped:", e)
+
     tmp = OUT + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(out, f, ensure_ascii=False, separators=(",", ":"))

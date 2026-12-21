@@ -253,3 +253,28 @@ html[data-theme="dark"] .mk-hk { color: #fbbf24; background: rgba(251, 191, 36, 
 .ext-link { display: inline-flex; align-items: center; border: 1px solid var(--border); border-radius: 8px; padding: 4px 10px; font-size: 13px; text-decoration: none; color: var(--text); background: var(--surface); }
 .ext-link:hover { border-color: var(--accent); color: var(--accent); }
 
+
+/* SEC 官方公告模块 */
+.sec-module { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.sec-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.sec-head-main { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
+.sec-head-main b { overflow-wrap: anywhere; }
+.sec-head-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-left: auto; }
+.sec-head-actions .btn { text-decoration: none; }
+.sec-badge { font-size: 12px; border-radius: 999px; padding: 1px 9px; border: 1px solid var(--border); color: var(--text-2); background: var(--surface-2); white-space: nowrap; }
+.sec-badge.sec-b-live { color: var(--down); border-color: var(--down); background: transparent; }
+.sec-list { list-style: none; margin: 0; padding: 0; }
+.sec-item { display: flex; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--border); align-items: flex-start; }
+.sec-item:last-child { border-bottom: 0; }
+.sec-form { flex: 0 0 auto; min-width: 46px; text-align: center; font-size: 12px; font-weight: 650; border-radius: 6px; padding: 2px 6px; color: #fff; background: #6b7280; }
+.sec-f-annual { background: #7c3aed; }
+.sec-f-quarter { background: #2563eb; }
+.sec-f-8k { background: #d97706; }
+.sec-f-6k { background: #0891b2; }
+.sec-item-main { min-width: 0; flex: 1; }
+.sec-item-title { overflow-wrap: anywhere; }
+.sec-item-title a { text-decoration: none; color: var(--text); }
+.sec-item-title a:hover { color: var(--accent); text-decoration: underline; }
+.sec-item-meta { overflow-wrap: anywhere; }
+.sec-earn { display: inline-block; margin-left: 6px; font-size: 11px; border-radius: 4px; padding: 0 5px; background: var(--accent-soft); color: var(--accent); border: 1px solid var(--accent); }
+.sec-xbrl th:first-child, .sec-xbrl td:first-child { text-align: left; }
