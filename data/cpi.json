@@ -1,5 +1,5 @@
 {
- "updatedAt": "2026-12-21T14:25:29Z",
+ "updatedAt": "2026-12-21T14:47:19Z",
  "sourceUrl": "https://www.bls.gov/schedule/news_release/cpi.htm",
  "archiveUrl": "https://www.bls.gov/bls/news-release/cpi.htm",
  "currentReleaseUrl": "https://www.bls.gov/news.release/cpi.nr0.htm",
@@ -28,10 +28,9 @@
  "currentReleaseVia": null,
  "currentReleaseArchiveUrl": null,
  "stale": true,
- "lastError": "BLS CPI 发布日程获取失败：无法获取 https://www.bls.gov/schedule/news_release/cpi.htm",
+ "lastError": "部分新闻稿回退缓存或获取失败：cpi-202611",
  "dataAsOf": "2026-12-21",
  "fetchNotes": [
-  "wayback:https://www.bls.gov/news.release/archives/cpi_12102026.htm",
   "wayback:https://www.bls.gov/schedule/news_release/cpi.htm"
  ],
  "reusedFromCache": [
@@ -951,7 +950,9 @@
     "The energy index declined 4.6 percent over the month following a 0.7-percent increase in October. The index for gasoline fell 8.6 percent in November and was the largest contributor to the monthly all items decrease, more than offsetting increases in other major indexes. The food index increased 0.5 percent in November, as the food at home index rose 0.6 percent and the food away from home index increased 0.3 percent.",
     "The index for all items less food and energy rose 0.2 percent in November after rising 0.3 percent in each of the preceding 3 months. The shelter index rose 0.4 percent over the month. Other indexes that increased in November include household furnishings and operations, motor vehicle insurance, communication, personal care, and new vehicles. Conversely, the index for used cars and trucks and the index for apparel were among the few major indexes that decreased in November.",
     "The all items index rose 3.7 percent for the 12 months ending November. The all items less food and energy index rose 2.9 percent over the year. The energy index increased 13.9 percent over the 12 months ending in November. The food index increased 3.4 percent over the last year."
-   ]
+   ],
+   "stale": true,
+   "lastError": "本次 BLS 新闻稿获取失败，沿用历史缓存"
   },
   {
    "id": "cpi-202612",

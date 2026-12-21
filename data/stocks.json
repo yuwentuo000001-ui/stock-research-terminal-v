@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-21T22:35:29+08:00",
+  "updatedAt": "2026-12-21T22:42:02+08:00",
   "asOfClose": "2026-12-21",
   "fxRates": {
-    "USDKRW": 1334.66,
+    "USDKRW": 1334.33,
     "note": "美元兑韩元（Yahoo Finance KRW=X），用于市值统一折算为美元排序"
   },
   "stocks": [
@@ -20,8 +20,8 @@
       "hi52Date": "2026-10-06",
       "lo52": 118.25,
       "lo52Date": "2026-12-16",
-      "marketCap": "3.45 万亿美元",
-      "marketCapUsdB": 3453.12,
+      "marketCap": "3.39 万亿美元",
+      "marketCapUsdB": 3389.52,
       "lastCloseDate": "2026-12-18",
       "weekly": [
         {
@@ -293,8 +293,8 @@
         }
       ],
       "valuation": {
-        "peTtm": 15.08,
-        "peFwd": 8.66,
+        "peTtm": 14.8,
+        "peFwd": 8.5,
         "ocfTtm": "1,589 亿美元",
         "fcfTtm": "1,487 亿美元",
         "cash": "767 亿美元",
@@ -303,12 +303,21 @@
         "target": "231.21 美元",
         "consensus": "买入（58 位分析师）",
         "nextEarnings": "2027-02-24（预计）",
-        "asOf": "Yahoo Finance 自动更新于 2026-12-21 22:35 UTC+8",
+        "asOf": "Yahoo Finance 自动更新于 2026-12-21 22:42 UTC+8",
         "fcfStale": true,
         "fcfAsOf": "2026-07-31",
         "nextEarningsSource": "Yahoo Finance"
       },
       "news": [
+        {
+          "date": "2026-12-21",
+          "cat": "市场",
+          "title": "Futures up as Nvidia and Alphabet fuel rally, OpenAI stops training of experimental model",
+          "summary": "The 8:30 hosts, Julie Hyman and Jake Conley, break down the market's renewed momentum, focusing on two tech heavyweights powering the rally: Alphabet (GOOGL)(GOOG) and Nvidia (NVDA",
+          "source": "Yahoo Finance Video",
+          "url": "https://finance.yahoo.com/video/futures-up-as-nvidia-and-alphabet-fuel-rally-openai-stops-training-of-experimental-model-143949397.html",
+          "auto": true
+        },
         {
           "date": "2026-12-21",
           "cat": "市场",
@@ -361,15 +370,6 @@
           "summary": "Founder of investment firm Arbiter Partners and hedge fund veteran Paul Isaac said that the markets now felt reminiscent of 1999’s dotcom bubble.",
           "source": "Stocktwits",
           "url": "https://stocktwits.com/news-articles/markets/equity/paul-isaac-warns-of-ai-valuation-excesses-flags-nvidia-risks-while-eyeing-opportunities-in-amazon-alphabet-energy-and-gold-stocks/cNdfzUtRa3I",
-          "auto": true
-        },
-        {
-          "date": "2026-12-21",
-          "cat": "业务",
-          "title": "Beth Kindig Flags NVDA, AVGO In 2027 AI Race — Here’s Why She Sees AI Networking As A Trickier Bet Than Memory",
-          "summary": "Beth Kindig sees 2027 as a pivotal year for AI networking, with major deployments expected within four to 12 months.",
-          "source": "Stocktwits",
-          "url": "https://stocktwits.com/news-articles/markets/equity/beth-kindig-nvda-avgo-2027-ai-race-ai-networking-trickier-bet-than-memory/cNdfzBrRa3T",
           "auto": true
         },
         {
@@ -818,25 +818,25 @@
           "type": "行情与日K线",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/NVDA",
-          "updatedAt": "2026-12-21T22:35:29+08:00"
+          "updatedAt": "2026-12-21T22:42:02+08:00"
         },
         {
           "type": "估值与一致预期",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/NVDA",
-          "updatedAt": "2026-12-21T22:35:29+08:00"
+          "updatedAt": "2026-12-21T22:42:02+08:00"
         },
         {
           "type": "财报与财季截止日",
           "name": "SEC EDGAR XBRL / Yahoo Finance",
           "url": "https://www.sec.gov/edgar/browse/?CIK=0001045810",
-          "updatedAt": "2026-12-21T22:35:29+08:00"
+          "updatedAt": "2026-12-21T22:42:02+08:00"
         },
         {
           "type": "资讯",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/NVDA",
-          "updatedAt": "2026-12-21T22:35:29+08:00"
+          "updatedAt": "2026-12-21T22:42:02+08:00"
         }
       ],
       "stale": false,
@@ -856,8 +856,8 @@
       "hi52Date": "2026-06-30",
       "lo52": 34.95,
       "lo52Date": "2025-12-24",
-      "marketCap": "3,068 亿美元",
-      "marketCapUsdB": 306.83,
+      "marketCap": "3,032 亿美元",
+      "marketCapUsdB": 303.18,
       "lastCloseDate": "2026-12-18",
       "weekly": [
         {
@@ -1130,7 +1130,7 @@
       ],
       "valuation": {
         "peTtm": null,
-        "peFwd": 32.18,
+        "peFwd": 31.8,
         "ocfTtm": "175 亿美元",
         "fcfTtm": "38 亿美元",
         "cash": "540 亿美元",
@@ -1139,7 +1139,7 @@
         "target": "86.81 美元",
         "consensus": "买入（42 位分析师）",
         "nextEarnings": "2027-01-28（预计）",
-        "asOf": "Yahoo Finance 自动更新于 2026-12-21 22:35 UTC+8",
+        "asOf": "Yahoo Finance 自动更新于 2026-12-21 22:42 UTC+8",
         "fcfStale": false,
         "fcfAsOf": "2026-09-30",
         "nextEarningsSource": "Yahoo Finance"
@@ -1609,25 +1609,25 @@
           "type": "行情与日K线",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/INTC",
-          "updatedAt": "2026-12-21T22:35:29+08:00"
+          "updatedAt": "2026-12-21T22:42:02+08:00"
         },
         {
           "type": "估值与一致预期",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/INTC",
-          "updatedAt": "2026-12-21T22:35:29+08:00"
+          "updatedAt": "2026-12-21T22:42:02+08:00"
         },
         {
           "type": "财报与财季截止日",
           "name": "SEC EDGAR XBRL / Yahoo Finance",
           "url": "https://www.sec.gov/edgar/browse/?CIK=0000050863",
-          "updatedAt": "2026-12-21T22:35:29+08:00"
+          "updatedAt": "2026-12-21T22:42:02+08:00"
         },
         {
           "type": "资讯",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/INTC",
-          "updatedAt": "2026-12-21T22:35:29+08:00"
+          "updatedAt": "2026-12-21T22:42:02+08:00"
         }
       ],
       "stale": false,
@@ -1647,8 +1647,8 @@
       "hi52Date": "2026-06-01",
       "lo52": 92.27,
       "lo52Date": "2026-12-07",
-      "marketCap": "3,871 亿美元",
-      "marketCapUsdB": 387.09,
+      "marketCap": "3,801 亿美元",
+      "marketCapUsdB": 380.11,
       "lastCloseDate": "2026-12-18",
       "weekly": [
         {
@@ -1920,8 +1920,8 @@
         }
       ],
       "valuation": {
-        "peTtm": 20.97,
-        "peFwd": 11.36,
+        "peTtm": 20.59,
+        "peFwd": 11.16,
         "ocfTtm": "513 亿美元",
         "fcfTtm": "−432 亿美元",
         "cash": "347 亿美元",
@@ -1930,12 +1930,21 @@
         "target": "204.36 美元",
         "consensus": "强烈买入（40 位分析师）",
         "nextEarnings": "2027-03-11（预计）",
-        "asOf": "Yahoo Finance 自动更新于 2026-12-21 22:35 UTC+8",
+        "asOf": "Yahoo Finance 自动更新于 2026-12-21 22:42 UTC+8",
         "fcfStale": true,
         "fcfAsOf": "2026-08-31",
         "nextEarningsSource": "Yahoo Finance"
       },
       "news": [
+        {
+          "date": "2026-12-21",
+          "cat": "市场",
+          "title": "Oracle stock rises on AI trade optimism, US government data initiative",
+          "summary": "Oracle stock jumped as the artificial intelligence trade rose.",
+          "source": "Yahoo Finance",
+          "url": "https://finance.yahoo.com/markets/article/oracle-stock-extends-gains-as-ai-trade-rebounds-143718155.html",
+          "auto": true
+        },
         {
           "date": "2026-12-21",
           "cat": "业务",
@@ -1997,15 +2006,6 @@
           "summary": "Key TakeawaysKevin Simpson of Capital Wealth Planning expects close to $1 trillion of AI-related debt to hit the market next year. With that much supply, Oracle and CoreWeave, the ",
           "source": "TIKR",
           "url": "https://www.tikr.com/blog/close-to-a-trillion-dollars-of-ai-debt-is-coming-oracle-and-coreweave-will-pay-up-to-get-theirs?ref=yahoofinance&tlnk=yf-261220-c83mr8p3",
-          "auto": true
-        },
-        {
-          "date": "2026-12-20",
-          "cat": "业务",
-          "title": "Oracle’s Jupiter Pipeline Is Three Months Late. Bloom Energy Has Up to 2.45 GW Waiting",
-          "summary": "Key TakeawaysThe gas pipeline for Oracle’s Project Jupiter campus now targets a May 17 in-service date, three months later than planned. The campus is planned around up to 2.",
-          "source": "TIKR",
-          "url": "https://www.tikr.com/blog/oracles-jupiter-pipeline-is-three-months-late-bloom-energy-has-up-to-2-45-gw-waiting?ref=yahoofinance&tlnk=yf-261220-892f5436",
           "auto": true
         },
         {
@@ -2446,25 +2446,25 @@
           "type": "行情与日K线",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/ORCL",
-          "updatedAt": "2026-12-21T22:35:29+08:00"
+          "updatedAt": "2026-12-21T22:42:02+08:00"
         },
         {
           "type": "估值与一致预期",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/ORCL",
-          "updatedAt": "2026-12-21T22:35:29+08:00"
+          "updatedAt": "2026-12-21T22:42:02+08:00"
         },
         {
           "type": "财报与财季截止日",
           "name": "SEC EDGAR XBRL / Yahoo Finance",
           "url": "https://www.sec.gov/edgar/browse/?CIK=0001341439",
-          "updatedAt": "2026-12-21T22:35:29+08:00"
+          "updatedAt": "2026-12-21T22:42:02+08:00"
         },
         {
           "type": "资讯",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/ORCL",
-          "updatedAt": "2026-12-21T22:35:29+08:00"
+          "updatedAt": "2026-12-21T22:42:02+08:00"
         }
       ],
       "stale": false,
@@ -2485,7 +2485,7 @@
       "lo52": 567000.0,
       "lo52Date": "2025-12-22",
       "marketCap": "879.35 万亿韩元",
-      "marketCapUsdB": 658.86,
+      "marketCapUsdB": 659.02,
       "lastCloseDate": "2026-12-21",
       "weekly": [
         {
@@ -2767,7 +2767,7 @@
         "target": "272.0 万韩元",
         "consensus": "强烈买入（39 位分析师）",
         "nextEarnings": "2027-01-27（预计）",
-        "asOf": "Yahoo Finance 自动更新于 2026-12-21 22:35 UTC+8",
+        "asOf": "Yahoo Finance 自动更新于 2026-12-21 22:42 UTC+8",
         "fcfStale": false,
         "fcfAsOf": "2026-09-30",
         "nextEarningsSource": "Yahoo Finance"
@@ -3141,25 +3141,25 @@
           "type": "行情与日K线",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/000660.KS",
-          "updatedAt": "2026-12-21T22:35:29+08:00"
+          "updatedAt": "2026-12-21T22:42:02+08:00"
         },
         {
           "type": "估值与一致预期",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/000660.KS",
-          "updatedAt": "2026-12-21T22:35:29+08:00"
+          "updatedAt": "2026-12-21T22:42:02+08:00"
         },
         {
           "type": "季度财报",
           "name": "SK hynix Newsroom",
           "url": "https://news.skhynix.com/en/",
-          "updatedAt": "2026-12-21T22:35:29+08:00"
+          "updatedAt": "2026-12-21T22:42:02+08:00"
         },
         {
           "type": "资讯",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/000660.KS",
-          "updatedAt": "2026-12-21T22:35:29+08:00"
+          "updatedAt": "2026-12-21T22:42:02+08:00"
         }
       ],
       "stale": false,
@@ -3179,8 +3179,8 @@
       "hi52Date": "2025-12-22",
       "lo52": 297.38,
       "lo52Date": "2026-07-29",
-      "marketCap": "1.59 万亿美元",
-      "marketCapUsdB": 1587.96,
+      "marketCap": "1.58 万亿美元",
+      "marketCapUsdB": 1580.21,
       "lastCloseDate": "2026-12-18",
       "weekly": [
         {
@@ -3452,8 +3452,8 @@
         }
       ],
       "valuation": {
-        "peTtm": 446.37,
-        "peFwd": 185.56,
+        "peTtm": 444.19,
+        "peFwd": 184.65,
         "ocfTtm": "187 亿美元",
         "fcfTtm": "33 亿美元",
         "cash": "454 亿美元",
@@ -3462,7 +3462,7 @@
         "target": "406.91 美元",
         "consensus": "买入（43 位分析师）",
         "nextEarnings": "2027-01-27（预计）",
-        "asOf": "Yahoo Finance 自动更新于 2026-12-21 22:35 UTC+8",
+        "asOf": "Yahoo Finance 自动更新于 2026-12-21 22:42 UTC+8",
         "fcfStale": false,
         "fcfAsOf": "2026-09-30",
         "nextEarningsSource": "Yahoo Finance"
@@ -3969,25 +3969,25 @@
           "type": "行情与日K线",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/TSLA",
-          "updatedAt": "2026-12-21T22:35:29+08:00"
+          "updatedAt": "2026-12-21T22:42:02+08:00"
         },
         {
           "type": "估值与一致预期",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/TSLA",
-          "updatedAt": "2026-12-21T22:35:29+08:00"
+          "updatedAt": "2026-12-21T22:42:02+08:00"
         },
         {
           "type": "财报与财季截止日",
           "name": "SEC EDGAR XBRL / Yahoo Finance",
           "url": "https://www.sec.gov/edgar/browse/?CIK=0001318605",
-          "updatedAt": "2026-12-21T22:35:29+08:00"
+          "updatedAt": "2026-12-21T22:42:02+08:00"
         },
         {
           "type": "资讯",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/TSLA",
-          "updatedAt": "2026-12-21T22:35:29+08:00"
+          "updatedAt": "2026-12-21T22:42:02+08:00"
         }
       ],
       "stale": false,
@@ -4002,22 +4002,22 @@
     "quotes": {
       "name": "Yahoo Finance",
       "url": "https://finance.yahoo.com/",
-      "updatedAt": "2026-12-21T22:35:29+08:00"
+      "updatedAt": "2026-12-21T22:42:02+08:00"
     },
     "usFinancials": {
       "name": "SEC EDGAR XBRL",
       "url": "https://www.sec.gov/edgar/searchedgar/companysearch",
-      "updatedAt": "2026-12-21T13:13:28Z"
+      "updatedAt": "2026-12-21T14:37:14Z"
     },
     "krFinancials": {
       "name": "SK hynix Newsroom",
       "url": "https://news.skhynix.com/en/",
-      "updatedAt": "2026-12-21T22:35:29+08:00"
+      "updatedAt": "2026-12-21T22:42:02+08:00"
     },
     "news": {
       "name": "Yahoo Finance",
       "url": "https://finance.yahoo.com/",
-      "updatedAt": "2026-12-21T22:35:29+08:00"
+      "updatedAt": "2026-12-21T22:42:02+08:00"
     }
   }
 }
