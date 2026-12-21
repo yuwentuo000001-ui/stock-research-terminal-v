@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-21T10:00:00+08:00",
-  "asOfClose": "2026-12-18",
+  "updatedAt": "2026-12-21T11:34:03+08:00",
+  "asOfClose": "2026-12-21",
   "fxRates": {
-    "USDKRW": 1338.1,
-    "note": "2026-12-18 美元兑韩元，用于市值统一折算为美元排序"
+    "USDKRW": 1336.96,
+    "note": "美元兑韩元（Yahoo Finance KRW=X），用于市值统一折算为美元排序"
   },
   "stocks": [
     {
@@ -15,13 +15,13 @@
       "dayPct": 2.5,
       "ytdPct": -24.28,
       "m1Pct": -6.45,
-      "m3Pct": -36.46,
+      "m3Pct": -37.89,
       "hi52": 243.37,
       "hi52Date": "2026-10-06",
       "lo52": 118.25,
       "lo52Date": "2026-12-16",
-      "marketCap": "3.40 万亿美元",
-      "marketCapUsdB": 3400,
+      "marketCap": "3.39 万亿美元",
+      "marketCapUsdB": 3389.28,
       "lastCloseDate": "2026-12-18",
       "weekly": [
         {
@@ -259,7 +259,7 @@
           "profitLabel": "429.6 亿",
           "eps": "1.76",
           "margin": 75,
-          "end": null
+          "end": "2026-01-31"
         },
         {
           "label": "FY27 Q1",
@@ -269,7 +269,7 @@
           "profitLabel": "583.2 亿",
           "eps": "2.39",
           "margin": 74.9,
-          "end": null
+          "end": "2026-04-30"
         },
         {
           "label": "FY27 Q2",
@@ -279,7 +279,7 @@
           "profitLabel": "596.9 亿",
           "eps": "2.46",
           "margin": 75,
-          "end": null
+          "end": "2026-07-31"
         },
         {
           "label": "FY27 Q3",
@@ -289,7 +289,7 @@
           "profitLabel": "653.0 亿",
           "eps": "2.70",
           "margin": 74.8,
-          "end": null
+          "end": "2026-10-31"
         }
       ],
       "analysis": {
@@ -315,8 +315,8 @@
         ]
       },
       "valuation": {
-        "peTtm": 15.17,
-        "peFwd": 9.8,
+        "peTtm": 14.8,
+        "peFwd": 8.5,
         "ocfTtm": "1,589 亿美元",
         "fcfTtm": "1,487 亿美元",
         "cash": "767 亿美元",
@@ -324,16 +324,52 @@
         "netCash": "净现金 380 亿美元",
         "balanceNote": "流动比率 4.08，负债权益比 0.15；9 月追加 1,500 亿美元回购授权。",
         "target": "231.21 美元",
-        "consensus": "买入（65 位分析师）",
+        "consensus": "买入（58 位分析师）",
         "nextEarnings": "FY27 Q4，预计 2027 年 2 月下旬（MarketBeat 估计 2 月 24 日，公司尚未确认）",
         "catalysts": [
           "FY27 Q4 营收指引约 1,300 亿美元，毛利率指引 71%–72%。",
           "季度股息每股 0.25 美元，12 月 23 日支付。",
           "Vera Rubin 放量进度，以及中国出口限制与国会审查的后续。"
         ],
-        "asOf": "StockAnalysis（标普数据，更新于 2026-12-20），按 12-18 收盘价"
+        "asOf": "Yahoo Finance 自动更新于 2026-12-21"
       },
       "news": [
+        {
+          "date": "2026-12-21",
+          "cat": "市场",
+          "title": "Nvidia Stock Is Down 48%. Is It a No-Brainer Buy at $125 or a Value Trap?",
+          "summary": "Nvidia is a beaten-down stock, but is it worth buying?",
+          "source": "Motley Fool",
+          "url": "https://www.fool.com/investing/2026/12/20/nvidia-stock-is-down-48-is-it-a-no-brainer-buy-at-usd125-or-a-value-trap/",
+          "auto": true
+        },
+        {
+          "date": "2026-12-21",
+          "cat": "市场",
+          "title": "SPCX, NVDA, TSLA, MU, ORCL: Why Retail Traders Couldn't Take Their Eyes Off These Stocks Last Week",
+          "summary": "SpaceX called off Starship's major test, Nvidia got pulled deeper into Washington's chip fight, and Micron and Oracle served up record numbers with caveats.",
+          "source": "Stocktwits",
+          "url": "https://stocktwits.com/news-articles/markets/equity/spcx-nvda-tsla-mu-orcl-why-retail-traders-couldnt-take-their-eyes-off-these-stocks-last-week/cNdfsuBRadF",
+          "auto": true
+        },
+        {
+          "date": "2026-12-21",
+          "cat": "市场",
+          "title": "Nvidia Stock Is on Track to Do Something It Has Never Done in Its 27-Year History.",
+          "summary": "Nvidia has bounced back from some nasty years in the stock market. This one, however, is unlike any other.",
+          "source": "Motley Fool",
+          "url": "https://www.fool.com/investing/2026/12/20/nvidia-stock-is-on-track-to-do-something-it-has-never-done-in-its-27-year-history/",
+          "auto": true
+        },
+        {
+          "date": "2026-12-20",
+          "cat": "市场",
+          "title": "'Holiday lights after all': Wall Street eyes odds of a Santa Claus rally amid recent AI trade shakiness",
+          "summary": "Wall Street strategists are optimistic about a year-end stock market rally as investors look past Nvidia's drama and Micron's forecast, which failed to impress investors.",
+          "source": "Yahoo Finance",
+          "url": "https://finance.yahoo.com/markets/article/holiday-lights-after-all-wall-street-eyes-odds-of-santa-claus-rally-amid-recent-ai-trade-shakiness-182942624.html",
+          "auto": true
+        },
         {
           "date": "2026-12-18",
           "cat": "市场",
@@ -375,7 +411,8 @@
           "url": "https://nvidianews.nvidia.com/news/nvidia-announces-financial-results-for-third-quarter-fiscal-2027"
         }
       ],
-      "source": "价格：Exa 行情库日线；市值：StockAnalysis；财报：NVIDIA FY27 Q3/Q2/Q1 业绩公告"
+      "source": "价格：Exa 行情库日线；市值：StockAnalysis；财报：NVIDIA FY27 Q3/Q2/Q1 业绩公告",
+      "tvSymbol": "NASDAQ:NVDA"
     },
     {
       "ticker": "INTC",
@@ -385,8 +422,8 @@
       "dayPct": 0.36,
       "ytdPct": 59.35,
       "m1Pct": 7.55,
-      "m3Pct": -45.86,
-      "hi52": 142.34,
+      "m3Pct": -51.72,
+      "hi52": 142.35,
       "hi52Date": "2026-06-30",
       "lo52": 34.95,
       "lo52Date": "2025-12-24",
@@ -555,8 +592,8 @@
           "c": 95.8
         },
         {
-          "d": "2026-09-10",
-          "c": 100.32
+          "d": "2026-09-11",
+          "c": 102.94
         },
         {
           "d": "2026-09-18",
@@ -564,7 +601,7 @@
         },
         {
           "d": "2026-09-25",
-          "c": 123
+          "c": 123.0
         },
         {
           "d": "2026-10-02",
@@ -629,7 +666,7 @@
           "profitLabel": "-6 亿",
           "eps": "-0.12",
           "margin": 36.1,
-          "end": null
+          "end": "2025-12-31"
         },
         {
           "label": "2026 Q1",
@@ -639,7 +676,7 @@
           "profitLabel": "-37 亿",
           "eps": "-0.73",
           "margin": 39.4,
-          "end": null
+          "end": "2026-03-31"
         },
         {
           "label": "2026 Q2",
@@ -649,7 +686,7 @@
           "profitLabel": "-110 亿",
           "eps": "-2.16",
           "margin": 40.4,
-          "end": null
+          "end": "2026-06-30"
         },
         {
           "label": "2026 Q3",
@@ -659,7 +696,7 @@
           "profitLabel": "33 亿",
           "eps": "0.60",
           "margin": 43,
-          "end": null
+          "end": "2026-09-30"
         }
       ],
       "analysis": {
@@ -686,24 +723,33 @@
       },
       "valuation": {
         "peTtm": null,
-        "peFwd": 42.15,
+        "peFwd": 32.78,
         "ocfTtm": "175 亿美元",
         "fcfTtm": "38 亿美元",
         "cash": "540 亿美元",
         "debt": "501 亿美元",
-        "netCash": "净现金 42 亿美元",
+        "netCash": "净现金 39 亿美元",
         "balanceNote": "流动比率 2.21，负债权益比 0.38；过去 12 个月 GAAP 净亏损 120 亿美元，故市盈率（TTM）无意义。",
         "target": "86.81 美元",
-        "consensus": "持有",
-        "nextEarnings": "2026 Q4，StockAnalysis 估计 2027-01-21（盘后），公司尚未确认",
+        "consensus": "买入（42 位分析师）",
+        "nextEarnings": "2027-01-28（预计），来源 Yahoo Finance，以公司公告为准",
         "catalysts": [
           "Q4 营收指引 150–160 亿美元，调整后每股收益指引 0.25 美元。",
           "Xeon 供给扩充进度，以及 PC 放缓是否延续到明年上半年。",
           "先进封装合作（日经报道与东丽工程合作）及代工外部客户进展。"
         ],
-        "asOf": "StockAnalysis（标普数据，更新于 2026-12-21），按 12-18 收盘价"
+        "asOf": "Yahoo Finance 自动更新于 2026-12-21"
       },
       "news": [
+        {
+          "date": "2026-12-19",
+          "cat": "财报",
+          "title": "A $1.2 Billion Fund Bought These 3 Stocks Last Quarter",
+          "summary": "Key TakeawaysA $1. 2 billion fund added to its Intel stake and opened new positions in Astera Labs and Sandisk in the third quarter.",
+          "source": "TIKR",
+          "url": "https://www.tikr.com/blog/a-1-2-billion-fund-bought-these-3-stocks-last-quarter-2?ref=yahoofinance&tlnk=yf-261219-h3hj3965",
+          "auto": true
+        },
         {
           "date": "2026-12-19",
           "cat": "市场",
@@ -711,6 +757,15 @@
           "summary": "截至周五收盘接近 59 美元，仍较 6 月纪录低约 58%；作者认为估值并不便宜。",
           "source": "The Motley Fool",
           "url": "https://www.fool.com/investing/2026/12/19/intel-stock-has-rallied-about-15-in-3-days-here-s-where-i-stand-on-it-now/"
+        },
+        {
+          "date": "2026-12-18",
+          "cat": "业务",
+          "title": "What Intel (INTC) Told UBS About Server Chip Demand",
+          "summary": "We just published a list of the Hedge Funds’ 10 Favorite Stocks Right Now and Intel Corporation (NASDAQ:INTC) ranked 7th on this list. Chris Hohn’s TCI Fund Management generated $1",
+          "source": "Insider Monkey",
+          "url": "https://finance.yahoo.com/markets/stocks/articles/intel-intc-told-ubs-server-223734376.html",
+          "auto": true
         },
         {
           "date": "2026-12-17",
@@ -745,7 +800,8 @@
           "url": "https://www.intc.com/news-events/press-releases/detail/1786/intel-reports-third-quarter-2026-financial-results"
         }
       ],
-      "source": "价格：Exa 行情库日线；市值：StockAnalysis；财报：Intel 2025 Q4 至 2026 Q3 业绩公告"
+      "source": "价格：Exa 行情库日线；市值：StockAnalysis；财报：Intel 2025 Q4 至 2026 Q3 业绩公告",
+      "tvSymbol": "NASDAQ:INTC"
     },
     {
       "ticker": "ORCL",
@@ -755,7 +811,7 @@
       "dayPct": 0.37,
       "ytdPct": -38.2,
       "m1Pct": 5.77,
-      "m3Pct": -18.39,
+      "m3Pct": -18.91,
       "hi52": 250.25,
       "hi52Date": "2026-06-01",
       "lo52": 92.27,
@@ -999,7 +1055,7 @@
           "profitLabel": "37.2 亿",
           "eps": "1.27",
           "margin": 31.8,
-          "end": null
+          "end": "2026-02-28"
         },
         {
           "label": "FY26 Q4",
@@ -1009,7 +1065,7 @@
           "profitLabel": "43.0 亿",
           "eps": "1.45",
           "margin": 32,
-          "end": null
+          "end": "2026-05-31"
         },
         {
           "label": "FY27 Q1",
@@ -1019,7 +1075,7 @@
           "profitLabel": "47 亿",
           "eps": "1.56",
           "margin": 34.7,
-          "end": null
+          "end": "2026-08-31"
         },
         {
           "label": "FY27 Q2",
@@ -1029,7 +1085,7 @@
           "profitLabel": "49.6 亿",
           "eps": "1.58",
           "margin": 33.5,
-          "end": null
+          "end": "2026-11-30"
         }
       ],
       "analysis": {
@@ -1055,8 +1111,8 @@
         ]
       },
       "valuation": {
-        "peTtm": 20.52,
-        "peFwd": 13.4,
+        "peTtm": 20.49,
+        "peFwd": 11.1,
         "ocfTtm": "513 亿美元",
         "fcfTtm": "−432 亿美元",
         "cash": "347 亿美元",
@@ -1064,16 +1120,70 @@
         "netCash": "净负债 1,531 亿美元",
         "balanceNote": "负债权益比 2.30；FY27 Q2 完成约 200 亿美元股票与债券融资，公司称 FY27–FY30 投资周期资金已落实。",
         "target": "204.36 美元",
-        "consensus": "强烈买入",
+        "consensus": "强烈买入（40 位分析师）",
         "nextEarnings": "FY27 Q3，预计 2027 年 3 月（多家来源估计 3 月 11 日，公司尚未确认）",
         "catalysts": [
           "FY27 Q3 营收增速指引 36%–40%，调整后每股收益 2.03–2.11 美元。",
           "季度股息每股 0.50 美元，1 月 25 日支付（1 月 8 日登记）。",
           "自由现金流何时转正：公司预计 FY28 下半年。"
         ],
-        "asOf": "StockAnalysis（标普数据，更新于 2026-12-20），按 12-18 收盘价"
+        "asOf": "Yahoo Finance 自动更新于 2026-12-21"
       },
       "news": [
+        {
+          "date": "2026-12-21",
+          "cat": "市场",
+          "title": "SPCX, NVDA, TSLA, MU, ORCL: Why Retail Traders Couldn't Take Their Eyes Off These Stocks Last Week",
+          "summary": "SpaceX called off Starship's major test, Nvidia got pulled deeper into Washington's chip fight, and Micron and Oracle served up record numbers with caveats.",
+          "source": "Stocktwits",
+          "url": "https://stocktwits.com/news-articles/markets/equity/spcx-nvda-tsla-mu-orcl-why-retail-traders-couldnt-take-their-eyes-off-these-stocks-last-week/cNdfsuBRadF",
+          "auto": true
+        },
+        {
+          "date": "2026-12-20",
+          "cat": "业务",
+          "title": "“Close to a Trillion Dollars” of AI Debt Is Coming. Oracle and CoreWeave Will Pay Up to Get Theirs",
+          "summary": "Key TakeawaysKevin Simpson of Capital Wealth Planning expects close to $1 trillion of AI-related debt to hit the market next year. With that much supply, Oracle and CoreWeave, the ",
+          "source": "TIKR",
+          "url": "https://www.tikr.com/blog/close-to-a-trillion-dollars-of-ai-debt-is-coming-oracle-and-coreweave-will-pay-up-to-get-theirs?ref=yahoofinance&tlnk=yf-261220-c83mr8p3",
+          "auto": true
+        },
+        {
+          "date": "2026-12-20",
+          "cat": "业务",
+          "title": "Oracle’s Jupiter Pipeline Is Three Months Late. Bloom Energy Has Up to 2.45 GW Waiting",
+          "summary": "Key TakeawaysThe gas pipeline for Oracle’s Project Jupiter campus now targets a May 17 in-service date, three months later than planned. The campus is planned around up to 2.",
+          "source": "TIKR",
+          "url": "https://www.tikr.com/blog/oracles-jupiter-pipeline-is-three-months-late-bloom-energy-has-up-to-2-45-gw-waiting?ref=yahoofinance&tlnk=yf-261220-892f5436",
+          "auto": true
+        },
+        {
+          "date": "2026-12-20",
+          "cat": "业务",
+          "title": "Oracle and OpenAI’s Project Jupiter Gas Pipeline Is Delayed Again, to May 2027",
+          "summary": "A 17.8-mile gas line keeps slipping, and Oracle already holds a contract clause that could change who pays for the delay. One more missed date could turn a pipeline problem into a ",
+          "source": "24/7 Wall St.",
+          "url": "https://247wallst.com/investing/2026/12/20/oracle-and-openais-project-jupiter-gas-pipeline-is-delayed-again-to-may-2027/",
+          "auto": true
+        },
+        {
+          "date": "2026-12-20",
+          "cat": "市场",
+          "title": "Oracle Has Just Delivered Incredible News for Nvidia Investors, Making the AI Stock a No-Brainer Buy",
+          "summary": "Oracle management says that the demand for GPUs in AI data centers remains robust.",
+          "source": "Motley Fool",
+          "url": "https://www.fool.com/investing/2026/12/20/oracle-has-just-delivered-incredible-news-for-nvidia-investors-making-the-ai-stock-a-no-brainer-buy/",
+          "auto": true
+        },
+        {
+          "date": "2026-12-20",
+          "cat": "市场",
+          "title": "Oracle Is Down 33% in a Year. What Will It Take to Get ORCL Stock Back to $175?",
+          "summary": "Key TakeawaysOracle stock is down 33% in the past year because it paid for its AI build with debt and new stock, a worry that has also weighed on CoreWeave. Oracle’s fiscal second-",
+          "source": "TIKR",
+          "url": "https://www.tikr.com/blog/oracle-is-down-33-in-a-year-what-will-it-take-to-get-orcl-stock-back-to-175?ref=yahoofinance&tlnk=yf-261220-hr7wmv3q",
+          "auto": true
+        },
         {
           "date": "2026-12-18",
           "cat": "市场",
@@ -1107,244 +1217,245 @@
           "url": "https://www.oracle.com/news/announcement/q2fy27-earnings-release-2026-12-14/"
         }
       ],
-      "source": "价格：Exa 行情库日线；市值：StockAnalysis；财报：Oracle FY26 Q3 至 FY27 Q2 业绩公告"
+      "source": "价格：Exa 行情库日线；市值：StockAnalysis；财报：Oracle FY26 Q3 至 FY27 Q2 业绩公告",
+      "tvSymbol": "NYSE:ORCL"
     },
     {
       "ticker": "000660.KS",
       "name": "SK 海力士",
       "currency": "KRW",
-      "price": 1225000,
-      "dayPct": 0.08,
-      "ytdPct": 88.17,
-      "m1Pct": 7.08,
-      "m3Pct": -34.03,
+      "price": 1243000.0,
+      "dayPct": 1.47,
+      "ytdPct": 90.94,
+      "m1Pct": 11.68,
+      "m3Pct": -28.77,
       "hi52": 2987000,
       "hi52Date": "2026-06-25",
-      "lo52": 547000,
-      "lo52Date": "2025-12-19",
-      "marketCap": "862.58 万亿韩元",
-      "marketCapUsdB": 644.6,
-      "lastCloseDate": "2026-12-18",
+      "lo52": 567000.0,
+      "lo52Date": "2025-12-22",
+      "marketCap": "876.53 万亿韩元",
+      "marketCapUsdB": 655.61,
+      "lastCloseDate": "2026-12-21",
       "weekly": [
         {
-          "d": "2025-12-05",
-          "c": 544000
-        },
-        {
           "d": "2025-12-12",
-          "c": 571000
+          "c": 571000.0
         },
         {
           "d": "2025-12-19",
-          "c": 547000
+          "c": 547000.0
         },
         {
           "d": "2025-12-26",
-          "c": 599000
+          "c": 599000.0
         },
         {
           "d": "2026-01-02",
-          "c": 677000
+          "c": 677000.0
         },
         {
           "d": "2026-01-09",
-          "c": 744000
+          "c": 744000.0
         },
         {
           "d": "2026-01-16",
-          "c": 756000
+          "c": 756000.0
         },
         {
           "d": "2026-01-23",
-          "c": 767000
+          "c": 767000.0
         },
         {
           "d": "2026-01-30",
-          "c": 909000
+          "c": 909000.0
         },
         {
           "d": "2026-02-06",
-          "c": 839000
+          "c": 839000.0
         },
         {
           "d": "2026-02-13",
-          "c": 880000
+          "c": 880000.0
         },
         {
           "d": "2026-02-20",
-          "c": 949000
+          "c": 949000.0
         },
         {
           "d": "2026-02-27",
-          "c": 1061000
+          "c": 1061000.0
         },
         {
           "d": "2026-03-06",
-          "c": 924000
+          "c": 924000.0
         },
         {
           "d": "2026-03-13",
-          "c": 910000
+          "c": 910000.0
         },
         {
           "d": "2026-03-20",
-          "c": 1007000
+          "c": 1007000.0
         },
         {
           "d": "2026-03-27",
-          "c": 922000
+          "c": 933000.0
         },
         {
           "d": "2026-04-03",
-          "c": 876000
+          "c": 876000.0
         },
         {
           "d": "2026-04-10",
-          "c": 1027000
+          "c": 1027000.0
         },
         {
           "d": "2026-04-17",
-          "c": 1128000
+          "c": 1128000.0
         },
         {
           "d": "2026-04-24",
-          "c": 1222000
+          "c": 1222000.0
         },
         {
           "d": "2026-04-30",
-          "c": 1286000
+          "c": 1286000.0
         },
         {
           "d": "2026-05-08",
-          "c": 1686000
+          "c": 1686000.0
         },
         {
           "d": "2026-05-15",
-          "c": 1819000
+          "c": 1819000.0
         },
         {
           "d": "2026-05-22",
-          "c": 1941000
+          "c": 1941000.0
         },
         {
           "d": "2026-05-29",
-          "c": 2333000
+          "c": 2333000.0
         },
         {
           "d": "2026-06-05",
-          "c": 2070000
+          "c": 2070000.0
         },
         {
           "d": "2026-06-12",
-          "c": 2150000
+          "c": 2150000.0
         },
         {
           "d": "2026-06-19",
-          "c": 2764000
+          "c": 2764000.0
         },
         {
           "d": "2026-06-26",
-          "c": 2673000
+          "c": 2673000.0
         },
         {
           "d": "2026-07-03",
-          "c": 2425000
+          "c": 2425000.0
         },
         {
           "d": "2026-07-10",
-          "c": 2180000
+          "c": 2180000.0
         },
         {
           "d": "2026-07-16",
-          "c": 1842000
+          "c": 1842000.0
         },
         {
           "d": "2026-07-24",
-          "c": 1759000
+          "c": 1759000.0
         },
         {
           "d": "2026-07-31",
-          "c": 1718000
+          "c": 1718000.0
         },
         {
           "d": "2026-08-07",
-          "c": 1422000
+          "c": 1422000.0
         },
         {
           "d": "2026-08-14",
-          "c": 1645000
+          "c": 1645000.0
         },
         {
           "d": "2026-08-21",
-          "c": 1730000
+          "c": 1730000.0
         },
         {
           "d": "2026-08-28",
-          "c": 1653000
+          "c": 1653000.0
         },
         {
           "d": "2026-09-04",
-          "c": 1647000
+          "c": 1647000.0
         },
         {
           "d": "2026-09-11",
-          "c": 1812000
+          "c": 1812000.0
         },
         {
           "d": "2026-09-18",
-          "c": 1857000
+          "c": 1857000.0
         },
         {
           "d": "2026-09-23",
-          "c": 1862000
+          "c": 1862000.0
         },
         {
           "d": "2026-10-02",
-          "c": 1841000
+          "c": 1841000.0
         },
         {
           "d": "2026-10-08",
-          "c": 1681000
+          "c": 1681000.0
         },
         {
           "d": "2026-10-16",
-          "c": 1272000
+          "c": 1272000.0
         },
         {
           "d": "2026-10-23",
-          "c": 1277000
+          "c": 1277000.0
         },
         {
           "d": "2026-10-30",
-          "c": 1418000
+          "c": 1418000.0
         },
         {
           "d": "2026-11-06",
-          "c": 1132000
+          "c": 1132000.0
         },
         {
           "d": "2026-11-13",
-          "c": 1216000
+          "c": 1216000.0
         },
         {
           "d": "2026-11-20",
-          "c": 1113000
+          "c": 1113000.0
         },
         {
           "d": "2026-11-27",
-          "c": 1110000
+          "c": 1110000.0
         },
         {
           "d": "2026-12-04",
-          "c": 1253000
+          "c": 1253000.0
         },
         {
           "d": "2026-12-11",
-          "c": 1165000
+          "c": 1165000.0
         },
         {
           "d": "2026-12-18",
-          "c": 1225000
+          "c": 1225000.0
+        },
+        {
+          "d": "2026-12-21",
+          "c": 1243000.0
         }
       ],
       "latestQuarter": "2026 Q3",
@@ -1361,7 +1472,7 @@
           "profitLabel": "19.17 万亿",
           "eps": "净利 15.25 万亿",
           "margin": 58,
-          "end": null
+          "end": "2025-12-31"
         },
         {
           "label": "2026 Q1",
@@ -1371,7 +1482,7 @@
           "profitLabel": "37.61 万亿",
           "eps": "净利 40.35 万亿",
           "margin": 72,
-          "end": null
+          "end": "2026-03-31"
         },
         {
           "label": "2026 Q2",
@@ -1381,7 +1492,7 @@
           "profitLabel": "60.54 万亿",
           "eps": "净利 93.92 万亿",
           "margin": 76,
-          "end": null
+          "end": "2026-06-30"
         },
         {
           "label": "2026 Q3",
@@ -1391,7 +1502,7 @@
           "profitLabel": "83.33 万亿",
           "eps": "净利 39.78 万亿",
           "margin": 80,
-          "end": null
+          "end": "2026-09-30"
         }
       ],
       "analysis": {
@@ -1418,24 +1529,69 @@
       },
       "valuation": {
         "peTtm": 4.61,
-        "peFwd": 2.45,
-        "ocfTtm": "166.5 万亿韩元",
-        "fcfTtm": "123.6 万亿韩元",
-        "cash": "114.5 万亿韩元",
+        "peFwd": 2.33,
+        "ocfTtm": "166 万亿韩元",
+        "fcfTtm": "122 万亿韩元",
+        "cash": "114 万亿韩元",
         "debt": "18.1 万亿韩元",
         "netCash": "净现金 96.3 万亿韩元",
         "balanceNote": "流动比率 3.11，负债权益比 0.06；20 万亿韩元回购已于 12 月 16 日完成。",
-        "target": "约 272 万韩元",
-        "consensus": "强烈买入",
-        "nextEarnings": "2026 Q4，StockAnalysis 估计 2027-01-28，公司尚未确认",
+        "target": "272.0 万韩元",
+        "consensus": "强烈买入（39 位分析师）",
+        "nextEarnings": "2027-01-27（预计），来源 Yahoo Finance，以公司公告为准",
         "catalysts": [
           "HBM4 在 Q4 成为主力产品。",
           "Kioxia 投资收益相关的特别股息与股东回报计划（公司称年内约 100 万亿韩元）。",
           "是否推出新一轮回购；存储价格与 2028 年供给预期。"
         ],
-        "asOf": "StockAnalysis（标普数据，更新于 2026-12-20）"
+        "asOf": "Yahoo Finance 自动更新于 2026-12-21"
       },
       "news": [
+        {
+          "date": "2026-12-20",
+          "cat": "业务",
+          "title": "Trump-Xi Chip Talk Likely Means “Memory Chips for Washing Machines,” per Nicholas Burns. AI-Grade Memory Still Needs a US License",
+          "summary": "Key TakeawaysSK hynix jumped 9% after Donald Trump and Xi Jinping agreed to cooperate in the chip sector, but no one has said what the agreement covers. Former US ambassador to Chi",
+          "source": "TIKR",
+          "url": "https://www.tikr.com/blog/trump-xi-chip-talk-likely-means-memory-chips-for-washing-machines-per-nicholas-burns-ai-grade-memory-still-needs-a-us-license?ref=yahoofinance&tlnk=yf-261220-pg2hpc3q",
+          "auto": true
+        },
+        {
+          "date": "2026-12-19",
+          "cat": "业务",
+          "title": "Micron’s China Sales Are Down to the “Single-Digit Range,” Says Its CEO. China’s Order Cuts Target SK Hynix Instead",
+          "summary": "Key TakeawaysMicron CEO Sanjay Mehrotra said China is a single-digit share of Micron’s revenue in fiscal 2027, down from double digits a year earlier. Alibaba and Tencent are repor",
+          "source": "TIKR",
+          "url": "https://www.tikr.com/blog/microns-china-sales-are-down-to-the-single-digit-range-says-its-ceo-chinas-order-cuts-target-sk-hynix-instead?ref=yahoofinance&tlnk=yf-261219-c7ghvq2g",
+          "auto": true
+        },
+        {
+          "date": "2026-12-19",
+          "cat": "业务",
+          "title": "HBM Will “Triple Year-Over-Year” in 2027, Says Micron’s CEO. Sold Out, Micron Leaves the Overflow to SK Hynix",
+          "summary": "Key TakeawaysMicron’s CEO expects the HBM market to triple in 2027 to nearly $200 billion and says Micron’s own HBM is sold out for the year. The stock still fell 6.",
+          "source": "TIKR",
+          "url": "https://www.tikr.com/blog/hbm-will-triple-year-over-year-in-2027-says-microns-ceo-sold-out-micron-leaves-the-overflow-to-sk-hynix?ref=yahoofinance&tlnk=yf-261219-pvrq66fp",
+          "auto": true
+        },
+        {
+          "date": "2026-12-18",
+          "cat": "业务",
+          "title": "Not Good: China’s Cloud Giants Reportedly Want to Cut Memory Orders. SK Hynix’s Long-Term Deals Face Their First Test",
+          "summary": "Key TakeawaysAlibaba, ByteDance and Tencent are reportedly asking SK hynix and Samsung to cut the memory they agreed to buy under multiyear contracts, and some want lower prices. I",
+          "source": "TIKR",
+          "url": "https://www.tikr.com/blog/not-good-chinas-cloud-giants-reportedly-want-to-cut-memory-orders-sk-hynixs-long-term-deals-face-their-first-test?ref=yahoofinance&tlnk=yf-261218-8h6v2jvw",
+          "auto": true
+        },
+        {
+          "date": "2026-12-18",
+          "cat": "业务",
+          "title": "Broadcom vs. SK hynix: Two AI Powerhouses, but One Looks Like a Bargain for 2027",
+          "summary": "Both chipmakers stand to benefit from the next wave of AI investment, but differences in their business models, profitability, and growth expectations could lead to very different ",
+          "source": "Motley Fool",
+          "url": "https://www.fool.com/coverage/better-buy/2026/12/18/broadcom-vs-sk-hynix-two-ai-powerhouses-but-one-looks-like-a-bargain-for-2027/",
+          "auto": true
+        },
         {
           "date": "2026-12-18",
           "cat": "市场",
@@ -1469,7 +1625,8 @@
           "url": "https://news.skhynix.com/en/q3-2026-business-results/"
         }
       ],
-      "source": "价格：Exa 行情库日线（KRX）；市值：StockAnalysis；财报：SK 海力士 2025 Q4 至 2026 Q3 业绩公告"
+      "source": "价格：Exa 行情库日线（KRX）；市值：StockAnalysis；财报：SK 海力士 2025 Q4 至 2026 Q3 业绩公告",
+      "tvSymbol": "KRX:000660"
     },
     {
       "ticker": "TSLA",
@@ -1479,18 +1636,18 @@
       "dayPct": 4.6,
       "ytdPct": -12.54,
       "m1Pct": 2.5,
-      "m3Pct": 7.98,
+      "m3Pct": 4.8,
       "hi52": 498.83,
       "hi52Date": "2025-12-22",
       "lo52": 297.38,
       "lo52Date": "2026-07-29",
       "marketCap": "1.55 万亿美元",
-      "marketCapUsdB": 1550,
+      "marketCapUsdB": 1554.74,
       "lastCloseDate": "2026-12-18",
       "weekly": [
         {
           "d": "2025-12-05",
-          "c": 455
+          "c": 455.0
         },
         {
           "d": "2025-12-12",
@@ -1594,7 +1751,7 @@
         },
         {
           "d": "2026-06-05",
-          "c": 391
+          "c": 391.0
         },
         {
           "d": "2026-06-12",
@@ -1649,8 +1806,8 @@
           "c": 354.08
         },
         {
-          "d": "2026-09-10",
-          "c": 363.56
+          "d": "2026-09-11",
+          "c": 365.44
         },
         {
           "d": "2026-09-18",
@@ -1694,7 +1851,7 @@
         },
         {
           "d": "2026-11-27",
-          "c": 400
+          "c": 400.0
         },
         {
           "d": "2026-12-04",
@@ -1723,7 +1880,7 @@
           "profitLabel": "8.40 亿",
           "eps": "0.24",
           "margin": 20.1,
-          "end": null
+          "end": "2025-12-31"
         },
         {
           "label": "2026 Q1",
@@ -1733,7 +1890,7 @@
           "profitLabel": "4.77 亿",
           "eps": "0.13",
           "margin": 21.1,
-          "end": null
+          "end": "2026-03-31"
         },
         {
           "label": "2026 Q2",
@@ -1743,7 +1900,7 @@
           "profitLabel": "11.14 亿",
           "eps": "0.32",
           "margin": 16.8,
-          "end": null
+          "end": "2026-06-30"
         },
         {
           "label": "2026 Q3",
@@ -1753,7 +1910,7 @@
           "profitLabel": "7.87 亿",
           "eps": "0.22",
           "margin": 19.6,
-          "end": null
+          "end": "2026-09-30"
         }
       ],
       "analysis": {
@@ -1779,25 +1936,79 @@
         ]
       },
       "valuation": {
-        "peTtm": 432.14,
-        "peFwd": 185,
+        "peTtm": 437.03,
+        "peFwd": 181.68,
         "ocfTtm": "187 亿美元",
         "fcfTtm": "33 亿美元",
         "cash": "454 亿美元",
-        "debt": "165 亿美元",
+        "debt": "164 亿美元",
         "netCash": "净现金 290 亿美元",
         "balanceNote": "流动比率 1.74，负债权益比 0.18；现金一项含短期投资（Q3 末）。",
         "target": "406.91 美元",
-        "consensus": "买入",
+        "consensus": "买入（43 位分析师）",
         "nextEarnings": "2026 Q4，StockAnalysis 估计 2027-01-27（盘后），公司尚未确认",
         "catalysts": [
           "Q4 交付量，预计 2027 年 1 月初公布；一致预期约 47.7 万辆。",
           "欧盟辅助驾驶软件的正式批准与推送（预计 1 月底前）。",
           "Robotaxi / Cybercab 扩张，以及与 SpaceX 合并讨论的进展。"
         ],
-        "asOf": "StockAnalysis（标普数据，更新于 2026-12-20），按 12-18 收盘价"
+        "asOf": "Yahoo Finance 自动更新于 2026-12-21"
       },
       "news": [
+        {
+          "date": "2026-12-21",
+          "cat": "业务",
+          "title": "Tom Lee Calls Tesla A ‘Granny Shot’ As Musk Sees Used Model S And X Outpricing New Ones",
+          "summary": "Tesla shares have risen more than 17-fold since Fundstrat first picked the stock at a split-adjusted $23 in January 2019.",
+          "source": "Stocktwits",
+          "url": "https://stocktwits.com/news-articles/markets/equity/tom-lee-tesla-granny-shot-musk-used-model-s-and-x-outpricing-new-ones/cNdfsD4Rad8",
+          "auto": true
+        },
+        {
+          "date": "2026-12-21",
+          "cat": "市场",
+          "title": "SPCX, NVDA, TSLA, MU, ORCL: Why Retail Traders Couldn't Take Their Eyes Off These Stocks Last Week",
+          "summary": "SpaceX called off Starship's major test, Nvidia got pulled deeper into Washington's chip fight, and Micron and Oracle served up record numbers with caveats.",
+          "source": "Stocktwits",
+          "url": "https://stocktwits.com/news-articles/markets/equity/spcx-nvda-tsla-mu-orcl-why-retail-traders-couldnt-take-their-eyes-off-these-stocks-last-week/cNdfsuBRadF",
+          "auto": true
+        },
+        {
+          "date": "2026-12-21",
+          "cat": "市场",
+          "title": "Tesla's Year-End Delivery Report Is Expected in About 2 Weeks. History Says What Happened to the Stock After the Last 5.",
+          "summary": "The electric-car maker's shares went the same direction in the week after each report, whether deliveries were soaring or shrinking.",
+          "source": "Motley Fool",
+          "url": "https://www.fool.com/investing/2026/12/20/tesla-s-year-end-delivery-report-is-expected-in-about-2-weeks-history-says-what-happened-to-the-stock-after-the-last-5/",
+          "auto": true
+        },
+        {
+          "date": "2026-12-20",
+          "cat": "业务",
+          "title": "Musk: “Tesla Self-Driving Is Incredible.” Joe Rogan Just Gave FSD the Ad Campaign Tesla Never Paid For",
+          "summary": "Key TakeawaysJoe Rogan said on his podcast that he now uses Tesla’s Full Self-Driving “all the time,” and Elon Musk replied that Tesla self-driving is incredible. Free exposure lik",
+          "source": "TIKR",
+          "url": "https://www.tikr.com/blog/musk-tesla-self-driving-is-incredible-joe-rogan-just-gave-fsd-the-ad-campaign-tesla-never-paid-for?ref=yahoofinance&tlnk=yf-261220-whx5rqcg",
+          "auto": true
+        },
+        {
+          "date": "2026-12-20",
+          "cat": "市场",
+          "title": "‘Tesla Stock Price Is Too High IMO’: Elon Musk Wiped $14 Billion Off His Own Company With One Tweet — Investors Who Ignored Him Are Up 647%",
+          "summary": "Elon Musk once called Tesla stock too expensive, sending shares plunging 10%. Investors who ignored him saw a $1,000 investment grow to $7,468.",
+          "source": "Barchart",
+          "url": "https://www.barchart.com/story/news/9371755/tesla-stock-price-is-too-high-imo-elon-musk-wiped-14-billion-off-his-own-company-with-one-tweet-investors-who-ignored-him-are-up-647",
+          "auto": true
+        },
+        {
+          "date": "2026-12-20",
+          "cat": "财报",
+          "title": "Why Sunrun (RUN) Fell 58% Even As Profit Rose",
+          "summary": "Sunrun’s announcement of a massive clean power alliance with Tesla and Renew Home, promising more than 16 gigawatts of flexible residential capacity for data centers and utilities,",
+          "source": "Simply Wall St.",
+          "url": "https://finance.yahoo.com/markets/stocks/articles/why-sunrun-run-fell-58-150841752.html",
+          "auto": true
+        },
         {
           "date": "2026-12-18",
           "cat": "市场",
@@ -1831,7 +2042,8 @@
           "url": "https://www.cnbc.com/2026/10/21/tesla-tsla-q3-2026-earnings-report.html"
         }
       ],
-      "source": "价格：Exa 行情库日线；市值：StockAnalysis；财报：特斯拉 2026 Q3 股东信（SEC 8-K 附件）"
+      "source": "价格：Exa 行情库日线；市值：StockAnalysis；财报：特斯拉 2026 Q3 股东信（SEC 8-K 附件）",
+      "tvSymbol": "NASDAQ:TSLA"
     }
   ]
 }
