@@ -1070,16 +1070,18 @@ html[data-theme="dark"] .mc-earn-disclaimer { background: rgba(251, 191, 36, 0.1
 }
 .topbar { z-index: 60; } /* 搜索下拉需高于手机底部导航（z-index 40） */
 
-/* 手机端紧凑顶栏：标题与「深色模式」同一行，搜索框第二行（省去约 40px 固定高度） */
+/* 手机端紧凑顶栏：第 1 行标题与「深色模式」同一行，第 2 行数据更新标签，第 3 行搜索框 */
 @media (max-width: 767px) {
   .topbar-inner {
     display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center;
     column-gap: 8px; row-gap: 8px; padding-top: 8px; padding-bottom: 8px;
   }
-  .topbar-inner .brand { grid-column: 1; grid-row: 1; gap: 6px; }
-  .topbar-inner .brand h1 { font-size: 17px; }
-  .topbar-inner #theme-toggle { grid-column: 2; grid-row: 1; justify-self: end; white-space: nowrap; padding-left: 10px; padding-right: 10px; }
-  .topbar-inner .sd-search { grid-column: 1 / -1; grid-row: 2; order: 0; flex: none; width: 100%; max-width: none; }
+  /* .brand 拆为网格子项：第 1 行 标题 | 深色模式；第 2 行 数据更新标签（整行）；第 3 行 搜索框 */
+  .topbar-inner .brand { display: contents; }
+  .topbar-inner .brand h1 { grid-column: 1; grid-row: 1; align-self: center; font-size: 17px; min-width: 0; }
+  .topbar-inner #theme-toggle { grid-column: 2; grid-row: 1; justify-self: end; align-self: center; white-space: nowrap; padding-left: 10px; padding-right: 10px; }
+  .topbar-inner #updated-badge { grid-column: 1 / -1; grid-row: 2; justify-self: start; max-width: 100%; min-width: 0; box-sizing: border-box; }
+  .topbar-inner .sd-search { grid-column: 1 / -1; grid-row: 3; order: 0; flex: none; width: 100%; max-width: none; }
 }
 @media (max-width: 359px) {
   .topbar-inner .brand h1 { font-size: 16px; }
