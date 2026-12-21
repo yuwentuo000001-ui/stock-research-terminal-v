@@ -30,8 +30,8 @@
  "scheduleArchiveUrl": "https://web.archive.org/web/2026/https://www.bls.gov/schedule/news_release/empsit.htm",
  "archiveIndexVia": "internet_archive",
  "archiveIndexArchiveUrl": "https://web.archive.org/web/2026/https://www.bls.gov/bls/news-release/empsit.htm",
- "stale": false,
- "lastError": null,
+ "stale": true,
+ "lastError": "BLS 日程或存档索引获取失败：无法获取 https://www.bls.gov/bls/news-release/empsit.htm",
  "dataAsOf": "2026-12-21",
  "fetchNotes": [
   "wayback:https://www.bls.gov/bls/news-release/empsit.htm",

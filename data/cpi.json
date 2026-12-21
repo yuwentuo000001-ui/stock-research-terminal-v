@@ -1,5 +1,5 @@
 {
- "updatedAt": "2026-12-21T08:20:46Z",
+ "updatedAt": "2026-12-21T13:42:36Z",
  "sourceUrl": "https://www.bls.gov/schedule/news_release/cpi.htm",
  "archiveUrl": "https://www.bls.gov/bls/news-release/cpi.htm",
  "currentReleaseUrl": "https://www.bls.gov/news.release/cpi.nr0.htm",
@@ -25,26 +25,18 @@
  "scheduleArchiveUrl": "https://web.archive.org/web/2026/https://www.bls.gov/schedule/news_release/cpi.htm",
  "archiveIndexVia": "internet_archive",
  "archiveIndexArchiveUrl": "https://web.archive.org/web/2026/https://www.bls.gov/bls/news-release/cpi.htm",
- "currentReleaseVia": "internet_archive",
- "currentReleaseArchiveUrl": "https://web.archive.org/web/2026/https://www.bls.gov/news.release/cpi.nr0.htm",
- "stale": false,
- "lastError": null,
+ "currentReleaseVia": null,
+ "currentReleaseArchiveUrl": null,
+ "stale": true,
+ "lastError": "部分新闻稿回退缓存或获取失败：cpi-202601, cpi-202602, cpi-202603, cpi-202604, cpi-202606, cpi-202608, cpi-202611",
  "dataAsOf": "2026-12-21",
  "fetchNotes": [
   "wayback:https://www.bls.gov/bls/news-release/cpi.htm",
   "wayback:https://www.bls.gov/news.release/archives/cpi_01132026.htm",
-  "wayback:https://www.bls.gov/news.release/archives/cpi_02132026.htm",
-  "wayback:https://www.bls.gov/news.release/archives/cpi_03112026.htm",
-  "wayback:https://www.bls.gov/news.release/archives/cpi_04102026.htm",
-  "wayback:https://www.bls.gov/news.release/archives/cpi_05122026.htm",
   "wayback:https://www.bls.gov/news.release/archives/cpi_06102026.htm",
-  "wayback:https://www.bls.gov/news.release/archives/cpi_07142026.htm",
   "wayback:https://www.bls.gov/news.release/archives/cpi_08122026.htm",
-  "wayback:https://www.bls.gov/news.release/archives/cpi_09112026.htm",
   "wayback:https://www.bls.gov/news.release/archives/cpi_10142026.htm",
   "wayback:https://www.bls.gov/news.release/archives/cpi_11102026.htm",
-  "wayback:https://www.bls.gov/news.release/archives/cpi_12102026.htm",
-  "wayback:https://www.bls.gov/news.release/cpi.nr0.htm",
   "wayback:https://www.bls.gov/schedule/news_release/cpi.htm"
  ],
  "releases": [
@@ -196,7 +188,9 @@
     "The index for shelter rose 0.2 percent in January and was the largest factor in the all items monthly increase. The food index increased 0.2 percent over the month as did the food at home index, while the food away from home index rose 0.1 percent. These increases were partially offset by the index for energy, which fell 1.5 percent in January.",
     "The index for all items less food and energy rose 0.3 percent in January. Indexes that increased over the month include airline fares, personal care, recreation, medical care, and communication. The indexes for used cars and trucks, household furnishings and operations, and motor vehicle insurance were among the major indexes that decreased in January.",
     "The all items index rose 2.4 percent for the 12 months ending January, after rising 2.7 percent for the 12 months ending December. The all items less food and energy index rose 2.5 percent over the last 12 months. The energy index decreased 0.1 percent for the 12 months ending January. The food index increased 2.9 percent over the last year."
-   ]
+   ],
+   "stale": true,
+   "lastError": "本次 BLS 新闻稿获取失败，沿用历史缓存"
   },
   {
    "id": "cpi-202602",
@@ -271,7 +265,9 @@
     "The index for shelter rose 0.2 percent in February and was the largest factor in the all items monthly increase. The food index increased 0.4 percent over the month as did the food at home index, while the food away from home index rose 0.3 percent. The index for energy also increased in February, rising 0.6 percent.",
     "The index for all items less food and energy rose 0.2 percent in February. Indexes that increased over the month include medical care, apparel, household furnishings and operations, airline fares, and education. Conversely, the indexes for communication, used cars and trucks, motor vehicle insurance, and personal care were among the major indexes that decreased in February.",
     "The all items index rose 2.4 percent for the 12 months ending February, the same increase as reported for the 12 months ending January. The all items less food and energy index rose 2.5 percent over the year, also the same increase as reported for the 12 months ending in January. The energy index increased 0.5 percent for the 12 months ending February. The food index increased 3.1 percent over the last year."
-   ]
+   ],
+   "stale": true,
+   "lastError": "本次 BLS 新闻稿获取失败，沿用历史缓存"
   },
   {
    "id": "cpi-202603",
@@ -346,7 +342,9 @@
     "The index for energy rose 10.9 percent in March, led by a 21.2-percent increase in the index for gasoline which accounted for nearly three quarters of the monthly all items increase. The shelter index also increased in March, rising 0.3 percent. The index for food was unchanged over the month as the index for food away from home rose 0.2 percent, while the index for food at home fell 0.2 percent.",
     "The index for all items less food and energy rose 0.2 percent in March. Indexes that increased over the month include airline fares, apparel, household furnishings and operations, education, and new vehicles. Conversely, the indexes for medical care, personal care, and used cars and trucks were among the major indexes that decreased in March.",
     "The all items index rose 3.3 percent for the 12 months ending March, after rising 2.4 percent for the 12 months ending February. The all items less food and energy index rose 2.6 percent over the year, following a 2.5-percent increase over the 12 months ending February. The energy index increased 12.5 percent for the 12 months ending March. The food index increased 2.7 percent over the last year."
-   ]
+   ],
+   "stale": true,
+   "lastError": "本次 BLS 新闻稿获取失败，沿用历史缓存"
   },
   {
    "id": "cpi-202604",
@@ -421,7 +419,9 @@
     "The index for energy rose 3.8 percent in April, accounting for over forty percent of the monthly all items increase. The shelter index also increased in April, rising 0.6 percent. The index for food increased 0.5 percent over the month as the index for food at home rose 0.7 percent and the index for food away from home increased 0.2 percent.",
     "The index for all items less food and energy rose 0.4 percent in April. Indexes that increased over the month include household furnishings and operations, airline fares, personal care, apparel, and education. Conversely, the indexes for new vehicles, communication, and medical care were among the major indexes that decreased in April.",
     "The all items index rose 3.8 percent for the 12 months ending April, after rising 3.3 percent for the 12 months ending March. The all items less food and energy index rose 2.8 percent over the year, following a 2.6 percent increase over the 12 months ending March. The energy index increased 17.9 percent for the 12 months ending April. The food index increased 3.2 percent over the last year."
-   ]
+   ],
+   "stale": true,
+   "lastError": "本次 BLS 新闻稿获取失败，沿用历史缓存"
   },
   {
    "id": "cpi-202605",
@@ -571,7 +571,9 @@
     "The index for energy fell 5.7 percent in June after rising 3.9 percent in May, 3.8 percent in April, and 10.9 percent in March. The energy index was the largest contributor to the monthly all items decrease, more than offsetting increases in other indexes including those for shelter and food. The index for food increased 0.2 percent over the month, as did the index for food at home and the index for food away from home.",
     "The index for all items less food and energy was unchanged in June. Indexes that decreased over the month include motor vehicle insurance, communication, apparel, medical care, and used cars and trucks. Conversely, the indexes for recreation, household furnishings and operations, and personal care were among the major indexes that increased in June.",
     "The all items index rose 3.5 percent for the 12 months ending June after rising 4.2 percent for the 12 months ending May. The all items less food and energy index rose 2.6 percent over the year, following a 2.9-percent increase over the 12 months ending May. The energy index increased 15.7 percent for the 12 months ending June. The food index increased 3.0 percent over the last year."
-   ]
+   ],
+   "stale": true,
+   "lastError": "本次 BLS 新闻稿获取失败，沿用历史缓存"
   },
   {
    "id": "cpi-202607",
@@ -721,7 +723,9 @@
     "The index for gasoline rose 3.9 percent in August, accounting for over one third of the monthly all items increase. The index for energy increased 2.1 percent over the month. The shelter index rose 0.3 percent in August after rising 0.1 percent in July. The index for food increased 0.1 percent over the month, as the index for food away from home increased 0.3 percent.",
     "The index for all items less food and energy rose 0.3 percent after increasing 0.2 percent in July. Indexes that increased over the month include communication, lodging away from home, airline fares, education, and used cars and trucks. Conversely, the index for medical care and the index for motor vehicle insurance were among the major indexes that decreased in August.",
     "The all items index rose 3.4 percent for the 12 months ending August as it did for the 12 months ending July. The all items less food and energy index rose 2.4 percent over the year, following a 2.5-percent increase over the 12 months ending July. The energy index increased 16.3 percent for the 12 months ending August. The food index increased 2.7 percent over the last year."
-   ]
+   ],
+   "stale": true,
+   "lastError": "本次 BLS 新闻稿获取失败，沿用历史缓存"
   },
   {
    "id": "cpi-202609",
@@ -951,7 +955,9 @@
     "The energy index declined 4.6 percent over the month following a 0.7-percent increase in October. The index for gasoline fell 8.6 percent in November and was the largest contributor to the monthly all items decrease, more than offsetting increases in other major indexes. The food index increased 0.5 percent in November, as the food at home index rose 0.6 percent and the food away from home index increased 0.3 percent.",
     "The index for all items less food and energy rose 0.2 percent in November after rising 0.3 percent in each of the preceding 3 months. The shelter index rose 0.4 percent over the month. Other indexes that increased in November include household furnishings and operations, motor vehicle insurance, communication, personal care, and new vehicles. Conversely, the index for used cars and trucks and the index for apparel were among the few major indexes that decreased in November.",
     "The all items index rose 3.7 percent for the 12 months ending November. The all items less food and energy index rose 2.9 percent over the year. The energy index increased 13.9 percent over the 12 months ending in November. The food index increased 3.4 percent over the last year."
-   ]
+   ],
+   "stale": true,
+   "lastError": "本次 BLS 新闻稿获取失败，沿用历史缓存"
   },
   {
    "id": "cpi-202612",
