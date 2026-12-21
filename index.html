@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>股票投研看板</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%232563eb'/%3E%3Cpath d='M6 22l6-7 5 4 9-11' stroke='white' stroke-width='3' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="styles.css">
+<script>
+  // 在首屏渲染前确定主题，避免闪烁
+  (function () {
+    try {
+      var t = localStorage.getItem("stockdash.theme");
+      if (t !== "light" && t !== "dark") {
+        t = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+      }
+      document.documentElement.setAttribute("data-theme", t);
+    } catch (e) {}
+  })();
+</script>
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="brand">
+      <h1>股票投研看板</h1>
+      <span id="updated-badge" class="badge">数据加载中…</span>
+    </div>
+    <button id="theme-toggle" class="btn" type="button" aria-label="切换深色/浅色模式">深色模式</button>
+  </div>
+</header>
+
+<main class="container">
+  <nav id="watchlist" class="watchlist" aria-label="自选股"></nav>
+  <div id="app" class="app"><p class="muted">正在加载数据…</p></div>
+  <footer class="foot">
+    数据由 GitHub Actions 在每个交易日收盘后自动从 Yahoo Finance 更新；财报分析为人工整理内容。本页仅供信息参考，不构成投资建议。
+  </footer>
+</main>
+
+<noscript>请启用 JavaScript 以查看看板。</noscript>
+<script src="app.js"></script>
+</body>
+</html>

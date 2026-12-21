@@ -1,0 +1,79 @@
+name: 更新数据并部署到 GitHub Pages
+
+on:
+  schedule:
+    # 每周一至周五 21:30 UTC（美股收盘后；夏令时为美东 17:30，冬令时为美东 16:30）
+    - cron: "30 21 * * 1-5"
+  workflow_dispatch: # 在 Actions 页面手动一键刷新
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  update-data:
+    if: github.event_name != 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 安装 Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: 安装依赖
+        run: pip install -r requirements.txt
+
+      - name: 更新 data/stocks.json
+        run: python scripts/update_data.py
+
+      - name: 校验 JSON
+        run: python -c "import json; json.load(open('data/stocks.json', encoding='utf-8')); json.load(open('data/config.json', encoding='utf-8'))"
+
+      - name: 如有变化则提交
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/stocks.json
+          if git diff --cached --quiet; then
+            echo "数据无变化"
+          else
+            git commit -m "chore: 自动更新股票数据 [skip ci]"
+            git pull --rebase origin "$GITHUB_REF_NAME"
+            git push
+          fi
+
+  deploy-pages:
+    needs: [update-data]
+    if: always() && (needs.update-data.result == 'success' || needs.update-data.result == 'skipped')
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: 检出最新代码（包含刚提交的数据）
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+
+      - name: 配置 Pages
+        uses: actions/configure-pages@v5
+
+      - name: 上传静态站点
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: "."
+
+      - name: 部署到 GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

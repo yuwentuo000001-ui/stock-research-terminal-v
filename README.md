@@ -1,0 +1,63 @@
+# 股票投研看板（GitHub Pages 独立版）
+
+一个完全独立、零成本、自动更新的模块化股票看板：纯静态网页（无需构建），托管在 **GitHub Pages**，由 **GitHub Actions** 在每个交易日收盘后自动刷新数据。不依赖任何付费服务或 API Key。
+
+包含：自选股栏、总览对比（可排序表格 + 累计涨跌幅曲线）、5 个可拖拽模块（股价波动 / 财报数据 / 财报分析 / 估值与催化 / 情报搜集），支持深色/浅色模式，布局自动保存在浏览器本地。
+
+初始数据为 2026 年 12 月 18 日收盘的已核实数据（英伟达、英特尔、甲骨文、SK 海力士、特斯拉），上传后第一天即可直接使用。
+
+## 三步免费部署
+
+1. **新建仓库**：登录 GitHub，点右上角 **+ → New repository**，填写仓库名（例如 `stock-dashboard`），选择 **Public**（免费账户的 GitHub Pages 需要公开仓库），点 **Create repository**。
+2. **上传文件**：解压本压缩包，把里面的全部内容（包括隐藏的 `.github` 文件夹和 `.nojekyll`）上传到仓库根目录。网页上传：仓库页面 **Add file → Upload files**，把文件拖进去后点 **Commit changes**。
+   - 如果网页上传漏掉了 `.github` 文件夹，可在仓库里点 **Add file → Create new file**，文件名输入 `.github/workflows/update-and-deploy.yml`，粘贴该文件内容后提交。
+   - 或者用命令行：`git init && git add -A && git commit -m "init" && git branch -M main && git remote add origin <仓库地址> && git push -u origin main`
+   - 注意：默认分支需为 `main`。
+3. **开启 Pages 并运行一次**：进入仓库 **Settings → Pages**，在 **Build and deployment → Source** 选择 **GitHub Actions**。然后到 **Actions** 标签页，左侧选择「更新数据并部署到 GitHub Pages」，点 **Run workflow → Run workflow**。运行完成后，Pages 设置页会显示访问地址，形如 `https://<用户名>.github.io/<仓库名>/`。
+
+如果 Actions 标签页提示工作流被禁用，点一下启用即可。
+
+## 日常使用
+
+- **自动更新**：每个工作日 21:30 UTC（即北京时间次日 05:30，对应美东收盘后）自动抓取最新收盘价、周线、52 周区间、市值、市盈率、现金流、现金/债务、分析师目标价、季度财报、下次财报日期和新闻，写回 `data/stocks.json` 并重新部署。
+- **手动刷新**：仓库 **Actions → 更新数据并部署到 GitHub Pages → Run workflow**。
+- **增删股票**：在 GitHub 上打开 `data/config.json`，点铅笔图标编辑 `watchlist`：
+  - 删除一只股票：删掉对应的那一段 `{ ... }`。
+  - 新增一只股票：复制一段并修改，例如：
+    ```json
+    { "ticker": "AAPL", "name": "苹果", "currency": "USD", "exchange": "NASDAQ", "note": "消费电子" }
+    ```
+    `ticker` 使用 Yahoo Finance 代码（美股直接写代码；韩股加 `.KS`，如 `005930.KS`；港股加 `.HK`，如 `0700.HK`）。
+  - 提交后，新股票会先显示「待更新」，下一次自动或手动刷新后就会出现数据。「财报分析」为人工整理内容，自动更新不会覆盖；新股票可在 `data/stocks.json` 中自行补充 `analysis`。
+
+## 实时行情与历史复盘
+
+- 「股价波动」模块顶部有 **实时行情 / 历史复盘** 切换，默认显示 **实时行情**，你的选择会保存在浏览器本地。
+  - **实时行情**：嵌入 TradingView 免费图表组件，可看实时报价，并在图表内切换分钟、小时、日、周等 K 线周期。行情可能有延迟（例如美股显示为 Cboe One 约 15 分钟延迟），以交易所为准。
+  - **历史复盘**：本地每日更新的周收盘走势图，支持 3 个月 / 6 个月 / 1 年、价格 / 涨跌幅切换和悬停读数，不依赖外部服务；实时组件加载缓慢或网络无法访问 TradingView 时可用它。
+- 「总览对比」顶部有一条 TradingView 实时报价滚动条，展示自选股的最新价格。
+- **tvSymbol（可选）**：data/config.json 中每只股票可填写 TradingView 代码，格式为“交易所:代码”，例如 NASDAQ:NVDA、NYSE:ORCL、KRX:000660。不填时会自动推断：.KS / .KQ 对应 KRX，.HK 对应 HKEX，无后缀的美股直接使用原代码。
+- 注意：韩国（KRX）、香港（HKEX）、日本（TSE）交易所的行情因授权限制无法在 TradingView 免费嵌入组件中显示。对这些股票，「实时行情」会自动改为显示本地走势图，并附上在 TradingView 网站查看的链接。
+
+## 文件说明
+
+| 文件 | 作用 |
+| --- | --- |
+| `index.html` / `styles.css` / `app.js` | 看板页面（纯静态，无构建步骤） |
+| `data/config.json` | 自选股列表（名称、货币、交易所、备注） |
+| `data/stocks.json` | 看板数据（价格、周线、季度财报、分析、估值、新闻） |
+| `scripts/update_data.py` | 每日更新脚本（yfinance + Google News RSS 回退，按字段安全合并） |
+| `requirements.txt` | Python 依赖（仅 yfinance） |
+| `.github/workflows/update-and-deploy.yml` | 自动更新与部署流程 |
+
+## 本地预览（可选）
+
+在项目目录运行 `python3 -m http.server 8000`，浏览器打开 `http://localhost:8000`。直接双击 `index.html` 会因为浏览器安全限制无法读取数据文件。
+
+本地手动更新数据：`pip install -r requirements.txt && python scripts/update_data.py`。
+
+## 说明
+
+- 数据来自 Yahoo Finance，可能有延迟或个别字段缺失；抓取失败时会保留上一次的数据。
+- GitHub 对长期无活动的仓库可能会暂停定时任务，届时在 Actions 页面重新启用即可。
+- 本项目仅供信息参考，不构成投资建议。

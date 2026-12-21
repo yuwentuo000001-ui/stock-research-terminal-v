@@ -1,0 +1,44 @@
+{
+  "watchlist": [
+    {
+      "ticker": "NVDA",
+      "name": "英伟达",
+      "currency": "USD",
+      "exchange": "NASDAQ",
+      "note": "AI 算力 / GPU",
+      "tvSymbol": "NASDAQ:NVDA"
+    },
+    {
+      "ticker": "INTC",
+      "name": "英特尔",
+      "currency": "USD",
+      "exchange": "NASDAQ",
+      "note": "CPU 与芯片代工",
+      "tvSymbol": "NASDAQ:INTC"
+    },
+    {
+      "ticker": "ORCL",
+      "name": "甲骨文",
+      "currency": "USD",
+      "exchange": "NYSE",
+      "note": "数据库与云基础设施",
+      "tvSymbol": "NYSE:ORCL"
+    },
+    {
+      "ticker": "000660.KS",
+      "name": "SK 海力士",
+      "currency": "KRW",
+      "exchange": "KRX（韩国交易所）",
+      "note": "存储芯片 / HBM",
+      "tvSymbol": "KRX:000660"
+    },
+    {
+      "ticker": "TSLA",
+      "name": "特斯拉",
+      "currency": "USD",
+      "exchange": "NASDAQ",
+      "note": "电动车与自动驾驶",
+      "tvSymbol": "NASDAQ:TSLA"
+    }
+  ]
+}

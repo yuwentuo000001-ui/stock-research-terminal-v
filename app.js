@@ -1,0 +1,861 @@
+/* 股票投研看板 —— 纯静态前端，无构建步骤。数据来自 data/config.json 与 data/stocks.json。 */
+(function () {
+  "use strict";
+
+  var MODULES = ["price", "financials", "analysis", "valuation", "news"];
+  var MODULE_TITLES = { price: "股价波动", financials: "财报数据", analysis: "财报分析", valuation: "估值与催化", news: "情报搜集" };
+  var LS_LAYOUT = "stockdash.layout.v1";
+  var LS_THEME = "stockdash.theme";
+  var LS_PRICEMODE = "stockdash.priceMode";
+  var TV_BASE = "https://s3.tradingview.com/external-embedding/";
+  var PALETTE = ["--c1", "--c2", "--c3", "--c4", "--c5", "--c6"];
+
+  var state = {
+    config: null,
+    data: null,
+    stocks: [],
+    view: null,          // ticker 或 "ALL"
+    order: MODULES.slice(),
+    hidden: {},
+    collapsed: {},
+    cols: "2",
+    theme: null,
+    range: "1Y",
+    metric: "price",
+    priceMode: "live",   // live = 实时行情（TradingView），history = 历史复盘（本地 SVG）
+    cmpRange: "1Y",
+    finMode: "rev",
+    newsFilter: "全部",
+    sortKey: null,
+    sortDir: -1,
+    dragId: null
+  };
+
+  // ---------------------------------------------------------------- utils
+  function $(sel, root) { return (root || document).querySelector(sel); }
+  function esc(s) {
+    return String(s === null || s === undefined ? "" : s)
+      .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+  }
+  function isNum(v) { return typeof v === "number" && isFinite(v); }
+  function fmtPrice(v, cur) {
+    if (!isNum(v)) return "—";
+    if (cur === "KRW") return "₩" + Math.round(v).toLocaleString("en-US");
+    return "$" + v.toFixed(2);
+  }
+  function fmtPct(v) {
+    if (!isNum(v)) return "—";
+    var s = v > 0 ? "+" : v < 0 ? "−" : "";
+    return s + Math.abs(v).toFixed(2) + "%";
+  }
+  function pctClass(v) { return !isNum(v) || v === 0 ? "" : v > 0 ? "up" : "down"; }
+  function fmtDate(d) {
+    if (!d) return "";
+    var p = String(d).split("-");
+    return p.length === 3 ? p[0] + "/" + Number(p[1]) + "/" + Number(p[2]) : d;
+  }
+  function fmtShortDate(d) {
+    var p = String(d).split("-");
+    return p.length === 3 ? Number(p[1]) + "/" + Number(p[2]) : d;
+  }
+  function fmtAxis(v, cur) {
+    if (cur === "KRW") return (v / 10000).toFixed(v >= 1e6 ? 0 : 1) + "万";
+    return Math.abs(v) >= 100 ? v.toFixed(0) : v.toFixed(1);
+  }
+  function sliceRange(pts, range) {
+    var n = range === "3M" ? 14 : range === "6M" ? 27 : pts.length;
+    return pts.slice(Math.max(0, pts.length - n));
+  }
+  function cssVar(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
+  function safeUrl(u) { return /^https?:\/\//i.test(u || "") ? u : "#"; }
+
+  function fmtUpdated(iso) {
+    if (!iso) return "数据更新时间未知";
+    var d = new Date(iso);
+    if (isNaN(d.getTime())) return "数据更新于 " + iso;
+    try {
+      var s = new Intl.DateTimeFormat("zh-CN", { timeZone: "Asia/Shanghai", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false }).format(d);
+      return "数据更新 " + s.replace(/\//g, "-") + "（北京时间）";
+    } catch (e) { return "数据更新 " + iso; }
+  }
+
+  // ---------------------------------------------------------------- persistence
+  function loadPriceMode() {
+    try {
+      var m = localStorage.getItem(LS_PRICEMODE);
+      if (m === "live" || m === "history") state.priceMode = m;
+    } catch (e) {}
+  }
+  function savePriceMode() {
+    try { localStorage.setItem(LS_PRICEMODE, state.priceMode); } catch (e) {}
+  }
+
+  // ---------------------------------------------------------------- TradingView
+  var SUFFIX_EXCHANGE = { KS: "KRX", KQ: "KRX", HK: "HKEX", T: "TSE", TW: "TWSE", TWO: "TPEX", SS: "SSE", SZ: "SZSE", L: "LSE" };
+  // 实测：KRX、HKEX、TSE 的行情因交易所授权限制无法在 TradingView 免费嵌入组件中显示
+  var TV_UNSUPPORTED = ["KRX", "HKEX", "TSE"];
+  function tvUnsupported(s) {
+    var sym = tvSymbolOf(s);
+    var i = sym.indexOf(":");
+    return i > 0 && TV_UNSUPPORTED.indexOf(sym.slice(0, i).toUpperCase()) >= 0;
+  }
+
+  function tvSymbolOf(s) {
+    if (s.tvSymbol) return String(s.tvSymbol).trim();
+    var t = String(s.ticker || "").trim().toUpperCase();
+    var i = t.lastIndexOf(".");
+    if (i > 0) {
+      var code = t.slice(0, i), ex = SUFFIX_EXCHANGE[t.slice(i + 1)];
+      if (ex) return ex + ":" + (ex === "HKEX" ? (code.replace(/^0+/, "") || code) : code);
+    }
+    return t;
+  }
+
+  // TradingView 嵌入脚本通过 innerHTML 插入不会执行，必须动态创建 script 节点。
+  // 每次渲染都会重建容器，旧的 iframe 与脚本随旧 DOM 一起移除，因此不会重复堆叠。
+  function mountTvWidget(container, file, config, onFail) {
+    if (!container) return;
+    container.innerHTML = "";
+    var w = document.createElement("div");
+    w.className = "tradingview-widget-container__widget";
+    container.appendChild(w);
+    var sc = document.createElement("script");
+    sc.type = "text/javascript";
+    sc.src = TV_BASE + file;
+    sc.async = true;
+    sc.text = JSON.stringify(config);
+    var failed = false;
+    function fail() {
+      if (failed || !container.isConnected) return;
+      failed = true;
+      if (onFail) onFail();
+    }
+    sc.onerror = fail;
+    container.appendChild(sc);
+    // 若一段时间后仍未生成 iframe（脚本被拦截或网络不可用），提示并引导切换到历史复盘
+    setTimeout(function () {
+      if (container.isConnected && !container.querySelector("iframe")) fail();
+    }, 15000);
+  }
+
+  function mountAdvancedChart(s) {
+    var box = document.getElementById("tv-chart");
+    if (!box) return;
+    mountTvWidget(box, "embed-widget-advanced-chart.js", {
+      autosize: true,
+      symbol: tvSymbolOf(s),
+      interval: "D",
+      timezone: "Asia/Shanghai",
+      theme: currentTheme(),
+      style: "1",
+      locale: "zh_CN",
+      hide_side_toolbar: true,
+      allow_symbol_change: false,
+      calendar: false,
+      support_host: "https://www.tradingview.com"
+    }, function () {
+      var msg = document.getElementById("tv-fallback");
+      if (msg) msg.hidden = false;
+    });
+  }
+
+  function mountTickerTape() {
+    var box = document.getElementById("tv-tape");
+    if (!box) return;
+    var symbols = state.stocks.map(function (x) {
+      return { proName: tvSymbolOf(x), title: x.name || x.ticker };
+    });
+    if (!symbols.length) return;
+    mountTvWidget(box, "embed-widget-ticker-tape.js", {
+      symbols: symbols,
+      showSymbolLogo: true,
+      isTransparent: false,
+      displayMode: "regular",
+      colorTheme: currentTheme(),
+      locale: "zh_CN"
+    }, function () {
+      var wrap = document.getElementById("tv-tape-wrap");
+      if (wrap) wrap.hidden = true;
+    });
+  }
+
+  function loadLayout() {
+    try {
+      var raw = localStorage.getItem(LS_LAYOUT);
+      if (!raw) return;
+      var o = JSON.parse(raw);
+      if (Array.isArray(o.order)) {
+        var ord = o.order.filter(function (m) { return MODULES.indexOf(m) >= 0; });
+        MODULES.forEach(function (m) { if (ord.indexOf(m) < 0) ord.push(m); });
+        state.order = ord;
+      }
+      if (o.hidden && typeof o.hidden === "object") state.hidden = o.hidden;
+      if (o.collapsed && typeof o.collapsed === "object") state.collapsed = o.collapsed;
+      if (o.cols === "1" || o.cols === "2") state.cols = o.cols;
+      if (typeof o.view === "string") state.view = o.view;
+    } catch (e) {}
+  }
+  function saveLayout() {
+    try {
+      localStorage.setItem(LS_LAYOUT, JSON.stringify({
+        order: state.order, hidden: state.hidden, collapsed: state.collapsed, cols: state.cols, view: state.view
+      }));
+    } catch (e) {}
+  }
+  function resetLayout() {
+    state.order = MODULES.slice();
+    state.hidden = {};
+    state.collapsed = {};
+    state.cols = "2";
+    saveLayout();
+    render();
+  }
+
+  // ---------------------------------------------------------------- theme
+  function currentTheme() { return document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light"; }
+  function applyTheme(t, persist) {
+    document.documentElement.setAttribute("data-theme", t);
+    state.theme = t;
+    var btn = $("#theme-toggle");
+    if (btn) btn.textContent = t === "dark" ? "浅色模式" : "深色模式";
+    if (persist) { try { localStorage.setItem(LS_THEME, t); } catch (e) {} }
+  }
+
+  // ---------------------------------------------------------------- data
+  function fetchJson(url) {
+    return fetch(url, { cache: "no-cache" }).then(function (r) {
+      if (!r.ok) throw new Error(url + " HTTP " + r.status);
+      return r.json();
+    });
+  }
+
+  function buildStocks() {
+    var byTicker = {};
+    (state.data.stocks || []).forEach(function (s) { byTicker[s.ticker] = s; });
+    var list = (state.config && state.config.watchlist) || [];
+    var out = [];
+    if (list.length) {
+      list.forEach(function (c) {
+        var s = byTicker[c.ticker];
+        if (!s) {
+          s = { ticker: c.ticker, pending: true, weekly: [], quarters: [], news: [], analysis: {}, valuation: {} };
+        }
+        s = Object.assign({}, s);
+        if (c.name) s.name = c.name;
+        if (c.currency) s.currency = c.currency;
+        s.exchange = c.exchange || "";
+        s.note = c.note || "";
+        s.tvSymbol = c.tvSymbol || s.tvSymbol || "";
+        out.push(s);
+      });
+    } else {
+      out = (state.data.stocks || []).slice();
+    }
+    return out;
+  }
+  function findStock(t) {
+    for (var i = 0; i < state.stocks.length; i++) if (state.stocks[i].ticker === t) return state.stocks[i];
+    return null;
+  }
+
+  // ---------------------------------------------------------------- SVG charts
+  function niceTicks(min, max, count) {
+    if (min === max) { min -= 1; max += 1; }
+    var span = max - min;
+    var raw = span / count;
+    var mag = Math.pow(10, Math.floor(Math.log10(raw)));
+    var norm = raw / mag;
+    var step = (norm < 1.5 ? 1 : norm < 3 ? 2 : norm < 7 ? 5 : 10) * mag;
+    var lo = Math.floor(min / step) * step;
+    var hi = Math.ceil(max / step) * step;
+    var ticks = [];
+    for (var v = lo; v <= hi + step * 1e-6; v += step) ticks.push(Math.round(v * 1e6) / 1e6);
+    return ticks;
+  }
+
+  // 折线图（单只股票）：支持悬停读数
+  function lineChartSvg(pts, opts) {
+    var W = 640, H = 260, L = 52, R = 14, T = 14, B = 30;
+    var vals = pts.map(function (p) { return p.v; });
+    var mn = Math.min.apply(null, vals), mx = Math.max.apply(null, vals);
+    var pad = (mx - mn) * 0.08 || Math.abs(mx) * 0.05 || 1;
+    var ticks = niceTicks(mn - pad, mx + pad, 4);
+    var lo = ticks[0], hi = ticks[ticks.length - 1];
+    var iw = W - L - R, ih = H - T - B;
+    function x(i) { return pts.length === 1 ? L + iw / 2 : L + (i / (pts.length - 1)) * iw; }
+    function y(v) { return T + (1 - (v - lo) / (hi - lo)) * ih; }
+    var color = cssVar("--c1");
+    var grid = cssVar("--border"), txt = cssVar("--text-3");
+    var s = '<svg class="chart" viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="' + esc(opts.label || "走势图") + '" data-chart="line">';
+    ticks.forEach(function (t) {
+      var yy = y(t);
+      s += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + yy + '" y2="' + yy + '" stroke="' + grid + '" stroke-width="1"/>';
+      s += '<text x="' + (L - 6) + '" y="' + (yy + 4) + '" text-anchor="end" font-size="11" fill="' + txt + '">' + esc(opts.fmtY(t)) + "</text>";
+    });
+    if (opts.zeroLine && lo < 0 && hi > 0) {
+      s += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + y(0) + '" y2="' + y(0) + '" stroke="' + cssVar("--border-strong") + '" stroke-dasharray="3 3"/>';
+    }
+    var step = Math.max(1, Math.ceil(pts.length / 6));
+    pts.forEach(function (p, i) {
+      if (i % step === 0 || i === pts.length - 1) {
+        if (i !== pts.length - 1 && pts.length - 1 - i < step * 0.6) return;
+        s += '<text x="' + x(i) + '" y="' + (H - 8) + '" text-anchor="middle" font-size="11" fill="' + txt + '">' + esc(fmtShortDate(p.d)) + "</text>";
+      }
+    });
+    var dPath = pts.map(function (p, i) { return (i ? "L" : "M") + x(i).toFixed(1) + " " + y(p.v).toFixed(1); }).join(" ");
+    var area = dPath + " L" + x(pts.length - 1).toFixed(1) + " " + (T + ih) + " L" + x(0).toFixed(1) + " " + (T + ih) + " Z";
+    s += '<path d="' + area + '" fill="' + color + '" opacity="0.08"/>';
+    s += '<path d="' + dPath + '" fill="none" stroke="' + color + '" stroke-width="2" stroke-linejoin="round"/>';
+    var lastP = pts[pts.length - 1];
+    s += '<circle cx="' + x(pts.length - 1) + '" cy="' + y(lastP.v) + '" r="3.5" fill="' + color + '"/>';
+    s += '<g class="hover-layer" style="display:none"><line class="hl" y1="' + T + '" y2="' + (T + ih) + '" stroke="' + cssVar("--text-3") + '" stroke-dasharray="3 3"/>' +
+      '<circle class="hc" r="4.5" fill="' + cssVar("--surface") + '" stroke="' + color + '" stroke-width="2"/></g>';
+    s += '<rect class="hit" x="' + L + '" y="' + T + '" width="' + iw + '" height="' + ih + '" fill="transparent"/>';
+    s += "</svg>";
+    return { svg: s, geom: { W: W, L: L, iw: iw, xs: pts.map(function (_, i) { return x(i); }), ys: pts.map(function (p) { return y(p.v); }) } };
+  }
+
+  function attachHover(container, pts, geom, readout) {
+    var svg = $("svg", container);
+    if (!svg) return;
+    var layer = $(".hover-layer", svg), hl = $(".hl", svg), hc = $(".hc", svg);
+    function show(clientX) {
+      var rect = svg.getBoundingClientRect();
+      var vx = ((clientX - rect.left) / rect.width) * geom.W;
+      var best = 0, bd = Infinity;
+      geom.xs.forEach(function (xx, i) { var dd = Math.abs(xx - vx); if (dd < bd) { bd = dd; best = i; } });
+      layer.style.display = "";
+      hl.setAttribute("x1", geom.xs[best]); hl.setAttribute("x2", geom.xs[best]);
+      hc.setAttribute("cx", geom.xs[best]); hc.setAttribute("cy", geom.ys[best]);
+      readout(pts[best], best);
+    }
+    function hide() { layer.style.display = "none"; readout(null); }
+    svg.addEventListener("mousemove", function (e) { show(e.clientX); });
+    svg.addEventListener("mouseleave", hide);
+    svg.addEventListener("touchstart", function (e) { if (e.touches[0]) show(e.touches[0].clientX); }, { passive: true });
+    svg.addEventListener("touchmove", function (e) { if (e.touches[0]) show(e.touches[0].clientX); }, { passive: true });
+    svg.addEventListener("touchend", hide);
+  }
+
+  function compareChartSvg(series) {
+    var W = 760, H = 300, L = 52, R = 16, T = 14, B = 30;
+    var all = [];
+    series.forEach(function (sr) { sr.pts.forEach(function (p) { all.push(p.v); }); });
+    if (!all.length) return '<p class="muted">暂无走势数据</p>';
+    var mn = Math.min.apply(null, all.concat([0])), mx = Math.max.apply(null, all.concat([0]));
+    var pad = (mx - mn) * 0.06 || 1;
+    var ticks = niceTicks(mn - pad, mx + pad, 5);
+    var lo = ticks[0], hi = ticks[ticks.length - 1];
+    var iw = W - L - R, ih = H - T - B;
+    var n = Math.max.apply(null, series.map(function (sr) { return sr.pts.length; }));
+    function x(i, len) { return len <= 1 ? L : L + (i / (len - 1)) * iw; }
+    function y(v) { return T + (1 - (v - lo) / (hi - lo)) * ih; }
+    var grid = cssVar("--border"), txt = cssVar("--text-3");
+    var s = '<svg class="chart" viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="区间累计涨跌幅对比">';
+    ticks.forEach(function (t) {
+      var yy = y(t);
+      s += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + yy + '" y2="' + yy + '" stroke="' + grid + '"/>';
+      s += '<text x="' + (L - 6) + '" y="' + (yy + 4) + '" text-anchor="end" font-size="11" fill="' + txt + '">' + (t > 0 ? "+" : t < 0 ? "−" : "") + Math.abs(t) + "%</text>";
+    });
+    if (lo < 0 && hi > 0) s += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + y(0) + '" y2="' + y(0) + '" stroke="' + cssVar("--border-strong") + '" stroke-dasharray="3 3"/>';
+    var ref = series.reduce(function (a, b) { return b.pts.length > a.pts.length ? b : a; }, series[0]);
+    var step = Math.max(1, Math.ceil(ref.pts.length / 6));
+    ref.pts.forEach(function (p, i) {
+      if (i % step === 0 || i === ref.pts.length - 1) {
+        if (i !== ref.pts.length - 1 && ref.pts.length - 1 - i < step * 0.6) return;
+        s += '<text x="' + x(i, ref.pts.length) + '" y="' + (H - 8) + '" text-anchor="middle" font-size="11" fill="' + txt + '">' + esc(fmtShortDate(p.d)) + "</text>";
+      }
+    });
+    series.forEach(function (sr, k) {
+      if (!sr.pts.length) return;
+      var color = cssVar(PALETTE[k % PALETTE.length]);
+      var d = sr.pts.map(function (p, i) { return (i ? "L" : "M") + x(i, sr.pts.length).toFixed(1) + " " + y(p.v).toFixed(1); }).join(" ");
+      s += '<path d="' + d + '" fill="none" stroke="' + color + '" stroke-width="2" stroke-linejoin="round"/>';
+      var lp = sr.pts[sr.pts.length - 1];
+      s += '<circle cx="' + x(sr.pts.length - 1, sr.pts.length) + '" cy="' + y(lp.v) + '" r="3" fill="' + color + '"/>';
+    });
+    s += "</svg>";
+    return s;
+  }
+
+  function financeChartSvg(stock, mode) {
+    var qs = stock.quarters || [];
+    if (!qs.length) return '<p class="muted">暂无季度财报数据</p>';
+    var W = 640, H = 250, L = 50, R = 46, T = 16, B = 30;
+    var iw = W - L - R, ih = H - T - B;
+    var grid = cssVar("--border"), txt = cssVar("--text-3");
+    var c1 = cssVar("--c1"), c2 = cssVar("--c2");
+    var s = '<svg class="chart" viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="季度财报图">';
+    var bw = Math.min(56, (iw / qs.length) * 0.5);
+    function cx(i) { return L + (i + 0.5) * (iw / qs.length); }
+
+    if (mode === "rev") {
+      var revs = qs.map(function (q) { return q.revenue || 0; });
+      var mx = Math.max.apply(null, revs) * 1.18 || 1;
+      var ticks = niceTicks(0, mx, 4);
+      var hi = ticks[ticks.length - 1];
+      function yB(v) { return T + (1 - v / hi) * ih; }
+      ticks.forEach(function (t) {
+        s += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + yB(t) + '" y2="' + yB(t) + '" stroke="' + grid + '"/>';
+        s += '<text x="' + (L - 6) + '" y="' + (yB(t) + 4) + '" text-anchor="end" font-size="11" fill="' + txt + '">' + t + "</text>";
+      });
+      var margins = qs.map(function (q) { return isNum(q.margin) ? q.margin : 0; });
+      var mMax = Math.max(100, Math.ceil(Math.max.apply(null, margins) / 10) * 10 + 10);
+      function yM(v) { return T + (1 - v / mMax) * ih; }
+      [0, 25, 50, 75, 100].filter(function (v) { return v <= mMax; }).forEach(function (t) {
+        s += '<text x="' + (W - R + 6) + '" y="' + (yM(t) + 4) + '" font-size="11" fill="' + txt + '">' + t + "%</text>";
+      });
+      qs.forEach(function (q, i) {
+        var x0 = cx(i) - bw / 2;
+        s += '<rect x="' + x0 + '" y="' + yB(q.revenue) + '" width="' + bw + '" height="' + Math.max(0, T + ih - yB(q.revenue)) + '" rx="3" fill="' + c1 + '" opacity="' + (i === qs.length - 1 ? 1 : 0.75) + '"/>';
+        s += '<text x="' + cx(i) + '" y="' + (yB(q.revenue) - 5) + '" text-anchor="middle" font-size="11" fill="' + cssVar("--text-2") + '">' + (stock.currency === "KRW" ? q.revenue.toFixed(1) : q.revenue.toFixed(1)) + "</text>";
+      });
+      var d = qs.map(function (q, i) { return (i ? "L" : "M") + cx(i).toFixed(1) + " " + yM(q.margin || 0).toFixed(1); }).join(" ");
+      s += '<path d="' + d + '" fill="none" stroke="' + c2 + '" stroke-width="2"/>';
+      qs.forEach(function (q, i) {
+        s += '<circle cx="' + cx(i) + '" cy="' + yM(q.margin || 0) + '" r="3.5" fill="' + c2 + '"/>';
+        s += '<text x="' + cx(i) + '" y="' + (yM(q.margin || 0) - 8) + '" text-anchor="middle" font-size="11" fill="' + c2 + '">' + (isNum(q.margin) ? q.margin.toFixed(1) + "%" : "") + "</text>";
+      });
+    } else {
+      var ps = qs.map(function (q) { return isNum(q.profit) ? q.profit : 0; });
+      var pmx = Math.max.apply(null, ps.concat([0])), pmn = Math.min.apply(null, ps.concat([0]));
+      var span = pmx - pmn || 1;
+      var ticks2 = niceTicks(pmn - (pmn < 0 ? span * 0.15 : 0), pmx + span * 0.18, 4);
+      var lo2 = ticks2[0], hi2 = ticks2[ticks2.length - 1];
+      function yP(v) { return T + (1 - (v - lo2) / (hi2 - lo2)) * ih; }
+      ticks2.forEach(function (t) {
+        s += '<line x1="' + L + '" x2="' + (W - R + 30) + '" y1="' + yP(t) + '" y2="' + yP(t) + '" stroke="' + grid + '"/>';
+        s += '<text x="' + (L - 6) + '" y="' + (yP(t) + 4) + '" text-anchor="end" font-size="11" fill="' + txt + '">' + t + "</text>";
+      });
+      if (lo2 < 0) s += '<line x1="' + L + '" x2="' + (W - R + 30) + '" y1="' + yP(0) + '" y2="' + yP(0) + '" stroke="' + cssVar("--border-strong") + '"/>';
+      qs.forEach(function (q, i) {
+        var v = isNum(q.profit) ? q.profit : 0;
+        var x0 = cx(i) - bw / 2;
+        var top = Math.min(yP(v), yP(0)), hgt = Math.abs(yP(v) - yP(0));
+        s += '<rect x="' + x0 + '" y="' + top + '" width="' + bw + '" height="' + hgt + '" rx="3" fill="' + (v < 0 ? cssVar("--c5") : c1) + '" opacity="' + (i === qs.length - 1 ? 1 : 0.78) + '"/>';
+        var ly = v < 0 ? yP(v) + 14 : yP(v) - 5;
+        s += '<text x="' + cx(i) + '" y="' + ly + '" text-anchor="middle" font-size="11" fill="' + cssVar("--text-2") + '">' + esc(q.profitLabel || String(v)) + "</text>";
+      });
+    }
+    qs.forEach(function (q, i) {
+      s += '<text x="' + cx(i) + '" y="' + (H - 8) + '" text-anchor="middle" font-size="11" fill="' + txt + '">' + esc(q.label) + "</text>";
+    });
+    s += "</svg>";
+    return s;
+  }
+
+  // ---------------------------------------------------------------- render pieces
+  function seg(name, value, options) {
+    return '<div class="seg" role="group">' + options.map(function (o) {
+      return '<button type="button" data-seg="' + name + '" data-val="' + o[0] + '" aria-pressed="' + (o[0] === value) + '">' + esc(o[1]) + "</button>";
+    }).join("") + "</div>";
+  }
+  function stat(label, value, detail, cls) {
+    return '<div class="stat"><div class="l">' + esc(label) + '</div><div class="v ' + (cls || "") + '">' + esc(value) + "</div>" +
+      (detail ? '<div class="d">' + esc(detail) + "</div>" : "") + "</div>";
+  }
+  function block(title, items) {
+    items = items || [];
+    return '<div class="block"><h3>' + esc(title) + "</h3><ul>" +
+      (items.length ? items.map(function (t) { return "<li>" + esc(t) + "</li>"; }).join("") : '<li class="empty">暂无</li>') +
+      "</ul></div>";
+  }
+
+  function renderWatchlist() {
+    var el = $("#watchlist");
+    var html = state.stocks.map(function (s) {
+      var active = state.view === s.ticker;
+      return '<button type="button" class="chip" data-view="' + esc(s.ticker) + '" aria-pressed="' + active + '">' +
+        '<div class="chip-row"><span class="chip-name">' + esc(s.name || s.ticker) + '</span><span class="chip-ticker">' + esc(s.ticker) + "</span></div>" +
+        '<div class="chip-row"><span class="chip-price">' + (s.pending ? "待更新" : fmtPrice(s.price, s.currency)) + '</span><span class="chip-pct ' + pctClass(s.dayPct) + '">' + (s.pending ? "" : fmtPct(s.dayPct)) + "</span></div>" +
+        "</button>";
+    }).join("");
+    html += '<button type="button" class="chip chip-overview" data-view="ALL" aria-pressed="' + (state.view === "ALL") + '">总览对比</button>';
+    el.innerHTML = html;
+  }
+
+  // ---- overview
+  var SORT_COLS = [
+    { key: "name", label: "股票" }, { key: "price", label: "收盘价" }, { key: "day", label: "日涨跌" },
+    { key: "m1", label: "近 1 月" }, { key: "ytd", label: "年初至今" }, { key: "mcap", label: "市值" },
+    { key: "revYoY", label: "最新营收同比" }, { key: "margin", label: "利润率" }, { key: "pe", label: "市盈率 TTM" }
+  ];
+  function parsePct(t) { return /^[+-−-]?\d/.test(String(t || "")) ? parseFloat(String(t).replace("−", "-").replace("+", "")) : null; }
+  function sortVal(s, key) {
+    var q = (s.quarters || [])[s.quarters.length - 1] || {};
+    switch (key) {
+      case "name": return s.name || s.ticker;
+      case "price": return s.price;
+      case "day": return s.dayPct;
+      case "m1": return s.m1Pct;
+      case "ytd": return s.ytdPct;
+      case "mcap": return isNum(s.marketCapUsdB) ? s.marketCapUsdB : null;
+      case "revYoY": return parsePct(q.yoy);
+      case "margin": return isNum(q.margin) && q.margin !== 0 ? q.margin : null;
+      case "pe": return s.valuation && isNum(s.valuation.peTtm) ? s.valuation.peTtm : null;
+    }
+    return null;
+  }
+
+  function renderOverview() {
+    var rows = state.stocks.slice();
+    if (state.sortKey) {
+      var k = state.sortKey, dir = state.sortDir;
+      rows.sort(function (a, b) {
+        var va = sortVal(a, k), vb = sortVal(b, k);
+        if (va === null || va === undefined) return 1;
+        if (vb === null || vb === undefined) return -1;
+        if (typeof va === "string") return va.localeCompare(vb, "zh-Hans") * dir;
+        return (va - vb) * dir;
+      });
+    }
+    var asOf = state.data.asOfClose ? fmtDate(state.data.asOfClose) + " 收盘" : "";
+    var h = '<div class="section-head"><h2 class="stock-title">总览对比 <span class="n">' + esc(asOf) + "</span></h2></div>" +
+      '<div id="tv-tape-wrap" class="tv-tape-wrap"><div class="muted small" style="margin-bottom:4px">实时报价 · TradingView</div><div id="tv-tape" class="tradingview-widget-container tv-tape"></div></div>';
+    h += '<div class="card"><div class="table-wrap"><table><thead><tr>' + SORT_COLS.map(function (c) {
+      var arrow = state.sortKey === c.key ? (state.sortDir === 1 ? " ▲" : " ▼") : "";
+      return '<th class="sortable" data-sort="' + c.key + '" title="点击排序">' + esc(c.label) + arrow + "</th>";
+    }).join("") + "</tr></thead><tbody>";
+    rows.forEach(function (s) {
+      var q = (s.quarters || [])[s.quarters.length - 1] || {};
+      var pe = s.valuation ? s.valuation.peTtm : null;
+      h += '<tr class="clickable" data-view="' + esc(s.ticker) + '">' +
+        "<td>" + esc(s.name || s.ticker) + ' <span class="muted small">' + esc(s.ticker) + "</span></td>" +
+        "<td>" + fmtPrice(s.price, s.currency) + "</td>" +
+        '<td class="' + pctClass(s.dayPct) + '">' + fmtPct(s.dayPct) + "</td>" +
+        '<td class="' + pctClass(s.m1Pct) + '">' + fmtPct(s.m1Pct) + "</td>" +
+        '<td class="' + pctClass(s.ytdPct) + '">' + fmtPct(s.ytdPct) + "</td>" +
+        "<td>" + esc(s.marketCap || "—") + "</td>" +
+        "<td>" + esc(q.yoy || "—") + "</td>" +
+        "<td>" + (isNum(q.margin) && q.margin !== 0 ? q.margin.toFixed(1) + "% <span class=\"muted small\">" + esc(s.marginCol || "") + "</span>" : "—") + "</td>" +
+        "<td>" + (isNum(pe) ? pe.toFixed(2) : "不适用") + "</td></tr>";
+    });
+    h += "</tbody></table></div>";
+    var fx = state.data.fxRates && state.data.fxRates.USDKRW;
+    h += '<p class="note" style="margin:10px 0 0">点击表头排序，再点一次切换升降序；点击股票行进入该股票。市值排序按美元口径' + (fx ? "（韩元按美元兑韩元 " + fx + " 折算）" : "") + "。利润率口径因公司而异，已在数值后标注；市盈率不适用表示过去 12 个月亏损或无数据。</p></div>";
+
+    var series = state.stocks.map(function (s) {
+      var pts = sliceRange(s.weekly || [], state.cmpRange);
+      if (!pts.length) return { name: s.name, pts: [] };
+      var base = pts[0].c;
+      return { name: s.name || s.ticker, pts: pts.map(function (p) { return { d: p.d, v: (p.c / base - 1) * 100 }; }) };
+    });
+    h += '<div class="card" style="margin-top:16px"><div class="controls" style="margin-bottom:8px"><span class="secondary">区间累计涨跌幅</span>' +
+      seg("cmpRange", state.cmpRange, [["3M", "3 个月"], ["6M", "6 个月"], ["1Y", "1 年"]]) + "</div>";
+    h += '<div class="legend" style="margin-bottom:6px">' + series.map(function (sr, k) {
+      var last = sr.pts.length ? sr.pts[sr.pts.length - 1].v : null;
+      return '<span><i class="swatch line" style="background:var(' + PALETTE[k % PALETTE.length] + ')"></i>' + esc(sr.name) + ' <b class="' + pctClass(last) + '" style="font-weight:600">' + fmtPct(last) + "</b></span>";
+    }).join("") + "</div>";
+    h += compareChartSvg(series);
+    h += '<p class="note">以区间起点的周收盘价为 0%；不同货币计价的股票仅比较涨跌幅。</p></div>';
+    return h;
+  }
+
+  // ---- modules
+  function modulePrice(s) {
+    var live = state.priceMode !== "history";
+    var h = '<div class="controls price-mode">' + seg("priceMode", live ? "live" : "history", [["live", "实时行情"], ["history", "历史复盘"]]) +
+      '<span class="muted small">' + (live ? (tvUnsupported(s) ? "TradingView 嵌入组件暂不支持 " + esc(tvSymbolOf(s)) + "，显示本地走势" : "TradingView 实时报价与 K 线（" + esc(tvSymbolOf(s)) + "）") : "本地每日更新的周收盘数据，离线可用") + "</span></div>";
+    h += '<div class="stats">' +
+      stat("最新收盘价", fmtPrice(s.price, s.currency), fmtDate(s.lastCloseDate)) +
+      stat("当日涨跌", fmtPct(s.dayPct), "", pctClass(s.dayPct)) +
+      stat("年初至今", fmtPct(s.ytdPct), "", pctClass(s.ytdPct)) +
+      stat("近 1 个月", fmtPct(s.m1Pct), "", pctClass(s.m1Pct)) +
+      stat("52 周最高", fmtPrice(s.hi52, s.currency), fmtDate(s.hi52Date)) +
+      stat("52 周最低", fmtPrice(s.lo52, s.currency), fmtDate(s.lo52Date)) +
+      stat("市值", s.marketCap || "—") +
+      "</div>";
+    if (live && tvUnsupported(s)) {
+      var sym = tvSymbolOf(s);
+      h += '<div class="tv-fallback">TradingView 免费嵌入组件不提供 ' + esc(sym.split(":")[0]) + ' 交易所的行情（会显示 “This symbol isn\'t available here”），因此这里直接显示本地每日更新的走势图。' +
+        ' <a href="https://www.tradingview.com/chart/?symbol=' + encodeURIComponent(sym) + '" target="_blank" rel="noopener noreferrer">在 TradingView 网站查看 ' + esc(sym) + "</a></div>";
+      return historyChart(s, h);
+    }
+    if (live) {
+      h += '<div id="tv-chart" class="tradingview-widget-container tv-chart" aria-label="TradingView 实时行情图"></div>';
+      h += '<div id="tv-fallback" class="tv-fallback" hidden>实时行情组件加载失败（可能是网络无法访问 TradingView）。可切换到「历史复盘」查看本地走势图。</div>';
+      h += '<p class="note">实时行情与 K 线由 TradingView 提供，在图表内可切换分钟 / 小时 / 日 / 周等周期；行情可能存在延迟，以交易所实际成交为准。上方指标为每日更新的收盘数据。若加载缓慢，可切换到「历史复盘」。</p>';
+      return { html: h, hover: null, tv: true };
+    }
+    return historyChart(s, h);
+  }
+
+  // 本地 SVG 周线走势（历史复盘；也作为实时组件不可用时的备用）
+  function historyChart(s, h) {
+    h += '<div class="controls">' + seg("range", state.range, [["3M", "3 个月"], ["6M", "6 个月"], ["1Y", "1 年"]]) +
+      seg("metric", state.metric, [["price", "价格"], ["pct", "涨跌幅%"]]) + "</div>";
+    var pts = sliceRange(s.weekly || [], state.range);
+    if (pts.length < 2) return { html: h + '<p class="muted">暂无走势数据</p>', hover: null };
+    var base = pts[0].c;
+    var data = pts.map(function (p) { return { d: p.d, c: p.c, v: state.metric === "pct" ? (p.c / base - 1) * 100 : p.c }; });
+    var last = data[data.length - 1];
+    h += '<div class="controls" id="price-readout" style="min-height:22px"><span class="secondary small">最新 ' + esc(fmtDate(last.d)) + "：" +
+      fmtPrice(last.c, s.currency) + '　区间涨跌 <span class="' + pctClass(last.v && state.metric === "pct" ? last.v : (last.c / base - 1) * 100) + '">' + fmtPct((last.c / base - 1) * 100) + "</span>　<span class=\"muted\">（鼠标悬停或手指滑动查看每周数据）</span></span></div>";
+    var chart = lineChartSvg(data, {
+      label: (s.name || s.ticker) + " 周收盘走势",
+      zeroLine: state.metric === "pct",
+      fmtY: function (v) { return state.metric === "pct" ? (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v).toFixed(0) + "%" : fmtAxis(v, s.currency); }
+    });
+    h += '<div id="price-chart" data-geom=\'' + JSON.stringify(chart.geom) + "'>" + chart.svg + "</div>";
+    h += '<p class="note">每周最后一个交易日收盘价；52 周高低为盘中价。</p>';
+    return { html: h, hover: { data: data, geom: chart.geom, base: base, cur: s.currency } };
+  }
+
+  function moduleFinancials(s) {
+    var qs = s.quarters || [];
+    var isKr = s.currency === "KRW";
+    var h = '<div class="secondary small">最新财报：' + esc(s.latestQuarter || "—") + (s.reportDate ? "，发布于 " + esc(s.reportDate) : "") + "</div>";
+    h += '<div class="controls">' + seg("finMode", state.finMode, [["rev", "营收 + 利润率"], ["profit", s.profitCol || "净利润"]]) + "</div>";
+    h += financeChartSvg(s, state.finMode);
+    h += '<div class="legend"><span><i class="swatch" style="background:var(--c1)"></i>' + (state.finMode === "rev" ? "营收" : esc(s.profitCol || "净利润")) + "（" + esc(s.unit || "") + "）</span>" +
+      (state.finMode === "rev" ? '<span><i class="swatch line" style="background:var(--c2)"></i>' + esc(s.marginCol || "利润率") + "</span>" : '<span><i class="swatch" style="background:var(--c5)"></i>亏损</span>') + "</div>";
+    if (qs.length) {
+      var epsHead = isKr ? "净利润" : "每股收益";
+      h += '<div class="table-wrap"><table><thead><tr><th>季度</th><th>营收</th><th>同比</th><th>' + esc(s.profitCol || "净利润") + "</th><th>" + epsHead + "</th><th>" + esc(s.marginCol || "利润率") + "</th></tr></thead><tbody>";
+      qs.forEach(function (q, i) {
+        h += '<tr class="' + (i === qs.length - 1 ? "latest" : "") + '"><td>' + esc(q.label) + "</td><td>" + (isNum(q.revenue) ? q.revenue.toFixed(isKr ? 2 : 1) : "—") + "</td><td>" + esc(q.yoy || "—") +
+          "</td><td>" + esc(q.profitLabel || "—") + "</td><td>" + esc(q.eps || "—") + "</td><td>" + (isNum(q.margin) && q.margin !== 0 ? q.margin.toFixed(1) + "%" : "—") + "</td></tr>";
+      });
+      h += "</tbody></table></div>";
+    }
+    h += '<p class="note">营收单位：' + esc(s.unit || "") + "；金额均为 GAAP（韩股为 K-IFRS）口径。</p>";
+    return h;
+  }
+
+  function moduleAnalysis(s) {
+    var a = s.analysis || {};
+    var any = ["highlights", "drivers", "guide", "risks"].some(function (k) { return (a[k] || []).length; });
+    if (!any) return '<p class="muted">暂无人工整理的财报分析。可在 data/stocks.json 中为该股票填写 analysis 字段，自动更新不会覆盖它。</p>';
+    return '<div class="analysis">' + block("核心亮点", a.highlights) + block("增长引擎", a.drivers) + block("指引与估值", a.guide) + block("主要风险", a.risks) + "</div>";
+  }
+
+  function moduleValuation(s) {
+    var v = s.valuation || {};
+    var h = '<div class="stats">' +
+      stat("市盈率（TTM）", isNum(v.peTtm) ? v.peTtm.toFixed(2) + " 倍" : "不适用", isNum(v.peTtm) ? "" : "亏损或暂无数据") +
+      stat("预期市盈率", isNum(v.peFwd) ? v.peFwd.toFixed(2) + " 倍" : "—") +
+      stat("经营现金流（TTM）", v.ocfTtm || "—") +
+      stat("自由现金流（TTM）", v.fcfTtm || "—") +
+      stat("现金及等价物", v.cash || "—") +
+      stat("总债务", v.debt || "—") +
+      stat("净现金 / 净负债", v.netCash || "—") +
+      stat("分析师平均目标价", v.target || "—", v.consensus ? "评级：" + v.consensus : "") +
+      "</div>";
+    if (v.balanceNote) h += '<div class="secondary small">' + esc(v.balanceNote) + "</div>";
+    h += '<div class="subhead"><div class="h">下次财报</div><div class="secondary">' + esc(v.nextEarnings || "—") + "</div></div>";
+    h += block("近期催化", v.catalysts);
+    h += '<p class="note">估值、现金流与资产负债数据来源：' + esc(v.asOf || "—") + "。TTM 为过去 12 个月。下次财报日期为市场估计，以公司公告为准。</p>";
+    return h;
+  }
+
+  function moduleNews(s) {
+    var news = s.news || [];
+    var cats = ["全部", "财报", "业务", "市场"];
+    var h = '<div class="filters">' + cats.map(function (c) {
+      var n = c === "全部" ? news.length : news.filter(function (x) { return x.cat === c; }).length;
+      return '<button type="button" data-news="' + c + '" aria-pressed="' + (state.newsFilter === c) + '">' + c + " " + n + "</button>";
+    }).join("") + "</div>";
+    var items = news.filter(function (x) { return state.newsFilter === "全部" || x.cat === state.newsFilter; });
+    if (!items.length) return h + '<p class="muted">该分类下暂无收录的新闻，可切换到“全部”。</p>';
+    h += "<div>" + items.map(function (n) {
+      return '<div class="news-item"><div class="news-meta"><span>' + esc(n.date) + '</span><span class="tag">' + esc(n.cat) + "</span><span>" + esc(n.source) + "</span></div>" +
+        '<a class="news-title" href="' + esc(safeUrl(n.url)) + '" target="_blank" rel="noopener noreferrer">' + esc(n.title) + "</a>" +
+        (n.summary ? '<div class="news-sum">' + esc(n.summary) + "</div>" : "") + "</div>";
+    }).join("") + "</div>";
+    return h;
+  }
+
+  function renderStock(s) {
+    var visible = state.order.filter(function (m) { return !state.hidden[m]; });
+    var h = '<div class="section-head"><h2 class="stock-title">' + esc(s.name || s.ticker) + '<span class="t">' + esc(s.ticker) + "</span>" +
+      (s.exchange || s.note ? '<span class="n">' + esc([s.exchange, s.note].filter(Boolean).join(" · ")) + "</span>" : "") + "</h2>" +
+      '<div class="toolbar spacer">' + seg("cols", state.cols, [["1", "单列"], ["2", "双列"]]) + '<button type="button" class="btn" data-action="reset">重置布局</button></div></div>';
+    h += '<div class="module-toggles"><span class="muted small">显示模块</span>' + MODULES.map(function (m) {
+      return '<label><input type="checkbox" data-toggle="' + m + '"' + (state.hidden[m] ? "" : " checked") + "> " + MODULE_TITLES[m] + "</label>";
+    }).join("") + "</div>";
+    h += '<p class="hint">拖动模块标题栏的 ⋮⋮ 可调整顺序；手机上可用 ↑ ↓ 按钮移动。点击模块名称可收起或展开。布局会自动保存在本机浏览器中。</p>';
+    if (s.pending) h += '<div class="card"><p class="muted" style="margin:0">该股票已加入 data/config.json，但尚未抓取到数据。等待下一次自动更新，或在 GitHub Actions 中手动运行一次刷新。</p></div>';
+    var hoverInfo = null;
+    var tvMounted = false;
+    if (visible.length && !s.pending) {
+      h += '<div class="grid cols-' + state.cols + '">';
+      visible.forEach(function (m, pos) {
+        var col = !!state.collapsed[m];
+        var body = "";
+        if (!col) {
+          if (m === "price") { var r = modulePrice(s); body = r.html; hoverInfo = r.hover; tvMounted = !!r.tv; }
+          else if (m === "financials") body = moduleFinancials(s);
+          else if (m === "analysis") body = moduleAnalysis(s);
+          else if (m === "valuation") body = moduleValuation(s);
+          else body = moduleNews(s);
+        }
+        h += '<section class="card' + (col ? " collapsed" : "") + '" data-module="' + m + '">' +
+          '<div class="card-head" draggable="true" data-drag="' + m + '">' +
+          '<span class="handle" title="拖动调整顺序" aria-hidden="true">⋮⋮</span>' +
+          '<button type="button" class="card-title" data-collapse="' + m + '" aria-expanded="' + (!col) + '"><span class="name">' + MODULE_TITLES[m] + '</span><span class="state">' + (col ? "展开 ▾" : "收起 ▴") + "</span></button>" +
+          '<button type="button" class="icon-btn" data-move="' + m + '" data-dir="-1" aria-label="上移"' + (pos === 0 ? " disabled" : "") + ">↑</button>" +
+          '<button type="button" class="icon-btn" data-move="' + m + '" data-dir="1" aria-label="下移"' + (pos === visible.length - 1 ? " disabled" : "") + ">↓</button>" +
+          "</div>" + (col ? "" : '<div class="card-body">' + body + "</div>") + "</section>";
+      });
+      h += "</div>";
+    } else if (!visible.length) {
+      h += '<p class="secondary">所有模块均已隐藏，可在上方“显示模块”中重新打开，或点击“重置布局”。</p>';
+    }
+    if (s.source) h += '<p class="note" style="margin-top:16px">数据来源：' + esc(s.source) + "</p>";
+    return { html: h, hover: hoverInfo, tv: tvMounted };
+  }
+
+  function render() {
+    renderWatchlist();
+    var app = $("#app");
+    var hover = null;
+    var tvStock = null;
+    if (state.view === "ALL") {
+      app.innerHTML = renderOverview();
+      mountTickerTape();
+    } else {
+      var s = findStock(state.view) || state.stocks[0];
+      if (!s) { app.innerHTML = '<p class="muted">没有可显示的股票，请检查 data/config.json。</p>'; return; }
+      state.view = s.ticker;
+      var r = renderStock(s);
+      app.innerHTML = r.html;
+      hover = r.hover;
+      if (r.tv) tvStock = s;
+    }
+    if (tvStock) mountAdvancedChart(tvStock);
+    if (hover) {
+      var box = $("#price-chart");
+      attachHover(box, hover.data, hover.geom, function (p) {
+        var el = $("#price-readout");
+        if (!el) return;
+        if (!p) {
+          var last = hover.data[hover.data.length - 1];
+          p = last;
+        }
+        var pct = (p.c / hover.base - 1) * 100;
+        el.innerHTML = '<span class="secondary small">' + esc(fmtDate(p.d)) + " 收盘：" + fmtPrice(p.c, hover.cur) + '　区间涨跌 <span class="' + pctClass(pct) + '">' + fmtPct(pct) + "</span></span>";
+      });
+    }
+  }
+
+  // ---------------------------------------------------------------- interactions
+  function moveTo(from, to) {
+    if (!from || from === to) return;
+    var next = state.order.filter(function (m) { return m !== from; });
+    var idx = next.indexOf(to);
+    if (idx < 0) return;
+    next.splice(idx, 0, from);
+    state.order = next;
+  }
+  function moveBy(id, dir) {
+    var vis = state.order.filter(function (m) { return !state.hidden[m]; });
+    var vi = vis.indexOf(id);
+    var target = vis[vi + dir];
+    if (target === undefined) return;
+    var i = state.order.indexOf(id), j = state.order.indexOf(target);
+    state.order[i] = target; state.order[j] = id;
+  }
+
+  function bindEvents() {
+    document.addEventListener("click", function (e) {
+      var t = e.target.closest("[data-view],[data-seg],[data-action],[data-collapse],[data-move],[data-news],[data-sort]");
+      if (!t) return;
+      if (t.hasAttribute("data-view")) { state.view = t.getAttribute("data-view"); }
+      else if (t.hasAttribute("data-seg")) {
+        var name = t.getAttribute("data-seg"), val = t.getAttribute("data-val");
+        state[name] = val;
+        if (name === "priceMode") savePriceMode();
+      } else if (t.getAttribute("data-action") === "reset") { resetLayout(); return; }
+      else if (t.hasAttribute("data-collapse")) { var m = t.getAttribute("data-collapse"); state.collapsed[m] = !state.collapsed[m]; }
+      else if (t.hasAttribute("data-move")) { moveBy(t.getAttribute("data-move"), Number(t.getAttribute("data-dir"))); }
+      else if (t.hasAttribute("data-news")) { state.newsFilter = t.getAttribute("data-news"); }
+      else if (t.hasAttribute("data-sort")) {
+        var k = t.getAttribute("data-sort");
+        if (state.sortKey === k) state.sortDir = state.sortDir === 1 ? -1 : 1;
+        else { state.sortKey = k; state.sortDir = k === "name" ? 1 : -1; }
+      }
+      saveLayout();
+      render();
+    });
+    document.addEventListener("change", function (e) {
+      var t = e.target;
+      if (t && t.hasAttribute && t.hasAttribute("data-toggle")) {
+        state.hidden[t.getAttribute("data-toggle")] = !t.checked;
+        saveLayout();
+        render();
+      }
+    });
+    $("#theme-toggle").addEventListener("click", function () { applyTheme(currentTheme() === "dark" ? "light" : "dark", true); render(); });
+    if (window.matchMedia) {
+      var mq = window.matchMedia("(prefers-color-scheme: dark)");
+      var onChange = function (ev) {
+        var saved = null;
+        try { saved = localStorage.getItem(LS_THEME); } catch (e) {}
+        if (saved !== "light" && saved !== "dark") { applyTheme(ev.matches ? "dark" : "light", false); if (state.data) render(); }
+      };
+      if (mq.addEventListener) mq.addEventListener("change", onChange);
+    }
+
+    // 原生 HTML5 拖拽
+    document.addEventListener("dragstart", function (e) {
+      var hd = e.target.closest && e.target.closest("[data-drag]");
+      if (!hd) return;
+      state.dragId = hd.getAttribute("data-drag");
+      try { e.dataTransfer.setData("text/plain", state.dragId); e.dataTransfer.effectAllowed = "move"; } catch (err) {}
+      var card = hd.closest(".card");
+      if (card) setTimeout(function () { card.classList.add("dragging"); }, 0);
+    });
+    document.addEventListener("dragover", function (e) {
+      if (!state.dragId) return;
+      var card = e.target.closest && e.target.closest(".card[data-module]");
+      if (!card) return;
+      e.preventDefault();
+      try { e.dataTransfer.dropEffect = "move"; } catch (err) {}
+      document.querySelectorAll(".card.drop-target").forEach(function (c) { if (c !== card) c.classList.remove("drop-target"); });
+      if (card.getAttribute("data-module") !== state.dragId) card.classList.add("drop-target");
+    });
+    document.addEventListener("dragleave", function (e) {
+      var card = e.target.closest && e.target.closest(".card[data-module]");
+      if (card && !(e.relatedTarget && card.contains(e.relatedTarget))) card.classList.remove("drop-target");
+    });
+    document.addEventListener("drop", function (e) {
+      if (!state.dragId) return;
+      var card = e.target.closest && e.target.closest(".card[data-module]");
+      if (!card) return;
+      e.preventDefault();
+      moveTo(state.dragId, card.getAttribute("data-module"));
+      state.dragId = null;
+      saveLayout();
+      render();
+    });
+    document.addEventListener("dragend", function () {
+      state.dragId = null;
+      document.querySelectorAll(".card.dragging,.card.drop-target").forEach(function (c) { c.classList.remove("dragging", "drop-target"); });
+    });
+  }
+
+  // ---------------------------------------------------------------- boot
+  function boot() {
+    loadLayout();
+    loadPriceMode();
+    applyTheme(currentTheme(), false);
+    bindEvents();
+    Promise.all([
+      fetchJson("data/stocks.json"),
+      fetchJson("data/config.json").catch(function () { return null; })
+    ]).then(function (res) {
+      state.data = res[0];
+      state.config = res[1];
+      state.stocks = buildStocks();
+      if (state.view !== "ALL" && !findStock(state.view)) state.view = state.stocks.length ? state.stocks[0].ticker : "ALL";
+      var badge = $("#updated-badge");
+      badge.textContent = fmtUpdated(state.data.updatedAt) + (state.data.asOfClose ? " · 收盘 " + fmtDate(state.data.asOfClose) : "");
+      render();
+    }).catch(function (err) {
+      $("#updated-badge").textContent = "数据加载失败";
+      $("#app").innerHTML = '<div class="error"><b>无法加载数据文件</b><p class="secondary">请确认通过网页地址（如 GitHub Pages 或本地服务器）访问，而不是直接双击打开文件。<br>错误信息：' + esc(err.message) + "</p></div>";
+    });
+  }
+
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
+})();
