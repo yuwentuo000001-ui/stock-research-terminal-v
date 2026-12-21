@@ -523,6 +523,23 @@ html[data-theme="dark"] .nfp-v-weak { color: #fbbf24; }
 .nfp-dec-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 @media (max-width: 640px) { .nfp-dec-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
+/* ---------------- 美国 CPI 通胀数据：复用 FOMC / NFP 模块样式，仅补充通胀水平配色 ---------------- */
+.cpi-lg-low { background: #15803d; }
+.cpi-lg-mid { background: var(--accent); }
+.cpi-lg-high { background: #dc2626; }
+.cpi-lg-na { background: var(--text-3); }
+.fomc-node.cpi-st-low .nd-dot { background: #15803d; box-shadow: 0 0 0 1px #15803d; }
+.fomc-node.cpi-st-mid .nd-dot { background: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.fomc-node.cpi-st-high .nd-dot { background: #dc2626; box-shadow: 0 0 0 1px #dc2626; }
+.fomc-node.cpi-st-na .nd-dot { background: var(--text-3); box-shadow: 0 0 0 1px var(--text-3); }
+.fomc-node.cpi-st-low .nd-badge, .cpi-b-low { background: rgba(21, 128, 61, 0.10); color: #15803d; }
+.fomc-node.cpi-st-mid .nd-badge, .cpi-b-mid { background: var(--accent-soft); color: var(--accent); }
+.fomc-node.cpi-st-high .nd-badge, .cpi-b-high { background: rgba(220, 38, 38, 0.10); color: #dc2626; }
+.fomc-node.cpi-st-na .nd-badge, .cpi-b-na { background: var(--surface-2); color: var(--text-2); }
+html[data-theme="dark"] .fomc-node.cpi-st-high .nd-badge, html[data-theme="dark"] .cpi-b-high { color: #f87171; }
+html[data-theme="dark"] .fomc-node.cpi-st-low .nd-badge, html[data-theme="dark"] .cpi-b-low { color: #4ade80; }
+.cpi-metrics b { white-space: normal; }
+
 /* ---- 数据真实性与来源透明度样式 ---- */
 .stale-banner {
   margin: 0 0 12px;

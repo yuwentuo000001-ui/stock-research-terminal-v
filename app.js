@@ -2,8 +2,8 @@
 (function () {
   "use strict";
 
-  var MODULES = ["price", "financials", "analysis", "valuation", "news", "sec", "fomc", "nfp"];
-  var MODULE_TITLES = { price: "股价波动", financials: "财报数据", analysis: "财报档案 · 分公司卡片", valuation: "估值与催化", news: "情报搜集", sec: "SEC 官方公告", fomc: "美联储 FOMC 会议", nfp: "美国非农数据（NFP）" };
+  var MODULES = ["price", "financials", "analysis", "valuation", "news", "sec", "fomc", "nfp", "cpi"];
+  var MODULE_TITLES = { price: "股价波动", financials: "财报数据", analysis: "财报档案 · 分公司卡片", valuation: "估值与催化", news: "情报搜集", sec: "SEC 官方公告", fomc: "美联储 FOMC 会议", nfp: "美国非农数据（NFP）", cpi: "美国 CPI 通胀数据" };
   var LS_LAYOUT = "stockdash.layout.v1";
   var LS_THEME = "stockdash.theme";
   var LS_PRICEMODE = "stockdash.priceMode";

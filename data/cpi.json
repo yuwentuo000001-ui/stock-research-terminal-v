@@ -1,0 +1,1221 @@
+{
+ "updatedAt": "2026-12-21T08:20:46Z",
+ "sourceUrl": "https://www.bls.gov/schedule/news_release/cpi.htm",
+ "archiveUrl": "https://www.bls.gov/bls/news-release/cpi.htm",
+ "currentReleaseUrl": "https://www.bls.gov/news.release/cpi.nr0.htm",
+ "apiUrl": "https://api.bls.gov/publicAPI/v1/timeseries/data/",
+ "series": {
+  "allSa": "CUSR0000SA0",
+  "allNsa": "CUUR0000SA0",
+  "coreSa": "CUSR0000SA0L1E",
+  "coreNsa": "CUUR0000SA0L1E"
+ },
+ "latestReleasedId": "cpi-202611",
+ "nextReleaseId": "cpi-202612",
+ "years": [
+  2026,
+  2027
+ ],
+ "counts": {
+  "2026": 12,
+  "2027": 12
+ },
+ "usedInternetArchive": true,
+ "scheduleVia": "internet_archive",
+ "scheduleArchiveUrl": "https://web.archive.org/web/2026/https://www.bls.gov/schedule/news_release/cpi.htm",
+ "archiveIndexVia": "internet_archive",
+ "archiveIndexArchiveUrl": "https://web.archive.org/web/2026/https://www.bls.gov/bls/news-release/cpi.htm",
+ "currentReleaseVia": "internet_archive",
+ "currentReleaseArchiveUrl": "https://web.archive.org/web/2026/https://www.bls.gov/news.release/cpi.nr0.htm",
+ "stale": false,
+ "lastError": null,
+ "dataAsOf": "2026-12-21",
+ "fetchNotes": [
+  "wayback:https://www.bls.gov/bls/news-release/cpi.htm",
+  "wayback:https://www.bls.gov/news.release/archives/cpi_01132026.htm",
+  "wayback:https://www.bls.gov/news.release/archives/cpi_02132026.htm",
+  "wayback:https://www.bls.gov/news.release/archives/cpi_03112026.htm",
+  "wayback:https://www.bls.gov/news.release/archives/cpi_04102026.htm",
+  "wayback:https://www.bls.gov/news.release/archives/cpi_05122026.htm",
+  "wayback:https://www.bls.gov/news.release/archives/cpi_06102026.htm",
+  "wayback:https://www.bls.gov/news.release/archives/cpi_07142026.htm",
+  "wayback:https://www.bls.gov/news.release/archives/cpi_08122026.htm",
+  "wayback:https://www.bls.gov/news.release/archives/cpi_09112026.htm",
+  "wayback:https://www.bls.gov/news.release/archives/cpi_10142026.htm",
+  "wayback:https://www.bls.gov/news.release/archives/cpi_11102026.htm",
+  "wayback:https://www.bls.gov/news.release/archives/cpi_12102026.htm",
+  "wayback:https://www.bls.gov/news.release/cpi.nr0.htm",
+  "wayback:https://www.bls.gov/schedule/news_release/cpi.htm"
+ ],
+ "releases": [
+  {
+   "id": "cpi-202512",
+   "refYear": 2025,
+   "refMonth": 12,
+   "refLabel": "2025年12月",
+   "title": "2025年12月 CPI",
+   "releaseDate": "2026-01-13",
+   "releaseTimeEt": "08:30",
+   "usDateText": "2026 年 1 月 13 日",
+   "beijing": {
+    "beijingDate": "2026-01-13",
+    "beijingTime": "21:30",
+    "beijingIso": "2026-01-13T21:30:00+08:00",
+    "usTimeZone": "EST",
+    "utcOffsetHours": -5
+   },
+   "year": 2026,
+   "scheduleConfirmed": true,
+   "status": "released",
+   "releaseUrl": "https://www.bls.gov/news.release/archives/cpi_01132026.htm",
+   "sourceVia": "internet_archive",
+   "archiveSnapshotUrl": "https://web.archive.org/web/2026/https://www.bls.gov/news.release/archives/cpi_01132026.htm",
+   "headlineMom": 0.3,
+   "headlineYoy": 2.7,
+   "coreMom": 0.2,
+   "coreYoy": 2.6,
+   "indexLevels": {
+    "allSa": 326.031,
+    "allSaPrev": 325.063,
+    "allNsa": 324.054,
+    "allNsaYearAgo": 315.605,
+    "coreSa": 331.814,
+    "coreSaPrev": 331.043,
+    "coreNsa": 330.506,
+    "coreNsaYearAgo": 322.007
+   },
+   "releaseInitial": {
+    "headlineMom": 0.3,
+    "headlineYoy": 2.7,
+    "coreMom": 0.2,
+    "coreYoy": 2.6
+   },
+   "releaseTableYoyHeader": "Un- adjusted 12-mos. ended Dec. 2025",
+   "apiDiffersFromRelease": false,
+   "apiDiffNotes": [],
+   "yoyUnavailableNoteEn": null,
+   "yoyUnavailableApiNote": null,
+   "summaryZh": "2025年12月 CPI 同比上涨 2.7%，环比上涨 0.3%；核心 CPI（剔除食品与能源）同比上涨 2.6%，环比上涨 0.2%。",
+   "takeawaysZh": [
+    {
+     "topic": "CPI 同比（12 个月）",
+     "text": "2025年12月 CPI-U 全部项目同比 +2.7%（未季调指数计算）。"
+    },
+    {
+     "topic": "CPI 环比",
+     "text": "2025年12月 CPI-U 全部项目季调后环比 +0.3%。"
+    },
+    {
+     "topic": "核心 CPI 同比",
+     "text": "核心 CPI 同比 +2.6%。"
+    },
+    {
+     "topic": "核心 CPI 环比",
+     "text": "核心 CPI 季调后环比 +0.2%。"
+    }
+   ],
+   "leadEn": "The Consumer Price Index for All Urban Consumers (CPI-U) increased 0.3 percent on a seasonally adjusted basis in December, the U.S. Bureau of Labor Statistics reported today. Over the last 12 months, the all items index increased 2.7 percent before seasonal adjustment.",
+   "excerptEn": [
+    "CONSUMER PRICE INDEX - DECEMBER 2025",
+    "The Consumer Price Index for All Urban Consumers (CPI-U) increased 0.3 percent on a seasonally adjusted basis in December, the U.S. Bureau of Labor Statistics reported today. Over the last 12 months, the all items index increased 2.7 percent before seasonal adjustment.",
+    "The index for shelter rose 0.4 percent in December and was the largest factor in the all items monthly increase. The food index increased 0.7 percent over the month as did the food at home index and the food away from home index. The index for energy rose 0.3 percent in December.",
+    "The index for all items less food and energy rose 0.2 percent in December. Indexes that increased over the month include recreation, airline fares, medical care, apparel, personal care, and education. The indexes for communication, used cars and trucks, and household furnishings and operations were among the major indexes that decreased in December.",
+    "The all items index rose 2.7 percent for the 12 months ending December, the same increase as over the 12 months ending November. The all items less food and energy index rose 2.6 percent over the last 12 months. The energy index increased 2.3 percent for the 12 months ending December. The food index increased 3.1 percent over the last year."
+   ]
+  },
+  {
+   "id": "cpi-202601",
+   "refYear": 2026,
+   "refMonth": 1,
+   "refLabel": "2026年1月",
+   "title": "2026年1月 CPI",
+   "releaseDate": "2026-02-13",
+   "releaseTimeEt": "08:30",
+   "usDateText": "2026 年 2 月 13 日",
+   "beijing": {
+    "beijingDate": "2026-02-13",
+    "beijingTime": "21:30",
+    "beijingIso": "2026-02-13T21:30:00+08:00",
+    "usTimeZone": "EST",
+    "utcOffsetHours": -5
+   },
+   "year": 2026,
+   "scheduleConfirmed": true,
+   "status": "released",
+   "releaseUrl": "https://www.bls.gov/news.release/archives/cpi_02132026.htm",
+   "sourceVia": "internet_archive",
+   "archiveSnapshotUrl": "https://web.archive.org/web/2026/https://www.bls.gov/news.release/archives/cpi_02132026.htm",
+   "headlineMom": 0.2,
+   "headlineYoy": 2.4,
+   "coreMom": 0.3,
+   "coreYoy": 2.5,
+   "indexLevels": {
+    "allSa": 326.588,
+    "allSaPrev": 326.031,
+    "allNsa": 325.252,
+    "allNsaYearAgo": 317.671,
+    "coreSa": 332.793,
+    "coreSaPrev": 331.814,
+    "coreNsa": 331.95,
+    "coreNsaYearAgo": 323.842
+   },
+   "releaseInitial": {
+    "headlineMom": 0.2,
+    "headlineYoy": 2.4,
+    "coreMom": 0.3,
+    "coreYoy": 2.5
+   },
+   "releaseTableYoyHeader": "Un- adjusted 12-mos. ended Jan. 2026",
+   "apiDiffersFromRelease": false,
+   "apiDiffNotes": [],
+   "yoyUnavailableNoteEn": null,
+   "yoyUnavailableApiNote": null,
+   "summaryZh": "2026年1月 CPI 同比上涨 2.4%，环比上涨 0.2%；核心 CPI（剔除食品与能源）同比上涨 2.5%，环比上涨 0.3%。",
+   "takeawaysZh": [
+    {
+     "topic": "CPI 同比（12 个月）",
+     "text": "2026年1月 CPI-U 全部项目同比 +2.4%（未季调指数计算）。"
+    },
+    {
+     "topic": "CPI 环比",
+     "text": "2026年1月 CPI-U 全部项目季调后环比 +0.2%。"
+    },
+    {
+     "topic": "核心 CPI 同比",
+     "text": "核心 CPI 同比 +2.5%。"
+    },
+    {
+     "topic": "核心 CPI 环比",
+     "text": "核心 CPI 季调后环比 +0.3%。"
+    }
+   ],
+   "leadEn": "The Consumer Price Index for All Urban Consumers (CPI-U) increased 0.2 percent on a seasonally adjusted basis in January, the U.S. Bureau of Labor Statistics reported today. Over the last 12 months, the all items index increased 2.4 percent before seasonal adjustment.",
+   "excerptEn": [
+    "CONSUMER PRICE INDEX - JANUARY 2026",
+    "The Consumer Price Index for All Urban Consumers (CPI-U) increased 0.2 percent on a seasonally adjusted basis in January, the U.S. Bureau of Labor Statistics reported today. Over the last 12 months, the all items index increased 2.4 percent before seasonal adjustment.",
+    "The index for shelter rose 0.2 percent in January and was the largest factor in the all items monthly increase. The food index increased 0.2 percent over the month as did the food at home index, while the food away from home index rose 0.1 percent. These increases were partially offset by the index for energy, which fell 1.5 percent in January.",
+    "The index for all items less food and energy rose 0.3 percent in January. Indexes that increased over the month include airline fares, personal care, recreation, medical care, and communication. The indexes for used cars and trucks, household furnishings and operations, and motor vehicle insurance were among the major indexes that decreased in January.",
+    "The all items index rose 2.4 percent for the 12 months ending January, after rising 2.7 percent for the 12 months ending December. The all items less food and energy index rose 2.5 percent over the last 12 months. The energy index decreased 0.1 percent for the 12 months ending January. The food index increased 2.9 percent over the last year."
+   ]
+  },
+  {
+   "id": "cpi-202602",
+   "refYear": 2026,
+   "refMonth": 2,
+   "refLabel": "2026年2月",
+   "title": "2026年2月 CPI",
+   "releaseDate": "2026-03-11",
+   "releaseTimeEt": "08:30",
+   "usDateText": "2026 年 3 月 11 日",
+   "beijing": {
+    "beijingDate": "2026-03-11",
+    "beijingTime": "20:30",
+    "beijingIso": "2026-03-11T20:30:00+08:00",
+    "usTimeZone": "EDT",
+    "utcOffsetHours": -4
+   },
+   "year": 2026,
+   "scheduleConfirmed": true,
+   "status": "released",
+   "releaseUrl": "https://www.bls.gov/news.release/archives/cpi_03112026.htm",
+   "sourceVia": "internet_archive",
+   "archiveSnapshotUrl": "https://web.archive.org/web/2026/https://www.bls.gov/news.release/archives/cpi_03112026.htm",
+   "headlineMom": 0.3,
+   "headlineYoy": 2.4,
+   "coreMom": 0.2,
+   "coreYoy": 2.5,
+   "indexLevels": {
+    "allSa": 327.46,
+    "allSaPrev": 326.588,
+    "allNsa": 326.785,
+    "allNsaYearAgo": 319.082,
+    "coreSa": 333.512,
+    "coreSaPrev": 332.793,
+    "coreNsa": 333.242,
+    "coreNsaYearAgo": 325.252
+   },
+   "releaseInitial": {
+    "headlineMom": 0.3,
+    "headlineYoy": 2.4,
+    "coreMom": 0.2,
+    "coreYoy": 2.5
+   },
+   "releaseTableYoyHeader": "Un- adjusted 12-mos. ended Feb. 2026",
+   "apiDiffersFromRelease": false,
+   "apiDiffNotes": [],
+   "yoyUnavailableNoteEn": null,
+   "yoyUnavailableApiNote": null,
+   "summaryZh": "2026年2月 CPI 同比上涨 2.4%，环比上涨 0.3%；核心 CPI（剔除食品与能源）同比上涨 2.5%，环比上涨 0.2%。",
+   "takeawaysZh": [
+    {
+     "topic": "CPI 同比（12 个月）",
+     "text": "2026年2月 CPI-U 全部项目同比 +2.4%（未季调指数计算）。"
+    },
+    {
+     "topic": "CPI 环比",
+     "text": "2026年2月 CPI-U 全部项目季调后环比 +0.3%。"
+    },
+    {
+     "topic": "核心 CPI 同比",
+     "text": "核心 CPI 同比 +2.5%。"
+    },
+    {
+     "topic": "核心 CPI 环比",
+     "text": "核心 CPI 季调后环比 +0.2%。"
+    }
+   ],
+   "leadEn": "The Consumer Price Index for All Urban Consumers (CPI-U) increased 0.3 percent on a seasonally adjusted basis in February, after rising 0.2 percent in January, the U.S. Bureau of Labor Statistics reported today. Over the last 12 months, the all items index increased 2.4 percent before seasonal adjustment.",
+   "excerptEn": [
+    "CONSUMER PRICE INDEX - FEBRUARY 2026",
+    "The Consumer Price Index for All Urban Consumers (CPI-U) increased 0.3 percent on a seasonally adjusted basis in February, after rising 0.2 percent in January, the U.S. Bureau of Labor Statistics reported today. Over the last 12 months, the all items index increased 2.4 percent before seasonal adjustment.",
+    "The index for shelter rose 0.2 percent in February and was the largest factor in the all items monthly increase. The food index increased 0.4 percent over the month as did the food at home index, while the food away from home index rose 0.3 percent. The index for energy also increased in February, rising 0.6 percent.",
+    "The index for all items less food and energy rose 0.2 percent in February. Indexes that increased over the month include medical care, apparel, household furnishings and operations, airline fares, and education. Conversely, the indexes for communication, used cars and trucks, motor vehicle insurance, and personal care were among the major indexes that decreased in February.",
+    "The all items index rose 2.4 percent for the 12 months ending February, the same increase as reported for the 12 months ending January. The all items less food and energy index rose 2.5 percent over the year, also the same increase as reported for the 12 months ending in January. The energy index increased 0.5 percent for the 12 months ending February. The food index increased 3.1 percent over the last year."
+   ]
+  },
+  {
+   "id": "cpi-202603",
+   "refYear": 2026,
+   "refMonth": 3,
+   "refLabel": "2026年3月",
+   "title": "2026年3月 CPI",
+   "releaseDate": "2026-04-10",
+   "releaseTimeEt": "08:30",
+   "usDateText": "2026 年 4 月 10 日",
+   "beijing": {
+    "beijingDate": "2026-04-10",
+    "beijingTime": "20:30",
+    "beijingIso": "2026-04-10T20:30:00+08:00",
+    "usTimeZone": "EDT",
+    "utcOffsetHours": -4
+   },
+   "year": 2026,
+   "scheduleConfirmed": true,
+   "status": "released",
+   "releaseUrl": "https://www.bls.gov/news.release/archives/cpi_04102026.htm",
+   "sourceVia": "internet_archive",
+   "archiveSnapshotUrl": "https://web.archive.org/web/2026/https://www.bls.gov/news.release/archives/cpi_04102026.htm",
+   "headlineMom": 0.9,
+   "headlineYoy": 3.3,
+   "coreMom": 0.2,
+   "coreYoy": 2.6,
+   "indexLevels": {
+    "allSa": 330.293,
+    "allSaPrev": 327.46,
+    "allNsa": 330.213,
+    "allNsaYearAgo": 319.799,
+    "coreSa": 334.165,
+    "coreSaPrev": 333.512,
+    "coreNsa": 334.391,
+    "coreNsaYearAgo": 325.933
+   },
+   "releaseInitial": {
+    "headlineMom": 0.9,
+    "headlineYoy": 3.3,
+    "coreMom": 0.2,
+    "coreYoy": 2.6
+   },
+   "releaseTableYoyHeader": "Un- adjusted 12-mos. ended Mar. 2026",
+   "apiDiffersFromRelease": false,
+   "apiDiffNotes": [],
+   "yoyUnavailableNoteEn": null,
+   "yoyUnavailableApiNote": null,
+   "summaryZh": "2026年3月 CPI 同比上涨 3.3%，环比上涨 0.9%；核心 CPI（剔除食品与能源）同比上涨 2.6%，环比上涨 0.2%。",
+   "takeawaysZh": [
+    {
+     "topic": "CPI 同比（12 个月）",
+     "text": "2026年3月 CPI-U 全部项目同比 +3.3%（未季调指数计算）。"
+    },
+    {
+     "topic": "CPI 环比",
+     "text": "2026年3月 CPI-U 全部项目季调后环比 +0.9%。"
+    },
+    {
+     "topic": "核心 CPI 同比",
+     "text": "核心 CPI 同比 +2.6%。"
+    },
+    {
+     "topic": "核心 CPI 环比",
+     "text": "核心 CPI 季调后环比 +0.2%。"
+    }
+   ],
+   "leadEn": "The Consumer Price Index for All Urban Consumers (CPI-U) increased 0.9 percent on a seasonally adjusted basis in March, after rising 0.3 percent in February, the U.S. Bureau of Labor Statistics reported today. Over the last 12 months, the all items index increased 3.3 percent before seasonal adjustment.",
+   "excerptEn": [
+    "CONSUMER PRICE INDEX - MARCH 2026",
+    "The Consumer Price Index for All Urban Consumers (CPI-U) increased 0.9 percent on a seasonally adjusted basis in March, after rising 0.3 percent in February, the U.S. Bureau of Labor Statistics reported today. Over the last 12 months, the all items index increased 3.3 percent before seasonal adjustment.",
+    "The index for energy rose 10.9 percent in March, led by a 21.2-percent increase in the index for gasoline which accounted for nearly three quarters of the monthly all items increase. The shelter index also increased in March, rising 0.3 percent. The index for food was unchanged over the month as the index for food away from home rose 0.2 percent, while the index for food at home fell 0.2 percent.",
+    "The index for all items less food and energy rose 0.2 percent in March. Indexes that increased over the month include airline fares, apparel, household furnishings and operations, education, and new vehicles. Conversely, the indexes for medical care, personal care, and used cars and trucks were among the major indexes that decreased in March.",
+    "The all items index rose 3.3 percent for the 12 months ending March, after rising 2.4 percent for the 12 months ending February. The all items less food and energy index rose 2.6 percent over the year, following a 2.5-percent increase over the 12 months ending February. The energy index increased 12.5 percent for the 12 months ending March. The food index increased 2.7 percent over the last year."
+   ]
+  },
+  {
+   "id": "cpi-202604",
+   "refYear": 2026,
+   "refMonth": 4,
+   "refLabel": "2026年4月",
+   "title": "2026年4月 CPI",
+   "releaseDate": "2026-05-12",
+   "releaseTimeEt": "08:30",
+   "usDateText": "2026 年 5 月 12 日",
+   "beijing": {
+    "beijingDate": "2026-05-12",
+    "beijingTime": "20:30",
+    "beijingIso": "2026-05-12T20:30:00+08:00",
+    "usTimeZone": "EDT",
+    "utcOffsetHours": -4
+   },
+   "year": 2026,
+   "scheduleConfirmed": true,
+   "status": "released",
+   "releaseUrl": "https://www.bls.gov/news.release/archives/cpi_05122026.htm",
+   "sourceVia": "internet_archive",
+   "archiveSnapshotUrl": "https://web.archive.org/web/2026/https://www.bls.gov/news.release/archives/cpi_05122026.htm",
+   "headlineMom": 0.6,
+   "headlineYoy": 3.8,
+   "coreMom": 0.4,
+   "coreYoy": 2.8,
+   "indexLevels": {
+    "allSa": 332.407,
+    "allSaPrev": 330.293,
+    "allNsa": 333.02,
+    "allNsaYearAgo": 320.795,
+    "coreSa": 335.423,
+    "coreSaPrev": 334.165,
+    "coreNsa": 335.803,
+    "coreNsaYearAgo": 326.815
+   },
+   "releaseInitial": {
+    "headlineMom": 0.6,
+    "headlineYoy": 3.8,
+    "coreMom": 0.4,
+    "coreYoy": 2.8
+   },
+   "releaseTableYoyHeader": "Un- adjusted 12-mos. ended Apr. 2026",
+   "apiDiffersFromRelease": false,
+   "apiDiffNotes": [],
+   "yoyUnavailableNoteEn": null,
+   "yoyUnavailableApiNote": null,
+   "summaryZh": "2026年4月 CPI 同比上涨 3.8%，环比上涨 0.6%；核心 CPI（剔除食品与能源）同比上涨 2.8%，环比上涨 0.4%。",
+   "takeawaysZh": [
+    {
+     "topic": "CPI 同比（12 个月）",
+     "text": "2026年4月 CPI-U 全部项目同比 +3.8%（未季调指数计算）。"
+    },
+    {
+     "topic": "CPI 环比",
+     "text": "2026年4月 CPI-U 全部项目季调后环比 +0.6%。"
+    },
+    {
+     "topic": "核心 CPI 同比",
+     "text": "核心 CPI 同比 +2.8%。"
+    },
+    {
+     "topic": "核心 CPI 环比",
+     "text": "核心 CPI 季调后环比 +0.4%。"
+    }
+   ],
+   "leadEn": "The Consumer Price Index for All Urban Consumers (CPI-U) increased 0.6 percent on a seasonally adjusted basis in April, after rising 0.9 percent in March, the U.S. Bureau of Labor Statistics reported today. Over the last 12 months, the all items index increased 3.8 percent before seasonal adjustment.",
+   "excerptEn": [
+    "CONSUMER PRICE INDEX - APRIL 2026",
+    "The Consumer Price Index for All Urban Consumers (CPI-U) increased 0.6 percent on a seasonally adjusted basis in April, after rising 0.9 percent in March, the U.S. Bureau of Labor Statistics reported today. Over the last 12 months, the all items index increased 3.8 percent before seasonal adjustment.",
+    "The index for energy rose 3.8 percent in April, accounting for over forty percent of the monthly all items increase. The shelter index also increased in April, rising 0.6 percent. The index for food increased 0.5 percent over the month as the index for food at home rose 0.7 percent and the index for food away from home increased 0.2 percent.",
+    "The index for all items less food and energy rose 0.4 percent in April. Indexes that increased over the month include household furnishings and operations, airline fares, personal care, apparel, and education. Conversely, the indexes for new vehicles, communication, and medical care were among the major indexes that decreased in April.",
+    "The all items index rose 3.8 percent for the 12 months ending April, after rising 3.3 percent for the 12 months ending March. The all items less food and energy index rose 2.8 percent over the year, following a 2.6 percent increase over the 12 months ending March. The energy index increased 17.9 percent for the 12 months ending April. The food index increased 3.2 percent over the last year."
+   ]
+  },
+  {
+   "id": "cpi-202605",
+   "refYear": 2026,
+   "refMonth": 5,
+   "refLabel": "2026年5月",
+   "title": "2026年5月 CPI",
+   "releaseDate": "2026-06-10",
+   "releaseTimeEt": "08:30",
+   "usDateText": "2026 年 6 月 10 日",
+   "beijing": {
+    "beijingDate": "2026-06-10",
+    "beijingTime": "20:30",
+    "beijingIso": "2026-06-10T20:30:00+08:00",
+    "usTimeZone": "EDT",
+    "utcOffsetHours": -4
+   },
+   "year": 2026,
+   "scheduleConfirmed": true,
+   "status": "released",
+   "releaseUrl": "https://www.bls.gov/news.release/archives/cpi_06102026.htm",
+   "sourceVia": "internet_archive",
+   "archiveSnapshotUrl": "https://web.archive.org/web/2026/https://www.bls.gov/news.release/archives/cpi_06102026.htm",
+   "headlineMom": 0.5,
+   "headlineYoy": 4.2,
+   "coreMom": 0.2,
+   "coreYoy": 2.9,
+   "indexLevels": {
+    "allSa": 333.979,
+    "allSaPrev": 332.407,
+    "allNsa": 335.123,
+    "allNsaYearAgo": 321.465,
+    "coreSa": 336.121,
+    "coreSaPrev": 335.423,
+    "coreNsa": 336.846,
+    "coreNsaYearAgo": 327.509
+   },
+   "releaseInitial": {
+    "headlineMom": 0.5,
+    "headlineYoy": 4.2,
+    "coreMom": 0.2,
+    "coreYoy": 2.9
+   },
+   "releaseTableYoyHeader": "Un- adjusted 12-mos. ended May 2026",
+   "apiDiffersFromRelease": false,
+   "apiDiffNotes": [],
+   "yoyUnavailableNoteEn": null,
+   "yoyUnavailableApiNote": null,
+   "summaryZh": "2026年5月 CPI 同比上涨 4.2%，环比上涨 0.5%；核心 CPI（剔除食品与能源）同比上涨 2.9%，环比上涨 0.2%。",
+   "takeawaysZh": [
+    {
+     "topic": "CPI 同比（12 个月）",
+     "text": "2026年5月 CPI-U 全部项目同比 +4.2%（未季调指数计算）。"
+    },
+    {
+     "topic": "CPI 环比",
+     "text": "2026年5月 CPI-U 全部项目季调后环比 +0.5%。"
+    },
+    {
+     "topic": "核心 CPI 同比",
+     "text": "核心 CPI 同比 +2.9%。"
+    },
+    {
+     "topic": "核心 CPI 环比",
+     "text": "核心 CPI 季调后环比 +0.2%。"
+    }
+   ],
+   "leadEn": "The Consumer Price Index for All Urban Consumers (CPI-U) increased 0.5 percent on a seasonally adjusted basis in May, after rising 0.6 percent in April, the U.S. Bureau of Labor Statistics reported today. Over the last 12 months, the all items index increased 4.2 percent before seasonal adjustment.",
+   "excerptEn": [
+    "CONSUMER PRICE INDEX - MAY 2026",
+    "The Consumer Price Index for All Urban Consumers (CPI-U) increased 0.5 percent on a seasonally adjusted basis in May, after rising 0.6 percent in April, the U.S. Bureau of Labor Statistics reported today. Over the last 12 months, the all items index increased 4.2 percent before seasonal adjustment.",
+    "The index for energy rose 3.9 percent in May, after rising 3.8 percent in April and 10.9 percent in March. The energy index accounted for over sixty percent of the monthly all items increase. The index for shelter also increased in May, rising 0.3 percent. The food index increased 0.2 percent over the month as the food at home index rose 0.1 percent and the food away from home index increased 0.3 percent.",
+    "The index for all items less food and energy rose 0.2 percent in May. Indexes that increased over the month include communication, airline fares, medical care, personal care, and recreation. Conversely, the indexes for motor vehicle insurance, household furnishings and operations, and new vehicles were among the major indexes that decreased in May.",
+    "The all items index rose 4.2 percent for the 12 months ending May, after rising 3.8 percent for the 12 months ending April. The all items less food and energy index rose 2.9 percent over the year, following a 2.8-percent increase over the 12 months ending April. The energy index increased 23.5 percent for the 12 months ending May. The food index increased 3.1 percent over the last year."
+   ]
+  },
+  {
+   "id": "cpi-202606",
+   "refYear": 2026,
+   "refMonth": 6,
+   "refLabel": "2026年6月",
+   "title": "2026年6月 CPI",
+   "releaseDate": "2026-07-14",
+   "releaseTimeEt": "08:30",
+   "usDateText": "2026 年 7 月 14 日",
+   "beijing": {
+    "beijingDate": "2026-07-14",
+    "beijingTime": "20:30",
+    "beijingIso": "2026-07-14T20:30:00+08:00",
+    "usTimeZone": "EDT",
+    "utcOffsetHours": -4
+   },
+   "year": 2026,
+   "scheduleConfirmed": true,
+   "status": "released",
+   "releaseUrl": "https://www.bls.gov/news.release/archives/cpi_07142026.htm",
+   "sourceVia": "internet_archive",
+   "archiveSnapshotUrl": "https://web.archive.org/web/2026/https://www.bls.gov/news.release/archives/cpi_07142026.htm",
+   "headlineMom": -0.4,
+   "headlineYoy": 3.5,
+   "coreMom": 0.0,
+   "coreYoy": 2.6,
+   "indexLevels": {
+    "allSa": 332.568,
+    "allSaPrev": 333.979,
+    "allNsa": 333.952,
+    "allNsaYearAgo": 322.561,
+    "coreSa": 336.065,
+    "coreSaPrev": 336.121,
+    "coreNsa": 336.882,
+    "coreNsaYearAgo": 328.364
+   },
+   "releaseInitial": {
+    "headlineMom": -0.4,
+    "headlineYoy": 3.5,
+    "coreMom": 0.0,
+    "coreYoy": 2.6
+   },
+   "releaseTableYoyHeader": "Un- adjusted 12-mos. ended Jun. 2026",
+   "apiDiffersFromRelease": false,
+   "apiDiffNotes": [],
+   "yoyUnavailableNoteEn": null,
+   "yoyUnavailableApiNote": null,
+   "summaryZh": "2026年6月 CPI 同比上涨 3.5%，环比下降 0.4%；核心 CPI（剔除食品与能源）同比上涨 2.6%，环比持平（0.0%）。",
+   "takeawaysZh": [
+    {
+     "topic": "CPI 同比（12 个月）",
+     "text": "2026年6月 CPI-U 全部项目同比 +3.5%（未季调指数计算）。"
+    },
+    {
+     "topic": "CPI 环比",
+     "text": "2026年6月 CPI-U 全部项目季调后环比 −0.4%。"
+    },
+    {
+     "topic": "核心 CPI 同比",
+     "text": "核心 CPI 同比 +2.6%。"
+    },
+    {
+     "topic": "核心 CPI 环比",
+     "text": "核心 CPI 季调后环比 0.0%。"
+    }
+   ],
+   "leadEn": "The Consumer Price Index for All Urban Consumers (CPI-U) decreased 0.4 percent on a seasonally adjusted basis in June after rising 0.5 percent in May, the U.S. Bureau of Labor Statistics reported today. This decline in the all items index was the largest 1-month decrease since April 2020 when it fell 0.8 percent. Over the last 12 months, the all items index increased 3.5 percent before seasonal adjustment.",
+   "excerptEn": [
+    "CONSUMER PRICE INDEX - JUNE 2026",
+    "The Consumer Price Index for All Urban Consumers (CPI-U) decreased 0.4 percent on a seasonally adjusted basis in June after rising 0.5 percent in May, the U.S. Bureau of Labor Statistics reported today. This decline in the all items index was the largest 1-month decrease since April 2020 when it fell 0.8 percent. Over the last 12 months, the all items index increased 3.5 percent before seasonal adjustment.",
+    "The index for energy fell 5.7 percent in June after rising 3.9 percent in May, 3.8 percent in April, and 10.9 percent in March. The energy index was the largest contributor to the monthly all items decrease, more than offsetting increases in other indexes including those for shelter and food. The index for food increased 0.2 percent over the month, as did the index for food at home and the index for food away from home.",
+    "The index for all items less food and energy was unchanged in June. Indexes that decreased over the month include motor vehicle insurance, communication, apparel, medical care, and used cars and trucks. Conversely, the indexes for recreation, household furnishings and operations, and personal care were among the major indexes that increased in June.",
+    "The all items index rose 3.5 percent for the 12 months ending June after rising 4.2 percent for the 12 months ending May. The all items less food and energy index rose 2.6 percent over the year, following a 2.9-percent increase over the 12 months ending May. The energy index increased 15.7 percent for the 12 months ending June. The food index increased 3.0 percent over the last year."
+   ]
+  },
+  {
+   "id": "cpi-202607",
+   "refYear": 2026,
+   "refMonth": 7,
+   "refLabel": "2026年7月",
+   "title": "2026年7月 CPI",
+   "releaseDate": "2026-08-12",
+   "releaseTimeEt": "08:30",
+   "usDateText": "2026 年 8 月 12 日",
+   "beijing": {
+    "beijingDate": "2026-08-12",
+    "beijingTime": "20:30",
+    "beijingIso": "2026-08-12T20:30:00+08:00",
+    "usTimeZone": "EDT",
+    "utcOffsetHours": -4
+   },
+   "year": 2026,
+   "scheduleConfirmed": true,
+   "status": "released",
+   "releaseUrl": "https://www.bls.gov/news.release/archives/cpi_08122026.htm",
+   "sourceVia": "internet_archive",
+   "archiveSnapshotUrl": "https://web.archive.org/web/2026/https://www.bls.gov/news.release/archives/cpi_08122026.htm",
+   "headlineMom": 0.1,
+   "headlineYoy": 3.4,
+   "coreMom": 0.2,
+   "coreYoy": 2.5,
+   "indexLevels": {
+    "allSa": 332.813,
+    "allSaPrev": 332.568,
+    "allNsa": 333.918,
+    "allNsaYearAgo": 323.048,
+    "coreSa": 336.789,
+    "coreSaPrev": 336.065,
+    "coreNsa": 337.133,
+    "coreNsaYearAgo": 328.98
+   },
+   "releaseInitial": {
+    "headlineMom": 0.1,
+    "headlineYoy": 3.4,
+    "coreMom": 0.2,
+    "coreYoy": 2.5
+   },
+   "releaseTableYoyHeader": "Un- adjusted 12-mos. ended Jul. 2026",
+   "apiDiffersFromRelease": false,
+   "apiDiffNotes": [],
+   "yoyUnavailableNoteEn": null,
+   "yoyUnavailableApiNote": null,
+   "summaryZh": "2026年7月 CPI 同比上涨 3.4%，环比上涨 0.1%；核心 CPI（剔除食品与能源）同比上涨 2.5%，环比上涨 0.2%。",
+   "takeawaysZh": [
+    {
+     "topic": "CPI 同比（12 个月）",
+     "text": "2026年7月 CPI-U 全部项目同比 +3.4%（未季调指数计算）。"
+    },
+    {
+     "topic": "CPI 环比",
+     "text": "2026年7月 CPI-U 全部项目季调后环比 +0.1%。"
+    },
+    {
+     "topic": "核心 CPI 同比",
+     "text": "核心 CPI 同比 +2.5%。"
+    },
+    {
+     "topic": "核心 CPI 环比",
+     "text": "核心 CPI 季调后环比 +0.2%。"
+    }
+   ],
+   "leadEn": "The Consumer Price Index for All Urban Consumers (CPI-U) increased 0.1 percent on a seasonally adjusted basis in July after falling 0.4 percent in June, the U.S. Bureau of Labor Statistics reported today. Over the last 12 months, the all items index increased 3.4 percent before seasonal adjustment.",
+   "excerptEn": [
+    "CONSUMER PRICE INDEX - JULY 2026",
+    "The Consumer Price Index for All Urban Consumers (CPI-U) increased 0.1 percent on a seasonally adjusted basis in July after falling 0.4 percent in June, the U.S. Bureau of Labor Statistics reported today. Over the last 12 months, the all items index increased 3.4 percent before seasonal adjustment.",
+    "The index for shelter rose 0.1 percent in July, accounting for roughly two-thirds of the monthly all items increase. The index for food also increased 0.1 percent over the month, as the index for food away from home increased 0.3 percent. In contrast, the energy index declined 1.5 percent in July.",
+    "The index for all items less food and energy rose 0.2 percent after being unchanged in June. Indexes that increased over the month include medical care, airline fares, communication, education, and recreation. Conversely, the index for motor vehicle insurance was among the major indexes that decreased in July.",
+    "The all items index rose 3.4 percent for the 12 months ending July after rising 3.5 percent for the 12 months ending June. The all items less food and energy index rose 2.5 percent over the year, following a 2.6-percent increase over the 12 months ending June. The energy index increased 14.7 percent for the 12 months ending July. The food index increased 3.0 percent over the last year."
+   ]
+  },
+  {
+   "id": "cpi-202608",
+   "refYear": 2026,
+   "refMonth": 8,
+   "refLabel": "2026年8月",
+   "title": "2026年8月 CPI",
+   "releaseDate": "2026-09-11",
+   "releaseTimeEt": "08:30",
+   "usDateText": "2026 年 9 月 11 日",
+   "beijing": {
+    "beijingDate": "2026-09-11",
+    "beijingTime": "20:30",
+    "beijingIso": "2026-09-11T20:30:00+08:00",
+    "usTimeZone": "EDT",
+    "utcOffsetHours": -4
+   },
+   "year": 2026,
+   "scheduleConfirmed": true,
+   "status": "released",
+   "releaseUrl": "https://www.bls.gov/news.release/archives/cpi_09112026.htm",
+   "sourceVia": "internet_archive",
+   "archiveSnapshotUrl": "https://web.archive.org/web/2026/https://www.bls.gov/news.release/archives/cpi_09112026.htm",
+   "headlineMom": 0.4,
+   "headlineYoy": 3.4,
+   "coreMom": 0.3,
+   "coreYoy": 2.4,
+   "indexLevels": {
+    "allSa": 334.131,
+    "allSaPrev": 332.813,
+    "allNsa": 334.98,
+    "allNsaYearAgo": 323.976,
+    "coreSa": 337.765,
+    "coreSaPrev": 336.789,
+    "coreNsa": 338.041,
+    "coreNsaYearAgo": 329.97
+   },
+   "releaseInitial": {
+    "headlineMom": 0.4,
+    "headlineYoy": 3.4,
+    "coreMom": 0.3,
+    "coreYoy": 2.4
+   },
+   "releaseTableYoyHeader": "Un- adjusted 12-mos. ended Aug. 2026",
+   "apiDiffersFromRelease": false,
+   "apiDiffNotes": [],
+   "yoyUnavailableNoteEn": null,
+   "yoyUnavailableApiNote": null,
+   "summaryZh": "2026年8月 CPI 同比上涨 3.4%，环比上涨 0.4%；核心 CPI（剔除食品与能源）同比上涨 2.4%，环比上涨 0.3%。",
+   "takeawaysZh": [
+    {
+     "topic": "CPI 同比（12 个月）",
+     "text": "2026年8月 CPI-U 全部项目同比 +3.4%（未季调指数计算）。"
+    },
+    {
+     "topic": "CPI 环比",
+     "text": "2026年8月 CPI-U 全部项目季调后环比 +0.4%。"
+    },
+    {
+     "topic": "核心 CPI 同比",
+     "text": "核心 CPI 同比 +2.4%。"
+    },
+    {
+     "topic": "核心 CPI 环比",
+     "text": "核心 CPI 季调后环比 +0.3%。"
+    }
+   ],
+   "leadEn": "The Consumer Price Index for All Urban Consumers (CPI-U) increased 0.4 percent on a seasonally adjusted basis in August after rising 0.1 percent in July, the U.S. Bureau of Labor Statistics reported today. Over the last 12 months, the all items index increased 3.4 percent before seasonal adjustment.",
+   "excerptEn": [
+    "CONSUMER PRICE INDEX - AUGUST 2026",
+    "The Consumer Price Index for All Urban Consumers (CPI-U) increased 0.4 percent on a seasonally adjusted basis in August after rising 0.1 percent in July, the U.S. Bureau of Labor Statistics reported today. Over the last 12 months, the all items index increased 3.4 percent before seasonal adjustment.",
+    "The index for gasoline rose 3.9 percent in August, accounting for over one third of the monthly all items increase. The index for energy increased 2.1 percent over the month. The shelter index rose 0.3 percent in August after rising 0.1 percent in July. The index for food increased 0.1 percent over the month, as the index for food away from home increased 0.3 percent.",
+    "The index for all items less food and energy rose 0.3 percent after increasing 0.2 percent in July. Indexes that increased over the month include communication, lodging away from home, airline fares, education, and used cars and trucks. Conversely, the index for medical care and the index for motor vehicle insurance were among the major indexes that decreased in August.",
+    "The all items index rose 3.4 percent for the 12 months ending August as it did for the 12 months ending July. The all items less food and energy index rose 2.4 percent over the year, following a 2.5-percent increase over the 12 months ending July. The energy index increased 16.3 percent for the 12 months ending August. The food index increased 2.7 percent over the last year."
+   ]
+  },
+  {
+   "id": "cpi-202609",
+   "refYear": 2026,
+   "refMonth": 9,
+   "refLabel": "2026年9月",
+   "title": "2026年9月 CPI",
+   "releaseDate": "2026-10-14",
+   "releaseTimeEt": "08:30",
+   "usDateText": "2026 年 10 月 14 日",
+   "beijing": {
+    "beijingDate": "2026-10-14",
+    "beijingTime": "20:30",
+    "beijingIso": "2026-10-14T20:30:00+08:00",
+    "usTimeZone": "EDT",
+    "utcOffsetHours": -4
+   },
+   "year": 2026,
+   "scheduleConfirmed": true,
+   "status": "released",
+   "releaseUrl": "https://www.bls.gov/news.release/archives/cpi_10142026.htm",
+   "sourceVia": "internet_archive",
+   "archiveSnapshotUrl": "https://web.archive.org/web/2026/https://www.bls.gov/news.release/archives/cpi_10142026.htm",
+   "headlineMom": 0.6,
+   "headlineYoy": 3.7,
+   "coreMom": 0.3,
+   "coreYoy": 2.6,
+   "indexLevels": {
+    "allSa": 336.298,
+    "allSaPrev": 334.131,
+    "allNsa": 336.94,
+    "allNsaYearAgo": 324.8,
+    "coreSa": 338.896,
+    "coreSaPrev": 337.765,
+    "coreNsa": 339.287,
+    "coreNsaYearAgo": 330.804
+   },
+   "releaseInitial": {
+    "headlineMom": 0.6,
+    "headlineYoy": 3.7,
+    "coreMom": 0.3,
+    "coreYoy": 2.6
+   },
+   "releaseTableYoyHeader": "Un- adjusted 12-mos. ended Sep. 2026",
+   "apiDiffersFromRelease": false,
+   "apiDiffNotes": [],
+   "yoyUnavailableNoteEn": null,
+   "yoyUnavailableApiNote": null,
+   "summaryZh": "2026年9月 CPI 同比上涨 3.7%，环比上涨 0.6%；核心 CPI（剔除食品与能源）同比上涨 2.6%，环比上涨 0.3%。",
+   "takeawaysZh": [
+    {
+     "topic": "CPI 同比（12 个月）",
+     "text": "2026年9月 CPI-U 全部项目同比 +3.7%（未季调指数计算）。"
+    },
+    {
+     "topic": "CPI 环比",
+     "text": "2026年9月 CPI-U 全部项目季调后环比 +0.6%。"
+    },
+    {
+     "topic": "核心 CPI 同比",
+     "text": "核心 CPI 同比 +2.6%。"
+    },
+    {
+     "topic": "核心 CPI 环比",
+     "text": "核心 CPI 季调后环比 +0.3%。"
+    }
+   ],
+   "leadEn": "The Consumer Price Index for All Urban Consumers (CPI-U) increased 0.6 percent on a seasonally adjusted basis in September after rising 0.4 percent in August, the U.S. Bureau of Labor Statistics reported today. Over the last 12 months, the all items index increased 3.7 percent before seasonal adjustment.",
+   "excerptEn": [
+    "CONSUMER PRICE INDEX - SEPTEMBER 2026",
+    "The Consumer Price Index for All Urban Consumers (CPI-U) increased 0.6 percent on a seasonally adjusted basis in September after rising 0.4 percent in August, the U.S. Bureau of Labor Statistics reported today. Over the last 12 months, the all items index increased 3.7 percent before seasonal adjustment.",
+    "The index for gasoline rose 9.1 percent in September, accounting for over half of the monthly all items increase. The energy index increased 5.2 percent over the month following a 2.1-percent increase in August. The shelter index rose 0.4 percent in September after rising 0.3 percent in August. The index for food was unchanged in September, as the index for food away from home increased 0.2 percent and the index for food at home fell 0.1 percent.",
+    "The index for all items less food and energy rose 0.3 percent in September, as it did in August. Indexes that increased over the month include recreation, used cars and trucks, education, airline fares, medical care, and apparel. Conversely, the index for communication was among the small number of major indexes that decreased in September.",
+    "The all items index rose 3.7 percent for the 12 months ending September, a larger increase than the 3.4-percent increase reported for the 12 months ending in August. The all items less food and energy index rose 2.6 percent over the year, following a 2.4-percent increase over the 12 months ending August. The energy index increased 20.4 percent for the 12 months ending September. The food index increased 2.5 percent over the last year."
+   ]
+  },
+  {
+   "id": "cpi-202610",
+   "refYear": 2026,
+   "refMonth": 10,
+   "refLabel": "2026年10月",
+   "title": "2026年10月 CPI",
+   "releaseDate": "2026-11-10",
+   "releaseTimeEt": "08:30",
+   "usDateText": "2026 年 11 月 10 日",
+   "beijing": {
+    "beijingDate": "2026-11-10",
+    "beijingTime": "21:30",
+    "beijingIso": "2026-11-10T21:30:00+08:00",
+    "usTimeZone": "EST",
+    "utcOffsetHours": -5
+   },
+   "year": 2026,
+   "scheduleConfirmed": true,
+   "status": "released",
+   "releaseUrl": "https://www.bls.gov/news.release/archives/cpi_11102026.htm",
+   "sourceVia": "internet_archive",
+   "archiveSnapshotUrl": "https://web.archive.org/web/2026/https://www.bls.gov/news.release/archives/cpi_11102026.htm",
+   "headlineMom": 0.4,
+   "headlineYoy": null,
+   "coreMom": 0.3,
+   "coreYoy": null,
+   "indexLevels": {
+    "allSa": 337.476,
+    "allSaPrev": 336.298,
+    "allNsa": 337.511,
+    "allNsaYearAgo": null,
+    "coreSa": 339.9,
+    "coreSaPrev": 338.896,
+    "coreNsa": 339.921,
+    "coreNsaYearAgo": null
+   },
+   "releaseInitial": {
+    "headlineMom": 0.4,
+    "headlineYoy": null,
+    "coreMom": 0.3,
+    "coreYoy": null
+   },
+   "releaseTableYoyHeader": "Un- adjusted 12-mos. ended Oct. 2026",
+   "apiDiffersFromRelease": false,
+   "apiDiffNotes": [],
+   "yoyUnavailableNoteEn": "BLS did not collect survey data for October 2025 because of a lapse in appropriations. For most CPI series, BLS could not publish October 2025 indexes. As a result, BLS cannot publish 12-month percent changes for October 2026 for indexes where October 2025 data are unavailable. Information about handling missing data is available online at www.bls.gov/cpi/factsheets/approximating-missing-data.htm",
+   "yoyUnavailableApiNote": "Data unavailable due to the 2025 lapse in appropriations",
+   "summaryZh": "2026年10月 CPI 环比上涨 0.4%，BLS 未公布该月 12 个月同比；核心 CPI（剔除食品与能源）环比上涨 0.3%，BLS 未公布该月 12 个月同比。",
+   "takeawaysZh": [
+    {
+     "topic": "CPI 同比（12 个月）",
+     "text": "2026年10月 的 12 个月同比：BLS 未公布。"
+    },
+    {
+     "topic": "CPI 环比",
+     "text": "2026年10月 CPI-U 全部项目季调后环比 +0.4%。"
+    },
+    {
+     "topic": "核心 CPI 同比",
+     "text": "核心 CPI 该月 12 个月同比：BLS 未公布。"
+    },
+    {
+     "topic": "核心 CPI 环比",
+     "text": "核心 CPI 季调后环比 +0.3%。"
+    },
+    {
+     "topic": "同比缺失说明（英文原文）",
+     "text": "BLS did not collect survey data for October 2025 because of a lapse in appropriations. For most CPI series, BLS could not publish October 2025 indexes. As a result, BLS cannot publish 12-month percent changes for October 2026 for indexes where October 2025 data are unavailable. Information about handling missing data is available online at www.bls.gov/cpi/factsheets/approximating-missing-data.htm"
+    }
+   ],
+   "leadEn": "The Consumer Price Index for All Urban Consumers (CPI-U) increased 0.4 percent on a seasonally adjusted basis in October after rising 0.6 percent in September, the U.S. Bureau of Labor Statistics reported today.",
+   "excerptEn": [
+    "CONSUMER PRICE INDEX - OCTOBER 2026",
+    "The Consumer Price Index for All Urban Consumers (CPI-U) increased 0.4 percent on a seasonally adjusted basis in October after rising 0.6 percent in September, the U.S. Bureau of Labor Statistics reported today.",
+    "The index for shelter rose 0.3 percent in October, accounting for over thirty percent of the monthly all items increase. The food index increased 0.5 percent in October, as the food at home index rose 0.4 percent and the food away from home index increased 0.5 percent. The index for energy increased 0.7 percent over the month following a 5.2-percent increase in September.",
+    "The index for all items less food and energy rose 0.3 percent in October, as it did in September and August. Indexes that increased over the month include recreation, medical care, motor vehicle insurance, household furnishings and operations, and education. Conversely, the index for used cars and trucks and the index for communication were among the small number of major indexes that decreased in October.",
+    "October 2026 12-Month Percent Changes",
+    "BLS did not collect survey data for October 2025 because of a lapse in appropriations. For most CPI series, BLS could not publish October 2025 indexes. As a result, BLS cannot publish 12-month percent changes for October 2026 for indexes where October 2025 data are unavailable. Information about handling missing data is available online at www.bls.gov/cpi/factsheets/approximating-missing-data.htm"
+   ]
+  },
+  {
+   "id": "cpi-202611",
+   "refYear": 2026,
+   "refMonth": 11,
+   "refLabel": "2026年11月",
+   "title": "2026年11月 CPI",
+   "releaseDate": "2026-12-10",
+   "releaseTimeEt": "08:30",
+   "usDateText": "2026 年 12 月 10 日",
+   "beijing": {
+    "beijingDate": "2026-12-10",
+    "beijingTime": "21:30",
+    "beijingIso": "2026-12-10T21:30:00+08:00",
+    "usTimeZone": "EST",
+    "utcOffsetHours": -5
+   },
+   "year": 2026,
+   "scheduleConfirmed": true,
+   "status": "released",
+   "releaseUrl": "https://www.bls.gov/news.release/archives/cpi_12102026.htm",
+   "sourceVia": "internet_archive",
+   "archiveSnapshotUrl": "https://web.archive.org/web/2026/https://www.bls.gov/news.release/archives/cpi_12102026.htm",
+   "headlineMom": -0.1,
+   "headlineYoy": 3.7,
+   "coreMom": 0.2,
+   "coreYoy": 2.9,
+   "indexLevels": {
+    "allSa": 337.196,
+    "allSaPrev": 337.476,
+    "allNsa": 336.04,
+    "allNsaYearAgo": 324.122,
+    "coreSa": 340.732,
+    "coreSaPrev": 339.9,
+    "coreNsa": 339.968,
+    "coreNsaYearAgo": 330.425
+   },
+   "releaseInitial": {
+    "headlineMom": -0.1,
+    "headlineYoy": 3.7,
+    "coreMom": 0.2,
+    "coreYoy": 2.9
+   },
+   "releaseTableYoyHeader": "Un- adjusted 12-mos. ended Nov. 2026",
+   "apiDiffersFromRelease": false,
+   "apiDiffNotes": [],
+   "yoyUnavailableNoteEn": null,
+   "yoyUnavailableApiNote": null,
+   "summaryZh": "2026年11月 CPI 同比上涨 3.7%，环比下降 0.1%；核心 CPI（剔除食品与能源）同比上涨 2.9%，环比上涨 0.2%。",
+   "takeawaysZh": [
+    {
+     "topic": "CPI 同比（12 个月）",
+     "text": "2026年11月 CPI-U 全部项目同比 +3.7%（未季调指数计算）。"
+    },
+    {
+     "topic": "CPI 环比",
+     "text": "2026年11月 CPI-U 全部项目季调后环比 −0.1%。"
+    },
+    {
+     "topic": "核心 CPI 同比",
+     "text": "核心 CPI 同比 +2.9%。"
+    },
+    {
+     "topic": "核心 CPI 环比",
+     "text": "核心 CPI 季调后环比 +0.2%。"
+    }
+   ],
+   "leadEn": "The Consumer Price Index for All Urban Consumers (CPI-U) decreased 0.1 percent on a seasonally adjusted basis in November after rising 0.4 percent in October and 0.6 percent in September, the U.S. Bureau of Labor Statistics reported today. Over the last 12 months, the all items index increased 3.7 percent before seasonal adjustment.",
+   "excerptEn": [
+    "CONSUMER PRICE INDEX - NOVEMBER 2026",
+    "The Consumer Price Index for All Urban Consumers (CPI-U) decreased 0.1 percent on a seasonally adjusted basis in November after rising 0.4 percent in October and 0.6 percent in September, the U.S. Bureau of Labor Statistics reported today. Over the last 12 months, the all items index increased 3.7 percent before seasonal adjustment.",
+    "The energy index declined 4.6 percent over the month following a 0.7-percent increase in October. The index for gasoline fell 8.6 percent in November and was the largest contributor to the monthly all items decrease, more than offsetting increases in other major indexes. The food index increased 0.5 percent in November, as the food at home index rose 0.6 percent and the food away from home index increased 0.3 percent.",
+    "The index for all items less food and energy rose 0.2 percent in November after rising 0.3 percent in each of the preceding 3 months. The shelter index rose 0.4 percent over the month. Other indexes that increased in November include household furnishings and operations, motor vehicle insurance, communication, personal care, and new vehicles. Conversely, the index for used cars and trucks and the index for apparel were among the few major indexes that decreased in November.",
+    "The all items index rose 3.7 percent for the 12 months ending November. The all items less food and energy index rose 2.9 percent over the year. The energy index increased 13.9 percent over the 12 months ending in November. The food index increased 3.4 percent over the last year."
+   ]
+  },
+  {
+   "id": "cpi-202612",
+   "refYear": 2026,
+   "refMonth": 12,
+   "refLabel": "2026年12月",
+   "title": "2026年12月 CPI",
+   "releaseDate": "2027-01-13",
+   "releaseTimeEt": "08:30",
+   "usDateText": "2027 年 1 月 13 日",
+   "beijing": {
+    "beijingDate": "2027-01-13",
+    "beijingTime": "21:30",
+    "beijingIso": "2027-01-13T21:30:00+08:00",
+    "usTimeZone": "EST",
+    "utcOffsetHours": -5
+   },
+   "year": 2027,
+   "scheduleConfirmed": true,
+   "status": "upcoming",
+   "content": "暂时未公布数据",
+   "releaseUrl": null
+  },
+  {
+   "id": "cpi-202701",
+   "refYear": 2027,
+   "refMonth": 1,
+   "refLabel": "2027年1月",
+   "title": "2027年1月 CPI",
+   "releaseDate": "2027-02-11",
+   "releaseTimeEt": "08:30",
+   "usDateText": "2027 年 2 月 11 日",
+   "beijing": {
+    "beijingDate": "2027-02-11",
+    "beijingTime": "21:30",
+    "beijingIso": "2027-02-11T21:30:00+08:00",
+    "usTimeZone": "EST",
+    "utcOffsetHours": -5
+   },
+   "year": 2027,
+   "scheduleConfirmed": true,
+   "status": "upcoming",
+   "content": "暂时未公布数据",
+   "releaseUrl": null
+  },
+  {
+   "id": "cpi-202702",
+   "refYear": 2027,
+   "refMonth": 2,
+   "refLabel": "2027年2月",
+   "title": "2027年2月 CPI",
+   "releaseDate": "2027-03-10",
+   "releaseTimeEt": "08:30",
+   "usDateText": "2027 年 3 月 10 日",
+   "beijing": {
+    "beijingDate": "2027-03-10",
+    "beijingTime": "21:30",
+    "beijingIso": "2027-03-10T21:30:00+08:00",
+    "usTimeZone": "EST",
+    "utcOffsetHours": -5
+   },
+   "year": 2027,
+   "scheduleConfirmed": true,
+   "status": "upcoming",
+   "content": "暂时未公布数据",
+   "releaseUrl": null
+  },
+  {
+   "id": "cpi-202703",
+   "refYear": 2027,
+   "refMonth": 3,
+   "refLabel": "2027年3月",
+   "title": "2027年3月 CPI",
+   "releaseDate": "2027-04-13",
+   "releaseTimeEt": "08:30",
+   "usDateText": "2027 年 4 月 13 日",
+   "beijing": {
+    "beijingDate": "2027-04-13",
+    "beijingTime": "20:30",
+    "beijingIso": "2027-04-13T20:30:00+08:00",
+    "usTimeZone": "EDT",
+    "utcOffsetHours": -4
+   },
+   "year": 2027,
+   "scheduleConfirmed": true,
+   "status": "upcoming",
+   "content": "暂时未公布数据",
+   "releaseUrl": null
+  },
+  {
+   "id": "cpi-202704",
+   "refYear": 2027,
+   "refMonth": 4,
+   "refLabel": "2027年4月",
+   "title": "2027年4月 CPI",
+   "releaseDate": "2027-05-12",
+   "releaseTimeEt": "08:30",
+   "usDateText": "2027 年 5 月 12 日",
+   "beijing": {
+    "beijingDate": "2027-05-12",
+    "beijingTime": "20:30",
+    "beijingIso": "2027-05-12T20:30:00+08:00",
+    "usTimeZone": "EDT",
+    "utcOffsetHours": -4
+   },
+   "year": 2027,
+   "scheduleConfirmed": true,
+   "status": "upcoming",
+   "content": "暂时未公布数据",
+   "releaseUrl": null
+  },
+  {
+   "id": "cpi-202705",
+   "refYear": 2027,
+   "refMonth": 5,
+   "refLabel": "2027年5月",
+   "title": "2027年5月 CPI",
+   "releaseDate": "2027-06-10",
+   "releaseTimeEt": "08:30",
+   "usDateText": "2027 年 6 月 10 日",
+   "beijing": {
+    "beijingDate": "2027-06-10",
+    "beijingTime": "20:30",
+    "beijingIso": "2027-06-10T20:30:00+08:00",
+    "usTimeZone": "EDT",
+    "utcOffsetHours": -4
+   },
+   "year": 2027,
+   "scheduleConfirmed": true,
+   "status": "upcoming",
+   "content": "暂时未公布数据",
+   "releaseUrl": null
+  },
+  {
+   "id": "cpi-202706",
+   "refYear": 2027,
+   "refMonth": 6,
+   "refLabel": "2027年6月",
+   "title": "2027年6月 CPI",
+   "releaseDate": "2027-07-14",
+   "releaseTimeEt": "08:30",
+   "usDateText": "2027 年 7 月 14 日",
+   "beijing": {
+    "beijingDate": "2027-07-14",
+    "beijingTime": "20:30",
+    "beijingIso": "2027-07-14T20:30:00+08:00",
+    "usTimeZone": "EDT",
+    "utcOffsetHours": -4
+   },
+   "year": 2027,
+   "scheduleConfirmed": true,
+   "status": "upcoming",
+   "content": "暂时未公布数据",
+   "releaseUrl": null
+  },
+  {
+   "id": "cpi-202707",
+   "refYear": 2027,
+   "refMonth": 7,
+   "refLabel": "2027年7月",
+   "title": "2027年7月 CPI",
+   "releaseDate": "2027-08-11",
+   "releaseTimeEt": "08:30",
+   "usDateText": "2027 年 8 月 11 日",
+   "beijing": {
+    "beijingDate": "2027-08-11",
+    "beijingTime": "20:30",
+    "beijingIso": "2027-08-11T20:30:00+08:00",
+    "usTimeZone": "EDT",
+    "utcOffsetHours": -4
+   },
+   "year": 2027,
+   "scheduleConfirmed": true,
+   "status": "upcoming",
+   "content": "暂时未公布数据",
+   "releaseUrl": null
+  },
+  {
+   "id": "cpi-202708",
+   "refYear": 2027,
+   "refMonth": 8,
+   "refLabel": "2027年8月",
+   "title": "2027年8月 CPI",
+   "releaseDate": "2027-09-14",
+   "releaseTimeEt": "08:30",
+   "usDateText": "2027 年 9 月 14 日",
+   "beijing": {
+    "beijingDate": "2027-09-14",
+    "beijingTime": "20:30",
+    "beijingIso": "2027-09-14T20:30:00+08:00",
+    "usTimeZone": "EDT",
+    "utcOffsetHours": -4
+   },
+   "year": 2027,
+   "scheduleConfirmed": true,
+   "status": "upcoming",
+   "content": "暂时未公布数据",
+   "releaseUrl": null
+  },
+  {
+   "id": "cpi-202709",
+   "refYear": 2027,
+   "refMonth": 9,
+   "refLabel": "2027年9月",
+   "title": "2027年9月 CPI",
+   "releaseDate": "2027-10-14",
+   "releaseTimeEt": "08:30",
+   "usDateText": "2027 年 10 月 14 日",
+   "beijing": {
+    "beijingDate": "2027-10-14",
+    "beijingTime": "20:30",
+    "beijingIso": "2027-10-14T20:30:00+08:00",
+    "usTimeZone": "EDT",
+    "utcOffsetHours": -4
+   },
+   "year": 2027,
+   "scheduleConfirmed": true,
+   "status": "upcoming",
+   "content": "暂时未公布数据",
+   "releaseUrl": null
+  },
+  {
+   "id": "cpi-202710",
+   "refYear": 2027,
+   "refMonth": 10,
+   "refLabel": "2027年10月",
+   "title": "2027年10月 CPI",
+   "releaseDate": "2027-11-10",
+   "releaseTimeEt": "08:30",
+   "usDateText": "2027 年 11 月 10 日",
+   "beijing": {
+    "beijingDate": "2027-11-10",
+    "beijingTime": "21:30",
+    "beijingIso": "2027-11-10T21:30:00+08:00",
+    "usTimeZone": "EST",
+    "utcOffsetHours": -5
+   },
+   "year": 2027,
+   "scheduleConfirmed": true,
+   "status": "upcoming",
+   "content": "暂时未公布数据",
+   "releaseUrl": null
+  },
+  {
+   "id": "cpi-202711",
+   "refYear": 2027,
+   "refMonth": 11,
+   "refLabel": "2027年11月",
+   "title": "2027年11月 CPI",
+   "releaseDate": "2027-12-10",
+   "releaseTimeEt": "08:30",
+   "usDateText": "2027 年 12 月 10 日",
+   "beijing": {
+    "beijingDate": "2027-12-10",
+    "beijingTime": "21:30",
+    "beijingIso": "2027-12-10T21:30:00+08:00",
+    "usTimeZone": "EST",
+    "utcOffsetHours": -5
+   },
+   "year": 2027,
+   "scheduleConfirmed": true,
+   "status": "upcoming",
+   "content": "暂时未公布数据",
+   "releaseUrl": null
+  }
+ ]
+}

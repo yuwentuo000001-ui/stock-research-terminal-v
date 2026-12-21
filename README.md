@@ -89,6 +89,19 @@
 - 未公布卡片：清楚写出数据所属月份、美国公布日期与北京时间、倒计时，内容只写「暂时未公布数据」；点击可查看日程详情与 BLS 官方发布日程链接。
 - 数据：`data/nfp.json`，由 `python scripts/update_nfp.py`（仅标准库）从 BLS 官方发布日程 https://www.bls.gov/schedule/news_release/empsit.htm 、存档新闻稿 https://www.bls.gov/bls/news-release/empsit.htm 与 BLS 公共数据 API 生成，GitHub Actions 每日自动同步；下载失败时保留旧文件。bls.gov 网页对部分自动访问返回 403 时，脚本会改读 Internet Archive 保存的同一 bls.gov 页面快照。
 
+## 美国 CPI 通胀数据
+
+新增第 9 个可拖拽、可折叠的模块「美国 CPI 通胀数据」（模块 id `cpi`），版式与交互和「美国非农数据（NFP）」「美联储 FOMC 会议」模块一致。之前保存过 5、6、7 或 8 个模块布局的浏览器会自动把新模块追加到末尾，原有顺序不变。预置股票和搜索打开的美股/港股页面都会显示该模块。
+
+- 按**公布年份**归类：2026 年 12 期（2026 年 1 月 13 日公布的 2025 年 12 月 CPI … 2026 年 12 月 10 日公布的 2026 年 11 月 CPI），2027 年 12 期（2027 年 1 月 13 日公布的 2026 年 12 月 CPI … 2027 年 12 月 10 日公布的 2027 年 11 月 CPI），均来自 BLS 官方存档与发布日程。
+- 顶部摘要：最新一期 CPI 同比与环比、核心 CPI 同比与环比，以及下次公布的北京时间和倒计时。
+- 全年时间线：每期一个节点，节点上方为公布月份，日期为美国公布日期；已公布节点按 CPI 同比水平着色，未公布节点用虚线圆点并标出北京时间。点击节点会滚动并高亮对应卡片。
+- 筛选：年份（全部 / 2026 年 / 2027 年）、状态（全部 / 已公布 / 未公布）、通胀水平（全部 / 同比 <3.0% / 同比 3.0–3.6% / 同比 ≥3.7%，按 2026 年已公布 CPI 同比分布划分）。
+- 已公布卡片：CPI 同比、环比、核心 CPI 同比、核心环比、数据所属月份、美国公布日期与北京时间（夏令时 20:30，冬令时 21:30）、基于 BLS 官方数据自动整理的中文摘要；点击打开详情弹窗，含「中文核心要点」（同比、环比与新闻稿首次公布值核对、指数水平）和「英文原文摘录（附官网原件链接）」（BLS 官方英文新闻稿正文、官方新闻稿与 Internet Archive 快照链接、「复制英文原文」、「网页全文中译」）。
+- 2026 年 10 月 CPI：因 2025 年 10 月拨款中断，BLS 未公布该月 12 个月同比，页面如实显示「未公布」，不做推算。
+- 未公布卡片：清楚写出数据所属月份、美国公布日期与北京时间、倒计时，内容只写「暂时未公布数据」；点击可查看日程详情与 BLS 官方发布日程链接。
+- 数据：`data/cpi.json`，由 `python scripts/update_cpi.py`（仅标准库）从 BLS 公共数据 API（CUSR0000SA0、CUUR0000SA0、CUSR0000SA0L1E、CUUR0000SA0L1E）、BLS 官方发布日程 https://www.bls.gov/schedule/news_release/cpi.htm 与 CPI 新闻稿生成，GitHub Actions 每日自动同步；下载失败时保留旧文件并标记 stale。bls.gov 网页对自动访问返回 403 时，脚本改读 Internet Archive 保存的同一 bls.gov 页面快照，并在页面上注明。
+
 ## 文件说明
 
 | 文件 | 作用 |
@@ -111,6 +124,9 @@
 | `nfp.js` | 「美国非农数据（NFP）」模块：时间线、筛选、发布卡片与详情弹窗 |
 | `data/nfp.json` | 2026 / 2027 年非农发布日程、首次公布与修正后数值、失业率、时薪、劳动参与率与官方新闻稿原文 |
 | `scripts/update_nfp.py` | 从 bls.gov 生成 `data/nfp.json`（仅标准库） |
+| `cpi.js` | 「美国 CPI 通胀数据」模块：时间线、筛选、发布卡片与详情弹窗 |
+| `data/cpi.json` | 2026 / 2027 年 CPI 发布日程、CPI 与核心 CPI 同比 / 环比、指数水平与官方新闻稿原文 |
+| `scripts/update_cpi.py` | 从 BLS API 与 bls.gov 生成 `data/cpi.json`（仅标准库） |
 | `scripts/build_sec.py` / `scripts/sec_xbrl.py` | 生成上述 SEC 数据文件 |
 | `scripts/build_universe.py` | 生成 `data/universe.json`（附繁简转换表 `scripts/t2s_*.txt`） |
 | `scripts/update_data.py` | 每日更新脚本（yfinance + Google News RSS 回退，按字段安全合并） |
