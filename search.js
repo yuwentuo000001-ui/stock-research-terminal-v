@@ -140,9 +140,23 @@
     if (adhoc && typeof adhoc.symbol !== "string") adhoc = null;
   }
   function savePins() { lsSet(LS_PINS, pins); }
-  function isPinned(sym) { return pins.some(function (p) { return p.symbol === sym; }); }
+  function isPinned(sym) {
+    if (SD.watchlist && SD.watchlist.isInWatchlist) return SD.watchlist.isInWatchlist(sym);
+    return pins.some(function (p) { return p.symbol === sym; });
+  }
   function trackedFor(row) {
-    // 是否属于看板原本追踪的 5 只股票（有本地整理数据）
+    // 是否属于看板原本追踪的 5 只股票（有本地整理数据，即使曾从自选移除也能检索并重新加入）
+    var map = SD.baseStockMap ? SD.baseStockMap() : null;
+    if (map) {
+      if (map[row.symbol]) return map[row.symbol];
+      if (row.market === "US") {
+        var keys = Object.keys(map);
+        for (var k = 0; k < keys.length; k++) {
+          if (String(keys[k]).toUpperCase() === row.symbol) return map[keys[k]];
+        }
+      }
+      return null;
+    }
     for (var i = 0; i < state.stocks.length; i++) {
       var s = state.stocks[i];
       if (s.dynamic) continue;
@@ -173,10 +187,21 @@
     return "us" + meta.symbol;
   }
 
+  window.StockDashHooks.makeDynStock = dynStock;
+  window.StockDashHooks.previewStock = function () {
+    if (adhoc && !isPinned(adhoc.symbol)) return dynStock(adhoc);
+    return null;
+  };
   window.StockDashHooks.extraStocks = function () {
     var list = pins.map(dynStock);
     if (adhoc && !isPinned(adhoc.symbol) && !list.some(function (s) { return s.ticker === adhoc.symbol; })) list.push(adhoc && dynStock(adhoc));
     return list;
+  };
+  window.StockDashHooks.focusSearch = function () {
+    if (!input) return;
+    input.focus();
+    try { input.scrollIntoView({ behavior: "smooth", block: "center" }); } catch (e) {}
+    openDrop();
   };
   SD.isPinned = isPinned;
 
@@ -371,6 +396,7 @@
     remember(r.symbol);
     var tr = trackedFor(r);
     if (tr) {
+      if (SD.watchlist && !SD.watchlist.isInWatchlist(tr.ticker)) SD.watchlist.add(tr.ticker);
       state.view = tr.ticker;
     } else {
       if (!isPinned(r.symbol)) { adhoc = metaFromRow(r); lsSet(LS_ADHOC, adhoc); }
@@ -763,23 +789,156 @@
     });
   }
 
-  // ------------------------------------------------------------ watchlist chips for pinned
-  window.StockDashHooks.watchlistExtraHtml = function () {
-    var list = window.StockDashHooks.extraStocks();
-    return list.map(function (s) {
-      var q = quotes[gtSymbol(s.meta)];
-      var active = state.view === s.ticker;
-      var pinned = isPinned(s.ticker);
-      return '<div class="chip chip-dyn' + (pinned ? "" : " chip-preview") + '" data-view="' + esc(s.ticker) + '" role="button" tabindex="0" aria-pressed="' + active + '">' +
-        '<div class="chip-row"><span class="chip-name">' + esc(s.name) + '</span><span class="chip-ticker">' + esc(s.ticker) + "</span></div>" +
-        '<div class="chip-row"><span class="chip-price">' + (q ? px(q.price, q.currency) : q === null ? "—" : "…") + '</span><span class="chip-pct ' + (q ? cls(q.pct) : "") + '">' + (q ? pctStr(q.pct) : pinned ? "" : "预览") + "</span></div>" +
-        (pinned ? '<button type="button" class="chip-x" data-sd-unpin="' + esc(s.ticker) + '" aria-label="从自选移除 ' + esc(s.name) + '" title="从自选移除">×</button>' : "") +
-        "</div>";
-    }).join("");
+  // ------------------------------------------------------------ overview & watchlist chips for pinned
+  function barsToWeekly(bars) {
+    if (!bars || !bars.length) return [];
+    var out = [];
+    var lastWk = "";
+    for (var i = 0; i < bars.length; i++) {
+      var b = bars[i];
+      var d = new Date(b.d + "T00:00:00Z");
+      if (isNaN(d.getTime())) continue;
+      // ISO week key (Monday-based)
+      var day = (d.getUTCDay() + 6) % 7;
+      var mon = new Date(d.getTime() - day * 86400000);
+      var wk = mon.toISOString().slice(0, 10);
+      if (wk === lastWk && out.length) out[out.length - 1] = { d: b.d, c: b.c };
+      else { out.push({ d: b.d, c: b.c }); lastWk = wk; }
+    }
+    return out;
+  }
+  function computeM1Pct(bars) {
+    if (!bars || bars.length < 15) return null;
+    var last = bars[bars.length - 1];
+    var targetTs = Date.parse(last.d + "T00:00:00Z") - 30 * 86400000;
+    var base = null;
+    for (var i = bars.length - 2; i >= 0; i--) {
+      var ts = Date.parse(bars[i].d + "T00:00:00Z");
+      if (ts <= targetTs) { base = bars[i]; break; }
+    }
+    if (!base || !isNum(base.c) || base.c <= 0) return null;
+    return (last.c / base.c - 1) * 100;
+  }
+  function computeYtdPct(bars) {
+    if (!bars || bars.length < 2) return null;
+    var last = bars[bars.length - 1];
+    var curYear = String(last.d || "").slice(0, 4);
+    var prevYear = String(Number(curYear) - 1);
+    var base = null;
+    for (var i = bars.length - 1; i >= 0; i--) {
+      if (String(bars[i].d || "").slice(0, 4) === prevYear) { base = bars[i]; break; }
+    }
+    if (!base || !isNum(base.c) || base.c <= 0) return null;
+    return (last.c / base.c - 1) * 100;
+  }
+  function quoteDateOf(q, bars) {
+    if (q && q.time) {
+      var m = /(\d{4})[-/](\d{2})[-/](\d{2})/.exec(String(q.time));
+      if (m) return m[1] + "-" + m[2] + "-" + m[3];
+    }
+    if (bars && bars.length) return bars[bars.length - 1].d;
+    return "";
+  }
+  function mcapUsdBOf(q, cur) {
+    if (!q || !isNum(q.mcap) || q.mcap <= 0) return null;
+    var usdB = q.mcap / 10; // 1 亿 = 0.1B
+    if (cur === "HKD") return usdB / 7.8;
+    if (cur === "CNY") return usdB / 7.2;
+    return usdB;
+  }
+
+  var ovLoading = {};
+  window.StockDashHooks.getDynOverviewData = function (s) {
+    var key = gtSymbol(s.meta);
+    var q = quotes[key];
+    var bars = klines[key + "|day"];
+    var cur = (q && q.currency) || s.currency || (s.market === "HK" ? "HKD" : "USD");
+    var loading = q === undefined || bars === undefined;
+    var m1 = bars ? computeM1Pct(bars) : null;
+    var ytd = bars ? computeYtdPct(bars) : null;
+    return {
+      dynamic: true,
+      loading: loading,
+      price: q ? q.price : null,
+      currency: cur,
+      dayPct: q ? q.pct : null,
+      m1Pct: m1,
+      ytdPct: ytd,
+      marketCap: q && isNum(q.mcap) ? bigYi(q.mcap, cur) : "—",
+      marketCapUsdB: mcapUsdBOf(q, cur),
+      revYoY: "—",
+      revYoYNum: null,
+      margin: null,
+      marginCol: "",
+      peTtm: q && isNum(q.pe) ? q.pe : null,
+      lastCloseDate: quoteDateOf(q, bars),
+      priceStatus: "",
+      weekly: bars ? barsToWeekly(bars) : []
+    };
   };
+
+  window.StockDashHooks.ensureOverviewData = function (dynStocks) {
+    if (!dynStocks || !dynStocks.length) return;
+    var needKeys = [];
+    dynStocks.forEach(function (s) {
+      var key = gtSymbol(s.meta);
+      if (quotes[key] === undefined && !ovLoading["q|" + key]) {
+        ovLoading["q|" + key] = true;
+        needKeys.push(key);
+      }
+    });
+    function fetchMissingKlines() {
+      var kPromises = [];
+      dynStocks.forEach(function (s) {
+        var key = gtSymbol(s.meta);
+        var ck = key + "|day";
+        if (klines[ck] === undefined && !ovLoading["k|" + ck]) {
+          ovLoading["k|" + ck] = true;
+          kPromises.push(
+            fetchKline(s.meta, quotes[key], "day").catch(function () { klines[ck] = []; }).then(function () {
+              delete ovLoading["k|" + ck];
+            })
+          );
+        }
+      });
+      if (kPromises.length) {
+        Promise.all(kPromises).then(function () {
+          if (state.view === "ALL") SD.render();
+        });
+      }
+    }
+    if (needKeys.length) {
+      fetchQuotes(needKeys).catch(function () {
+        needKeys.forEach(function (k) { if (quotes[k] === undefined) quotes[k] = null; });
+      }).then(function () {
+        needKeys.forEach(function (k) { delete ovLoading["q|" + k]; });
+        paintChips();
+        if (state.view === "ALL") SD.render();
+        fetchMissingKlines();
+      });
+    } else {
+      fetchMissingKlines();
+    }
+  };
+
+  function allDynStocks() {
+    return (state.stocks || []).filter(function (s) { return s.dynamic; });
+  }
+
+  window.StockDashHooks.renderDynChip = function (s) {
+    var q = quotes[gtSymbol(s.meta)];
+    var active = state.view === s.ticker;
+    var pinned = isPinned(s.ticker);
+    return '<div class="chip chip-dyn' + (pinned ? "" : " chip-preview") + '" data-view="' + esc(s.ticker) + '" role="button" tabindex="0" aria-pressed="' + active + '">' +
+      '<div class="chip-row"><span class="chip-name">' + esc(s.name) + '</span><span class="chip-ticker">' + esc(s.ticker) + "</span></div>" +
+      '<div class="chip-row"><span class="chip-price">' + (q ? px(q.price, q.currency) : q === null ? "—" : "…") + '</span><span class="chip-pct ' + (q ? cls(q.pct) : "") + '">' + (q ? pctStr(q.pct) : pinned ? "" : "预览") + "</span></div>" +
+      (pinned ? '<button type="button" class="chip-x" data-sd-unpin="' + esc(s.ticker) + '" aria-label="从自选移除 ' + esc(s.name) + '" title="从自选移除">×</button>' : "") +
+      "</div>";
+  };
+
   var chipFetchAt = 0;
   function updateChipQuotes() {
-    var list = window.StockDashHooks.extraStocks();
+    var list = allDynStocks();
     if (!list.length) return;
     var keys = list.map(function (s) { return gtSymbol(s.meta); });
     var now = Date.now();
@@ -788,7 +947,7 @@
     fetchQuotes(keys).then(paintChips, function () { keys.forEach(function (k) { if (quotes[k] === undefined) quotes[k] = null; }); paintChips(); });
   }
   function paintChips() {
-    window.StockDashHooks.extraStocks().forEach(function (s) {
+    allDynStocks().forEach(function (s) {
       var chip = document.querySelector('.chip-dyn[data-view="' + s.ticker.replace(/"/g, "") + '"]');
       if (!chip) return;
       var q = quotes[gtSymbol(s.meta)];
@@ -803,13 +962,14 @@
     var s = SD.findStock(sym);
     if (!s || !s.dynamic) return;
     if (isPinned(sym)) {
-      pins = pins.filter(function (p) { return p.symbol !== sym; });
+      if (SD.watchlist) SD.watchlist.remove(sym);
+      else { pins = pins.filter(function (p) { return p.symbol !== sym; }); savePins(); }
       adhoc = s.meta; lsSet(LS_ADHOC, adhoc);
     } else {
-      pins.push(s.meta);
+      if (SD.watchlist) SD.watchlist.add(s.meta);
+      else { pins.push(s.meta); savePins(); }
       if (adhoc && adhoc.symbol === sym) { adhoc = null; lsSet(LS_ADHOC, null); }
     }
-    savePins();
     SD.render();
   }
   document.addEventListener("click", function (e) {
@@ -817,9 +977,12 @@
     if (u) {
       e.stopPropagation();
       var sym = u.getAttribute("data-sd-unpin");
-      pins = pins.filter(function (p) { return p.symbol !== sym; });
-      savePins();
-      if (state.view === sym) state.view = state.stocks.length ? state.stocks.find(function (x) { return !x.dynamic; }).ticker : "ALL";
+      if (SD.watchlist) SD.watchlist.remove(sym);
+      else {
+        pins = pins.filter(function (p) { return p.symbol !== sym; });
+        savePins();
+        if (state.view === sym) state.view = state.stocks.length ? state.stocks[0].ticker : "ALL";
+      }
       SD.saveLayout();
       SD.render();
       return;

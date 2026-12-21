@@ -7,6 +7,8 @@
   var LS_LAYOUT = "stockdash.layout.v1";
   var LS_THEME = "stockdash.theme";
   var LS_PRICEMODE = "stockdash.priceMode";
+  var LS_WATCHLIST = "stockdash.watchlist.v1";
+  var LS_PINS_LEGACY = "stockdash.pins.v1";
   var TV_BASE = "https://s3.tradingview.com/external-embedding/";
   var PALETTE = ["--c1", "--c2", "--c3", "--c4", "--c5", "--c6"];
 
@@ -41,7 +43,9 @@
   function fmtPrice(v, cur) {
     if (!isNum(v)) return "—";
     if (cur === "KRW") return "₩" + Math.round(v).toLocaleString("en-US");
-    return "$" + v.toFixed(2);
+    if (cur === "HKD") return "HK$" + v.toFixed(v < 1 ? 3 : 2);
+    if (cur === "CNY") return "CN¥" + v.toFixed(2);
+    return "$" + v.toFixed(v < 1 ? 3 : 2);
   }
   function fmtPct(v) {
     if (!isNum(v)) return "—";
@@ -169,7 +173,7 @@
   function mountTickerTape() {
     var box = document.getElementById("tv-tape");
     if (!box) return;
-    var symbols = state.stocks.filter(function (x) { return !x.dynamic; }).map(function (x) {
+    var symbols = state.stocks.filter(function (x) { return !x.preview; }).map(function (x) {
       return { proName: tvSymbolOf(x), title: x.name || x.ticker };
     });
     if (!symbols.length) return;
@@ -236,12 +240,200 @@
     });
   }
 
-  function buildStocks() {
-    var base = buildBaseStocks();
-    if (window.StockDashHooks && window.StockDashHooks.extraStocks) {
-      base = base.concat(window.StockDashHooks.extraStocks());
+  // ---------------------------------------------------------------- unified watchlist (stockdash.watchlist.v1)
+  var wl = { ready: false, order: [], custom: {} };
+
+  function defaultTickers() {
+    return buildBaseStocks().map(function (s) { return s.ticker; });
+  }
+  function baseStockMap() {
+    var map = {};
+    buildBaseStocks().forEach(function (s) { map[s.ticker] = s; });
+    return map;
+  }
+  function saveWatchlist() {
+    try {
+      localStorage.setItem(LS_WATCHLIST, JSON.stringify({ version: 1, order: wl.order, custom: wl.custom }));
+    } catch (e) {}
+    try {
+      var pinsArr = [];
+      wl.order.forEach(function (t) { if (wl.custom[t]) pinsArr.push(wl.custom[t]); });
+      localStorage.setItem(LS_PINS_LEGACY, JSON.stringify(pinsArr));
+    } catch (e) {}
+  }
+  function initWatchlist() {
+    var defs = defaultTickers();
+    var baseMap = baseStockMap();
+    var loaded = null;
+    try {
+      var raw = localStorage.getItem(LS_WATCHLIST);
+      if (raw) loaded = JSON.parse(raw);
+    } catch (e) {}
+    if (loaded && Array.isArray(loaded.order) && loaded.order.length) {
+      var custom = loaded.custom && typeof loaded.custom === "object" ? loaded.custom : {};
+      var order = [];
+      var seen = {};
+      loaded.order.forEach(function (t) {
+        if (typeof t !== "string" || !t || seen[t]) return;
+        if (baseMap[t] || (custom[t] && typeof custom[t].symbol === "string")) {
+          seen[t] = true;
+          order.push(t);
+        }
+      });
+      if (!order.length) order = defs.slice();
+      wl.order = order;
+      wl.custom = {};
+      order.forEach(function (t) { if (!baseMap[t] && custom[t]) wl.custom[t] = custom[t]; });
+      wl.ready = true;
+      return;
     }
-    return base;
+    // 首次迁移：默认 5 只 + 旧版 stockdash.pins.v1
+    var order2 = defs.slice();
+    var custom2 = {};
+    try {
+      var leg = JSON.parse(localStorage.getItem(LS_PINS_LEGACY) || "[]");
+      if (Array.isArray(leg)) {
+        leg.forEach(function (m) {
+          if (!m || typeof m.symbol !== "string" || !m.symbol) return;
+          if (order2.indexOf(m.symbol) < 0) order2.push(m.symbol);
+          if (!baseMap[m.symbol]) custom2[m.symbol] = m;
+        });
+      }
+    } catch (e) {}
+    wl.order = order2;
+    wl.custom = custom2;
+    wl.ready = true;
+    saveWatchlist();
+  }
+  function wlEncode(obj) {
+    var json = JSON.stringify(obj);
+    var bytes = new TextEncoder().encode(json);
+    var bin = "";
+    for (var i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+    return btoa(bin);
+  }
+  function wlDecode(str) {
+    var s = String(str || "").trim();
+    if (!s) throw new Error("请输入配置码");
+    if (s.charAt(0) === "{") return JSON.parse(s);
+    var bin = atob(s.replace(/\s+/g, ""));
+    var bytes = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return JSON.parse(new TextDecoder("utf-8").decode(bytes));
+  }
+
+  var watchlistApi = {
+    getOrder: function () { return wl.order.slice(); },
+    getCustom: function () { return wl.custom; },
+    isInWatchlist: function (t) { return wl.order.indexOf(t) >= 0; },
+    isDefault: function (t) { return !!baseStockMap()[t]; },
+    add: function (metaOrTicker) {
+      var baseMap = baseStockMap();
+      var sym = typeof metaOrTicker === "string" ? metaOrTicker : (metaOrTicker && metaOrTicker.symbol);
+      if (!sym) return false;
+      if (wl.order.indexOf(sym) < 0) wl.order.push(sym);
+      if (!baseMap[sym] && typeof metaOrTicker === "object") {
+        wl.custom[sym] = {
+          symbol: metaOrTicker.symbol,
+          zh: metaOrTicker.zh || "",
+          en: metaOrTicker.en || "",
+          ex: metaOrTicker.ex || "",
+          market: metaOrTicker.market || (/\.HK$/i.test(sym) ? "HK" : "US")
+        };
+      }
+      saveWatchlist();
+      return true;
+    },
+    remove: function (ticker) {
+      if (wl.order.length <= 1) return false;
+      var idx = wl.order.indexOf(ticker);
+      if (idx < 0) return false;
+      wl.order.splice(idx, 1);
+      delete wl.custom[ticker];
+      saveWatchlist();
+      if (state.view === ticker) state.view = wl.order[0] || "ALL";
+      return true;
+    },
+    move: function (ticker, dir) {
+      var i = wl.order.indexOf(ticker);
+      var j = i + dir;
+      if (i < 0 || j < 0 || j >= wl.order.length) return false;
+      var tmp = wl.order[i]; wl.order[i] = wl.order[j]; wl.order[j] = tmp;
+      saveWatchlist();
+      return true;
+    },
+    resetDefaults: function () {
+      wl.order = defaultTickers();
+      wl.custom = {};
+      saveWatchlist();
+      if (state.view !== "ALL" && state.view !== "MACRO" && wl.order.indexOf(state.view) < 0) {
+        state.view = wl.order[0] || "ALL";
+      }
+    },
+    exportCode: function () {
+      return wlEncode({ v: 1, o: wl.order, c: wl.custom });
+    },
+    importCode: function (raw) {
+      var obj;
+      try { obj = wlDecode(raw); } catch (e) { return { ok: false, error: "配置码格式无效，请确认完整复制。" }; }
+      var rawOrder = Array.isArray(obj.o) ? obj.o : Array.isArray(obj.order) ? obj.order : null;
+      var rawCustom = (obj.c && typeof obj.c === "object") ? obj.c : (obj.custom && typeof obj.custom === "object") ? obj.custom : {};
+      if (!rawOrder || !rawOrder.length) return { ok: false, error: "配置中缺少有效的自选股列表。" };
+      var baseMap = baseStockMap();
+      var nextOrder = [], nextCustom = {}, seen = {};
+      rawOrder.forEach(function (t) {
+        if (typeof t !== "string" || !t || seen[t]) return;
+        if (baseMap[t]) {
+          seen[t] = true; nextOrder.push(t);
+        } else if (rawCustom[t] && typeof rawCustom[t].symbol === "string") {
+          seen[t] = true; nextOrder.push(t);
+          nextCustom[t] = {
+            symbol: rawCustom[t].symbol,
+            zh: rawCustom[t].zh || "",
+            en: rawCustom[t].en || "",
+            ex: rawCustom[t].ex || "",
+            market: rawCustom[t].market || (/\.HK$/i.test(t) ? "HK" : "US")
+          };
+        }
+      });
+      if (!nextOrder.length) return { ok: false, error: "未识别到可导入的股票代码。" };
+      wl.order = nextOrder;
+      wl.custom = nextCustom;
+      saveWatchlist();
+      if (state.view !== "ALL" && state.view !== "MACRO" && wl.order.indexOf(state.view) < 0) {
+        state.view = wl.order[0] || "ALL";
+      }
+      return { ok: true, count: nextOrder.length };
+    },
+    openModal: function () { openWatchlistModal(); }
+  };
+
+  function buildStocks() {
+    if (!state.data) return [];
+    if (!wl.ready) initWatchlist();
+    var baseMap = baseStockMap();
+    var out = [];
+    var seen = {};
+    wl.order.forEach(function (t) {
+      if (seen[t]) return;
+      if (baseMap[t]) {
+        seen[t] = true;
+        out.push(baseMap[t]);
+      } else if (wl.custom[t] && window.StockDashHooks && window.StockDashHooks.makeDynStock) {
+        seen[t] = true;
+        var ds = window.StockDashHooks.makeDynStock(wl.custom[t]);
+        ds.pinned = true;
+        out.push(ds);
+      }
+    });
+    if (window.StockDashHooks && window.StockDashHooks.previewStock) {
+      var pv = window.StockDashHooks.previewStock();
+      if (pv && !seen[pv.ticker]) {
+        pv.preview = true;
+        out.push(pv);
+      }
+    }
+    return out;
   }
   function buildBaseStocks() {
     var byTicker = {};
@@ -477,15 +669,19 @@
 
   function renderWatchlist() {
     var el = $("#watchlist");
-    var html = state.stocks.filter(function (s) { return !s.dynamic; }).map(function (s) {
+    var html = '<button type="button" class="chip chip-overview chip-nav" data-view="ALL" aria-pressed="' + (state.view === "ALL") + '">总览对比</button>';
+    html += '<button type="button" class="chip chip-overview chip-nav" data-view="MACRO" aria-pressed="' + (state.view === "MACRO") + '">宏观日历</button>';
+    html += state.stocks.map(function (s) {
+      if (s.dynamic && window.StockDashHooks && window.StockDashHooks.renderDynChip) {
+        return window.StockDashHooks.renderDynChip(s);
+      }
       var active = state.view === s.ticker;
       return '<button type="button" class="chip" data-view="' + esc(s.ticker) + '" aria-pressed="' + active + '">' +
         '<div class="chip-row"><span class="chip-name">' + esc(s.name || s.ticker) + '</span><span class="chip-ticker">' + esc(s.ticker) + "</span></div>" +
         '<div class="chip-row"><span class="chip-price">' + (s.pending ? "待更新" : fmtPrice(s.price, s.currency)) + '</span><span class="chip-pct ' + pctClass(s.dayPct) + '">' + (s.pending ? "" : fmtPct(s.dayPct)) + "</span></div>" +
         "</button>";
     }).join("");
-    if (window.StockDashHooks && window.StockDashHooks.watchlistExtraHtml) html += window.StockDashHooks.watchlistExtraHtml();
-    html += '<button type="button" class="chip chip-overview" data-view="ALL" aria-pressed="' + (state.view === "ALL") + '">总览对比</button>';
+    html += '<button type="button" class="chip chip-manage" data-action="manage-watchlist" aria-label="管理自选股" title="排序、增删或跨设备同步自选股">⚙ 管理自选</button>';
     el.innerHTML = html;
   }
 
@@ -496,24 +692,54 @@
     { key: "revYoY", label: "最新营收同比" }, { key: "margin", label: "利润率" }, { key: "pe", label: "市盈率 TTM" }
   ];
   function parsePct(t) { return /^[+-−-]?\d/.test(String(t || "")) ? parseFloat(String(t).replace("−", "-").replace("+", "")) : null; }
-  function sortVal(s, key) {
+  function overviewMetricOf(s) {
+    if (s.dynamic && window.StockDashHooks && window.StockDashHooks.getDynOverviewData) {
+      return window.StockDashHooks.getDynOverviewData(s);
+    }
     var q = (s.quarters || [])[s.quarters.length - 1] || {};
+    return {
+      dynamic: false,
+      loading: false,
+      price: s.price,
+      currency: s.currency,
+      dayPct: s.dayPct,
+      m1Pct: s.m1Pct,
+      ytdPct: s.ytdPct,
+      marketCap: s.marketCap || "—",
+      marketCapUsdB: isNum(s.marketCapUsdB) ? s.marketCapUsdB : null,
+      revYoY: q.yoy || "—",
+      revYoYNum: parsePct(q.yoy),
+      margin: isNum(q.margin) && q.margin !== 0 ? q.margin : null,
+      marginCol: s.marginCol || "",
+      peTtm: s.valuation && isNum(s.valuation.peTtm) ? s.valuation.peTtm : null,
+      lastCloseDate: s.lastCloseDate || "",
+      priceStatus: s.priceStatus || "",
+      weekly: s.weekly || []
+    };
+  }
+  function sortVal(s, key) {
+    var m = overviewMetricOf(s);
     switch (key) {
       case "name": return s.name || s.ticker;
-      case "price": return s.price;
-      case "day": return s.dayPct;
-      case "m1": return s.m1Pct;
-      case "ytd": return s.ytdPct;
-      case "mcap": return isNum(s.marketCapUsdB) ? s.marketCapUsdB : null;
-      case "revYoY": return parsePct(q.yoy);
-      case "margin": return isNum(q.margin) && q.margin !== 0 ? q.margin : null;
-      case "pe": return s.valuation && isNum(s.valuation.peTtm) ? s.valuation.peTtm : null;
+      case "price": return isNum(m.price) ? m.price : null;
+      case "day": return isNum(m.dayPct) ? m.dayPct : null;
+      case "m1": return isNum(m.m1Pct) ? m.m1Pct : null;
+      case "ytd": return isNum(m.ytdPct) ? m.ytdPct : null;
+      case "mcap": return isNum(m.marketCapUsdB) ? m.marketCapUsdB : null;
+      case "revYoY": return m.revYoYNum;
+      case "margin": return m.margin;
+      case "pe": return isNum(m.peTtm) ? m.peTtm : null;
     }
     return null;
   }
 
   function renderOverview() {
-    var rows = state.stocks.filter(function (s) { return !s.dynamic; });
+    var activeRows = state.stocks.filter(function (s) { return !s.preview; });
+    var dynRows = activeRows.filter(function (s) { return s.dynamic; });
+    if (dynRows.length && window.StockDashHooks && window.StockDashHooks.ensureOverviewData) {
+      window.StockDashHooks.ensureOverviewData(dynRows);
+    }
+    var rows = activeRows.slice();
     if (state.sortKey) {
       var k = state.sortKey, dir = state.sortDir;
       rows.sort(function (a, b) {
@@ -524,7 +750,8 @@
         return (va - vb) * dir;
       });
     }
-    var h = '<div class="section-head"><h2 class="stock-title">总览对比 <span class="n">各市场最新已收盘日</span></h2></div>' +
+    var h = '<div class="section-head"><h2 class="stock-title">总览对比 <span class="n">当前自选共 ' + activeRows.length + ' 只 · 各市场最新行情</span></h2>' +
+      '<div class="toolbar spacer"><button type="button" class="btn" data-action="manage-watchlist">⚙ 管理自选</button></div></div>' +
       (state.data.stale ? '<div class="stale-banner">数据截至 ' + esc(state.data.dataAsOf || state.data.asOfClose || "—") + '，本次自动更新部分失败（' + esc(state.data.lastError || "") + '），受影响标的当前展示为历史缓存。</div>' : "") +
       '<div id="tv-tape-wrap" class="tv-tape-wrap"><div class="muted small" style="margin-bottom:4px">实时报价 · TradingView</div><div id="tv-tape" class="tradingview-widget-container tv-tape"></div></div>';
     h += '<div class="card"><div class="table-wrap"><table><thead><tr>' + SORT_COLS.map(function (c) {
@@ -532,26 +759,28 @@
       return '<th class="sortable" data-sort="' + c.key + '" title="点击排序">' + esc(c.label) + arrow + "</th>";
     }).join("") + "</tr></thead><tbody>";
     rows.forEach(function (s) {
-      var q = (s.quarters || [])[s.quarters.length - 1] || {};
-      var pe = s.valuation ? s.valuation.peTtm : null;
+      var m = overviewMetricOf(s);
+      var priceCell = m.loading && !isNum(m.price) ? '<span class="muted">加载中…</span>' : fmtPrice(m.price, m.currency);
+      var subDate = m.lastCloseDate ? '<div class="muted small">' + esc(fmtDate(m.lastCloseDate)) + (m.priceStatus === "intraday" ? " 盘中" : m.dynamic ? " 腾讯行情" : " 收盘") + "</div>" : "";
       h += '<tr class="clickable" data-view="' + esc(s.ticker) + '">' +
-        "<td>" + esc(s.name || s.ticker) + ' <span class="muted small">' + esc(s.ticker) + "</span></td>" +
-        "<td>" + fmtPrice(s.price, s.currency) + (s.lastCloseDate ? '<div class="muted small">' + esc(fmtDate(s.lastCloseDate)) + (s.priceStatus === "intraday" ? " 盘中" : " 收盘") + "</div>" : "") + "</td>" +
-        '<td class="' + pctClass(s.dayPct) + '">' + fmtPct(s.dayPct) + "</td>" +
-        '<td class="' + pctClass(s.m1Pct) + '">' + fmtPct(s.m1Pct) + "</td>" +
-        '<td class="' + pctClass(s.ytdPct) + '">' + fmtPct(s.ytdPct) + "</td>" +
-        "<td>" + esc(s.marketCap || "—") + "</td>" +
-        "<td>" + esc(q.yoy || "—") + "</td>" +
-        "<td>" + (isNum(q.margin) && q.margin !== 0 ? q.margin.toFixed(1) + "% <span class=\"muted small\">" + esc(s.marginCol || "") + "</span>" : "—") + "</td>" +
-        "<td>" + (isNum(pe) ? pe.toFixed(2) : "不适用") + "</td></tr>";
+        "<td>" + esc(s.name || s.ticker) + ' <span class="muted small">' + esc(s.ticker) + (m.dynamic ? ' · 自选' : "") + "</span></td>" +
+        "<td>" + priceCell + subDate + "</td>" +
+        '<td class="' + pctClass(m.dayPct) + '">' + fmtPct(m.dayPct) + "</td>" +
+        '<td class="' + pctClass(m.m1Pct) + '">' + fmtPct(m.m1Pct) + "</td>" +
+        '<td class="' + pctClass(m.ytdPct) + '">' + fmtPct(m.ytdPct) + "</td>" +
+        "<td>" + esc(m.marketCap || "—") + "</td>" +
+        "<td>" + esc(m.revYoY || "—") + "</td>" +
+        "<td>" + (isNum(m.margin) ? m.margin.toFixed(1) + "% <span class=\"muted small\">" + esc(m.marginCol) + "</span>" : "—") + "</td>" +
+        "<td>" + (isNum(m.peTtm) ? m.peTtm.toFixed(2) : (m.dynamic ? "—" : "不适用")) + "</td></tr>";
     });
     h += "</tbody></table></div>";
     var fx = state.data.fxRates && state.data.fxRates.USDKRW;
-    h += '<p class="note" style="margin:10px 0 0">点击表头排序，再点一次切换升降序；点击股票行进入该股票。市值排序按美元口径' + (fx ? "（韩元按美元兑韩元 " + fx + " 折算）" : "") + "。利润率口径因公司而异，已在数值后标注；市盈率不适用表示过去 12 个月亏损或无数据。</p></div>";
+    h += '<p class="note" style="margin:10px 0 0">点击表头排序，再点一次切换升降序；点击股票行进入该股票。搜索加入的自选股实时拉取腾讯证券行情与 K 线，未提供财报增速/利润率字段时显示 —。市值排序按美元口径' + (fx ? "（韩元按美元兑韩元 " + fx + " 折算）" : "") + "。</p></div>";
 
-    var series = state.stocks.filter(function (s) { return !s.dynamic; }).map(function (s) {
-      var pts = sliceRange(s.weekly || [], state.cmpRange);
-      if (!pts.length) return { name: s.name, pts: [] };
+    var series = activeRows.map(function (s) {
+      var m = overviewMetricOf(s);
+      var pts = sliceRange(m.weekly || [], state.cmpRange);
+      if (!pts.length) return { name: s.name || s.ticker, pts: [], loading: !!m.loading };
       var base = pts[0].c;
       return { name: s.name || s.ticker, pts: pts.map(function (p) { return { d: p.d, v: (p.c / base - 1) * 100 }; }) };
     });
@@ -856,6 +1085,9 @@
     if (state.view === "ALL") {
       app.innerHTML = renderOverview();
       mountTickerTape();
+    } else if (state.view === "MACRO") {
+      if (window.StockDashHooks && window.StockDashHooks.renderMacro) window.StockDashHooks.renderMacro(app);
+      else app.innerHTML = '<p class="muted">宏观日历模块加载中…</p>';
     } else {
       var s = findStock(state.view) || state.stocks[0];
       if (!s) { app.innerHTML = '<p class="muted">没有可显示的股票，请检查 data/config.json。</p>'; return; }
@@ -935,6 +1167,7 @@
         state[name] = val;
         if (name === "priceMode") savePriceMode();
       } else if (t.getAttribute("data-action") === "reset") { resetLayout(); return; }
+      else if (t.getAttribute("data-action") === "manage-watchlist") { openWatchlistModal(); return; }
       else if (t.hasAttribute("data-collapse")) { var m = t.getAttribute("data-collapse"); state.collapsed[m] = !state.collapsed[m]; }
       else if (t.hasAttribute("data-move")) { moveBy(t.getAttribute("data-move"), Number(t.getAttribute("data-dir"))); }
       else if (t.hasAttribute("data-news")) { state.newsFilter = t.getAttribute("data-news"); }
@@ -1003,10 +1236,163 @@
     });
   }
 
+  // ---------------------------------------------------------------- Watchlist Manager Modal
+  var wlModalEl = null;
+  var wlMsg = { text: "", kind: "" };
+
+  function ensureWlModal() {
+    if (wlModalEl) return wlModalEl;
+    wlModalEl = document.createElement("div");
+    wlModalEl.className = "earn-modal wl-modal";
+    wlModalEl.id = "wl-modal";
+    wlModalEl.hidden = true;
+    wlModalEl.setAttribute("role", "dialog");
+    wlModalEl.setAttribute("aria-modal", "true");
+    wlModalEl.setAttribute("aria-label", "管理自选股");
+    document.body.appendChild(wlModalEl);
+    wlModalEl.addEventListener("click", function (e) {
+      if (e.target.hasAttribute("data-wl-close") || e.target.closest("[data-wl-close]")) { closeWatchlistModal(); return; }
+      var mv = e.target.closest("[data-wl-move]");
+      if (mv) {
+        watchlistApi.move(mv.getAttribute("data-wl-move"), Number(mv.getAttribute("data-wl-dir")));
+        wlMsg = { text: "", kind: "" };
+        render();
+        renderWatchlistModal();
+        return;
+      }
+      var rm = e.target.closest("[data-wl-remove]");
+      if (rm) {
+        var tk = rm.getAttribute("data-wl-remove");
+        if (!watchlistApi.remove(tk)) {
+          wlMsg = { text: "至少保留 1 只自选股。", kind: "err" };
+        } else {
+          wlMsg = { text: "已移除 " + tk, kind: "ok" };
+          saveLayout();
+          render();
+        }
+        renderWatchlistModal();
+        return;
+      }
+      if (e.target.closest("[data-wl-reset]")) {
+        watchlistApi.resetDefaults();
+        wlMsg = { text: "已恢复默认 5 只自选股。", kind: "ok" };
+        saveLayout();
+        render();
+        renderWatchlistModal();
+        return;
+      }
+      if (e.target.closest("[data-wl-search]")) {
+        closeWatchlistModal();
+        if (window.StockDashHooks && window.StockDashHooks.focusSearch) window.StockDashHooks.focusSearch();
+        return;
+      }
+      if (e.target.closest("[data-wl-copy]")) {
+        var codeStr = watchlistApi.exportCode();
+        var outEl = $("#wl-export-code", wlModalEl);
+        if (outEl) { outEl.value = codeStr; outEl.hidden = false; }
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(codeStr).then(function () {
+            wlMsg = { text: "已复制配置码（" + wl.order.length + " 只自选股），可在另一台设备导入。", kind: "ok" };
+            renderWatchlistModal(codeStr);
+          }, function () {
+            wlMsg = { text: "已生成配置码，请手动复制下方文本框内容。", kind: "ok" };
+            renderWatchlistModal(codeStr);
+          });
+        } else {
+          wlMsg = { text: "已生成配置码，请手动复制下方文本框内容。", kind: "ok" };
+          renderWatchlistModal(codeStr);
+        }
+        return;
+      }
+      if (e.target.closest("[data-wl-import]")) {
+        var inp = $("#wl-import-input", wlModalEl);
+        var res = watchlistApi.importCode(inp ? inp.value : "");
+        if (res.ok) {
+          wlMsg = { text: "导入成功，已更新为 " + res.count + " 只自选股。", kind: "ok" };
+          saveLayout();
+          render();
+        } else {
+          wlMsg = { text: res.error, kind: "err" };
+        }
+        renderWatchlistModal();
+        return;
+      }
+    });
+    document.addEventListener("keydown", function (e) {
+      if (e.key === "Escape" && wlModalEl && !wlModalEl.hidden) closeWatchlistModal();
+    });
+    return wlModalEl;
+  }
+
+  function renderWatchlistModal(exportedCode) {
+    var m = ensureWlModal();
+    var baseMap = baseStockMap();
+    var canRemove = wl.order.length > 1;
+    var itemsHtml = wl.order.map(function (t, idx) {
+      var b = baseMap[t];
+      var c = wl.custom[t];
+      var name = b ? (b.name || t) : (c ? (c.zh || c.en || t) : t);
+      var tag = b ? "默认追踪" : (c && c.market === "HK" ? "港股自选" : "美股自选");
+      return '<div class="wl-item">' +
+        '<div class="wl-item-info">' +
+          '<span class="wl-item-idx">' + (idx + 1) + "</span>" +
+          '<div class="wl-item-titles"><span class="wl-item-name">' + esc(name) + '</span><span class="wl-item-ticker">' + esc(t) + '</span><span class="tag">' + esc(tag) + "</span></div>" +
+        "</div>" +
+        '<div class="wl-item-ops">' +
+          '<button type="button" class="icon-btn" data-wl-move="' + esc(t) + '" data-wl-dir="-1" aria-label="上移 ' + esc(name) + '"' + (idx === 0 ? " disabled" : "") + ">↑</button>" +
+          '<button type="button" class="icon-btn" data-wl-move="' + esc(t) + '" data-wl-dir="1" aria-label="下移 ' + esc(name) + '"' + (idx === wl.order.length - 1 ? " disabled" : "") + ">↓</button>" +
+          '<button type="button" class="btn wl-rm-btn" data-wl-remove="' + esc(t) + '"' + (canRemove ? "" : ' disabled title="至少保留 1 只自选股"') + ">移除</button>" +
+        "</div></div>";
+    }).join("");
+
+    m.innerHTML = '<div class="em-backdrop" data-wl-close></div>' +
+      '<div class="em-dialog wl-dialog">' +
+        '<div class="em-head">' +
+          '<div class="em-titles">' +
+            '<div class="em-company">管理自选股（' + wl.order.length + ' 只）</div>' +
+            '<div class="em-sub">调整顺序、增删标的或导出配置码跨设备同步；自动保存在当前浏览器</div>' +
+          "</div>" +
+          '<button type="button" class="em-close" data-wl-close aria-label="关闭">×</button>' +
+        "</div>" +
+        '<div class="em-body">' +
+          (wlMsg.text ? '<div class="wl-msg ' + (wlMsg.kind === "err" ? "is-err" : "is-ok") + '">' + esc(wlMsg.text) + "</div>" : "") +
+          '<div class="wl-top-actions">' +
+            '<button type="button" class="btn em-btn-primary" data-wl-search>+ 搜索添加股票</button>' +
+            '<button type="button" class="btn" data-wl-reset>恢复默认 5 只</button>' +
+          "</div>" +
+          '<div class="wl-list">' + itemsHtml + "</div>" +
+          '<div class="wl-sync">' +
+            '<h4>跨设备同步（导出 / 导入）</h4>' +
+            '<p class="muted small" style="margin:0 0 8px">无需登录账号：复制配置码发到手机或电脑，粘贴导入即可同步全部自选股与排序。</p>' +
+            '<div class="wl-sync-row">' +
+              '<button type="button" class="btn" data-wl-copy>复制配置码</button>' +
+            "</div>" +
+            '<input id="wl-export-code" class="wl-code-out" type="text" readonly value="' + esc(exportedCode || "") + '"' + (exportedCode ? "" : " hidden") + ' aria-label="导出的自选股配置码">' +
+            '<textarea id="wl-import-input" class="wl-import-ta" rows="2" placeholder="在此粘贴另一台设备复制的配置码…" aria-label="粘贴自选股配置码"></textarea>' +
+            '<div class="wl-sync-row"><button type="button" class="btn" data-wl-import>应用导入</button></div>' +
+          "</div>" +
+        "</div>" +
+      "</div>";
+  }
+
+  function openWatchlistModal() {
+    wlMsg = { text: "", kind: "" };
+    renderWatchlistModal();
+    wlModalEl.hidden = false;
+    document.documentElement.classList.add("earn-lock");
+  }
+  function closeWatchlistModal() {
+    if (!wlModalEl) return;
+    wlModalEl.hidden = true;
+    document.documentElement.classList.remove("earn-lock");
+  }
+
   // 供 search.js 使用的接口
   window.StockDashHooks = window.StockDashHooks || {};
   window.StockDash = {
     state: state,
+    watchlist: watchlistApi,
+    baseStockMap: baseStockMap,
     MODULES: MODULES,
     MODULE_TITLES: MODULE_TITLES,
     esc: esc,
@@ -1036,7 +1422,7 @@
       state.stocks = buildStocks();
       if (window.StockDashHooks && window.StockDashHooks.restoreView) window.StockDashHooks.restoreView();
       state.stocks = buildStocks();
-      if (state.view !== "ALL" && !findStock(state.view)) state.view = state.stocks.length ? state.stocks[0].ticker : "ALL";
+      if (state.view !== "ALL" && state.view !== "MACRO" && !findStock(state.view)) state.view = state.stocks.length ? state.stocks[0].ticker : "ALL";
       var badge = $("#updated-badge");
       badge.textContent = fmtUpdated(state.data.updatedAt) + " · 各市场最新已收盘" + (state.data.stale ? "（部分缓存）" : "");
       render();
