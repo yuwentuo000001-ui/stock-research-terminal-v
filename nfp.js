@@ -261,7 +261,7 @@
       '<div class="fomc-dec-grid">' +
       '<div><span class="k">数据所属月份</span><b>' + esc(m.refLabel) + "</b></div>" +
       '<div><span class="k">美国公布时间</span><b>' + esc(m.releaseDate) + " 08:30 " + esc(m.beijing.usTimeZone || "") + "</b></div>" +
-      '<div><span class="k">北京公布时间</span><b>' + esc(bjText(m)) + "</b></div>" +
+      '<div><span class="k">北京公布时间</span><b>' + esc(slash(m.beijing.beijingDate) + ' ' + m.beijing.beijingTime) + "</b></div>" +
       '<div><span class="k">倒计时</span><b>' + esc(isPending(m) ? "数据待发布" : d <= 0 ? "今天" : d + " 天") + "</b></div>" +
       "</div>" +
       '<div class="fomc-pending fomc-pending-lg">' + (isPending(m) ? "已到公布时间，官方数据待同步" : "暂时未公布数据") + "</div></div>" +
