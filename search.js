@@ -189,7 +189,19 @@
 
   window.StockDashHooks.makeDynStock = dynStock;
   window.StockDashHooks.previewStock = function () {
-    if (adhoc && !isPinned(adhoc.symbol)) return dynStock(adhoc);
+    if (adhoc && !isPinned(adhoc.symbol)) {
+      if (adhoc.base) {
+        // 被移出自选的默认追踪股票：使用本地整理的完整数据作为预览
+        var bm = SD.baseStockMap ? SD.baseStockMap() : {};
+        if (bm[adhoc.symbol]) {
+          var bs = Object.assign({}, bm[adhoc.symbol]);
+          bs.basePreview = true;
+          return bs;
+        }
+        return null;
+      }
+      return dynStock(adhoc);
+    }
     return null;
   };
   window.StockDashHooks.extraStocks = function () {
@@ -396,7 +408,11 @@
     remember(r.symbol);
     var tr = trackedFor(r);
     if (tr) {
-      if (SD.watchlist && !SD.watchlist.isInWatchlist(tr.ticker)) SD.watchlist.add(tr.ticker);
+      // 默认追踪股票若已被用户移出自选，不自动加回：仅作为预览打开，由用户决定是否「+ 加入自选」
+      if (!isPinned(tr.ticker)) {
+        adhoc = { symbol: tr.ticker, zh: tr.name || tr.ticker, en: tr.nameEn || "", ex: "", market: /\.KS$/i.test(tr.ticker) ? "KR" : "US", base: true };
+        lsSet(LS_ADHOC, adhoc);
+      }
       state.view = tr.ticker;
     } else {
       if (!isPinned(r.symbol)) { adhoc = metaFromRow(r); lsSet(LS_ADHOC, adhoc); }
@@ -961,13 +977,13 @@
   // ------------------------------------------------------------ pin actions & events
   function togglePin(sym) {
     var s = SD.findStock(sym);
-    if (!s || !s.dynamic) return;
+    if (!s || (!s.dynamic && !s.basePreview)) return;
     if (isPinned(sym)) {
       if (SD.watchlist) SD.watchlist.remove(sym);
       else { pins = pins.filter(function (p) { return p.symbol !== sym; }); savePins(); }
       adhoc = s.meta; lsSet(LS_ADHOC, adhoc);
     } else {
-      if (SD.watchlist) SD.watchlist.add(s.meta);
+      if (SD.watchlist) SD.watchlist.add(s.dynamic ? s.meta : s.ticker);
       else { pins.push(s.meta); savePins(); }
       if (adhoc && adhoc.symbol === sym) { adhoc = null; lsSet(LS_ADHOC, null); }
     }

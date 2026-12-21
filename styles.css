@@ -1028,3 +1028,11 @@ html[data-theme="dark"] .pf-strip-tag { color: #0f1115; }
   .pf-field-row { grid-template-columns: minmax(0, 1fr); }
   .pf-strip-edit { margin-left: 0; }
 }
+
+/* 宏观日历：部分数据源加载失败提示 & 缓存回退标记 */
+.mc-load-warn { margin: 0 0 12px; padding: 8px 12px; border: 1px solid #f59e0b; border-radius: 8px; background: rgba(245, 158, 11, 0.10); color: var(--text); font-size: 13px; line-height: 1.5; }
+.mc-stale-badge { display: inline-block; margin-left: 6px; padding: 1px 6px; border-radius: 999px; border: 1px solid #f59e0b; color: #b45309; background: rgba(245, 158, 11, 0.12); font-size: 11px; font-weight: 600; white-space: nowrap; vertical-align: middle; }
+.mc-failed-badge { border-color: #ef4444; color: #b91c1c; background: rgba(239, 68, 68, 0.10); }
+html[data-theme="dark"] .mc-stale-badge { color: #fbbf24; }
+html[data-theme="dark"] .mc-failed-badge { color: #fca5a5; }
+.preview-note { font-size: 12px; color: var(--text-2); margin-left: 4px; }

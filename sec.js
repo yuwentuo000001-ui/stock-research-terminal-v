@@ -73,7 +73,11 @@
     if (!coreLoading) coreLoading = getJson("data/sec_xbrl_core.json").then(function (d) {
       coreDoc = d || { ciks: {} }; coreDoc.ciks = coreDoc.ciks || {}; coreDoc.tickers = coreDoc.tickers || {};
       return coreDoc;
-    }, function () { coreLoading = null; coreDoc = { ciks: {}, tickers: {}, failed: true }; return coreDoc; });
+    }, function () {
+      // 失败不缓存：清除进行中的请求，下次调用重新尝试加载
+      coreLoading = null;
+      return { ciks: {}, tickers: {}, failed: true };
+    });
     return coreLoading;
   }
   function loadShard(key) {

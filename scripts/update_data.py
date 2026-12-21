@@ -724,20 +724,25 @@ def set_if(obj, key, value):
     return True
 
 
-def build_stock_sources(ticker: str, cik: str | None, now_iso: str) -> tuple[str, list[dict]]:
+def build_stock_sources(ticker: str, cik: str | None, now_iso: str, stock: dict | None = None) -> tuple[str, list[dict]]:
     yf_url = f"https://finance.yahoo.com/quote/{urllib.parse.quote(ticker)}"
     is_kr = ticker.upper().endswith((".KS", ".KQ"))
     items = [
         {"type": "行情与日K线", "name": "Yahoo Finance", "url": yf_url, "updatedAt": now_iso},
         {"type": "估值与一致预期", "name": "Yahoo Finance", "url": yf_url, "updatedAt": now_iso},
     ]
+    kr_fin = "SK hynix Newsroom"
     if is_kr:
-        items.append({"type": "季度财报", "name": "SK hynix Newsroom", "url": "https://news.skhynix.com/en/", "updatedAt": now_iso})
+        quarters = (stock or {}).get("quarters") or []
+        if any("Yahoo Finance" in str(q.get("source") or "") for q in quarters if isinstance(q, dict)):
+            # 有季度由 Yahoo Finance quarterly_income_stmt 自动追加：财报来源同时列出 Newsroom 与 Yahoo Finance
+            kr_fin = "SK hynix Newsroom / Yahoo Finance"
+        items.append({"type": "季度财报", "name": kr_fin, "url": "https://news.skhynix.com/en/", "updatedAt": now_iso})
     else:
         sec_url = f"https://www.sec.gov/edgar/browse/?CIK={cik}" if cik else "https://www.sec.gov/edgar/searchedgar/companysearch"
         items.append({"type": "财报与财季截止日", "name": "SEC EDGAR XBRL / Yahoo Finance", "url": sec_url, "updatedAt": now_iso})
     items.append({"type": "资讯", "name": "Yahoo Finance", "url": yf_url, "updatedAt": now_iso})
-    summary = "行情、估值与资讯：Yahoo Finance；财报：" + ("SK hynix Newsroom" if is_kr else "SEC EDGAR XBRL / Yahoo Finance")
+    summary = "行情、估值与资讯：Yahoo Finance；财报：" + (kr_fin if is_kr else "SEC EDGAR XBRL / Yahoo Finance")
     return summary, items
 
 
@@ -902,7 +907,7 @@ def update_one(cfg, stock, fx_usdkrw, yf, sec_xbrl_ciks, now_iso):
 
     # 统一更新真实来源元数据与 stale 状态
     cik = (stock.get("secFilings") or {}).get("cik")
-    src_summary, src_items = build_stock_sources(ticker, cik, now_iso)
+    src_summary, src_items = build_stock_sources(ticker, cik, now_iso, stock)
     stock["source"] = src_summary
     stock["sources"] = src_items
     if errors:

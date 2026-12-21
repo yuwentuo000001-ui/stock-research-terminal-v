@@ -1105,6 +1105,15 @@
       if (!s) { app.innerHTML = '<p class="muted">没有可显示的股票，请检查 data/config.json。</p>'; return; }
       state.view = s.ticker;
       var r = s.dynamic && window.StockDashHooks && window.StockDashHooks.renderDynamic ? window.StockDashHooks.renderDynamic(s) : renderStock(s);
+      if (s.basePreview && r && typeof r.html === "string") {
+        // 预览中的默认追踪股票（已被移出自选）：提供「+ 加入自选」按钮，由用户决定是否加回
+        var pinHtml = '<button type="button" class="btn pin-btn" data-sd-pin="' + esc(s.ticker) + '">+ 加入自选</button><span class="preview-note">预览中（未在自选）</span>';
+        if (r.html.indexOf('<div class="toolbar spacer">') >= 0) {
+          r.html = r.html.replace('<div class="toolbar spacer">', '<div class="toolbar spacer">' + pinHtml);
+        } else {
+          r.html = '<div class="toolbar spacer">' + pinHtml + "</div>" + r.html;
+        }
+      }
       app.innerHTML = r.html;
       hover = r.hover;
       if (r.tv && !s.dynamic) tvStock = s;
@@ -1286,6 +1295,7 @@
         return;
       }
       if (e.target.closest("[data-wl-reset]")) {
+        if (!window.confirm("确定恢复为默认 5 只自选股吗？当前自定义的自选股与排序将被覆盖。")) return;
         watchlistApi.resetDefaults();
         wlMsg = { text: "已恢复默认 5 只自选股。", kind: "ok" };
         saveLayout();
@@ -1318,7 +1328,14 @@
       }
       if (e.target.closest("[data-wl-import]")) {
         var inp = $("#wl-import-input", wlModalEl);
+        if (!inp || !String(inp.value || "").trim()) {
+          wlMsg = { text: "请先粘贴配置码。", kind: "err" };
+          renderWatchlistModal();
+          return;
+        }
+        if (!window.confirm("确定应用导入的配置码吗？当前自选股列表与排序将被覆盖。")) return;
         var res = watchlistApi.importCode(inp ? inp.value : "");
+        if (res.ok && inp) inp.value = "";
         if (res.ok) {
           wlMsg = { text: "导入成功，已更新为 " + res.count + " 只自选股。", kind: "ok" };
           saveLayout();
@@ -1338,6 +1355,8 @@
 
   function renderWatchlistModal(exportedCode) {
     var m = ensureWlModal();
+    var prevImportEl = $("#wl-import-input", m);
+    var prevImportText = prevImportEl ? prevImportEl.value : "";
     var baseMap = baseStockMap();
     var canRemove = wl.order.length > 1;
     var itemsHtml = wl.order.map(function (t, idx) {
@@ -1385,6 +1404,8 @@
           "</div>" +
         "</div>" +
       "</div>";
+    var newImportEl = $("#wl-import-input", m);
+    if (newImportEl && prevImportText) newImportEl.value = prevImportText; // 上移/下移/移除后保留已粘贴的配置码
   }
 
   function openWatchlistModal() {

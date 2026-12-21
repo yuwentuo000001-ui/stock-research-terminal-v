@@ -291,30 +291,45 @@
     });
   }
 
+  var SOURCE_DEFS = [
+    { key: "fomc", type: "美联储 FOMC", name: "Federal Reserve", path: "data/fomc.json", fallback: "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm", norm: normalizeFomc },
+    { key: "nfp", type: "非农 NFP", name: "U.S. BLS", path: "data/nfp.json", fallback: "https://www.bls.gov/schedule/news_release/empsit.htm", norm: normalizeNfp },
+    { key: "cpi", type: "美国 CPI", name: "U.S. BLS", path: "data/cpi.json", fallback: "https://www.bls.gov/schedule/news_release/cpi.htm", norm: normalizeCpi },
+    { key: "pce", type: "美国 PCE", name: "U.S. BEA", path: "data/pce.json", fallback: "https://www.bea.gov/news/schedule/full", norm: normalizePce }
+  ];
+
   function loadAll() {
     if (cache.loaded) return Promise.resolve(cache);
     if (cache.loading) return cache.loading;
-    cache.loading = Promise.all([
-      fetchJson("data/fomc.json"),
-      fetchJson("data/nfp.json"),
-      fetchJson("data/cpi.json"),
-      fetchJson("data/pce.json")
-    ]).then(function (res) {
-      var fomc = res[0], nfp = res[1], cpi = res[2], pce = res[3];
-      var list = []
-        .concat(normalizeFomc(fomc))
-        .concat(normalizeNfp(nfp))
-        .concat(normalizeCpi(cpi))
-        .concat(normalizePce(pce));
+    // 使用 allSettled：任一数据源加载失败时，其余数据源照常展示
+    cache.loading = Promise.allSettled(SOURCE_DEFS.map(function (d) { return fetchJson(d.path); })).then(function (res) {
+      var list = [];
+      var failed = [];
+      cache.sources = [];
+      res.forEach(function (r, i) {
+        var d = SOURCE_DEFS[i];
+        if (r.status === "fulfilled" && r.value && typeof r.value === "object") {
+          var data = r.value;
+          try {
+            list = list.concat(d.norm(data));
+          } catch (e) {
+            failed.push(d.type);
+            cache.sources.push({ type: d.type, name: d.name, url: d.fallback, updatedAt: "", failed: true, stale: false });
+            return;
+          }
+          cache.sources.push({ type: d.type, name: d.name, url: data.sourceUrl || d.fallback, updatedAt: data.updatedAt, stale: data.stale === true, failed: false });
+        } else {
+          failed.push(d.type);
+          cache.sources.push({ type: d.type, name: d.name, url: d.fallback, updatedAt: "", failed: true, stale: false });
+        }
+      });
+      if (failed.length === SOURCE_DEFS.length) {
+        throw new Error("4 个宏观数据源均加载失败");
+      }
+      cache.failedSources = failed;
       cache.events = list;
       cache.byId = {};
       list.forEach(function (ev) { cache.byId[ev.id] = ev; });
-      cache.sources = [
-        { type: "美联储 FOMC", name: "Federal Reserve", url: fomc.sourceUrl || "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm", updatedAt: fomc.updatedAt },
-        { type: "非农 NFP", name: "U.S. BLS", url: nfp.sourceUrl || "https://www.bls.gov/schedule/news_release/empsit.htm", updatedAt: nfp.updatedAt },
-        { type: "美国 CPI", name: "U.S. BLS", url: cpi.sourceUrl || "https://www.bls.gov/schedule/news_release/cpi.htm", updatedAt: cpi.updatedAt },
-        { type: "美国 PCE", name: "U.S. BEA", url: pce.sourceUrl || "https://www.bea.gov/news/schedule/full", updatedAt: pce.updatedAt }
-      ];
       cache.loaded = true;
       cache.error = null;
       return cache;
@@ -331,13 +346,20 @@
     var up = cache.events
       .filter(function (e) { return !e.published; })
       .sort(function (a, b) { return (a.ts || 0) - (b.ts || 0); });
-    var future = up.filter(function (e) { return isNum(e.ts) && e.ts > now; });
-    return future.length ? future : up;
+    // 只取尚未到公布时间的事件：当前事件到点后自动顺延到下一项
+    return up.filter(function (e) { return isNum(e.ts) && e.ts > now; });
   }
 
   function renderCountdownBanner() {
     var list = nextUpcomingList();
-    if (!list.length) return "";
+    if (!list.length) {
+      var pending = cache.events.filter(function (e) { return !e.published; });
+      if (!pending.length) return "";
+      return '<section class="mc-banner" aria-label="下一项重磅数据"><div class="mc-banner-main">' +
+        '<div class="mc-banner-top"><span class="mc-banner-kicker">下一项重磅数据</span>' +
+        '<span class="mc-countdown" data-mc-countdown="" data-mc-next-id="">暂无后续已排期的公布时间</span></div>' +
+        '<div class="mc-banner-time">已到期但尚未标记为已公布的事件，待官方数据更新后自动显示。</div></div></section>';
+    }
     var next = list[0];
     var tm = TYPE_META[next.type];
     var chips = list.slice(1, 4);
@@ -346,7 +368,7 @@
       '<div class="mc-banner-top">' +
         '<span class="mc-banner-kicker">下一项重磅数据</span>' +
         '<span class="mc-badge ' + tm.cls + '">' + esc(tm.short) + "</span>" +
-        '<span class="mc-countdown" data-mc-countdown="' + esc(String(next.ts || "")) + '">' + esc(fmtCountdown(next.ts)) + "</span>" +
+        '<span class="mc-countdown" data-mc-countdown="' + esc(String(next.ts || "")) + '" data-mc-next-id="' + esc(next.id) + '">' + esc(fmtCountdown(next.ts)) + "</span>" +
       "</div>" +
       '<div class="mc-banner-title">' + esc(next.title) + "</div>" +
       '<div class="mc-banner-time">公布时间：' + esc(fmtSlashDate(next.beijingDate)) + (next.beijingTime ? " " + esc(next.beijingTime) : "") + " 北京时间（UTC+8）" +
@@ -414,11 +436,33 @@
   }
 
   function renderView() {
-    var yearCounts = { ALL: cache.events.length, "2026": 0, "2027": 0 };
+    // 年份按钮根据已加载事件中的年份动态生成（升序）
+    var years = [];
     cache.events.forEach(function (e) {
+      var y = String(e.year || "");
+      if (/^\d{4}$/.test(y) && years.indexOf(y) < 0) years.push(y);
+    });
+    years.sort();
+    if (ui.year !== "ALL" && years.indexOf(ui.year) < 0) ui.year = "ALL";
+
+    function matchYear(e) { return ui.year === "ALL" || String(e.year) === ui.year; }
+    function matchType(e) { return ui.type === "ALL" || e.type === ui.type; }
+    function matchStatus(e) {
+      if (ui.status === "upcoming" && e.published) return false;
+      if (ui.status === "published" && !e.published) return false;
+      return true;
+    }
+    // 年份按钮计数：在当前「事件类型 + 状态」筛选下的数量（不受年份筛选自身影响）
+    var yearCounts = { ALL: 0 };
+    years.forEach(function (y) { yearCounts[y] = 0; });
+    cache.events.forEach(function (e) {
+      if (!matchType(e) || !matchStatus(e)) return;
+      yearCounts.ALL++;
       var y = String(e.year);
       if (yearCounts[y] !== undefined) yearCounts[y]++;
     });
+    // 状态「全部」计数：在当前「年份 + 事件类型」筛选下的总数（不受状态筛选影响）
+    var statusAllCount = cache.events.filter(function (e) { return matchYear(e) && matchType(e); }).length;
 
     var filtered = cache.events.filter(function (e) {
       if (ui.year !== "ALL" && String(e.year) !== ui.year) return false;
@@ -437,6 +481,10 @@
       '<h2 class="stock-title">宏观日历 <span class="n">美联储 FOMC · 非农 NFP · 美国 CPI · 美国 PCE（北京时间 UTC+8）</span></h2>' +
       "</div>";
 
+    if (cache.failedSources && cache.failedSources.length) {
+      h += '<div class="mc-load-warn" role="status">部分数据源加载失败：' + esc(cache.failedSources.join("、")) + '，其余数据源已正常显示。请稍后刷新重试。</div>';
+    }
+
     h += renderCountdownBanner();
 
     // Filters bar
@@ -444,7 +492,7 @@
       '<div class="mc-filter-row">' +
         '<span class="mc-filter-label">年份</span>' +
         '<div class="mc-pills" role="group" aria-label="年份筛选">' +
-          [["ALL", "全部 (" + yearCounts.ALL + ")"], ["2026", "2026 (" + yearCounts["2026"] + ")"], ["2027", "2027 (" + yearCounts["2027"] + ")"]].map(function (o) {
+          [["ALL", "全部 (" + yearCounts.ALL + ")"]].concat(years.map(function (y) { return [y, y + " (" + yearCounts[y] + ")"]; })).map(function (o) {
             return '<button type="button" class="mc-pill" data-mc-year="' + o[0] + '" aria-pressed="' + (ui.year === o[0]) + '">' + esc(o[1]) + "</button>";
           }).join("") +
         "</div>" +
@@ -460,7 +508,7 @@
       '<div class="mc-filter-row mc-filter-bottom">' +
         '<span class="mc-filter-label">状态</span>' +
         '<div class="mc-pills" role="group" aria-label="状态筛选">' +
-          [["ALL", "全部 (" + filtered.length + ")"], ["upcoming", "即将公布"], ["published", "已公布"]].map(function (o) {
+          [["ALL", "全部 (" + statusAllCount + ")"], ["upcoming", "即将公布"], ["published", "已公布"]].map(function (o) {
             return '<button type="button" class="mc-pill" data-mc-status="' + o[0] + '" aria-pressed="' + (ui.status === o[0]) + '">' + esc(o[1]) + "</button>";
           }).join("") +
         "</div>" +
@@ -497,7 +545,11 @@
     h += '<div class="src-foot mc-src-foot">' +
       '<div><strong>数据来源与更新时间（北京时间 UTC+8）：</strong></div>' +
       '<div class="mc-src-list">' + cache.sources.map(function (s) {
-        return '<span>' + esc(s.type) + '：<a href="' + esc(safeUrl(s.url) || "#") + '" target="_blank" rel="noopener noreferrer">' + esc(s.name) + " ↗</a>（" + esc(fmtBeijingTime(s.updatedAt)) + "）</span>";
+        if (s.failed) {
+          return '<span>' + esc(s.type) + '：<a href="' + esc(safeUrl(s.url) || "#") + '" target="_blank" rel="noopener noreferrer">' + esc(s.name) + ' ↗</a><span class="mc-stale-badge mc-failed-badge">加载失败</span></span>';
+        }
+        return '<span>' + esc(s.type) + '：<a href="' + esc(safeUrl(s.url) || "#") + '" target="_blank" rel="noopener noreferrer">' + esc(s.name) + " ↗</a>（" + esc(fmtBeijingTime(s.updatedAt)) + "）" +
+          (s.stale ? '<span class="mc-stale-badge" title="该数据源最近一次后台更新未能完整获取最新数据，当前沿用上一次缓存">缓存回退（可能滞后）</span>' : "") + "</span>";
       }).join("") + "</div></div>";
 
     return h;
@@ -623,9 +675,17 @@
     countdownTimer = setInterval(function () {
       var el = document.querySelector("[data-mc-countdown]");
       if (!el) { clearInterval(countdownTimer); countdownTimer = null; return; }
+      var shownId = el.getAttribute("data-mc-next-id") || "";
+      var list = nextUpcomingList();
+      var nextId = list.length ? list[0].id : "";
+      if (nextId !== shownId) {
+        // 当前事件已到公布时间：重新评估并自动切换到下一项
+        rerenderIfActive();
+        return;
+      }
       var ts = Number(el.getAttribute("data-mc-countdown"));
-      if (isFinite(ts)) el.textContent = fmtCountdown(ts);
-    }, 60000);
+      if (isFinite(ts) && el.getAttribute("data-mc-countdown") !== "") el.textContent = fmtCountdown(ts);
+    }, 1000);
   }
 
   function mount(container) {

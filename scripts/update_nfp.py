@@ -20,6 +20,8 @@ import json
 import os
 import re
 import sys
+import time
+import urllib.error
 import urllib.request
 from zoneinfo import ZoneInfo
 
@@ -73,23 +75,39 @@ def _get(url, data=None, headers=None, timeout=45, tries=4):
     raise last
 
 
+_BLS_DIRECT_403 = False  # 本次运行中 bls.gov 一旦返回 403，后续直接走 Internet Archive 快照
+
+
 def fetch_bls(url):
     """先直接访问 bls.gov；失败时读取 Internet Archive 上同一官方页面的快照。返回 (text, via, archive_url)。"""
-    try:
-        st, txt = _get(url)
-        if st == 200 and "Access Denied" not in txt[:3000]:
-            return txt, "bls.gov", None
-    except Exception as e:  # noqa
-        log("bls.gov 直接访问失败 %s: %s" % (url, e))
+    global _BLS_DIRECT_403
+    if not _BLS_DIRECT_403:
+        try:
+            st, txt = _get(url, timeout=20, tries=2)
+            if st == 200 and "Access Denied" not in txt[:3000]:
+                return txt, "bls.gov", None
+        except urllib.error.HTTPError as e:
+            if e.code == 403:
+                _BLS_DIRECT_403 = True
+                log("bls.gov 返回 403，本次运行后续直接使用 Internet Archive 快照")
+            log("bls.gov 直接访问失败 %s: %s" % (url, e))
+        except Exception as e:  # noqa
+            log("bls.gov 直接访问失败 %s: %s" % (url, e))
     snap_raw = "https://web.archive.org/web/2026id_/" + url
     snap_view = "https://web.archive.org/web/2026/" + url
-    try:
-        st, txt = _get(snap_raw, timeout=90)
-        if st == 200 and ("THE EMPLOYMENT SITUATION" in txt.upper() or "Employment Situation" in txt) and "Access Denied" not in txt[:3000]:
-            NOTES.append("wayback:" + url)
-            return txt, "internet_archive", snap_view
-    except Exception as e:  # noqa
-        log("archive.org 快照访问失败 %s: %s" % (url, e))
+    last = None
+    for i in range(2):
+        try:
+            st, txt = _get(snap_raw, timeout=20, tries=1)
+            if st == 200 and ("THE EMPLOYMENT SITUATION" in txt.upper() or "Employment Situation" in txt) and "Access Denied" not in txt[:3000]:
+                NOTES.append("wayback:" + url)
+                return txt, "internet_archive", snap_view
+            last = RuntimeError("快照内容不是非农新闻稿页面")
+        except Exception as e:  # noqa
+            last = e
+        if i == 0:
+            time.sleep(2)
+    log("archive.org 快照访问失败 %s: %s" % (url, last))
     raise RuntimeError("无法获取 " + url)
 
 
@@ -327,6 +345,91 @@ def zh_texts(ref, p, revised):
     return s, takeaways
 
 
+def nfp_cache_complete(o):
+    """缓存月份是否为已核实且完整的已公布数据（可安全复用，不再请求新闻稿）。"""
+    if not isinstance(o, dict) or o.get("status") != "released":
+        return False
+    if o.get("payrollChangeK") is None or o.get("unemploymentRate") is None:
+        return False
+    if not (o.get("summaryZh") or "").strip():
+        return False
+    if not o.get("takeawaysZh"):
+        return False
+    return True
+
+
+def latest_released_id(old):
+    rel = [o for o in old.values() if isinstance(o, dict) and o.get("status") == "released" and o.get("releaseDate")]
+    if not rel:
+        return None
+    return max(rel, key=lambda o: (o.get("releaseDate") or "", o.get("id") or "")).get("id")
+
+
+def api_revision(api, ref):
+    """按 BLS API 当前值计算修正后非农变动与 API 最新值；返回 (revised, api_vals)。"""
+    revised = None
+    api_vals = {}
+    if api:
+        ry, rm = ref
+        pv = api["payroll"].get(ref)
+        pp = api["payroll"].get(prev_month(*ref))
+        if pv is not None and pp is not None:
+            revised = pv - pp
+        ahe_cur = api["ahe"].get(ref)
+        ahe_prev = api["ahe"].get(prev_month(*ref))
+        ahe_yoy_prev = api["ahe"].get((ry - 1, rm))
+        ahe_mom_rev = round((ahe_cur / ahe_prev - 1) * 100, 1) if (ahe_cur and ahe_prev) else None
+        ahe_yoy_rev = round((ahe_cur / ahe_yoy_prev - 1) * 100, 1) if (ahe_cur and ahe_yoy_prev) else None
+        api_vals = {
+            "payrollLevelK": pv,
+            "unemploymentRate": api["unemp"].get(ref),
+            "aheLevel": ahe_cur,
+            "aheMomPct": ahe_mom_rev,
+            "aheYoyPct": ahe_yoy_rev,
+            "lfpr": api["lfpr"].get(ref),
+        }
+    return revised, api_vals
+
+
+def reuse_nfp_item(o, ref, api):
+    """复用缓存的历史已公布月份，并用本次 BLS API 当前值刷新修正值（不请求新闻稿）。"""
+    item = dict(o)
+    item.pop("stale", None)
+    item.pop("lastError", None)
+    if not api:
+        return item
+    revised, api_vals = api_revision(api, ref)
+    if revised is None and item.get("payrollChangeRevisedK") is not None:
+        return item  # API 中该月数据缺失：保留缓存
+    old_api = item.get("apiLatest") or {}
+    for k, v in list(api_vals.items()):
+        if v is None and old_api.get(k) is not None:
+            api_vals[k] = old_api.get(k)
+    parsed = {k: item.get(k) for k in ("payrollChangeK", "unemploymentRate", "aheLevel", "aheMomPct",
+                                       "aheMomLittleChanged", "aheYoyPct", "lfpr")}
+    s_, tk = zh_texts(ref, parsed, revised)
+    item.update({
+        "payrollChangeRevisedK": revised,
+        "apiLatest": api_vals,
+        "summaryZh": s_,
+        "takeawaysZh": [{"topic": a, "text": b} for a, b in tk],
+    })
+    return item
+
+
+def archive_url_for_date(d):
+    return BASE + "/news.release/archives/empsit_%02d%02d%04d.htm" % (d.month, d.day, d.year)
+
+
+def ckp_reuse(o_it, rid, latest_old_id, today_et):
+    if not nfp_cache_complete(o_it) or rid == latest_old_id or not o_it.get("releaseDate"):
+        return False
+    try:
+        return dt.date.fromisoformat(o_it["releaseDate"]) <= today_et
+    except ValueError:
+        return False
+
+
 def mark_stale_file(err_msg):
     if not os.path.exists(OUT):
         return
@@ -351,23 +454,36 @@ def main():
             old = {r["id"]: r for r in json.load(open(OUT, encoding="utf-8")).get("releases", [])}
         except Exception:
             old = {}
+    schedule, archives = {}, {}
+    via1, sched_arch, via2, arch_arch = None, None, None, None
+    sched_err = arch_err = None
     try:
         sched_page, via1, sched_arch = fetch_bls(SCHED_URL)
-        arch_page, via2, arch_arch = fetch_bls(ARCH_URL)
         schedule = parse_schedule(sched_page)
+        if not schedule:
+            sched_err = "未能解析 BLS 发布日程"
+    except Exception as e:
+        sched_err = "BLS 发布日程获取失败：%s" % e
+    try:
+        arch_page, via2, arch_arch = fetch_bls(ARCH_URL)
         archives = parse_archive_index(arch_page)
     except Exception as e:
-        log("日程或存档索引获取失败：%s；保留旧文件" % e)
-        if os.path.exists(OUT):
-            mark_stale_file("BLS 日程或存档索引获取失败：%s" % e)
-            return 0
-        return 1
-    if not schedule:
-        log("未能解析发布日程；保留旧文件")
-        if os.path.exists(OUT):
-            mark_stale_file("未能解析 BLS 发布日程")
-            return 0
-        return 1
+        arch_err = "BLS 存档索引获取失败：%s" % e
+        log("存档索引获取失败：%s（继续，使用缓存月份与按日程日期定位的新闻稿）" % e)
+    if sched_err:
+        log("%s；尝试沿用缓存中的发布日期" % sched_err)
+        # 日程不可用：沿用上次成功生成文件中的发布日期（不编造日期）
+        for rid0, o0 in old.items():
+            if isinstance(o0, dict) and o0.get("refYear") and o0.get("refMonth") and o0.get("releaseDate"):
+                try:
+                    schedule[(int(o0["refYear"]), int(o0["refMonth"]))] = (dt.date.fromisoformat(o0["releaseDate"]), "")
+                except ValueError:
+                    pass
+        if not schedule:
+            if os.path.exists(OUT):
+                mark_stale_file(sched_err)
+                return 0
+            return 1
     api = None
     api_err = None
     try:
@@ -385,6 +501,11 @@ def main():
         m = re.search(r"empsit_(\d{2})(\d{2})(\d{4})\.htm", url)
         if m and int(m.group(3)) in YEARS:
             refs.add((ry, rm))
+    for rid0, o0 in old.items():
+        if isinstance(o0, dict) and o0.get("status") == "released" and o0.get("refYear") and o0.get("refMonth"):
+            refs.add((int(o0["refYear"]), int(o0["refMonth"])))
+    latest_old_id = latest_released_id(old)
+    reused_ids = []
 
     releases = []
     stale_ids = []
@@ -397,6 +518,15 @@ def main():
         parsed = None
         rel_via = None
         rel_arch = None
+        o_it = old.get(rid)
+        if ckp_reuse(o_it, rid, latest_old_id, today_et):
+            releases.append(reuse_nfp_item(o_it, ref, api))
+            reused_ids.append(rid)
+            continue
+        if not url and o_it and o_it.get("releaseUrl"):
+            url = o_it.get("releaseUrl")
+        if not url and ref in schedule and schedule[ref][0] <= today_et:
+            url = archive_url_for_date(schedule[ref][0])
         if url:
             try:
                 page, rel_via, rel_arch = fetch_bls(url)
@@ -477,7 +607,10 @@ def main():
     up = [r for r in releases if r["status"] == "upcoming"]
     if not rel:
         log("没有解析到任何已公布报告；保留旧文件")
-        return 0 if os.path.exists(OUT) else 1
+        if os.path.exists(OUT):
+            mark_stale_file("没有解析到任何已公布非农报告")
+            return 0
+        return 1
     now = dt.datetime.now(dt.timezone.utc).replace(microsecond=0)
     counts = {str(y): len([r for r in releases if r["year"] == y]) for y in YEARS}
     data = {
@@ -498,7 +631,9 @@ def main():
         "archiveIndexVia": via2,
         "archiveIndexArchiveUrl": arch_arch,
         "stale": bool(stale_ids or api_err),
-        "lastError": ("部分新闻稿回退缓存：" + ", ".join(stale_ids)) if stale_ids else (("BLS API 获取失败：" + api_err) if api_err else None),
+        "lastError": ("部分新闻稿回退缓存：" + ", ".join(stale_ids)) if stale_ids else (("BLS API 获取失败：" + api_err) if api_err else (sched_err or None)),
+        "archiveIndexError": arch_err,
+        "reusedFromCache": reused_ids,
         "dataAsOf": dt.datetime.now(BJ).date().isoformat(),
         "fetchNotes": sorted(set(NOTES)),
         "releases": releases,

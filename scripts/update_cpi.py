@@ -82,27 +82,38 @@ def is_cpi_page(txt):
     return "CONSUMER PRICE INDEX" in txt.upper() or "Consumer Price Index" in txt
 
 
+_BLS_DIRECT_403 = False  # 本次运行中 bls.gov 一旦返回 403，后续直接走 Internet Archive 快照
+
+
 def fetch_bls(url):
     """先直接访问 bls.gov；失败时读取 Internet Archive 上同一官方页面的快照。返回 (text, via, archive_url)。"""
-    try:
-        st, txt = _get(url)
-        if st == 200 and is_cpi_page(txt) and "Access Denied" not in txt[:3000]:
-            return txt, "bls.gov", None
-    except Exception as e:  # noqa
-        log("bls.gov 直接访问失败 %s: %s" % (url, e))
+    global _BLS_DIRECT_403
+    if not _BLS_DIRECT_403:
+        try:
+            st, txt = _get(url, timeout=20, tries=2)
+            if st == 200 and is_cpi_page(txt) and "Access Denied" not in txt[:3000]:
+                return txt, "bls.gov", None
+        except urllib.error.HTTPError as e:
+            if e.code == 403:
+                _BLS_DIRECT_403 = True
+                log("bls.gov 返回 403，本次运行后续直接使用 Internet Archive 快照")
+            log("bls.gov 直接访问失败 %s: %s" % (url, e))
+        except Exception as e:  # noqa
+            log("bls.gov 直接访问失败 %s: %s" % (url, e))
     snap_raw = "https://web.archive.org/web/2026id_/" + url
     snap_view = "https://web.archive.org/web/2026/" + url
     last = None
-    for i in range(3):
+    for i in range(2):
         try:
-            st, txt = _get(snap_raw, timeout=90, tries=2)
+            st, txt = _get(snap_raw, timeout=20, tries=1)
             if st == 200 and is_cpi_page(txt) and "Access Denied" not in txt[:3000]:
                 NOTES.append("wayback:" + url)
                 return txt, "internet_archive", snap_view
             last = RuntimeError("快照内容不是 CPI 页面")
         except Exception as e:  # noqa
             last = e
-        time.sleep(3)
+        if i == 0:
+            time.sleep(2)
     log("archive.org 快照访问失败 %s: %s" % (url, last))
     raise RuntimeError("无法获取 " + url)
 
@@ -295,6 +306,83 @@ def zh_texts(ref, v, rel, api_diff):
     return s, tk
 
 
+def cpi_cache_complete(o):
+    """缓存月份是否为已核实且完整的已公布数据（可安全复用，不再请求新闻稿）。"""
+    if not isinstance(o, dict) or o.get("status") != "released":
+        return False
+    if o.get("headlineMom") is None and o.get("headlineYoy") is None:
+        return False
+    if o.get("coreMom") is None and o.get("coreYoy") is None:
+        return False
+    if not (o.get("summaryZh") or "").strip():
+        return False
+    if not o.get("takeawaysZh"):
+        return False
+    return True
+
+
+def latest_released_id(old):
+    rel = [o for o in old.values() if isinstance(o, dict) and o.get("status") == "released" and o.get("releaseDate")]
+    if not rel:
+        return None
+    return max(rel, key=lambda o: (o.get("releaseDate") or "", o.get("id") or "")).get("id")
+
+
+def reuse_cpi_item(o, ref, api, api_missing):
+    """复用缓存的历史已公布月份，并用本次 BLS API 当前值刷新数值与修正差异（不请求新闻稿）。"""
+    item = dict(o)
+    item.pop("stale", None)
+    item.pop("lastError", None)
+    if api is None:
+        return item
+    pm = prev_month(*ref)
+    py = (ref[0] - 1, ref[1])
+    vals = {
+        "headlineMom": pct(api["allSa"].get(ref), api["allSa"].get(pm)),
+        "headlineYoy": pct(api["allNsa"].get(ref), api["allNsa"].get(py)),
+        "coreMom": pct(api["coreSa"].get(ref), api["coreSa"].get(pm)),
+        "coreYoy": pct(api["coreNsa"].get(ref), api["coreNsa"].get(py)),
+    }
+    # API 中该月指数缺失时保留缓存数值，绝不用空值覆盖已核实数据
+    for k in vals:
+        if vals[k] is None and item.get(k) is not None:
+            vals[k] = item.get(k)
+    levels = dict(item.get("indexLevels") or {})
+    for k, v in {
+        "allSa": api["allSa"].get(ref), "allSaPrev": api["allSa"].get(pm),
+        "allNsa": api["allNsa"].get(ref), "allNsaYearAgo": api["allNsa"].get(py),
+        "coreSa": api["coreSa"].get(ref), "coreSaPrev": api["coreSa"].get(pm),
+        "coreNsa": api["coreNsa"].get(ref), "coreNsaYearAgo": api["coreNsa"].get(py),
+    }.items():
+        if v is not None:
+            levels[k] = v
+    initial = item.get("releaseInitial")
+    names = {"headlineMom": "CPI 环比", "headlineYoy": "CPI 同比", "coreMom": "核心 CPI 环比", "coreYoy": "核心 CPI 同比"}
+    diffs = []
+    if initial:
+        for k in names:
+            a_, b_ = initial.get(k), vals.get(k)
+            if a_ is not None and b_ is not None and abs(a_ - b_) >= 0.05:
+                diffs.append("%s：新闻稿首次公布 %s，BLS API 当前值 %s" % (names[k], fp(a_), fp(b_)))
+            elif a_ is None and b_ is not None:
+                diffs.append("%s：新闻稿未列出，BLS API 当前值 %s" % (names[k], fp(b_)))
+    miss_note = item.get("yoyUnavailableApiNote")
+    if vals["headlineYoy"] is None:
+        miss_note = api_missing["allNsa"].get(py) or api_missing["allNsa"].get(ref) or miss_note
+    s_, tk = zh_texts(ref, vals, {"missingYoyNote": item.get("yoyUnavailableNoteEn")}, diffs)
+    item.update({
+        "headlineMom": vals["headlineMom"], "headlineYoy": vals["headlineYoy"],
+        "coreMom": vals["coreMom"], "coreYoy": vals["coreYoy"],
+        "indexLevels": levels,
+        "apiDiffersFromRelease": bool(diffs),
+        "apiDiffNotes": diffs,
+        "yoyUnavailableApiNote": miss_note,
+        "summaryZh": s_,
+        "takeawaysZh": [{"topic": a, "text": b} for a, b in tk],
+    })
+    return item
+
+
 def mark_stale_file(err_msg):
     if not os.path.exists(OUT):
         return
@@ -370,11 +458,26 @@ def main():
     if current and current.get("ref") and current.get("releaseDate") and int(current["releaseDate"][:4]) in YEARS:
         refs.add(tuple(current["ref"]))
 
+    # 缓存中的已公布月份也纳入，避免日程/存档索引缺失时丢失历史月份
+    for rid0, o0 in old.items():
+        if isinstance(o0, dict) and o0.get("status") == "released" and o0.get("refYear") and o0.get("refMonth"):
+            refs.add((int(o0["refYear"]), int(o0["refMonth"])))
+    latest_old_id = latest_released_id(old)
+    reused_ids = []
+
     releases, stale_ids = [], []
     for ref in sorted(refs):
         ry, rm = ref
         rid = "cpi-%d%02d" % ref
         item = {"id": rid, "refYear": ry, "refMonth": rm, "refLabel": "%d年%d月" % ref, "title": "%d年%d月 CPI" % ref}
+        # 已公布且完整的历史月份（非最新一期）：直接复用缓存，不请求 bls.gov / Internet Archive；
+        # 数值仍用本次 BLS API 当前值刷新。最新一期照常重新抓取以反映可能的修正。
+        o_it = old.get(rid)
+        if cpi_cache_complete(o_it) and rid != latest_old_id and o_it.get("releaseDate") and \
+                dt.date.fromisoformat(o_it["releaseDate"]) <= today_et:
+            releases.append(reuse_cpi_item(o_it, ref, api, api_missing))
+            reused_ids.append(rid)
+            continue
         parsed, rel_via, rel_arch, url = None, None, None, None
         sched_d = schedule[ref][0] if ref in schedule else None
         candidates = []
@@ -515,6 +618,7 @@ def main():
         "lastError": ("部分新闻稿回退缓存或获取失败：" + ", ".join(stale_ids)) if stale_ids else None,
         "dataAsOf": dt.datetime.now(BJ).date().isoformat(),
         "fetchNotes": sorted(set(NOTES)),
+        "reusedFromCache": reused_ids,
         "releases": releases,
     }
     tmp = OUT + ".tmp"

@@ -4,6 +4,8 @@ on:
   schedule:
     # 每周一至周五 21:30 UTC（美股收盘后；夏令时为美东 17:30，冬令时为美东 16:30）
     - cron: "30 21 * * 1-5"
+    # 每周一至周五 14:15 UTC = 北京时间 22:15（冬令时美东 08:30 公布非农/CPI/PCE 后 45 分钟；夏令时为公布后 1 小时 45 分钟）
+    - cron: "15 14 * * 1-5"
   workflow_dispatch: # 在 Actions 页面手动一键刷新
   push:
     branches: [main]
@@ -115,19 +117,37 @@ jobs:
           R_CPI: ${{ steps.update_cpi.outcome }}
           R_PCE: ${{ steps.update_pce.outcome }}
         run: |
+          # 读取数据文件中的 stale 标记：脚本即使以 0 退出，也可能是沿用了旧缓存
+          stale_of() {
+            if [ ! -f "$1" ]; then echo missing; return; fi
+            jq -r 'if type == "object" and .stale == true then "stale" else "ok" end' "$1" 2>/dev/null || echo missing
+          }
+          S_STOCKS=$(stale_of data/stocks.json)
+          S_FOMC=$(stale_of data/fomc.json)
+          S_NFP=$(stale_of data/nfp.json)
+          S_CPI=$(stale_of data/cpi.json)
+          S_PCE=$(stale_of data/pce.json)
+          label() {
+            case "$1" in
+              stale) echo "stale（沿用缓存）" ;;
+              ok) echo "正常" ;;
+              missing) echo "文件缺失或无法解析" ;;
+              *) echo "—（无 stale 字段检查）" ;;
+            esac
+          }
           {
             echo "## 数据更新状态汇总"
             echo ""
-            echo "| 步骤 | 脚本 | 结果 |"
-            echo "| --- | --- | --- |"
-            echo "| update_stocks | scripts/update_data.py | ${R_STOCKS:-skipped} |"
-            echo "| update_universe | scripts/build_universe.py | ${R_UNIVERSE:-skipped} |"
-            echo "| update_sec | scripts/build_sec.py | ${R_SEC:-skipped} |"
-            echo "| update_earnings | scripts/build_earnings_archive.py | ${R_EARNINGS:-skipped} |"
-            echo "| update_fomc | scripts/update_fomc.py | ${R_FOMC:-skipped} |"
-            echo "| update_nfp | scripts/update_nfp.py | ${R_NFP:-skipped} |"
-            echo "| update_cpi | scripts/update_cpi.py | ${R_CPI:-skipped} |"
-            echo "| update_pce | scripts/update_pce.py | ${R_PCE:-skipped} |"
+            echo "| 步骤 | 脚本 | 结果 | 数据状态 |"
+            echo "| --- | --- | --- | --- |"
+            echo "| update_stocks | scripts/update_data.py | ${R_STOCKS:-skipped} | $(label "$S_STOCKS") |"
+            echo "| update_universe | scripts/build_universe.py | ${R_UNIVERSE:-skipped} | $(label "") |"
+            echo "| update_sec | scripts/build_sec.py | ${R_SEC:-skipped} | $(label "") |"
+            echo "| update_earnings | scripts/build_earnings_archive.py | ${R_EARNINGS:-skipped} | $(label "") |"
+            echo "| update_fomc | scripts/update_fomc.py | ${R_FOMC:-skipped} | $(label "$S_FOMC") |"
+            echo "| update_nfp | scripts/update_nfp.py | ${R_NFP:-skipped} | $(label "$S_NFP") |"
+            echo "| update_cpi | scripts/update_cpi.py | ${R_CPI:-skipped} | $(label "$S_CPI") |"
+            echo "| update_pce | scripts/update_pce.py | ${R_PCE:-skipped} | $(label "$S_PCE") |"
             echo ""
             echo "失败的步骤会保留上一次成功生成的数据文件，其余模块照常提交并部署。"
           } >> "$GITHUB_STEP_SUMMARY"
@@ -144,6 +164,18 @@ jobs:
           warn "scripts/update_nfp.py (update_nfp)" "$R_NFP"
           warn "scripts/update_cpi.py (update_cpi)" "$R_CPI"
           warn "scripts/update_pce.py (update_pce)" "$R_PCE"
+          stale_warn() {
+            if [ "$2" = "stale" ]; then
+              echo "::warning title=数据过期提示::$1 标记为 stale: true（本次未能完整获取最新数据，沿用上一次缓存），请检查数据源"
+            elif [ "$2" = "missing" ]; then
+              echo "::warning title=数据过期提示::$1 缺失或无法解析"
+            fi
+          }
+          stale_warn "data/stocks.json" "$S_STOCKS"
+          stale_warn "data/fomc.json" "$S_FOMC"
+          stale_warn "data/nfp.json" "$S_NFP"
+          stale_warn "data/cpi.json" "$S_CPI"
+          stale_warn "data/pce.json" "$S_PCE"
 
   deploy-pages:
     needs: [update-data]
