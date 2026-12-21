@@ -13,6 +13,19 @@
   var data = null, loading = null;
   var ui = { year: "all", status: "all", kind: "all" };
   var modal = null, modalState = null, lastFocus = null;
+  var LS_COLLAPSE = "stockDashboardCpiCollapse";
+  var collapsed = loadCollapse();
+  function loadCollapse() {
+    var c = { released: false, upcoming: false };
+    try {
+      var o = JSON.parse(localStorage.getItem(LS_COLLAPSE) || "null");
+      if (o && typeof o === "object") { c.released = o.released === true; c.upcoming = o.upcoming === true; }
+    } catch (e) {}
+    return c;
+  }
+  function saveCollapse() {
+    try { localStorage.setItem(LS_COLLAPSE, JSON.stringify(collapsed)); } catch (e) {}
+  }
 
   function esc(s) { return SD.esc(s); }
   function safeUrl(u) { return /^https?:\/\//i.test(u || "") ? u : "#"; }
@@ -179,11 +192,51 @@
       '<div class="fomc-pending">' + (isPending(m) ? "已到公布时间，官方数据待同步" : "暂时未公布数据") + "</div></button>";
   }
 
-  function cardsHtml() {
+  function groups() {
     var list = data.releases.filter(match);
-    var h = '<div class="fomc-count-line muted small">共 ' + list.length + " 期 CPI 报告</div>";
-    if (!list.length) return h + '<p class="muted">当前筛选条件下没有 CPI 报告，可切换其他筛选。</p>';
-    return h + '<div class="fomc-grid">' + list.map(cardHtml).join("") + "</div>";
+    return {
+      all: list,
+      released: list.filter(isReleased),
+      upcoming: list.filter(function (m) { return !isReleased(m); })
+    };
+  }
+  function collapseToolbarHtml(g) {
+    var h = '<div class="cpi-collapse-bar" role="group" aria-label="折叠或展开 CPI 卡片">';
+    [["released", "已公布", g.released.length], ["upcoming", "未公布", g.upcoming.length]].forEach(function (x) {
+      if (!x[2]) return;
+      var c = collapsed[x[0]];
+      h += '<button type="button" class="cpi-collapse-btn' + (c ? " is-collapsed" : "") + '" data-cpi-collapse="' + x[0] + '" aria-expanded="' + (!c) + '">' +
+        '<span class="cpi-collapse-ico" aria-hidden="true">' + (c ? "▸" : "▾") + "</span>" +
+        (c ? "一键展开" : "一键折叠") + x[1] + " (" + x[2] + ")</button>";
+    });
+    return h + "</div>";
+  }
+  function sectionHtml(key, title, items) {
+    if (!items.length) return "";
+    var c = collapsed[key];
+    var h = '<section class="cpi-sec' + (c ? " is-collapsed" : "") + '" data-cpi-sec="' + key + '">' +
+      '<button type="button" class="cpi-sec-head" data-cpi-collapse="' + key + '" aria-expanded="' + (!c) + '">' +
+      '<span class="cpi-collapse-ico" aria-hidden="true">' + (c ? "▸" : "▾") + "</span>" +
+      "<b>" + title + "（" + items.length + " 期）</b>" +
+      '<span class="cpi-sec-act muted small">' + (c ? "展开" : "折叠") + "</span></button>";
+    if (c) {
+      h += '<button type="button" class="cpi-sec-folded" data-cpi-collapse="' + key + '">已折叠 ' + items.length + " 期" + title.replace("数据", "") + "数据 · 点击展开</button>";
+    } else {
+      h += '<div class="fomc-grid">' + items.map(cardHtml).join("") + "</div>";
+    }
+    return h + "</section>";
+  }
+  function cardsHtml() {
+    var g = groups();
+    var h = collapseToolbarHtml(g) + '<div class="fomc-count-line muted small">共 ' + g.all.length + " 期 CPI 报告</div>";
+    if (!g.all.length) return h + '<p class="muted">当前筛选条件下没有 CPI 报告，可切换其他筛选。</p>';
+    return h + sectionHtml("released", "已公布数据", g.released) + sectionHtml("upcoming", "未公布数据", g.upcoming);
+  }
+  function toggleCollapse(key, force) {
+    if (key !== "released" && key !== "upcoming") return;
+    collapsed[key] = typeof force === "boolean" ? force : !collapsed[key];
+    saveCollapse();
+    document.querySelectorAll("[data-cpi]").forEach(function (box) { repaintCards(box); });
   }
 
   function fmtBjTime(iso) {
@@ -375,11 +428,12 @@
   }
 
   document.addEventListener("click", function (e) {
-    var t = e.target.closest && e.target.closest("[data-cpi-filter],[data-cpi-card],[data-cpi-node],[data-cpi-close],[data-cpi-tab],[data-cpi-copy]");
+    var t = e.target.closest && e.target.closest("[data-cpi-filter],[data-cpi-card],[data-cpi-node],[data-cpi-close],[data-cpi-tab],[data-cpi-copy],[data-cpi-collapse]");
     if (!t) return;
     if (t.hasAttribute("data-cpi-close")) { closeModal(); return; }
     if (t.hasAttribute("data-cpi-tab")) { if (modalState) { modalState.tab = t.getAttribute("data-cpi-tab"); renderModal(); } return; }
     if (t.hasAttribute("data-cpi-copy")) { if (modalState) { var mm = byId(modalState.id); if (mm) copyText(englishText(mm), modal.querySelector(".em-copy-status")); } return; }
+    if (t.hasAttribute("data-cpi-collapse")) { toggleCollapse(t.getAttribute("data-cpi-collapse")); return; }
     if (t.hasAttribute("data-cpi-filter")) {
       ui[t.getAttribute("data-cpi-filter")] = t.getAttribute("data-val");
       var box = t.closest("[data-cpi]");
@@ -397,6 +451,12 @@
         if (ui.year !== "all" && String(m.year) !== ui.year) ui.year = "all";
         ui.status = "all"; ui.kind = "all";
         paint(host);
+      }
+      var grp = isReleased(m) ? "released" : "upcoming";
+      if (collapsed[grp]) {
+        collapsed[grp] = false;
+        saveCollapse();
+        document.querySelectorAll("[data-cpi]").forEach(function (box) { repaintCards(box); });
       }
       highlight(id);
       document.querySelectorAll(".fomc-node.is-active[data-cpi-node]").forEach(function (n) { n.classList.remove("is-active"); });

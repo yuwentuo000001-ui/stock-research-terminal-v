@@ -547,6 +547,21 @@ html[data-theme="dark"] .fomc-node.cpi-st-low .nd-badge, html[data-theme="dark"]
 .pce-metrics-multi .pce-mrow b { white-space: normal; font-size: 12.5px; }
 .pce-month { margin-top: 10px; }
 
+
+/* ---------------- CPI 卡片分组折叠 ---------------- */
+.cpi-collapse-bar { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 4px; }
+.cpi-collapse-bar:empty { display: none; }
+.cpi-collapse-btn { border: 1px solid var(--border); background: var(--surface); color: var(--text); border-radius: 999px; padding: 5px 12px; font-size: 12.5px; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; }
+.cpi-collapse-btn:hover { border-color: var(--accent); color: var(--accent); }
+.cpi-collapse-btn.is-collapsed { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+.cpi-collapse-ico { font-size: 11px; line-height: 1; }
+.cpi-sec { margin-top: 10px; }
+.cpi-sec-head { width: 100%; display: flex; align-items: center; gap: 8px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text); border-radius: 10px; padding: 7px 12px; font-size: 13.5px; cursor: pointer; text-align: left; margin-bottom: 8px; }
+.cpi-sec-head .cpi-sec-act { margin-left: auto; }
+.cpi-sec-head:hover { border-color: var(--accent); }
+.cpi-sec-folded { width: 100%; border: 1px dashed var(--border-strong); background: var(--surface); color: var(--text-2); border-radius: 10px; padding: 8px 12px; font-size: 12.5px; cursor: pointer; text-align: left; }
+.cpi-sec-folded:hover { border-color: var(--accent); color: var(--accent); }
+
 /* ---- 数据真实性与来源透明度样式 ---- */
 .stale-banner {
   margin: 0 0 12px;
