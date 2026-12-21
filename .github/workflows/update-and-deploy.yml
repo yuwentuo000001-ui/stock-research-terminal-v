@@ -35,33 +35,42 @@ jobs:
         run: pip install -r requirements.txt
 
       - name: 更新 data/stocks.json
+        id: update_stocks
+        continue-on-error: true   # Yahoo Finance 临时故障时不阻断当天 SEC / 宏观数据的提交与部署
         run: python scripts/update_data.py
 
       - name: 更新搜索名单 data/universe.json（美股 + 港股；下载失败时保留旧文件）
+        id: update_universe
         continue-on-error: true
         run: python scripts/build_universe.py
 
       - name: 更新 SEC EDGAR 数据（sec_cik.json 代码对照、sec_xbrl_core.json + sec_xbrl_shards/ 官方 XBRL 分片、sec_filings.json 公告快照；下载失败时保留旧文件）
+        id: update_sec
         continue-on-error: true
         run: python scripts/build_sec.py
 
       - name: 更新财报档案 data/earnings_archive.json（基于 SEC EDGAR 官方 XBRL 与公告快照自动生成；失败时保留旧文件）
+        id: update_earnings
         continue-on-error: true
         run: python scripts/build_earnings_archive.py
 
       - name: 更新美联储 FOMC 会议 data/fomc.json（federalreserve.gov 官方日程与声明；下载失败时保留旧文件）
+        id: update_fomc
         continue-on-error: true
         run: python scripts/update_fomc.py
 
       - name: 更新美国非农数据 data/nfp.json（bls.gov 官方发布日程、Employment Situation 新闻稿与 BLS 公共数据 API；下载失败时保留旧文件）
+        id: update_nfp
         continue-on-error: true
         run: python scripts/update_nfp.py
 
       - name: 更新美国 CPI 通胀数据 data/cpi.json（BLS 公共数据 API、bls.gov 官方 CPI 发布日程与新闻稿；下载失败时保留旧文件）
+        id: update_cpi
         continue-on-error: true
         run: python scripts/update_cpi.py
 
       - name: 更新美国 PCE 通胀数据 data/pce.json（BEA 官方发布日程、Personal Income and Outlays 新闻稿与 NIPA 月度数据表；下载失败时保留旧文件）
+        id: update_pce
         continue-on-error: true
         run: python scripts/update_pce.py
 
@@ -84,6 +93,48 @@ jobs:
             git pull --rebase origin "$GITHUB_REF_NAME"
             git push
           fi
+
+      - name: 汇总各数据更新步骤状态
+        if: always()
+        env:
+          R_STOCKS: ${{ steps.update_stocks.outcome }}
+          R_UNIVERSE: ${{ steps.update_universe.outcome }}
+          R_SEC: ${{ steps.update_sec.outcome }}
+          R_EARNINGS: ${{ steps.update_earnings.outcome }}
+          R_FOMC: ${{ steps.update_fomc.outcome }}
+          R_NFP: ${{ steps.update_nfp.outcome }}
+          R_CPI: ${{ steps.update_cpi.outcome }}
+          R_PCE: ${{ steps.update_pce.outcome }}
+        run: |
+          {
+            echo "## 数据更新状态汇总"
+            echo ""
+            echo "| 步骤 | 脚本 | 结果 |"
+            echo "| --- | --- | --- |"
+            echo "| update_stocks | scripts/update_data.py | ${R_STOCKS:-skipped} |"
+            echo "| update_universe | scripts/build_universe.py | ${R_UNIVERSE:-skipped} |"
+            echo "| update_sec | scripts/build_sec.py | ${R_SEC:-skipped} |"
+            echo "| update_earnings | scripts/build_earnings_archive.py | ${R_EARNINGS:-skipped} |"
+            echo "| update_fomc | scripts/update_fomc.py | ${R_FOMC:-skipped} |"
+            echo "| update_nfp | scripts/update_nfp.py | ${R_NFP:-skipped} |"
+            echo "| update_cpi | scripts/update_cpi.py | ${R_CPI:-skipped} |"
+            echo "| update_pce | scripts/update_pce.py | ${R_PCE:-skipped} |"
+            echo ""
+            echo "失败的步骤会保留上一次成功生成的数据文件，其余模块照常提交并部署。"
+          } >> "$GITHUB_STEP_SUMMARY"
+          warn() {
+            if [ "$2" = "failure" ]; then
+              echo "::warning title=数据更新失败::$1 本次运行失败，已保留旧数据文件，其余模块继续提交与部署"
+            fi
+          }
+          warn "scripts/update_data.py (update_stocks)" "$R_STOCKS"
+          warn "scripts/build_universe.py (update_universe)" "$R_UNIVERSE"
+          warn "scripts/build_sec.py (update_sec)" "$R_SEC"
+          warn "scripts/build_earnings_archive.py (update_earnings)" "$R_EARNINGS"
+          warn "scripts/update_fomc.py (update_fomc)" "$R_FOMC"
+          warn "scripts/update_nfp.py (update_nfp)" "$R_NFP"
+          warn "scripts/update_cpi.py (update_cpi)" "$R_CPI"
+          warn "scripts/update_pce.py (update_pce)" "$R_PCE"
 
   deploy-pages:
     needs: [update-data]

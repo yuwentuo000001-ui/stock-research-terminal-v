@@ -452,6 +452,8 @@
     var o = r.originalEn || {};
     var modeBadge = r.summaryMode === "curated_zh"
       ? '<div style="margin-bottom:8px"><span class="src-badge src-curated">中文摘要（人工翻译自官方文件）</span></div>'
+      : (r.summaryMode === "auto_financials" || r.summaryOrigin === "auto_financials")
+      ? '<div style="margin-bottom:8px"><span class="src-badge src-auto">基于 Yahoo Finance / SK hynix IR 真实财务数据自动整理</span></div>'
       : '<div style="margin-bottom:8px"><span class="src-badge src-auto">基于 SEC XBRL 官方数据自动整理</span></div>';
     var h = modeBadge + '<div class="em-summary">' + esc(d.summary || r.headlineZh || "") + "</div>";
     h += listHtml("核心亮点", d.highlights);

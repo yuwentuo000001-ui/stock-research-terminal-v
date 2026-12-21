@@ -24,7 +24,9 @@ BASE = "https://www.federalreserve.gov"
 CAL_URL = BASE + "/monetarypolicy/fomccalendars.htm"
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "data", "fomc.json")
-YEARS = [2026, 2027]
+# 动态滚动年份：至少包含 2026，并始终包含当前年份与下一年（2026 年时为 [2026, 2027]，进入 2027 年后自动包含 2028）
+NOW_YEAR = dt.datetime.now(dt.timezone.utc).year
+YEARS = sorted(set([2026, NOW_YEAR, NOW_YEAR + 1]))
 UA = "Mozilla/5.0 (compatible; stock-research-terminal; +https://github.com/yuwentuo000001-ui/stock-research-terminal-v)"
 ET = ZoneInfo("America/New_York")
 BJ = ZoneInfo("Asia/Shanghai")

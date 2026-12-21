@@ -13,9 +13,10 @@ SK 海力士原文链接为公司官方英文新闻中心 news.skhynix.com 的�
 """
 import json
 import os
+import re
 import sys
 import urllib.request
-from datetime import datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -160,7 +161,7 @@ def main():
     for sym in ORDER:
         s = stocks[sym]
         if sym == "000660.KS":
-            companies.append(build_sk(s))
+            companies.append(build_sk(s, online))
         else:
             companies.append(build_us(sym, s, filings, xbrl, online))
 
@@ -212,6 +213,8 @@ def xbrl_row(x, end, kind):
 
 def xbrl_quarter_or_derived(x, end, is_q4=False):
     """优先取 SEC XBRL 离散季度；若为 Q4 且 XBRL 仅披露全年 10-K，则尝试用全年减前三季推算。"""
+    if not end:
+        return None, False
     xr = xbrl_row(x, end, "q")
     if xr:
         return xr, False
@@ -243,6 +246,8 @@ def xbrl_quarter_or_derived(x, end, is_q4=False):
 
 
 def xbrl_prev_year(x, end, kind):
+    if not end:
+        return None
     y = int(end[:4]) - 1
     m = int(end[5:7])
     best = None
@@ -307,16 +312,19 @@ def build_us(sym, s, filings, xbrl, online):
     margin_col = s.get("marginCol") or "毛利率"
     quarters = s["quarters"]
 
-    end_map = PERIOD_END[sym]
+    end_map = PERIOD_END.get(sym) or {}
+    q4_known = Q4_LABELS.get(sym) or set()
     reports = []
 
     # ---- 季报：最近 4 个季度（核心财务数字直接取自 SEC XBRL）
     for q in quarters:
         label = q["label"]
         end = end_map.get(label) or q.get("end")
-        is_q4 = label in Q4_LABELS[sym]
-        tenq = find_filing(rows, "10-Q", period_end=end)
-        eightk = earnings_8k(rows, sym, label)
+        is_q4 = _is_q4(sym, label)
+        tenq = find_filing(rows, "10-Q", period_end=end) if not is_q4 else find_filing(rows, "10-K", period_end=end)
+        if is_q4 and label not in q4_known and not tenq:
+            tenq = None
+        eightk = earnings_8k(rows, sym, label, end)
         xr, q4_derived = xbrl_quarter_or_derived(x, end, is_q4)
         prev = xbrl_prev_year(x, end, "q")
         reports.append(quarter_card(sym, zh, en, cik, s, q, label, end, is_q4, tenq, eightk, xr, prev, q4_derived, online))
@@ -330,10 +338,10 @@ def build_us(sym, s, filings, xbrl, online):
     for q in quarters:
         label = q["label"]
         end = end_map.get(label) or q.get("end")
-        eightk = earnings_8k(rows, sym, label)
+        eightk = earnings_8k(rows, sym, label, end)
         if not eightk:
             continue
-        is_q4 = label in Q4_LABELS[sym]
+        is_q4 = _is_q4(sym, label)
         xr, q4_derived = xbrl_quarter_or_derived(x, end, is_q4)
         prev = xbrl_prev_year(x, end, "q")
         reports.append(release_card(sym, zh, en, cik, s, q, label, end, eightk, xr, prev, q4_derived, online))
@@ -367,12 +375,57 @@ ANNUAL = {
 }
 
 
-def earnings_8k(rows, sym, label):
-    acc = EARNINGS_8K[sym].get(label)
-    for r in rows:
-        if r[3] == acc:
-            return r
-    return None
+def _is_q4(sym, label):
+    """已知季度沿用 Q4_LABELS；未来新季度按标签以 “Q4” 结尾判断（NVDA/ORCL 的 FYxx Q4、INTC/TSLA 的 YYYY Q4）。"""
+    if label in (Q4_LABELS.get(sym) or set()):
+        return True
+    if label in (PERIOD_END.get(sym) or {}):
+        return False
+    return str(label or "").strip().upper().endswith("Q4")
+
+
+def _d(x):
+    try:
+        return date.fromisoformat(str(x)[:10])
+    except Exception:
+        return None
+
+
+def earnings_8k(rows, sym, label, end=None):
+    known = EARNINGS_8K.get(sym) or {}
+    if label in known:
+        acc = known.get(label)
+        for r in rows:
+            if r[3] == acc:
+                return r
+        return None
+    # 未来新季度：在 SEC 公告快照中查找报告期之后最近的 8-K（Item 2.02 业绩公告）。
+    # 特斯拉季末后数日内的 2.02 为产销数据公告，因此优先取报告期结束后 10–100 天内最早的一份。
+    if end is None:
+        return None
+    ed = _d(end)
+    if not ed:
+        return None
+    cands = []
+    for r in rows or []:
+        try:
+            if r[0] != "8-K" or "2.02" not in (r[5] or ""):
+                continue
+            fd = _d(r[1])
+        except Exception:
+            continue
+        if fd and ed < fd <= ed + timedelta(days=100):
+            cands.append((fd, r))
+    if not cands:
+        return None
+    later = [c for c in cands if (c[0] - ed).days >= 10]
+    pool = later or cands
+    pool.sort(key=lambda c: c[0])
+    return pool[0][1]
+
+
+def sec_browse_url(cik):
+    return "https://www.sec.gov/edgar/browse/?CIK=%s" % cik
 
 
 def exhibit_doc(cik, eightk, online):
@@ -467,9 +520,13 @@ def core_from_q(s, q, xr=None, prev=None):
 def quarter_card(sym, zh, en, cik, s, q, label, end, is_q4, tenq, eightk, xr, prev, q4_derived, online):
     txt = TEXT.get(sym, {}).get(label) or auto_quarter_text(en, label, end, xr, prev)
     summary_mode = "auto_xbrl" if txt.get("_auto") else "curated_zh"
+    future_q = label not in (PERIOD_END.get(sym) or {})
     if is_q4:
         form = "10-K"
-        src = find_filing_by_acc(s, ANNUAL[sym]["acc"])
+        if label in (Q4_LABELS.get(sym) or set()) and sym in ANNUAL:
+            src = find_filing_by_acc(s, ANNUAL[sym]["acc"])
+        else:
+            src = tenq if (tenq and tenq[0] == "10-K") else None
         filing_date = src[1] if src else None
         doc_url = sec_url(cik, src[3], src[4]) if src else None
         acc = src[3] if src else None
@@ -485,6 +542,13 @@ def quarter_card(sym, zh, en, cik, s, q, label, end, is_q4, tenq, eightk, xr, pr
     rel_url = None
     if eightk:
         rel_url = sec_url(cik, eightk[3], exhibit_doc(cik, eightk, online))
+    if future_q and not doc_url:
+        # 未来新季度：10-Q/10-K 尚未提交或未匹配时，退回该季 8-K 业绩公告，再退回 SEC EDGAR 公司页面
+        if eightk:
+            doc_url = sec_url(cik, eightk[3], exhibit_doc(cik, eightk, online))
+            filing_date = filing_date or eightk[1]
+        else:
+            doc_url = sec_browse_url(cik)
     detail = detail_zh(sym, s, q, txt, end, xr, prev, q4_derived)
     if form_badge_note:
         detail["note"] = form_badge_note
@@ -517,7 +581,7 @@ def quarter_card(sym, zh, en, cik, s, q, label, end, is_q4, tenq, eightk, xr, pr
             "earningsReleaseUrl": rel_url,
             "originalLanguage": "en",
         },
-        "sortDate": filing_date or end,
+        "sortDate": filing_date or end or "",
     }
 
 
@@ -651,8 +715,111 @@ def build_annual(sym, zh, en, cik, s, rows, x):
     }
 
 
+SK_NEWSROOM = "https://news.skhynix.com/en/"
+_SK_NEWSROOM_CACHE = {}
+
+
+def fetch_sk_newsroom_posts(online=True):
+    """轻量、带超时地读取 SK hynix Newsroom 英文首页与 RSS，返回 [(url, title)]；不可达时返回空列表。"""
+    if not online:
+        return []
+    if "posts" in _SK_NEWSROOM_CACHE:
+        return _SK_NEWSROOM_CACHE["posts"]
+    posts = []
+    if online:
+        for url in (SK_NEWSROOM, "https://news.skhynix.com/en/feed/"):
+            try:
+                req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (StockResearchTerminal/1.0)"})
+                with urllib.request.urlopen(req, timeout=10) as r:
+                    html = r.read(3_000_000).decode("utf-8", "replace")
+            except Exception as e:  # noqa
+                print("[archive] SK hynix Newsroom fetch failed", url, e)
+                continue
+            for m in re.finditer(r'<link>(https?://news\.skhynix\.com/[^<]+)</link>\s*(?:<[^>]+>\s*)*?', html):
+                posts.append((m.group(1).strip(), ""))
+            for m in re.finditer(r'<item>.*?<title>(.*?)</title>.*?<link>(.*?)</link>.*?</item>', html, re.S):
+                posts.append((m.group(2).strip(), re.sub(r"<!\[CDATA\[|\]\]>", "", m.group(1)).strip()))
+            for m in re.finditer(r'href=["\'](https?://news\.skhynix\.com/en/[^"\'#?]+)["\'][^>]*>(.*?)</a>', html, re.S):
+                posts.append((m.group(1).strip(), re.sub(r"<[^>]+>", " ", m.group(2)).strip()))
+            for m in re.finditer(r'href=["\'](/en/[^"\'#?]+)["\']', html):
+                posts.append(("https://news.skhynix.com" + m.group(1), ""))
+    seen, out = set(), []
+    for u, t in posts:
+        if u not in seen:
+            seen.add(u)
+            out.append((u, t))
+    _SK_NEWSROOM_CACHE["posts"] = out
+    return out
+
+
+def find_sk_release(label, online=True):
+    """按季度标签（如 2026 Q4）在 Newsroom 列表中匹配官方业绩新闻稿，返回 (url, title) 或 (None, None)。"""
+    m = re.match(r"^(\d{4})\s*Q([1-4])$", str(label or "").strip())
+    if not m:
+        return None, None
+    year, qn = m.group(1), m.group(2)
+    yy = year[2:]
+    pats = [r"q%s[-_]?%s" % (qn, year), r"%s[-_]?q%s(?!\d)" % (year, qn), r"%sq%s(?!\d)" % (qn, yy),
+            r"%sq[-_]?%s(?!\d)" % (yy, qn)]
+    if qn == "4":
+        pats += [r"fy%s(?!\d)" % yy, r"fy[-_]?%s" % year]
+    for u, t in fetch_sk_newsroom_posts(online):
+        hay = (u + " " + (t or "")).lower()
+        if "result" not in hay:
+            continue
+        if any(re.search(p, hay) for p in pats):
+            return u, (t or None)
+    return None, None
+
+
+def _krw_t(v, nd=2):
+    if v is None:
+        return "—"
+    return ("−" if v < 0 else "") + ("%.*f" % (nd, abs(v))) + " 万亿韩元"
+
+
+def _sk_net_income(q):
+    if isinstance(q.get("netIncome"), (int, float)):
+        return q["netIncome"]
+    m = re.search(r"-?\d+(?:\.\d+)?", str(q.get("eps") or ""))
+    return float(m.group(0)) if m and "净利" in str(q.get("eps") or "") else None
+
+
+def auto_sk_quarter_text(q):
+    """未来新季度的中英文摘要：只使用该季度 stocks.json 中的真实数字（营收、营业利润、净利润、营业利润率），不添加任何推断。"""
+    label = q.get("label") or ""
+    end = q.get("end") or ""
+    rev = q.get("revenue") if isinstance(q.get("revenue"), (int, float)) else None
+    op = q.get("profit") if isinstance(q.get("profit"), (int, float)) else None
+    ni = _sk_net_income(q)
+    om = q.get("margin") if isinstance(q.get("margin"), (int, float)) and q.get("margin") else (round(op / rev * 100, 1) if op is not None and rev else None)
+    nm = round(ni / rev * 100, 1) if ni is not None and rev else None
+    yoy = q.get("yoy") if q.get("yoy") not in (None, "", "—") else None
+    src = q.get("source") or "Yahoo Finance (000660.KS)"
+    rev_s, op_s, ni_s = _krw_t(rev), _krw_t(op), _krw_t(ni)
+    om_s = "%.1f%%" % om if om is not None else "—"
+    nm_s = "%.1f%%" % nm if nm is not None else "—"
+    yoy_zh = ("，同比 %s" % str(yoy).replace("-", "−")) if yoy else ""
+    yoy_en = (" (%s YoY)" % yoy) if yoy else ""
+    headline = "%s 营收 %s%s；营业利润 %s，营业利润率 %s。" % (label, rev_s, yoy_zh, op_s, om_s)
+    summary = ("SK 海力士 %s（报告期截至 %s）业绩数据，依据 %s 季度利润表自动整理：营收 %s%s，营业利润 %s（营业利润率 %s），净利润 %s（净利率 %s）。"
+               "官方业绩新闻稿原文请见 SK hynix Newsroom。" % (label, end, src, rev_s, yoy_zh, op_s, om_s, ni_s, nm_s))
+    highlights = ["营收 %s%s。" % (rev_s, yoy_zh), "营业利润 %s，营业利润率 %s。" % (op_s, om_s), "净利润 %s，净利率 %s。" % (ni_s, nm_s)]
+    en = ["SK hynix %s results (period ended %s), compiled automatically from %s quarterly financials." % (label, end, src),
+          "Revenue %s%s; operating profit %s (operating margin %s); net profit %s (net margin %s)." % (
+              ("%.3f trillion won" % rev) if rev is not None else "—", yoy_en,
+              ("%.3f trillion won" % op) if op is not None else "—", om_s,
+              ("%.3f trillion won" % ni) if ni is not None else "—", nm_s),
+          "Official earnings press release: SK hynix Newsroom (https://news.skhynix.com/en/)."]
+    return {"headline": headline, "summary": summary, "highlights": highlights, "en": en,
+            "revEn": ("%.4f trillion won" % rev) if rev is not None else "—",
+            "opEn": ("%.4f trillion won" % op) if op is not None else "—",
+            "npEn": ("%.4f trillion won" % ni) if ni is not None else "—",
+            "_auto": True}
+
+
 # ------------------------------------------------------------------ SK hynix
-def build_sk(s):
+def build_sk(s, online=True):
     sym = "000660.KS"
     zh = s["name"]
     en = COMPANY_EN[sym]
@@ -661,37 +828,52 @@ def build_sk(s):
     # 每份 SK hynix Newsroom 官方业绩新闻稿仅生成 1 张卡片，避免同一份新闻稿重复列出
     for q in qs:
         label = q["label"]
-        t = SK_TEXT[label]
-        chips = [metric("营收", ("%.2f" % q["revenue"]) + " 万亿韩元", "同比 " + q["yoy"]),
-                 metric("营业利润", q["profitLabel"] + "韩元"),
+        curated = label in SK_TEXT and label in SK_URLS and label in SK_TITLES and label in SK_DATES
+        if curated:
+            t = SK_TEXT[label]
+            src_url, src_title, filed = SK_URLS[label], SK_TITLES[label], SK_DATES[label]
+        else:
+            # 未来新季度（如 2026 Q4、2027 Q1）：不在人工整理表中，自动生成事实摘要，绝不抛 KeyError
+            t = auto_sk_quarter_text(q)
+            found_url, found_title = find_sk_release(label, online)
+            src_url = found_url or SK_NEWSROOM
+            src_title = (re.split(r"\s{2,}|\t", found_title.strip())[0].strip() if found_title else "") or ("SK hynix Newsroom（%s 官方业绩新闻稿）" % label)
+            filed = q.get("reportDate") or None
+        chips = [metric("营收", (("%.2f" % q["revenue"]) if isinstance(q.get("revenue"), (int, float)) else "—") + " 万亿韩元", "同比 " + str(q.get("yoy") or "—")),
+                 metric("营业利润", str(q.get("profitLabel") or "—") + "韩元"),
                  metric("营业利润率", fmt_margin(q["margin"]))]
-        table = [fin_row("报告期", label + "（截至 " + q["end"] + "）", "Period", label + " (ended " + q["end"] + ")"),
-                 fin_row("营收", ("%.4f" % q["revenue"]) + " 万亿韩元", "Revenue", t["revEn"]),
-                 fin_row("营收同比", q["yoy"], "Revenue YoY", q["yoy"]),
-                 fin_row("营业利润", q["profitLabel"] + "韩元", "Operating profit", t["opEn"]),
+        table = [fin_row("报告期", label + "（截至 " + str(q.get("end") or "—") + "）", "Period", label + " (ended " + str(q.get("end") or "—") + ")"),
+                 fin_row("营收", (("%.4f" % q["revenue"]) if isinstance(q.get("revenue"), (int, float)) else "—") + " 万亿韩元", "Revenue", t["revEn"]),
+                 fin_row("营收同比", q.get("yoy") or "—", "Revenue YoY", q.get("yoy") or "—"),
+                 fin_row("营业利润", str(q.get("profitLabel") or "—") + "韩元", "Operating profit", t["opEn"]),
                  fin_row("营业利润率", fmt_margin(q["margin"]), "Operating margin", fmt_margin(q["margin"])),
-                 fin_row("净利润", q["eps"].replace("净利 ", "") + "韩元", "Net profit", t["npEn"])]
+                 fin_row("净利润", (str(q.get("eps") or "—").replace("净利 ", "") + "韩元") if "净利" in str(q.get("eps") or "") else _krw_t(_sk_net_income(q)), "Net profit", t["npEn"])]
         detail = {
             "summary": t["summary"], "highlights": t["highlights"], "segments": t.get("drivers", []),
             "segmentsTitle": "业务要点", "guidanceOrOutlook": t.get("outlook", []), "risks": [],
             "financialTable": table,
-            "note": "数据与原文摘录来自 SK hynix Newsroom 官方英文新闻稿（发布日期 %s）。" % SK_DATES[label],
+            "note": ("数据与原文摘录来自 SK hynix Newsroom 官方英文新闻稿（发布日期 %s）。" % filed) if curated else
+                    ("本季度摘要由 %s 的真实季度财务数据自动整理（Yahoo Finance / SK hynix IR），非官方新闻稿原文翻译；官方原文请见 SK hynix Newsroom。" % (q.get("source") or "Yahoo Finance (000660.KS)")),
         }
-        reports.append({
+        card = {
             "id": "000660KS-%s-quarterly" % label.replace(" ", ""),
             "symbol": sym, "companyZh": zh, "companyEn": en,
-            "category": "quarterly", "form": "季报新闻稿", "formLabel": "季报 · 官方业绩新闻稿",
-            "period": label, "filingDate": SK_DATES[label], "periodEnd": q["end"],
-            "summaryMode": "curated_zh",
-            "sourceName": "SK hynix Newsroom", "sourceUrl": SK_URLS[label],
+            "category": "quarterly", "form": "季报新闻稿", "formLabel": "季报 · 官方业绩新闻稿" if curated else "季报 · 自动整理（Yahoo Finance / SK hynix IR）",
+            "period": label, "filingDate": filed, "periodEnd": q.get("end"),
+            "summaryMode": "curated_zh" if curated else "auto_financials",
+            "sourceName": "SK hynix Newsroom" if curated else (q.get("source") or "Yahoo Finance (000660.KS)"),
+            "sourceUrl": src_url,
             "coreMetrics": chips, "headlineZh": t["headline"], "detailZh": detail,
             "originalEn": {
-                "title": SK_TITLES[label], "form": "Earnings press release",
-                "filingDate": SK_DATES[label], "periodEnd": q["end"],
+                "title": src_title, "form": "Earnings press release",
+                "filingDate": filed, "periodEnd": q.get("end"),
                 "sourceLabel": "SK hynix Newsroom（公司官方英文新闻稿）",
-                "keyFactsEn": t["en"], "originalUrl": SK_URLS[label], "originalLanguage": "en",
+                "keyFactsEn": t["en"], "originalUrl": src_url, "originalLanguage": "en",
             },
-        })
+        }
+        if not curated:
+            card["summaryOrigin"] = "auto_financials"
+        reports.append(card)
     # 年报 FY25（独立全年业绩卡片，附官方新闻稿原链与发布日期）
     t = SK_TEXT["FY25"]
     reports.append({
@@ -722,7 +904,7 @@ def build_sk(s):
             "keyFactsEn": t["en"], "originalUrl": SK_URLS["FY25"], "originalLanguage": "en",
         },
     })
-    reports.sort(key=lambda r: (r["filingDate"], {"quarterly": 1, "annual": 2, "earnings_release": 0}[r["category"]]), reverse=True)
+    reports.sort(key=lambda r: (r["filingDate"] or r.get("periodEnd") or "", {"quarterly": 1, "annual": 2, "earnings_release": 0}[r["category"]]), reverse=True)
     return {"symbol": sym, "companyZh": zh, "companyEn": en, "market": "KR", "profitCol": "营业利润", "marginCol": "营业利润率", "unit": s.get("unit"), "reports": reports}
 
 

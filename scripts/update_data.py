@@ -4,7 +4,7 @@
 数据源（全部公开可溯源）：
   * 行情、日 K 线、估值、分析师预期与新闻：Yahoo Finance（通过 yfinance）；新闻在 Yahoo 不可用时回退至 Google News RSS。
   * 美股财季真实截止日：对齐 data/sec_xbrl.json（SEC EDGAR 官方 XBRL）。
-  * 韩股财报历史明细：SK hynix Newsroom 官方英文新闻稿（由季度更新安全保留）。
+  * 韩股财报历史明细：SK hynix Newsroom 官方英文新闻稿（由季度更新安全保留）；其后的新季度由 Yahoo Finance quarterly_income_stmt 自动追加并标注来源。
 
 真实性与透明度原则：
   * 不保留无逐条来源链接的静态点评（analysis / catalysts / balanceNote / 估计财报日）。
@@ -417,6 +417,87 @@ def update_quarters(stock, tk, sec_xbrl_ciks=None):
     return changed
 
 
+def _kr_end(q):
+    try:
+        return dt.date.fromisoformat(q.get("end") or "")
+    except Exception:
+        return None
+
+
+def update_kr_quarters(stock, tk):
+    """SK 海力士（000660.KS）季度财报：完整保留 prev 中已核实的 SK hynix Newsroom 历史季度（不改写任何字段），
+    仅当 Yahoo Finance quarterly_income_stmt 出现比已有最新季度更新、且营收 / 营业利润 / 净利润三项齐全的季度时，
+    才按时间顺序追加，并标注 source="Yahoo Finance (000660.KS)"。不做 [-4:] 截断，避免丢失已核实历史季度。"""
+    existing = stock.get("quarters") or []
+    if not existing:
+        return False
+    inc = df_rows(getattr(tk, "quarterly_income_stmt", None))
+    if not inc:
+        return False
+    known_dates = [d for d in (_kr_end(q) for q in existing) if d]
+    if not known_dates:
+        return False
+    latest_known_d = max(known_dates)
+    known_labels = {q.get("label") for q in existing}
+    div = 1e12  # 万亿韩元
+    rev_by_end = {d.isoformat(): pick(v, "Total Revenue", "Operating Revenue") for d, v in inc}
+    changed = False
+    for d, vals in inc:
+        if d <= latest_known_d + dt.timedelta(days=10):
+            continue
+        label = quarter_label_from_date(d)
+        if label in known_labels:
+            continue
+        if any(_kr_end(q) and abs((_kr_end(q) - d).days) <= 10 for q in existing):
+            continue
+        rev = pick(vals, "Total Revenue", "Operating Revenue")
+        op = pick(vals, "Operating Income")
+        ni = pick(vals, "Net Income", "Net Income Common Stockholders")
+        if rev is None or op is None or ni is None or not rev:
+            log(f"    [warn] {label} Yahoo 数据不完整（营收/营业利润/净利润），暂不追加")
+            continue
+        # 同比：优先用已保留的上年同期季度营收（已核实），否则用 Yahoo 上年同期
+        yoy = "—"
+        base_rev = None
+        for q in existing:
+            qd = _kr_end(q)
+            if qd and 350 <= (d - qd).days <= 380 and num(q.get("revenue")):
+                base_rev = num(q.get("revenue")) * div
+                break
+        if base_rev is None:
+            for e2, rv in rev_by_end.items():
+                if rv and 350 <= (d - dt.date.fromisoformat(e2)).days <= 380:
+                    base_rev = rv
+                    break
+        if base_rev:
+            p = (rev / base_rev - 1) * 100
+            yoy = ("+" if p >= 0 else "-") + f"{abs(p):.0f}%"
+        op_t = round(op / div, 3)
+        newq = {
+            "label": label,
+            "end": d.isoformat(),
+            "revenue": round(rev / div, 3),
+            "yoy": yoy,
+            "profit": op_t,
+            "profitLabel": fmt_profit_label(op_t, "万亿韩元"),
+            "eps": "净利 %.2f 万亿" % (ni / div),
+            "margin": r2(op / rev * 100, 1),
+            "netIncome": round(ni / div, 3),
+            "source": "Yahoo Finance (000660.KS)",
+        }
+        existing.append(newq)
+        known_labels.add(label)
+        latest_known_d = d
+        changed = True
+        log(f"    新增 SK 海力士季度 {label}（Yahoo Finance）")
+    if changed:
+        existing.sort(key=lambda q: q.get("end") or "")
+        stock["quarters"] = existing
+        last = existing[-1]
+        stock["latestQuarter"] = last["label"]
+    return changed
+
+
 def fcf_ttm_if_complete(tk):
     """返回 (fcf_ttm, latest_cf_date_iso)。仅当最近 4 季现金流完整且与最新利润表同期时返回有效数值。"""
     cf = df_rows(getattr(tk, "quarterly_cashflow", None))
@@ -794,7 +875,10 @@ def update_one(cfg, stock, fx_usdkrw, yf, sec_xbrl_ciks, now_iso):
 
     # 季度财报 + SEC 真实财季截止日对齐
     try:
-        changed |= update_quarters(stock, tk, sec_xbrl_ciks)
+        if str(ticker).upper() == "000660.KS":
+            changed |= update_kr_quarters(stock, tk)
+        else:
+            changed |= update_quarters(stock, tk, sec_xbrl_ciks)
     except Exception as e:
         log(f"    [warn] 季度财报更新失败: {e}")
 
