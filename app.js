@@ -22,7 +22,7 @@
     theme: null,
     range: "1Y",
     metric: "price",
-    priceMode: "live",   // live = 实时行情（TradingView），history = 历史复盘（本地 SVG）
+    priceMode: "kline",  // kline = 交互 K 线（原生绘制，默认），tv = TradingView（仅美股）
     cmpRange: "1Y",
     finMode: "rev",
     newsFilter: "全部",
@@ -83,7 +83,12 @@
   function loadPriceMode() {
     try {
       var m = localStorage.getItem(LS_PRICEMODE);
-      if (m === "live" || m === "history") state.priceMode = m;
+      // 旧版本保存的 live（TradingView 默认）/ history 一律迁移到新的「交互 K 线」
+      if (m === "tv") state.priceMode = "tv";
+      else {
+        state.priceMode = "kline";
+        if (m === "live" || m === "history") localStorage.setItem(LS_PRICEMODE, "kline");
+      }
     } catch (e) {}
   }
   function savePriceMode() {
@@ -150,6 +155,8 @@
       style: "1",
       locale: "zh_CN",
       hide_side_toolbar: true,
+      hide_legend: true,
+      hide_volume: false,
       allow_symbol_change: false,
       calendar: false,
       support_host: "https://www.tradingview.com"
@@ -561,9 +568,13 @@
 
   // ---- modules
   function modulePrice(s) {
-    var live = state.priceMode !== "history";
-    var h = '<div class="controls price-mode">' + seg("priceMode", live ? "live" : "history", [["live", "实时行情"], ["history", "历史复盘"]]) +
-      '<span class="muted small">' + (live ? (tvUnsupported(s) ? "TradingView 嵌入组件暂不支持 " + esc(tvSymbolOf(s)) + "，显示本地走势" : "TradingView 实时报价与 K 线（" + esc(tvSymbolOf(s)) + "）") : "本地每日更新的周收盘数据，离线可用") + "</span></div>";
+    var unsupported = tvUnsupported(s);
+    var tv = state.priceMode === "tv" && !unsupported;
+    var h = "";
+    if (!unsupported) {
+      h += '<div class="controls price-mode">' + seg("priceMode", tv ? "tv" : "kline", [["kline", "交互 K 线"], ["tv", "TradingView"]]) +
+        '<span class="muted small">' + (tv ? "TradingView K 线（" + esc(tvSymbolOf(s)) + "），已隐藏图内图例" : "原生交互 K 线：读数栏位于图表上方，不遮挡 K 线；拖动可逐根查看") + "</span></div>";
+    }
     h += '<div class="stats">' +
       stat("最新收盘价", fmtPrice(s.price, s.currency), fmtDate(s.lastCloseDate)) +
       stat("当日涨跌", fmtPct(s.dayPct), "", pctClass(s.dayPct)) +
@@ -573,19 +584,33 @@
       stat("52 周最低", fmtPrice(s.lo52, s.currency), fmtDate(s.lo52Date)) +
       stat("市值", s.marketCap || "—") +
       "</div>";
-    if (live && tvUnsupported(s)) {
-      var sym = tvSymbolOf(s);
-      h += '<div class="tv-fallback">TradingView 免费嵌入组件不提供 ' + esc(sym.split(":")[0]) + ' 交易所的行情（会显示 “This symbol isn\'t available here”），因此这里直接显示本地每日更新的走势图。' +
-        ' <a href="https://www.tradingview.com/chart/?symbol=' + encodeURIComponent(sym) + '" target="_blank" rel="noopener noreferrer">在 TradingView 网站查看 ' + esc(sym) + "</a></div>";
-      return historyChart(s, h);
-    }
-    if (live) {
+    if (tv) {
       h += '<div id="tv-chart" class="tradingview-widget-container tv-chart" aria-label="TradingView 实时行情图"></div>';
-      h += '<div id="tv-fallback" class="tv-fallback" hidden>实时行情组件加载失败（可能是网络无法访问 TradingView）。可切换到「历史复盘」查看本地走势图。</div>';
-      h += '<p class="note">实时行情与 K 线由 TradingView 提供，在图表内可切换分钟 / 小时 / 日 / 周等周期；行情可能存在延迟，以交易所实际成交为准。上方指标为每日更新的收盘数据。若加载缓慢，可切换到「历史复盘」。</p>';
+      h += '<div id="tv-fallback" class="tv-fallback" hidden>TradingView 组件加载失败（可能是网络无法访问 TradingView）。可切换到「交互 K 线」查看本地绘制的 K 线。</div>';
+      h += '<p class="note">实时行情与 K 线由 TradingView 提供，在图表内可切换分钟 / 小时 / 日 / 周等周期；行情可能存在延迟，以交易所实际成交为准。上方指标为每日更新的收盘数据。</p>';
       return { html: h, hover: null, tv: true };
     }
-    return historyChart(s, h);
+    h += '<div id="kx-host" class="kx-host"></div>';
+    if (unsupported) {
+      var sym = tvSymbolOf(s);
+      h += '<p class="note">TradingView 免费嵌入组件不提供 ' + esc(sym.split(":")[0]) + ' 交易所的行情，这里使用每日更新的本地日 K 数据绘制。' +
+        '<a href="https://www.tradingview.com/chart/?symbol=' + encodeURIComponent(sym) + '" target="_blank" rel="noopener noreferrer">在 TradingView 网站查看 ' + esc(sym) + "</a></p>";
+    }
+    return { html: h, hover: null, tv: false, kline: true };
+  }
+
+  function klineSourceFor(s) {
+    var t = String(s.ticker || "").toUpperCase();
+    var kr = /\.K[SQ]$/.test(t);
+    return {
+      market: kr ? "KR" : /\.HK$/.test(t) ? "HK" : "US",
+      symbol: kr || /\.HK$/.test(t) ? t : t,
+      ex: s.exchange && /NYSE Arca|AMEX|NYSE American/i.test(s.exchange) ? "AMEX" : s.exchange && /^NYSE/.test(s.exchange) ? "NYSE" : "NASDAQ",
+      currency: s.currency || "USD",
+      name: s.name || t,
+      local: { daily: s.ohlcv || [], weekly: s.weekly || [] },
+      tvUrl: "https://www.tradingview.com/chart/?symbol=" + encodeURIComponent(tvSymbolOf(s))
+    };
   }
 
   // 本地 SVG 周线走势（历史复盘；也作为实时组件不可用时的备用）
@@ -684,14 +709,14 @@
     h += '<p class="hint">拖动模块标题栏的 ⋮⋮ 可调整顺序；手机上可用 ↑ ↓ 按钮移动。点击模块名称可收起或展开。布局会自动保存在本机浏览器中。</p>';
     if (s.pending) h += '<div class="card"><p class="muted" style="margin:0">该股票已加入 data/config.json，但尚未抓取到数据。等待下一次自动更新，或在 GitHub Actions 中手动运行一次刷新。</p></div>';
     var hoverInfo = null;
-    var tvMounted = false;
+    var tvMounted = false, kxMounted = false;
     if (visible.length && !s.pending) {
       h += '<div class="grid cols-' + state.cols + '">';
       visible.forEach(function (m, pos) {
         var col = !!state.collapsed[m];
         var body = "";
         if (!col) {
-          if (m === "price") { var r = modulePrice(s); body = r.html; hoverInfo = r.hover; tvMounted = !!r.tv; }
+          if (m === "price") { var r = modulePrice(s); body = r.html; hoverInfo = r.hover; tvMounted = !!r.tv; kxMounted = !!r.kline; }
           else if (m === "financials") body = moduleFinancials(s);
           else if (m === "analysis") body = moduleAnalysis(s);
           else if (m === "valuation") body = moduleValuation(s);
@@ -711,7 +736,7 @@
       h += '<p class="secondary">所有模块均已隐藏，可在上方“显示模块”中重新打开，或点击“重置布局”。</p>';
     }
     if (s.source) h += '<p class="note" style="margin-top:16px">数据来源：' + esc(s.source) + "</p>";
-    return { html: h, hover: hoverInfo, tv: tvMounted };
+    return { html: h, hover: hoverInfo, tv: tvMounted, kline: kxMounted };
   }
 
   var dynInfo = null;
@@ -722,7 +747,7 @@
     renderWatchlist();
     var app = $("#app");
     var hover = null;
-    var tvStock = null;
+    var tvStock = null, kxStock = null;
     if (state.view === "ALL") {
       app.innerHTML = renderOverview();
       mountTickerTape();
@@ -734,11 +759,13 @@
       app.innerHTML = r.html;
       hover = r.hover;
       if (r.tv && !s.dynamic) tvStock = s;
+      if (r.kline && !s.dynamic) kxStock = s;
       dynInfo = s.dynamic ? { s: s, info: r } : null;
     }
     if (window.StockDashHooks && window.StockDashHooks.afterRender) window.StockDashHooks.afterRender(dynInfo ? dynInfo.s : null, dynInfo ? dynInfo.info : null);
     dynInfo = null;
     if (tvStock) mountAdvancedChart(tvStock);
+    if (kxStock && window.StockKline) window.StockKline.mount($("#kx-host"), klineSourceFor(kxStock));
     if (hover) {
       var box = $("#price-chart");
       attachHover(box, hover.data, hover.geom, function (p) {

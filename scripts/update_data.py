@@ -114,7 +114,7 @@ def fetch_daily(tk):
         if c is None:
             continue
         d = idx.date() if hasattr(idx, "date") else idx
-        rows.append({"d": d, "c": c, "h": num(row.get("High")), "l": num(row.get("Low"))})
+        rows.append({"d": d, "c": c, "o": num(row.get("Open")), "h": num(row.get("High")), "l": num(row.get("Low")), "v": num(row.get("Volume"))})
     rows.sort(key=lambda r: r["d"])
     return rows
 
@@ -127,6 +127,17 @@ def weekly_from_daily(daily, n=55):
         buckets[key] = r  # daily 已按日期升序，最后一个覆盖即周末收盘
     pts = [{"d": r["d"].isoformat(), "c": round(r["c"], 2)} for r in buckets.values()]
     return pts[-n:]
+
+
+def ohlcv_from_daily(daily, n=280):
+    """最近 n 个交易日的日 K 数据 [日期, 开, 高, 低, 收, 成交量]，供前端「交互 K 线」离线/韩股使用。"""
+    out = []
+    for r in daily[-n:]:
+        o = r.get("o") if r.get("o") is not None else r["c"]
+        h = r.get("h") if r.get("h") is not None else max(o, r["c"])
+        l = r.get("l") if r.get("l") is not None else min(o, r["c"])
+        out.append([r["d"].isoformat(), round(o, 2), round(max(h, o, r["c"]), 2), round(min(l, o, r["c"]), 2), round(r["c"], 2), int(r.get("v") or 0)])
+    return out
 
 
 def price_fields(daily, info=None):
@@ -512,6 +523,10 @@ def update_one(cfg, stock, fx_usdkrw, yf):
         if len(wk) >= 10 and wk != stock.get("weekly"):
             stock["weekly"] = wk
             changed = True
+        oh = ohlcv_from_daily(daily)
+        if len(oh) >= 10 and oh != stock.get("ohlcv"):
+            stock["ohlcv"] = oh
+            changed = True
     else:
         log("    [warn] 无行情数据，保留原价格")
 
@@ -624,6 +639,18 @@ def fetch_fx():
         return None
 
 
+def dump_stocks(data) -> str:
+    """与 json.dumps(indent=2) 相同，但 ohlcv 的每一行 K 线写成一行，避免文件过大。"""
+    text = json.dumps(data, ensure_ascii=False, indent=2) + "\n"
+
+    def compact(m):
+        rows = re.findall(r"\[([^\[\]]*?)\]", m.group(1), re.S)
+        body = ",\n".join("        [" + ", ".join(x.strip() for x in r.split(",")) + "]" for r in rows)
+        return '"ohlcv": [\n' + body + "\n      ]"
+
+    return re.sub(r'"ohlcv": \[(.*?)\n      \]', compact, text, flags=re.S)
+
+
 def main():
     try:
         import yfinance as yf
@@ -682,7 +709,7 @@ def main():
         log("没有任何数据被成功刷新，保留原更新时间")
     if last_dates:
         data["asOfClose"] = max(last_dates)
-    STOCKS_PATH.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    STOCKS_PATH.write_text(dump_stocks(data), encoding="utf-8")
     log(f"已写入 {STOCKS_PATH.relative_to(ROOT)}（{len(new_list)} 只股票）")
     return 0
 

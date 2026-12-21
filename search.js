@@ -501,23 +501,20 @@
 
   function dynPrice(s) {
     var hk = s.market === "HK";
-    var live = state.priceMode !== "history";
-    var useTv = !hk && live;
+    var tv = !hk && state.priceMode === "tv";
     var h = '<div id="dyn-quote" data-sym="' + esc(s.ticker) + '">' + quoteStatsHtml(s, quotes[gtSymbol(s.meta)]) + "</div>";
     if (!hk) {
-      h += '<div class="controls price-mode">' + seg("priceMode", live ? "live" : "history", [["live", "TradingView K 线"], ["history", "本地绘制 K 线"]]) + "</div>";
+      h += '<div class="controls price-mode">' + seg("priceMode", tv ? "tv" : "kline", [["kline", "交互 K 线"], ["tv", "TradingView"]]) + "</div>";
     }
-    if (useTv) {
+    if (tv) {
       h += '<div id="tv-chart" class="tradingview-widget-container tv-chart" aria-label="TradingView 实时行情图"></div>';
-      h += '<div id="tv-fallback" class="tv-fallback" hidden>TradingView 组件加载失败（可能是网络无法访问 TradingView），可切换到「本地绘制 K 线」。</div>';
+      h += '<div id="tv-fallback" class="tv-fallback" hidden>TradingView 组件加载失败（可能是网络无法访问 TradingView），可切换到「交互 K 线」。</div>';
     } else {
-      h += '<div class="controls">' + seg("dynRange", dynState.range, [["3M", "3 个月"], ["6M", "6 个月"], ["1Y", "1 年"]]) +
-        seg("dynPeriod", dynState.period, [["day", "日K"], ["week", "周K"]]) + seg("dynChart", dynState.chart, [["candle", "蜡烛图"], ["line", "收盘线"]]) + "</div>";
-      h += '<div id="dyn-kline" class="dyn-kline"><p class="muted small">正在加载 K 线…</p></div>';
-      if (hk && live) h += '<p class="note">港股行情因交易所授权限制无法在 TradingView 免费嵌入组件中显示，这里使用腾讯证券公开行情绘制前复权 K 线。<a href="https://www.tradingview.com/chart/?symbol=' + encodeURIComponent(s.tvSymbol) + '" target="_blank" rel="noopener noreferrer">在 TradingView 网站查看</a></p>';
+      h += '<div id="kx-host" class="kx-host"></div>';
+      if (hk) h += '<p class="note">港股行情因交易所授权限制无法在 TradingView 免费嵌入组件中显示，这里使用腾讯证券公开行情绘制前复权 K 线。<a href="https://www.tradingview.com/chart/?symbol=' + encodeURIComponent(s.tvSymbol) + '" target="_blank" rel="noopener noreferrer">在 TradingView 网站查看</a></p>';
     }
-    h += '<p class="note">报价来源：腾讯证券公开行情' + (hk ? "" : "；K 线由 TradingView 或腾讯证券提供") + "。行情可能有延迟，仅供参考。</p>";
-    return { html: h, tv: useTv, kline: !useTv };
+    h += '<p class="note">报价来源：腾讯证券公开行情' + (hk ? "" : "；K 线由腾讯证券或 TradingView 提供") + "。行情可能有延迟，仅供参考。</p>";
+    return { html: h, tv: tv, kline: !tv };
   }
 
   function mountTv(container, file, config, fallbackSel) {
@@ -610,13 +607,14 @@
     }).join("") + "</div>";
     h += '<p class="hint">拖动模块标题栏的 ⋮⋮ 可调整顺序；手机上可用 ↑ ↓ 按钮移动。点击模块名称可收起或展开。布局会自动保存在本机浏览器中。</p>';
     var mounts = [];
+    var kxStock = null;
     if (visible.length) {
       h += '<div class="grid cols-' + state.cols + '">';
       visible.forEach(function (mm, pos) {
         var col = !!state.collapsed[mm];
         var body = "";
         if (!col) {
-          if (mm === "price") { var r = dynPrice(s); body = r.html; if (r.tv) mounts.push("chart"); if (r.kline) mounts.push("kline"); }
+          if (mm === "price") { var r = dynPrice(s); body = r.html; if (r.tv) mounts.push("chart"); if (r.kline) mounts.push("kline"); kxStock = r.kline ? s : null; }
           else if (mm === "financials") { body = dynFinancials(s); if (s.market !== "HK") mounts.push("financials"); }
           else if (mm === "analysis") { body = dynAnalysis(s); if (s.market !== "HK") mounts.push("profile"); }
           else if (mm === "valuation") { body = dynValuation(s); if (s.market !== "HK") mounts.push("info"); }
@@ -635,7 +633,7 @@
     } else {
       h += '<p class="secondary">所有模块均已隐藏，可在上方“显示模块”中重新打开，或点击“重置布局”。</p>';
     }
-    return { html: h, mounts: mounts };
+    return { html: h, mounts: mounts, kx: kxStock };
   };
 
   // ------------------------------------------------------------ K-line drawing
@@ -723,11 +721,20 @@
     var mounts = (info && info.mounts) || [];
     var th = SD.theme();
     if (mounts.indexOf("chart") >= 0) {
-      mountTv($("#tv-chart"), "embed-widget-advanced-chart.js", { autosize: true, symbol: s.tvSymbol, interval: "D", timezone: "Asia/Shanghai", theme: th, style: "1", locale: "zh_CN", hide_side_toolbar: true, allow_symbol_change: false, calendar: false, support_host: "https://www.tradingview.com" }, "#tv-fallback");
+      mountTv($("#tv-chart"), "embed-widget-advanced-chart.js", { autosize: true, symbol: s.tvSymbol, interval: "D", timezone: "Asia/Shanghai", theme: th, style: "1", locale: "zh_CN", hide_side_toolbar: true, hide_legend: true, hide_volume: false, allow_symbol_change: false, calendar: false, support_host: "https://www.tradingview.com" }, "#tv-fallback");
     }
     if (mounts.indexOf("financials") >= 0) mountTv($("#tv-financials"), "embed-widget-financials.js", Object.assign({ symbol: s.tvSymbol, width: "100%", height: "100%", displayMode: "regular" }, tvCommon()), "#tv-fin-fallback");
     if (mounts.indexOf("profile") >= 0) mountTv($("#tv-profile"), "embed-widget-symbol-profile.js", Object.assign({ symbol: s.tvSymbol, width: "100%", height: "100%" }, tvCommon()));
     if (mounts.indexOf("info") >= 0) mountTv($("#tv-symbol-info"), "embed-widget-symbol-info.js", Object.assign({ symbol: s.tvSymbol, width: "100%" }, tvCommon()));
+    if (mounts.indexOf("kline") >= 0 && window.StockKline) {
+      var m = s.meta;
+      var local = null;
+      window.StockKline.mount($("#kx-host"), {
+        market: m.market === "HK" ? "HK" : "US", symbol: m.symbol, ex: m.ex,
+        currency: m.market === "HK" ? "HKD" : "USD", name: s.name, local: local,
+        tvUrl: "https://www.tradingview.com/chart/?symbol=" + encodeURIComponent(s.tvSymbol)
+      });
+    }
     if (mounts.indexOf("timeline") >= 0) mountTv($("#tv-timeline"), "embed-widget-timeline.js", Object.assign({ feedMode: "symbol", symbol: s.tvSymbol, width: "100%", height: "100%", displayMode: "regular" }, tvCommon()));
 
     fetchQuotes([key]).catch(function () { quotes[key] = null; }).then(function () {
@@ -738,9 +745,7 @@
       var fs = $("#dyn-fin-stats"); if (fs) fs.innerHTML = finStats(s, q === undefined ? null : q);
       var vs = $("#dyn-val-stats"); if (vs) vs.innerHTML = finStats(s, q === undefined ? null : q);
       updateChipQuotes();
-      if (mounts.indexOf("kline") >= 0) loadKline(s, q, seq);
     });
-    if (mounts.indexOf("kline") >= 0 && quotes[key] !== undefined) loadKline(s, quotes[key], seq);
   };
   var klineLoading = {};
   function loadKline(s, q, seq) {
