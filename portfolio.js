@@ -1,0 +1,722 @@
+/* 持仓成本与浮盈亏管理（仅保存在本地 localStorage，按原币种分账，不编造汇率） */
+(function () {
+  "use strict";
+
+  var STORE_KEY = "stockdash.portfolio.v1";
+  var CUR_ORDER = { USD: 0, HKD: 1, KRW: 2, CNY: 3 };
+  var CUR_LABEL = { USD: "美元 USD", HKD: "港元 HKD", KRW: "韩元 KRW", CNY: "人民币 CNY" };
+
+  function esc(s) {
+    return String(s === null || s === undefined ? "" : s)
+      .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+  }
+  function isNum(v) { return typeof v === "number" && isFinite(v); }
+  function normTicker(t) { return String(t || "").trim().toUpperCase(); }
+  function inferCurrency(ticker, cur) {
+    if (cur) return String(cur).toUpperCase();
+    var t = normTicker(ticker);
+    if (/\.K[SQ]$/.test(t)) return "KRW";
+    if (/\.HK$/.test(t)) return "HKD";
+    return "USD";
+  }
+  function curPrefix(cur) {
+    return cur === "HKD" ? "HK$" : cur === "KRW" ? "₩" : cur === "CNY" ? "¥" : "$";
+  }
+  function fmtMoney(v, cur) {
+    if (!isNum(v)) return "—";
+    var abs = Math.abs(v);
+    var body = cur === "KRW"
+      ? Math.round(abs).toLocaleString("en-US")
+      : abs.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    return (v < 0 ? "−" : "") + curPrefix(cur) + body;
+  }
+  function fmtSignedMoney(v, cur) {
+    if (!isNum(v)) return "—";
+    var abs = Math.abs(v);
+    var body = cur === "KRW"
+      ? Math.round(abs).toLocaleString("en-US")
+      : abs.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    return (v > 0 ? "+" : v < 0 ? "−" : "") + curPrefix(cur) + body;
+  }
+  function fmtUnitPrice(v, cur) {
+    if (!isNum(v)) return "—";
+    if (cur === "KRW") return "₩" + Math.round(v).toLocaleString("en-US");
+    var dec = Math.abs(v) < 1 ? 3 : 2;
+    return curPrefix(cur) + v.toLocaleString("en-US", { minimumFractionDigits: dec, maximumFractionDigits: dec });
+  }
+  function fmtPct(v) {
+    if (!isNum(v)) return "—";
+    return (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v).toFixed(2) + "%";
+  }
+  function fmtShares(v) {
+    if (!isNum(v)) return "—";
+    if (Math.abs(v - Math.round(v)) < 1e-6) return Math.round(v).toLocaleString("en-US");
+    return Number(v.toFixed(4)).toLocaleString("en-US", { maximumFractionDigits: 4 });
+  }
+  function pctClass(v) { return !isNum(v) || v === 0 ? "" : v > 0 ? "up" : "down"; }
+
+  function b64Encode(obj) {
+    var bytes = new TextEncoder().encode(JSON.stringify(obj));
+    var bin = "";
+    for (var i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+    return btoa(bin);
+  }
+  function b64Decode(str) {
+    var clean = String(str || "").trim();
+    if (!clean) throw new Error("empty");
+    if (clean.charAt(0) === "{") return JSON.parse(clean);
+    clean = clean.replace(/\s+/g, "");
+    var bin = atob(clean);
+    var bytes = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return JSON.parse(new TextDecoder("utf-8").decode(bytes));
+  }
+
+  // ------------------------------------------------------------ storage
+  var holdings = {};
+  function sanitizeEntry(raw, fallbackTicker) {
+    if (!raw || typeof raw !== "object") return null;
+    var shares = Number(raw.shares);
+    var avgCost = Number(raw.avgCost);
+    if (!isNum(shares) || shares <= 0 || !isNum(avgCost) || avgCost <= 0) return null;
+    var out = {
+      shares: shares,
+      avgCost: avgCost
+    };
+    if (typeof raw.note === "string" && raw.note.trim()) out.note = raw.note.trim().slice(0, 60);
+    if (typeof raw.currency === "string" && raw.currency.trim()) out.currency = raw.currency.trim().toUpperCase();
+    else if (fallbackTicker) out.currency = inferCurrency(fallbackTicker);
+    if (typeof raw.name === "string" && raw.name.trim()) out.name = raw.name.trim().slice(0, 40);
+    return out;
+  }
+
+  function load() {
+    holdings = {};
+    try {
+      var raw = JSON.parse(localStorage.getItem(STORE_KEY) || "null");
+      if (raw && typeof raw === "object") {
+        Object.keys(raw).forEach(function (k) {
+          var tk = normTicker(k);
+          var clean = sanitizeEntry(raw[k], tk);
+          if (tk && clean) holdings[tk] = clean;
+        });
+      }
+    } catch (e) {}
+  }
+
+  function save() {
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(holdings)); } catch (e) {}
+  }
+  load();
+
+  function getAll() {
+    var out = {};
+    Object.keys(holdings).forEach(function (k) { out[k] = Object.assign({}, holdings[k]); });
+    return out;
+  }
+  function get(ticker) {
+    var tk = normTicker(ticker);
+    return holdings[tk] ? Object.assign({}, holdings[tk]) : null;
+  }
+  function set(ticker, entry) {
+    var tk = normTicker(ticker);
+    var clean = sanitizeEntry(entry, tk);
+    if (!tk || !clean) return false;
+    holdings[tk] = clean;
+    save();
+    return true;
+  }
+  function remove(ticker) {
+    var tk = normTicker(ticker);
+    if (!holdings[tk]) return false;
+    delete holdings[tk];
+    save();
+    return true;
+  }
+  function clearAll() {
+    holdings = {};
+    save();
+  }
+  function exportData() {
+    var out = {};
+    Object.keys(holdings).forEach(function (k) {
+      var h = holdings[k];
+      out[k] = { shares: h.shares, avgCost: h.avgCost };
+      if (h.note) out[k].note = h.note;
+      if (h.currency) out[k].currency = h.currency;
+      if (h.name) out[k].name = h.name;
+    });
+    return out;
+  }
+  function importData(rawOrObj, mode) {
+    var obj = rawOrObj;
+    if (typeof rawOrObj === "string") {
+      try { obj = b64Decode(rawOrObj); } catch (e) { return { ok: false, error: "持仓配置码格式无效，请确认完整复制。" }; }
+    }
+    if (!obj || typeof obj !== "object") return { ok: false, error: "持仓数据格式无效。" };
+    // 支持纯持仓包 { v:1, p:{...} }、联合自选包 { v:2, p:{...} } 或直接 { NVDA: { shares, avgCost } }
+    var map = (obj.p && typeof obj.p === "object") ? obj.p : (obj.portfolio && typeof obj.portfolio === "object") ? obj.portfolio : obj;
+    var next = mode === "merge" ? getAll() : {};
+    var count = 0;
+    Object.keys(map).forEach(function (k) {
+      if (k === "v" || k === "o" || k === "c") return;
+      var tk = normTicker(k);
+      var clean = sanitizeEntry(map[k], tk);
+      if (tk && clean) { next[tk] = clean; count++; }
+    });
+    if (!count && mode !== "replace_empty") {
+      return { ok: false, error: "未识别到有效的持仓记录（需包含大于 0 的持股数与成本价）。" };
+    }
+    holdings = next;
+    save();
+    return { ok: true, count: Object.keys(holdings).length };
+  }
+
+  // ------------------------------------------------------------ real market data resolution
+  function resolveStockInfo(ticker, stockObj) {
+    var tk = normTicker(ticker);
+    var SD = window.StockDash;
+    var s = stockObj || null;
+    if (!s && SD && SD.findStock) s = SD.findStock(tk);
+    if (!s && SD && SD.baseStockMap) s = SD.baseStockMap()[tk] || null;
+
+    var h = holdings[tk] || {};
+    var name = (s && s.name) || h.name || tk;
+    var price = null, dayPct = null, currency = inferCurrency(tk, (s && s.currency) || h.currency), loading = false, clickable = !!(SD && SD.findStock && SD.findStock(tk));
+
+    if (s) {
+      if (s.dynamic && window.StockDashHooks && window.StockDashHooks.getDynOverviewData) {
+        var m = window.StockDashHooks.getDynOverviewData(s);
+        price = isNum(m.price) ? m.price : null;
+        dayPct = isNum(m.dayPct) ? m.dayPct : null;
+        currency = inferCurrency(tk, m.currency || currency);
+        loading = !!m.loading;
+      } else {
+        price = isNum(s.price) ? s.price : null;
+        dayPct = isNum(s.dayPct) ? s.dayPct : null;
+        currency = inferCurrency(tk, s.currency || currency);
+      }
+    }
+    return { ticker: tk, name: name, price: price, dayPct: dayPct, currency: currency, loading: loading, clickable: clickable };
+  }
+
+  function computePosition(ticker, h, stockObj) {
+    var info = resolveStockInfo(ticker, stockObj);
+    var costVal = h.shares * h.avgCost;
+    var mktVal = isNum(info.price) ? h.shares * info.price : null;
+    var pnl = isNum(mktVal) ? mktVal - costVal : null;
+    var pnlPct = isNum(pnl) && costVal > 0 ? (pnl / costVal) * 100 : null;
+    var dayPnl = null;
+    if (isNum(info.price) && isNum(info.dayPct) && (1 + info.dayPct / 100) > 0) {
+      var prev = info.price / (1 + info.dayPct / 100);
+      dayPnl = (info.price - prev) * h.shares;
+    }
+    return {
+      ticker: info.ticker,
+      name: info.name,
+      currency: info.currency,
+      shares: h.shares,
+      avgCost: h.avgCost,
+      note: h.note || "",
+      price: info.price,
+      dayPct: info.dayPct,
+      loading: info.loading,
+      clickable: info.clickable,
+      costVal: costVal,
+      mktVal: mktVal,
+      pnl: pnl,
+      pnlPct: pnlPct,
+      dayPnl: dayPnl,
+      weight: null
+    };
+  }
+
+  function computeGroups() {
+    var keys = Object.keys(holdings);
+    var byCur = {};
+    keys.forEach(function (tk) {
+      var pos = computePosition(tk, holdings[tk]);
+      if (!byCur[pos.currency]) {
+        byCur[pos.currency] = {
+          currency: pos.currency,
+          label: CUR_LABEL[pos.currency] || pos.currency,
+          items: [],
+          totalCost: 0,
+          totalMkt: 0,
+          hasAllPrices: true,
+          hasAnyPrice: false,
+          totalDayPnl: 0,
+          hasDayPnl: false
+        };
+      }
+      var g = byCur[pos.currency];
+      g.items.push(pos);
+      g.totalCost += pos.costVal;
+      if (isNum(pos.mktVal)) {
+        g.totalMkt += pos.mktVal;
+        g.hasAnyPrice = true;
+      } else {
+        g.hasAllPrices = false;
+      }
+      if (isNum(pos.dayPnl)) {
+        g.totalDayPnl += pos.dayPnl;
+        g.hasDayPnl = true;
+      }
+    });
+
+    var groups = Object.keys(byCur).sort(function (a, b) {
+      var oa = a in CUR_ORDER ? CUR_ORDER[a] : 99;
+      var ob = b in CUR_ORDER ? CUR_ORDER[b] : 99;
+      return oa !== ob ? oa - ob : a.localeCompare(b);
+    }).map(function (c) {
+      var g = byCur[c];
+      g.items.sort(function (a, b) {
+        var va = isNum(a.mktVal) ? a.mktVal : a.costVal;
+        var vb = isNum(b.mktVal) ? b.mktVal : b.costVal;
+        return vb - va;
+      });
+      g.items.forEach(function (it) {
+        if (g.totalMkt > 0 && isNum(it.mktVal)) it.weight = (it.mktVal / g.totalMkt) * 100;
+        else if (g.totalCost > 0) it.weight = (it.costVal / g.totalCost) * 100;
+      });
+      g.totalPnl = g.hasAnyPrice ? (g.totalMkt - g.totalCost) : null;
+      g.totalPnlPct = isNum(g.totalPnl) && g.totalCost > 0 ? (g.totalPnl / g.totalCost) * 100 : null;
+      return g;
+    });
+    return groups;
+  }
+
+  // ------------------------------------------------------------ rendering: overview panel
+  function renderOverviewPanel() {
+    var groups = computeGroups();
+    var count = Object.keys(holdings).length;
+    var h = '<section class="card pf-panel" id="pf-panel">' +
+      '<div class="pf-head">' +
+        '<div class="pf-title-wrap">' +
+          '<h3 class="pf-title">我的持仓' + (count ? ' <span class="pf-count">' + count + ' 只</span>' : "") + "</h3>" +
+          '<span class="muted small">仅保存在本地设备 · 按原币种独立统计（不折算汇率）</span>' +
+        "</div>" +
+        '<div class="pf-actions">' +
+          '<button type="button" class="btn btn-primary" data-pf-add="">+ 录入持仓</button>' +
+          '<button type="button" class="btn" data-pf-sync="">导入 / 导出</button>' +
+        "</div>" +
+      "</div>";
+
+    if (!count) {
+      h += '<div class="pf-empty">点击「+ 录入持仓」填写持股数与成本价，仅保存在本地设备，自动计算浮盈亏与仓位占比。</div></section>';
+      return h;
+    }
+
+    // Currency summary cards
+    h += '<div class="pf-sum-grid">';
+    groups.forEach(function (g) {
+      var cur = g.currency;
+      h += '<div class="pf-sum-card" data-pf-cur="' + esc(cur) + '">' +
+        '<div class="pf-sum-top"><span class="pf-cur-badge">' + esc(g.label) + '</span><span class="muted small">' + g.items.length + " 只持仓</span></div>" +
+        '<div class="pf-sum-main">' +
+          '<div class="pf-sum-k">总市值</div>' +
+          '<div class="pf-sum-v">' + (g.hasAnyPrice ? esc(fmtMoney(g.totalMkt, cur)) : "—") + "</div>" +
+        "</div>" +
+        '<div class="pf-sum-metrics">' +
+          '<div><span class="pf-mk">投入成本</span><span class="pf-mv">' + esc(fmtMoney(g.totalCost, cur)) + "</span></div>" +
+          '<div><span class="pf-mk">累计浮盈亏</span><span class="pf-mv ' + pctClass(g.totalPnl) + '">' +
+            (isNum(g.totalPnl) ? esc(fmtSignedMoney(g.totalPnl, cur)) + " (" + esc(fmtPct(g.totalPnlPct)) + ")" : "—") +
+          "</span></div>" +
+          '<div><span class="pf-mk">当日盈亏</span><span class="pf-mv ' + pctClass(g.hasDayPnl ? g.totalDayPnl : null) + '">' +
+            (g.hasDayPnl ? esc(fmtSignedMoney(g.totalDayPnl, cur)) : "—") +
+          "</span></div>" +
+        "</div>" +
+      "</div>";
+    });
+    h += "</div>";
+
+    // Holdings per currency group (desktop table + mobile cards)
+    groups.forEach(function (g) {
+      var cur = g.currency;
+      if (groups.length > 1) {
+        h += '<div class="pf-group-label">' + esc(g.label) + " 明细</div>";
+      }
+      // Desktop table
+      h += '<div class="table-wrap pf-table-wrap"><table class="pf-table"><thead><tr>' +
+        "<th>股票</th><th>持股数</th><th>成本价</th><th>最新价</th><th>持仓市值</th><th>累计浮盈亏</th><th>仓位占比</th><th>操作</th>" +
+        "</tr></thead><tbody>";
+      g.items.forEach(function (it) {
+        var wPct = isNum(it.weight) ? it.weight.toFixed(1) + "%" : "—";
+        var wBar = isNum(it.weight) ? Math.max(2, Math.min(100, it.weight)).toFixed(1) : "0";
+        var nameCell = (it.clickable
+          ? '<button type="button" class="pf-link" data-view="' + esc(it.ticker) + '">' + esc(it.name) + "</button>"
+          : '<span>' + esc(it.name) + "</span>") +
+          ' <span class="muted small">' + esc(it.ticker) + "</span>" +
+          (it.note ? '<div class="muted small pf-note-line">' + esc(it.note) + "</div>" : "");
+        h += "<tr>" +
+          "<td>" + nameCell + "</td>" +
+          "<td>" + esc(fmtShares(it.shares)) + "</td>" +
+          "<td>" + esc(fmtUnitPrice(it.avgCost, cur)) + "</td>" +
+          "<td>" + (it.loading && !isNum(it.price) ? '<span class="muted">加载中…</span>' : esc(fmtUnitPrice(it.price, cur))) + "</td>" +
+          "<td>" + esc(fmtMoney(it.mktVal, cur)) + "</td>" +
+          '<td class="' + pctClass(it.pnl) + '">' + (isNum(it.pnl) ? esc(fmtSignedMoney(it.pnl, cur)) + '<div class="small">' + esc(fmtPct(it.pnlPct)) + "</div>" : "—") + "</td>" +
+          '<td><div class="pf-weight"><span>' + wPct + '</span><div class="pf-bar"><i style="width:' + wBar + '%"></i></div></div></td>' +
+          '<td><div class="pf-ops">' +
+            '<button type="button" class="btn pf-btn-sm" data-pf-edit="' + esc(it.ticker) + '">编辑</button>' +
+            '<button type="button" class="btn pf-btn-sm pf-btn-del" data-pf-del="' + esc(it.ticker) + '">清除</button>' +
+          "</div></td></tr>";
+      });
+      h += "</tbody></table></div>";
+
+      // Mobile cards
+      h += '<div class="pf-cards">';
+      g.items.forEach(function (it) {
+        var wPct = isNum(it.weight) ? it.weight.toFixed(1) + "%" : "—";
+        var wBar = isNum(it.weight) ? Math.max(2, Math.min(100, it.weight)).toFixed(1) : "0";
+        h += '<div class="pf-card" data-pf-item="' + esc(it.ticker) + '">' +
+          '<div class="pf-card-top">' +
+            '<div class="pf-card-name">' +
+              (it.clickable
+                ? '<button type="button" class="pf-link" data-view="' + esc(it.ticker) + '">' + esc(it.name) + "</button>"
+                : '<b>' + esc(it.name) + "</b>") +
+              ' <span class="muted small">' + esc(it.ticker) + "</span>" +
+            "</div>" +
+            '<div class="pf-card-pnl ' + pctClass(it.pnl) + '">' +
+              (isNum(it.pnl) ? esc(fmtSignedMoney(it.pnl, cur)) + " <span>" + esc(fmtPct(it.pnlPct)) + "</span>" : "—") +
+            "</div>" +
+          "</div>" +
+          (it.note ? '<div class="muted small pf-note-line">' + esc(it.note) + "</div>" : "") +
+          '<div class="pf-card-grid">' +
+            '<div><span>持股</span><b>' + esc(fmtShares(it.shares)) + " 股</b></div>" +
+            '<div><span>成本</span><b>' + esc(fmtUnitPrice(it.avgCost, cur)) + "</b></div>" +
+            '<div><span>最新</span><b>' + (it.loading && !isNum(it.price) ? "加载中…" : esc(fmtUnitPrice(it.price, cur))) + "</b></div>" +
+            '<div><span>市值</span><b>' + esc(fmtMoney(it.mktVal, cur)) + "</b></div>" +
+          "</div>" +
+          '<div class="pf-card-foot">' +
+            '<div class="pf-weight"><span>占比 ' + wPct + '</span><div class="pf-bar"><i style="width:' + wBar + '%"></i></div></div>' +
+            '<div class="pf-ops">' +
+              '<button type="button" class="btn pf-btn-sm" data-pf-edit="' + esc(it.ticker) + '">编辑</button>' +
+              '<button type="button" class="btn pf-btn-sm pf-btn-del" data-pf-del="' + esc(it.ticker) + '">清除</button>' +
+            "</div>" +
+          "</div>" +
+        "</div>";
+      });
+      h += "</div>";
+    });
+
+    h += "</section>";
+    return h;
+  }
+
+  // ------------------------------------------------------------ rendering: individual stock page
+  function renderStockActionBtn(s) {
+    if (!s || !s.ticker) return "";
+    var tk = normTicker(s.ticker);
+    if (holdings[tk]) return ""; // 已持仓时在下方展示完整持仓条
+    return '<button type="button" class="btn" data-pf-edit="' + esc(tk) + '">+ 记持仓</button>';
+  }
+
+  function renderStockStrip(s) {
+    if (!s || !s.ticker) return "";
+    var tk = normTicker(s.ticker);
+    var h = holdings[tk];
+    if (!h) return "";
+    var pos = computePosition(tk, h, s);
+    var cur = pos.currency;
+    return '<div class="pf-strip" id="pf-stock-strip" data-pf-ticker="' + esc(tk) + '">' +
+      '<span class="pf-strip-tag">我的持仓</span>' +
+      '<div class="pf-strip-items">' +
+        '<span>持股 <b>' + esc(fmtShares(pos.shares)) + '</b> 股</span>' +
+        '<span>成本 <b>' + esc(fmtUnitPrice(pos.avgCost, cur)) + "</b></span>" +
+        (isNum(pos.mktVal) ? '<span>市值 <b>' + esc(fmtMoney(pos.mktVal, cur)) + "</b></span>" : "") +
+        (isNum(pos.pnl)
+          ? '<span>浮盈亏 <b class="' + pctClass(pos.pnl) + '">' + esc(fmtSignedMoney(pos.pnl, cur)) + " (" + esc(fmtPct(pos.pnlPct)) + ")</b></span>"
+          : '<span class="muted">等待行情计算盈亏</span>') +
+        (pos.note ? '<span class="muted small">备注：' + esc(pos.note) + "</span>" : "") +
+      "</div>" +
+      '<button type="button" class="btn pf-btn-sm pf-strip-edit" data-pf-edit="' + esc(tk) + '">编辑</button>' +
+    "</div>";
+  }
+
+  // ------------------------------------------------------------ modals
+  var modalEl = null;
+  var modalMode = "edit"; // "edit" | "sync"
+  var modalTicker = "";
+  var modalMsg = { text: "", kind: "" };
+
+  function candidateStocks(preselect) {
+    var SD = window.StockDash;
+    var list = [], seen = {};
+    function pushItem(tk, name, cur) {
+      var u = normTicker(tk);
+      if (!u || seen[u]) return;
+      seen[u] = true;
+      list.push({ ticker: u, name: name || u, currency: inferCurrency(u, cur) });
+    }
+    if (SD && SD.state && Array.isArray(SD.state.stocks)) {
+      SD.state.stocks.forEach(function (s) { pushItem(s.ticker, s.name, s.currency); });
+    }
+    if (SD && SD.baseStockMap) {
+      var bm = SD.baseStockMap();
+      Object.keys(bm).forEach(function (k) { pushItem(k, bm[k].name, bm[k].currency); });
+    }
+    Object.keys(holdings).forEach(function (k) { pushItem(k, holdings[k].name, holdings[k].currency); });
+    if (preselect) {
+      var info = resolveStockInfo(preselect);
+      pushItem(info.ticker, info.name, info.currency);
+    }
+    return list;
+  }
+
+  function ensureModal() {
+    if (modalEl) return modalEl;
+    modalEl = document.createElement("div");
+    modalEl.className = "earn-modal pf-modal";
+    modalEl.id = "pf-modal";
+    modalEl.hidden = true;
+    modalEl.setAttribute("role", "dialog");
+    modalEl.setAttribute("aria-modal", "true");
+    modalEl.setAttribute("aria-label", "持仓管理");
+    document.body.appendChild(modalEl);
+
+    modalEl.addEventListener("click", function (e) {
+      if (e.target.hasAttribute("data-pf-close") || e.target.closest("[data-pf-close]")) {
+        closeModal(); return;
+      }
+      if (e.target.closest("[data-pf-clear-one]")) {
+        var sel = modalEl.querySelector("#pf-sel-ticker");
+        var tk = normTicker(sel ? sel.value : modalTicker);
+        if (tk && holdings[tk]) {
+          remove(tk);
+          closeModal();
+          if (window.StockDash && window.StockDash.render) window.StockDash.render();
+        }
+        return;
+      }
+      if (e.target.closest("[data-pf-copy-code]")) {
+        var code = b64Encode({ v: 1, p: exportData() });
+        var out = modalEl.querySelector("#pf-export-out");
+        if (out) { out.value = code; out.hidden = false; }
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(code).then(function () {
+            modalMsg = { text: "已复制持仓配置码（" + Object.keys(holdings).length + " 只持仓）。", kind: "ok" };
+            renderModal(code);
+          }, function () {
+            modalMsg = { text: "已生成持仓配置码，请手动复制下方内容。", kind: "ok" };
+            renderModal(code);
+          });
+        } else {
+          modalMsg = { text: "已生成持仓配置码，请手动复制下方内容。", kind: "ok" };
+          renderModal(code);
+        }
+        return;
+      }
+      if (e.target.closest("[data-pf-import-apply]")) {
+        var inp = modalEl.querySelector("#pf-import-in");
+        var res = importData(inp ? inp.value : "", "replace");
+        if (res.ok) {
+          modalMsg = { text: "导入成功，当前共 " + res.count + " 只持仓。", kind: "ok" };
+          if (window.StockDash && window.StockDash.render) window.StockDash.render();
+          renderModal();
+        } else {
+          modalMsg = { text: res.error, kind: "err" };
+          renderModal();
+        }
+        return;
+      }
+    });
+
+    modalEl.addEventListener("change", function (e) {
+      if (e.target && e.target.id === "pf-sel-ticker") {
+        modalTicker = normTicker(e.target.value);
+        modalMsg = { text: "", kind: "" };
+        renderModal();
+      }
+    });
+
+    modalEl.addEventListener("input", function (e) {
+      if (e.target && (e.target.id === "pf-in-shares" || e.target.id === "pf-in-cost")) {
+        updateModalPreview();
+      }
+    });
+
+    modalEl.addEventListener("submit", function (e) {
+      if (e.target && e.target.id === "pf-form") {
+        e.preventDefault();
+        var tk = normTicker((modalEl.querySelector("#pf-sel-ticker") || {}).value || modalTicker);
+        var shares = Number((modalEl.querySelector("#pf-in-shares") || {}).value);
+        var avgCost = Number((modalEl.querySelector("#pf-in-cost") || {}).value);
+        var note = String((modalEl.querySelector("#pf-in-note") || {}).value || "").trim();
+        if (!tk) { modalMsg = { text: "请选择股票。", kind: "err" }; renderModal(); return; }
+        if (!isNum(shares) || shares <= 0) { modalMsg = { text: "持股数量必须大于 0。", kind: "err" }; renderModal(); return; }
+        if (!isNum(avgCost) || avgCost <= 0) { modalMsg = { text: "成本价必须大于 0。", kind: "err" }; renderModal(); return; }
+        var info = resolveStockInfo(tk);
+        set(tk, { shares: shares, avgCost: avgCost, note: note, currency: info.currency, name: info.name });
+        closeModal();
+        if (window.StockDash && window.StockDash.render) window.StockDash.render();
+      }
+    });
+
+    document.addEventListener("keydown", function (e) {
+      if (e.key === "Escape" && modalEl && !modalEl.hidden) closeModal();
+    });
+    return modalEl;
+  }
+
+  function updateModalPreview() {
+    if (!modalEl || modalMode !== "edit") return;
+    var pv = modalEl.querySelector("#pf-preview");
+    if (!pv) return;
+    var tk = normTicker((modalEl.querySelector("#pf-sel-ticker") || {}).value || modalTicker);
+    var shares = Number((modalEl.querySelector("#pf-in-shares") || {}).value);
+    var avgCost = Number((modalEl.querySelector("#pf-in-cost") || {}).value);
+    var info = resolveStockInfo(tk);
+    var cur = info.currency;
+    if (!isNum(shares) || shares <= 0 || !isNum(avgCost) || avgCost <= 0) {
+      pv.innerHTML = '<span class="muted small">填写持股数与成本价后，自动预览投入成本与浮盈亏。</span>';
+      return;
+    }
+    var cost = shares * avgCost;
+    var html = '<span>投入成本 <b>' + esc(fmtMoney(cost, cur)) + "</b></span>";
+    if (isNum(info.price)) {
+      var mkt = shares * info.price;
+      var pnl = mkt - cost;
+      var pct = cost > 0 ? (pnl / cost) * 100 : null;
+      html += ' · <span>当前市值 <b>' + esc(fmtMoney(mkt, cur)) + "</b></span>" +
+        ' · <span>预计浮盈亏 <b class="' + pctClass(pnl) + '">' + esc(fmtSignedMoney(pnl, cur)) + " (" + esc(fmtPct(pct)) + ")</b></span>";
+    }
+    pv.innerHTML = html;
+  }
+
+  function renderModal(exportedCode) {
+    var m = ensureModal();
+    var msgHtml = modalMsg.text ? '<div class="wl-msg ' + esc(modalMsg.kind) + '">' + esc(modalMsg.text) + "</div>" : "";
+
+    if (modalMode === "sync") {
+      var count = Object.keys(holdings).length;
+      m.innerHTML = '<div class="earn-backdrop" data-pf-close="1"></div>' +
+        '<div class="earn-dialog wl-dialog pf-dialog">' +
+          '<div class="earn-dhead">' +
+            '<div><h3>持仓导入 / 导出</h3><div class="muted small">跨设备同步或本地备份（共 ' + count + " 只持仓）</div></div>" +
+            '<button type="button" class="earn-close" data-pf-close="1" aria-label="关闭">✕</button>' +
+          "</div>" +
+          '<div class="earn-dbody wl-body">' +
+            msgHtml +
+            '<div class="wl-sync">' +
+              '<div class="wl-sync-row"><button type="button" class="btn" data-pf-copy-code="1">导出并复制持仓码</button></div>' +
+              '<textarea id="pf-export-out" class="wl-code" rows="3" readonly' + (exportedCode ? "" : " hidden") + ">" + esc(exportedCode || "") + "</textarea>" +
+              '<div class="wl-sync-row" style="margin-top:10px">' +
+                '<textarea id="pf-import-in" class="wl-code" rows="3" placeholder="在此粘贴持仓配置码（或自选+持仓配置码）…"></textarea>' +
+                '<button type="button" class="btn" data-pf-import-apply="1">应用导入</button>' +
+              "</div>" +
+            "</div>" +
+          "</div>" +
+        "</div>";
+      return;
+    }
+
+    var cands = candidateStocks(modalTicker);
+    if (!modalTicker && cands.length) modalTicker = cands[0].ticker;
+    var existing = holdings[modalTicker] || null;
+    var info = resolveStockInfo(modalTicker);
+    var cur = info.currency;
+    var optsHtml = cands.map(function (c) {
+      var heldMark = holdings[c.ticker] ? "（已持仓）" : "";
+      return '<option value="' + esc(c.ticker) + '"' + (c.ticker === modalTicker ? " selected" : "") + ">" +
+        esc(c.name) + " · " + esc(c.ticker) + " [" + esc(c.currency) + "]" + heldMark + "</option>";
+    }).join("");
+
+    m.innerHTML = '<div class="earn-backdrop" data-pf-close="1"></div>' +
+      '<div class="earn-dialog wl-dialog pf-dialog">' +
+        '<div class="earn-dhead">' +
+          '<div><h3>' + (existing ? "编辑持仓" : "录入持仓") + '</h3><div class="muted small">仅保存在当前浏览器本地 · 最新价：' + (isNum(info.price) ? esc(fmtUnitPrice(info.price, cur)) : "待加载") + "</div></div>" +
+          '<button type="button" class="earn-close" data-pf-close="1" aria-label="关闭">✕</button>' +
+        "</div>" +
+        '<form id="pf-form" class="earn-dbody pf-form">' +
+          msgHtml +
+          '<label class="pf-field"><span>选择股票</span><select id="pf-sel-ticker" class="pf-input">' + optsHtml + "</select></label>" +
+          '<div class="pf-field-row">' +
+            '<label class="pf-field"><span>持股数量（股）</span><input id="pf-in-shares" class="pf-input" type="number" step="any" min="0" required placeholder="例如 100" value="' + (existing ? esc(existing.shares) : "") + '"></label>' +
+            '<label class="pf-field"><span>平均成本价（' + esc(curPrefix(cur)) + " " + esc(cur) + '）</span><input id="pf-in-cost" class="pf-input" type="number" step="any" min="0" required placeholder="例如 120" value="' + (existing ? esc(existing.avgCost) : "") + '"></label>' +
+          "</div>" +
+          '<label class="pf-field"><span>备注（可选）</span><input id="pf-in-note" class="pf-input" type="text" maxlength="60" placeholder="例如：核心底仓 / 定投" value="' + (existing && existing.note ? esc(existing.note) : "") + '"></label>' +
+          '<div id="pf-preview" class="pf-preview"></div>' +
+          '<div class="pf-form-foot">' +
+            (existing ? '<button type="button" class="btn pf-btn-del" data-pf-clear-one="1">清除该持仓</button>' : '<span></span>') +
+            '<div class="pf-form-right">' +
+              '<button type="button" class="btn" data-pf-close="1">取消</button>' +
+              '<button type="submit" class="btn btn-primary">保存持仓</button>' +
+            "</div>" +
+          "</div>" +
+        "</form>" +
+      "</div>";
+    updateModalPreview();
+  }
+
+  function openEditModal(ticker) {
+    modalMode = "edit";
+    modalTicker = normTicker(ticker);
+    modalMsg = { text: "", kind: "" };
+    renderModal();
+    modalEl.hidden = false;
+    document.documentElement.classList.add("earn-lock");
+    var inp = modalEl.querySelector("#pf-in-shares");
+    if (inp) setTimeout(function () { inp.focus(); }, 20);
+  }
+
+  function openSyncModal() {
+    modalMode = "sync";
+    modalMsg = { text: "", kind: "" };
+    renderModal();
+    modalEl.hidden = false;
+    document.documentElement.classList.add("earn-lock");
+  }
+
+  function closeModal() {
+    if (!modalEl) return;
+    modalEl.hidden = true;
+    document.documentElement.classList.remove("earn-lock");
+  }
+
+  // Global delegated click bindings (safe across re-renders)
+  document.addEventListener("click", function (e) {
+    var addBtn = e.target.closest("[data-pf-add]");
+    if (addBtn) {
+      e.stopPropagation();
+      openEditModal(addBtn.getAttribute("data-pf-add") || "");
+      return;
+    }
+    var editBtn = e.target.closest("[data-pf-edit]");
+    if (editBtn) {
+      e.stopPropagation();
+      openEditModal(editBtn.getAttribute("data-pf-edit") || "");
+      return;
+    }
+    var delBtn = e.target.closest("[data-pf-del]");
+    if (delBtn) {
+      e.stopPropagation();
+      var tk = delBtn.getAttribute("data-pf-del");
+      if (tk && remove(tk)) {
+        if (window.StockDash && window.StockDash.render) window.StockDash.render();
+      }
+      return;
+    }
+    var syncBtn = e.target.closest("[data-pf-sync]");
+    if (syncBtn) {
+      e.stopPropagation();
+      openSyncModal();
+      return;
+    }
+  });
+
+  window.StockPortfolio = {
+    getAll: getAll,
+    get: get,
+    set: set,
+    remove: remove,
+    clearAll: clearAll,
+    exportData: exportData,
+    importData: importData,
+    computeGroups: computeGroups,
+    renderOverviewPanel: renderOverviewPanel,
+    renderStockStrip: renderStockStrip,
+    renderStockActionBtn: renderStockActionBtn,
+    openEditModal: openEditModal,
+    openSyncModal: openSyncModal
+  };
+})();

@@ -628,7 +628,8 @@
     var h = '<div class="section-head"><h2 class="stock-title">' + esc(s.name) + '<span class="t">' + esc(s.ticker) + "</span>" +
       '<span class="n">' + (m.zh && m.en ? esc(m.en) + " · " : "") + "</span>" + (m.market === "HK" ? '<span class="mk mk-hk">港股 HKEX</span>' : '<span class="mk mk-us">美股 ' + esc(m.ex) + "</span>") +
       '<span class="mk mk-search">搜索结果</span></h2>' +
-      '<div class="toolbar spacer">' + pinButton(s) + SD.seg("cols", state.cols, [["1", "单列"], ["2", "双列"]]) + '<button type="button" class="btn" data-action="reset">重置布局</button></div></div>';
+      '<div class="toolbar spacer">' + pinButton(s) + (window.StockPortfolio ? window.StockPortfolio.renderStockActionBtn(s) : "") + SD.seg("cols", state.cols, [["1", "单列"], ["2", "双列"]]) + '<button type="button" class="btn" data-action="reset">重置布局</button></div></div>';
+    if (window.StockPortfolio && window.StockPortfolio.renderStockStrip) h += window.StockPortfolio.renderStockStrip(s);
     h += SD.modulePickerHtml ? SD.modulePickerHtml() : "";
     var mounts = [];
     var kxStock = null;

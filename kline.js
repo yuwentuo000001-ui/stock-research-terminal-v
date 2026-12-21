@@ -1,6 +1,6 @@
 /* 交互 K 线（原生绘制，零遮挡）。供 app.js 追踪股票与 search.js 搜索股票共用。
  *
- * 布局：顶部独立读数栏（HTML，位于图表之外）→ 工具条（日K/周K、区间）→ 价格区 → 分隔带（成交量标题）→ 成交量区 → 日期轴。
+ * 布局：顶部独立读数栏（HTML，位于图表之外）→ 工具条（日K/周K/月K、区间、主图指标、副图指标）→ 主图指标读数条 → 价格区 → 分隔带（副图指标读数）→ 副图区（成交量/MACD/RSI）→ 日期轴。
  * 任何图例、读数、标签都不绘制在 K 线之上。
  * 交互：鼠标悬停/拖动、手指横向拖动或按住约 120ms 后逐根吸附；每切换一根 K 线触发一次轻微震动（支持的浏览器）与视觉吸附反馈。
  * 数据：美股/港股来自腾讯证券公开 K 线（HTTPS，允许跨域）；追踪股票在接口不可用时回退到 data/stocks.json 中每日更新的日 K（ohlcv）。
@@ -12,10 +12,18 @@
   var pref = { period: "day", range: "6M" };
   try {
     var saved = JSON.parse(localStorage.getItem("stockdash.klinePref") || "null");
-    if (saved && (saved.period === "day" || saved.period === "week")) pref.period = saved.period;
+    if (saved && (saved.period === "day" || saved.period === "week" || saved.period === "month")) pref.period = saved.period;
     if (saved && ["1M", "3M", "6M", "1Y"].indexOf(saved.range) >= 0) pref.range = saved.range;
   } catch (e) {}
   function savePref() { try { localStorage.setItem("stockdash.klinePref", JSON.stringify(pref)); } catch (e) {} }
+
+  var indPref = { overlay: "MA", sub: "VOL" };
+  try {
+    var savedInd = JSON.parse(localStorage.getItem("stockdash.kline.ind.v1") || "null");
+    if (savedInd && ["MA", "BOLL", "NONE"].indexOf(savedInd.overlay) >= 0) indPref.overlay = savedInd.overlay;
+    if (savedInd && ["VOL", "MACD", "RSI"].indexOf(savedInd.sub) >= 0) indPref.sub = savedInd.sub;
+  } catch (e) {}
+  function saveIndPref() { try { localStorage.setItem("stockdash.kline.ind.v1", JSON.stringify(indPref)); } catch (e) {} }
 
   function esc(s) {
     return String(s === null || s === undefined ? "" : s)
@@ -30,10 +38,32 @@
     return prefix(cur) + v.toFixed(v < 1 ? 3 : 2);
   }
   function fmtAxis(v, cur) {
-    if (cur === "KRW") return v >= 10000 ? (v / 10000).toFixed(v >= 1e6 ? 0 : 1) + "万" : String(Math.round(v));
+    if (!isNum(v)) return "";
+    if (cur === "KRW") return Math.abs(v) >= 10000 ? (v / 10000).toFixed(Math.abs(v) >= 1e6 ? 0 : 1) + "万" : String(Math.round(v));
     if (Math.abs(v) >= 1000) return v.toFixed(0);
     if (Math.abs(v) >= 100) return v.toFixed(1);
     return v.toFixed(2);
+  }
+  function fmtIndPrice(v, cur) {
+    if (!isNum(v)) return "—";
+    if (cur === "KRW") return Math.abs(v) >= 10000 ? (v / 10000).toFixed(1) + "万" : Math.round(v).toLocaleString("en-US");
+    if (Math.abs(v) >= 1000) return v.toFixed(1);
+    return v.toFixed(Math.abs(v) < 1 ? 3 : 2);
+  }
+  function fmtMacd(v, cur) {
+    if (!isNum(v)) return "—";
+    if (cur === "KRW" && Math.abs(v) >= 10000) return (v > 0 ? "+" : "") + (v / 10000).toFixed(1) + "万";
+    var dec = cur === "KRW" ? 0 : Math.abs(v) >= 100 ? 1 : 2;
+    return v.toFixed(dec);
+  }
+  function fmtMacdSigned(v, cur) {
+    if (!isNum(v)) return "—";
+    var s = fmtMacd(v, cur);
+    return v > 0 && s.charAt(0) !== "+" ? "+" + s : s;
+  }
+  function fmtRsi(v) {
+    if (!isNum(v)) return "—";
+    return v.toFixed(1);
   }
   function fmtPct(v) {
     if (!isNum(v)) return "—";
@@ -45,10 +75,6 @@
     return (v > 0 ? "+" : v < 0 ? "−" : "") + a;
   }
   function cls(v) { return !isNum(v) || v === 0 ? "" : v > 0 ? "up" : "down"; }
-  function fmtOhlc(v, cur) {
-    if (cur === "KRW" && isNum(v) && Math.abs(v) >= 10000) return (v / 10000).toFixed(1) + "万";
-    return fmtP(v, cur);
-  }
   function fmtPlain(v, cur) {
     if (!isNum(v)) return "—";
     if (cur === "KRW") return Math.round(v).toLocaleString("en-US");
@@ -61,6 +87,7 @@
     return String(Math.round(v));
   }
   function fmtVolAxis(v) {
+    if (!isNum(v) || v <= 0) return "0";
     if (v >= 1e8) return (v / 1e8).toFixed(1) + "亿";
     if (v >= 1e4) return (v / 1e4).toFixed(0) + "万";
     return String(Math.round(v));
@@ -90,6 +117,7 @@
     var out = [], cur = null, key = null;
     daily.forEach(function (b) {
       var dt = new Date(b.d + "T00:00:00Z");
+      if (isNaN(dt.getTime())) return;
       var day = (dt.getUTCDay() + 6) % 7;
       var monday = new Date(dt.getTime() - day * 86400000).toISOString().slice(0, 10);
       if (monday !== key) {
@@ -102,6 +130,112 @@
     });
     if (cur) out.push(cur);
     return out;
+  }
+
+  function monthlyFromDaily(daily) {
+    var out = [], cur = null, key = null;
+    daily.forEach(function (b) {
+      var ym = String(b.d || "").slice(0, 7);
+      if (!/^\d{4}-\d{2}$/.test(ym)) return;
+      if (ym !== key) {
+        if (cur) out.push(cur);
+        key = ym;
+        cur = { d: b.d, o: b.o, h: b.h, l: b.l, c: b.c, v: b.v };
+      } else {
+        cur.d = b.d; cur.h = Math.max(cur.h, b.h); cur.l = Math.min(cur.l, b.l); cur.c = b.c; cur.v += b.v;
+      }
+    });
+    if (cur) out.push(cur);
+    return out;
+  }
+
+  // ------------------------------------------------------------ indicators (pure math from real OHLCV)
+  function computeIndicators(bars) {
+    var n = bars.length;
+    var closes = new Array(n);
+    for (var i = 0; i < n; i++) closes[i] = bars[i].c;
+
+    function calcSma(period) {
+      var out = new Array(n);
+      var sum = 0;
+      for (var i = 0; i < n; i++) {
+        sum += closes[i];
+        if (i >= period) sum -= closes[i - period];
+        out[i] = i + 1 >= period ? sum / period : null;
+      }
+      return out;
+    }
+
+    var ma5 = calcSma(5);
+    var ma20 = calcSma(20);
+    var ma60 = calcSma(60);
+
+    // BOLL(20, 2)
+    var bollMid = ma20;
+    var bollUp = new Array(n);
+    var bollDn = new Array(n);
+    for (var i = 0; i < n; i++) {
+      if (i < 19 || !isNum(bollMid[i])) {
+        bollUp[i] = null; bollDn[i] = null;
+      } else {
+        var m = bollMid[i], sq = 0;
+        for (var k = i - 19; k <= i; k++) {
+          var diff = closes[k] - m;
+          sq += diff * diff;
+        }
+        var sd = Math.sqrt(sq / 20);
+        bollUp[i] = m + 2 * sd;
+        bollDn[i] = m - 2 * sd;
+      }
+    }
+
+    // MACD(12, 26, 9)
+    var dif = new Array(n), dea = new Array(n), macdBar = new Array(n);
+    var k12 = 2 / 13, k26 = 2 / 27, k9 = 2 / 10;
+    var e12 = n ? closes[0] : 0, e26 = n ? closes[0] : 0, e9 = 0;
+    for (var i = 0; i < n; i++) {
+      if (i === 0) {
+        e12 = closes[0]; e26 = closes[0];
+        dif[0] = 0; e9 = 0; dea[0] = 0; macdBar[0] = 0;
+      } else {
+        e12 = closes[i] * k12 + e12 * (1 - k12);
+        e26 = closes[i] * k26 + e26 * (1 - k26);
+        dif[i] = e12 - e26;
+        e9 = dif[i] * k9 + e9 * (1 - k9);
+        dea[i] = e9;
+        macdBar[i] = 2 * (dif[i] - dea[i]);
+      }
+    }
+
+    // Wilder RSI(6, 12, 24)
+    function calcRsi(period) {
+      var out = new Array(n);
+      for (var i = 0; i < n; i++) out[i] = null;
+      if (n <= period) return out;
+      var gainSum = 0, lossSum = 0;
+      for (var i = 1; i <= period; i++) {
+        var ch = closes[i] - closes[i - 1];
+        if (ch > 0) gainSum += ch;
+        else lossSum -= ch;
+      }
+      var avgG = gainSum / period, avgL = lossSum / period;
+      out[period] = avgL === 0 ? (avgG === 0 ? 50 : 100) : 100 - 100 / (1 + avgG / avgL);
+      for (var i = period + 1; i < n; i++) {
+        var ch = closes[i] - closes[i - 1];
+        var g = ch > 0 ? ch : 0, l = ch < 0 ? -ch : 0;
+        avgG = (avgG * (period - 1) + g) / period;
+        avgL = (avgL * (period - 1) + l) / period;
+        out[i] = avgL === 0 ? (avgG === 0 ? 50 : 100) : 100 - 100 / (1 + avgG / avgL);
+      }
+      return out;
+    }
+
+    return {
+      ma5: ma5, ma20: ma20, ma60: ma60,
+      bollUp: bollUp, bollMid: bollMid, bollDn: bollDn,
+      dif: dif, dea: dea, macdBar: macdBar,
+      rsi6: calcRsi(6), rsi12: calcRsi(12), rsi24: calcRsi(24)
+    };
   }
 
   function fetchJson(url) {
@@ -159,15 +293,18 @@
   function localBars(src, period) {
     var loc = src.local || {};
     var daily = normalizeBars(loc.daily || []);
-    if (daily.length >= 2) return period === "week" ? weeklyFromDaily(daily) : daily;
-    if (period === "week" && loc.weekly && loc.weekly.length >= 2) {
-      // 只有周收盘价：用前一周收盘作为开盘，绘制简化 K 线
+    if (daily.length >= 2) {
+      if (period === "week") return weeklyFromDaily(daily);
+      if (period === "month") return monthlyFromDaily(daily);
+      return daily;
+    }
+    if ((period === "week" || period === "month") && loc.weekly && loc.weekly.length >= 2) {
       var w = loc.weekly, out = [];
       for (var i = 0; i < w.length; i++) {
         var c = +w[i].c, o = i > 0 ? +w[i - 1].c : c;
         out.push({ d: w[i].d, o: o, h: Math.max(o, c), l: Math.min(o, c), c: c, v: 0, closeOnly: true });
       }
-      return out;
+      return period === "month" ? monthlyFromDaily(out) : out;
     }
     return [];
   }
@@ -176,14 +313,20 @@
     var ck = src.market + ":" + gtKey(src) + "|" + period;
     if (cache[ck]) return cache[ck];
     var p;
-    if (src.market === "KR") {
+    if (period === "month") {
+      // 月K：基于真实日K按 YYYY-MM 聚合
+      p = load(src, "day").then(function (r) {
+        var mb = monthlyFromDaily(r.bars);
+        if (mb.length < 2) throw new Error("月K数据不足");
+        return { bars: mb, source: r.source };
+      });
+    } else if (src.market === "KR") {
       var lb = localBars(src, period);
       p = lb.length >= 2 ? Promise.resolve({ bars: lb, source: "local" }) : Promise.reject(new Error("暂无本地 K 线数据"));
     } else {
       p = remote(src, period).then(function (bars) { return { bars: bars, source: "tencent" }; }).catch(function (e) {
         var l = localBars(src, period);
         if (l.length >= 2) return { bars: l, source: "local" };
-        // 周 K 接口失败时用日 K 合成
         if (period === "week") {
           return load(src, "day").then(function (r) { return { bars: weeklyFromDaily(r.bars), source: r.source }; });
         }
@@ -205,36 +348,68 @@
   function mount(host, src) {
     if (!host) return;
     var cur = src.currency || "USD";
-    var st = { all: [], view: [], source: "", active: -1, pinned: false, seq: 0, geom: null };
+    var st = { all: [], view: [], ind: null, offset: 0, source: "", active: -1, pinned: false, seq: 0, geom: null };
     host.classList.add("kx");
     host.innerHTML =
       '<div class="kx-readout" id="kx-readout" aria-live="polite"><div class="kx-loading muted small">正在加载 K 线…</div></div>' +
       '<div class="kx-tools">' +
-        segHtml("period", pref.period, [["day", "日K"], ["week", "周K"]]) +
+        segHtml("period", pref.period, [["day", "日K"], ["week", "周K"], ["month", "月K"]]) +
         segHtml("range", pref.range, [["1M", "1月"], ["3M", "3月"], ["6M", "6月"], ["1Y", "1年"]]) +
-        '<span class="kx-ma muted"><i class="kx-ma5"></i>MA5 <i class="kx-ma20"></i>MA20</span>' +
+        '<div class="kx-ind-groups">' +
+          segHtml("overlay", indPref.overlay, [["MA", "MA"], ["BOLL", "BOLL"], ["NONE", "无"]]) +
+          segHtml("sub", indPref.sub, [["VOL", "成交量"], ["MACD", "MACD"], ["RSI", "RSI"]]) +
+        "</div>" +
       "</div>" +
+      '<div class="kx-ind-strip" id="kx-ind-strip"></div>' +
       '<div class="kx-plot" id="kx-plot"><div class="kx-placeholder muted small">正在加载 K 线…</div></div>' +
       '<div class="kx-foot muted" id="kx-foot"></div>';
 
     var readout = host.querySelector("#kx-readout");
+    var indStrip = host.querySelector("#kx-ind-strip");
     var plot = host.querySelector("#kx-plot");
     var foot = host.querySelector("#kx-foot");
 
     host.querySelector(".kx-tools").addEventListener("click", function (e) {
       var b = e.target.closest("button");
       if (!b) return;
-      if (b.hasAttribute("data-kx-period")) pref.period = b.getAttribute("data-kx-period");
-      else if (b.hasAttribute("data-kx-range")) pref.range = b.getAttribute("data-kx-range");
-      else return;
-      savePref();
+      var needReload = false;
+      if (b.hasAttribute("data-kx-period")) {
+        pref.period = b.getAttribute("data-kx-period");
+        savePref();
+        needReload = true;
+      } else if (b.hasAttribute("data-kx-range")) {
+        pref.range = b.getAttribute("data-kx-range");
+        savePref();
+        needReload = true;
+      } else if (b.hasAttribute("data-kx-overlay")) {
+        indPref.overlay = b.getAttribute("data-kx-overlay");
+        saveIndPref();
+      } else if (b.hasAttribute("data-kx-sub")) {
+        indPref.sub = b.getAttribute("data-kx-sub");
+        saveIndPref();
+      } else {
+        return;
+      }
       host.querySelectorAll("[data-kx-period]").forEach(function (x) { x.setAttribute("aria-pressed", String(x.getAttribute("data-kx-period") === pref.period)); });
       host.querySelectorAll("[data-kx-range]").forEach(function (x) { x.setAttribute("aria-pressed", String(x.getAttribute("data-kx-range") === pref.range)); });
-      st.active = -1; st.pinned = false;
-      reload();
+      host.querySelectorAll("[data-kx-overlay]").forEach(function (x) { x.setAttribute("aria-pressed", String(x.getAttribute("data-kx-overlay") === indPref.overlay)); });
+      host.querySelectorAll("[data-kx-sub]").forEach(function (x) { x.setAttribute("aria-pressed", String(x.getAttribute("data-kx-sub") === indPref.sub)); });
+      if (needReload) {
+        st.active = -1; st.pinned = false;
+        reload();
+      } else if (st.view.length >= 2) {
+        draw();
+        showReadout(st.pinned && st.active >= 0 ? st.active : -1, st.pinned && st.active >= 0);
+      }
     });
 
     function count() {
+      if (pref.period === "month") {
+        if (pref.range === "1M") return 6;
+        if (pref.range === "3M") return 12;
+        if (pref.range === "6M") return 18;
+        return 24;
+      }
       var wk = pref.period === "week";
       if (pref.range === "1M") return wk ? 12 : 22;
       if (pref.range === "3M") return wk ? 14 : 64;
@@ -248,50 +423,96 @@
       load(src, pref.period).then(function (r) {
         if (seq !== st.seq || !host.isConnected) return;
         st.all = r.bars; st.source = r.source;
+        st.ind = computeIndicators(st.all);
         st.view = st.all.slice(Math.max(0, st.all.length - count()));
         st.offset = st.all.length - st.view.length;
         foot.textContent = (r.source === "tencent" ? "K 线数据：腾讯证券公开行情（前复权）" : "K 线数据：每日更新的本地数据（Yahoo Finance）") +
-          "。左右拖动或按住图表可逐根查看；上下滑动仍可滚动页面。行情可能有延迟，仅供参考。";
+          "。左右拖动或按住图表可逐根查看；上下滑动仍可滚动页面。技术指标均由真实 OHLCV 实时计算，仅供参考。";
         draw();
-        showReadout(st.pinned && st.active >= 0 ? st.active : -1);
+        showReadout(st.pinned && st.active >= 0 ? st.active : -1, false);
       }).catch(function (e) {
         if (seq !== st.seq || !host.isConnected) return;
         readout.innerHTML = '<div class="muted small">K 线数据暂不可用</div>';
+        indStrip.innerHTML = "";
         plot.innerHTML = '<div class="tv-fallback">K 线数据加载失败（' + esc(e.message) + "）。请检查网络后刷新页面" + (src.tvUrl ? '，或 <a href="' + esc(src.tvUrl) + '" target="_blank" rel="noopener noreferrer">在 TradingView 网站查看</a>' : "") + "。</div>";
       });
     }
 
-    function ma(period, gi) {
-      if (gi + 1 < period) return null;
-      var s = 0;
-      for (var k = gi - period + 1; k <= gi; k++) s += st.all[k].c;
-      return s / period;
-    }
-
     function niceStep(span, n) {
+      if (!(span > 0)) return 1;
       var raw = span / n, mag = Math.pow(10, Math.floor(Math.log10(raw))), f = raw / mag;
       return (f < 1.5 ? 1 : f < 3 ? 2 : f < 7 ? 5 : 10) * mag;
     }
 
+    function updateIndReadouts(gi, bar) {
+      var ind = st.ind;
+      if (!ind || gi < 0 || gi >= st.all.length) {
+        indStrip.innerHTML = "";
+        return;
+      }
+      // Main overlay readout (non-occluded HTML strip above plot)
+      if (indPref.overlay === "MA") {
+        indStrip.innerHTML =
+          '<span class="kx-iv"><i class="kx-dot-c" style="background:var(--c2)"></i>MA5 <b>' + esc(fmtIndPrice(ind.ma5[gi], cur)) + "</b></span>" +
+          '<span class="kx-iv"><i class="kx-dot-c" style="background:var(--c1)"></i>MA20 <b>' + esc(fmtIndPrice(ind.ma20[gi], cur)) + "</b></span>" +
+          '<span class="kx-iv"><i class="kx-dot-c" style="background:var(--c4)"></i>MA60 <b>' + esc(fmtIndPrice(ind.ma60[gi], cur)) + "</b></span>";
+      } else if (indPref.overlay === "BOLL") {
+        indStrip.innerHTML =
+          '<span class="kx-iv kx-iv-label">BOLL(20,2)</span>' +
+          '<span class="kx-iv"><i class="kx-dot-c" style="background:var(--c2)"></i>上 <b>' + esc(fmtIndPrice(ind.bollUp[gi], cur)) + "</b></span>" +
+          '<span class="kx-iv"><i class="kx-dot-c" style="background:var(--c1)"></i>中 <b>' + esc(fmtIndPrice(ind.bollMid[gi], cur)) + "</b></span>" +
+          '<span class="kx-iv"><i class="kx-dot-c" style="background:var(--c4)"></i>下 <b>' + esc(fmtIndPrice(ind.bollDn[gi], cur)) + "</b></span>";
+      } else {
+        indStrip.innerHTML = '<span class="kx-iv muted">主图指标：无（裸K）</span>';
+      }
+
+      // Sub-pane readout inside SVG separator strip
+      var svg = plot.querySelector("svg");
+      var subEl = svg ? svg.querySelector(".kx-sub-readout") : null;
+      if (!subEl) return;
+      if (indPref.sub === "VOL") {
+        subEl.textContent = "成交量  " + (bar && bar.v > 0 ? fmtVol(bar.v) : "—");
+      } else if (indPref.sub === "MACD") {
+        subEl.textContent = "MACD(12,26,9)  DIF " + fmtMacd(ind.dif[gi], cur) +
+          "  DEA " + fmtMacd(ind.dea[gi], cur) +
+          "  BAR " + fmtMacdSigned(ind.macdBar[gi], cur);
+      } else if (indPref.sub === "RSI") {
+        subEl.textContent = "RSI6 " + fmtRsi(ind.rsi6[gi]) +
+          "  RSI12 " + fmtRsi(ind.rsi12[gi]) +
+          "  RSI24 " + fmtRsi(ind.rsi24[gi]);
+      }
+    }
+
     function draw() {
       var bars = st.view;
-      if (bars.length < 2) { plot.innerHTML = '<p class="muted">暂无 K 线数据</p>'; return; }
+      var ind = st.ind;
+      if (bars.length < 2 || !ind) { plot.innerHTML = '<p class="muted">暂无 K 线数据</p>'; return; }
       var W = Math.max(240, Math.floor(plot.clientWidth || host.clientWidth || 320));
-      var H = W < 520 ? 360 : 430;
+      var H = W < 520 ? 375 : 445;
       var axisW = W < 400 ? 58 : 64;
       var Lp = 4, Rp = W - axisW;
       var pw = Rp - Lp;
       var dateH = 22;
-      var priceTop = 0, priceH = Math.round((H - dateH) * 0.74);
-      var stripTop = priceTop + priceH, stripH = 18;
+      var priceRatio = indPref.sub === "VOL" ? 0.72 : 0.66;
+      var priceTop = 0, priceH = Math.round((H - dateH) * priceRatio);
+      var stripTop = priceTop + priceH, stripH = 20;
       var volTop = stripTop + stripH, volBot = H - dateH;
       var volH = volBot - volTop;
-      var padT = priceH * 0.12, padB = priceH * 0.10;
+      var padT = priceH * 0.11, padB = priceH * 0.09;
 
       var lo = Infinity, hi = -Infinity;
       bars.forEach(function (b, i) {
+        var gi = st.offset + i;
         lo = Math.min(lo, b.l); hi = Math.max(hi, b.h);
-        [ma(5, st.offset + i), ma(20, st.offset + i)].forEach(function (m) { if (m !== null) { lo = Math.min(lo, m); hi = Math.max(hi, m); } });
+        if (indPref.overlay === "MA") {
+          [ind.ma5[gi], ind.ma20[gi], ind.ma60[gi]].forEach(function (m) {
+            if (isNum(m)) { lo = Math.min(lo, m); hi = Math.max(hi, m); }
+          });
+        } else if (indPref.overlay === "BOLL") {
+          [ind.bollUp[gi], ind.bollMid[gi], ind.bollDn[gi]].forEach(function (m) {
+            if (isNum(m)) { lo = Math.min(lo, m); hi = Math.max(hi, m); }
+          });
+        }
       });
       if (!(hi > lo)) { hi = lo * 1.02 + 0.01; lo = lo * 0.98; }
       var span = hi - lo;
@@ -301,13 +522,22 @@
       var step = pw / bars.length;
       var bw = Math.max(1, Math.min(14, step * 0.66));
       function x(i) { return Lp + step * (i + 0.5); }
-      var vmax = 0;
-      bars.forEach(function (b) { vmax = Math.max(vmax, b.v || 0); });
 
       var grid = cssVar("--border"), txt = cssVar("--text-3"), txt2 = cssVar("--text-2");
       var up = cssVar("--up"), down = cssVar("--down"), accent = cssVar("--accent");
-      var ma5c = cssVar("--c2"), ma20c = cssVar("--c4");
+      var c1 = cssVar("--c1"), c2 = cssVar("--c2"), c4 = cssVar("--c4");
       var surf = cssVar("--surface");
+
+      function linePath(arr, yFn) {
+        var d = "", started = false;
+        for (var i = 0; i < bars.length; i++) {
+          var v = arr[st.offset + i];
+          if (!isNum(v)) { started = false; continue; }
+          d += (started ? "L" : "M") + x(i).toFixed(1) + " " + yFn(v).toFixed(1);
+          started = true;
+        }
+        return d;
+      }
 
       var s = '<svg class="kx-svg" width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="' + esc(src.name || src.symbol) + ' 交互 K 线">';
       // price grid + right axis ticks
@@ -319,33 +549,101 @@
         s += '<line x1="' + Lp + '" x2="' + Rp + '" y1="' + yy.toFixed(1) + '" y2="' + yy.toFixed(1) + '" stroke="' + grid + '" stroke-dasharray="2 3"/>';
         s += '<text class="kx-ytick" data-y="' + yy.toFixed(1) + '" x="' + (Rp + 6) + '" y="' + (yy + 3.5).toFixed(1) + '" font-size="10.5" fill="' + txt + '">' + esc(fmtAxis(tv, cur)) + "</text>";
       }
-      // candles + volume
+
+      // BOLL translucent band fill (behind candles)
+      if (indPref.overlay === "BOLL") {
+        var upPts = [], dnPts = [];
+        for (var i = 0; i < bars.length; i++) {
+          var gi = st.offset + i;
+          if (isNum(ind.bollUp[gi]) && isNum(ind.bollDn[gi])) {
+            upPts.push(x(i).toFixed(1) + "," + y(ind.bollUp[gi]).toFixed(1));
+            dnPts.push(x(i).toFixed(1) + "," + y(ind.bollDn[gi]).toFixed(1));
+          }
+        }
+        if (upPts.length >= 2) {
+          s += '<polygon points="' + upPts.concat(dnPts.reverse()).join(" ") + '" fill="' + c1 + '" opacity="0.08"/>';
+        }
+      }
+
+      // candles
       bars.forEach(function (b, i) {
         var rising = b.c >= b.o, col = rising ? up : down;
         var cx = x(i);
         s += '<line x1="' + cx.toFixed(1) + '" x2="' + cx.toFixed(1) + '" y1="' + y(b.h).toFixed(1) + '" y2="' + y(b.l).toFixed(1) + '" stroke="' + col + '" stroke-width="1"/>';
         var top = y(Math.max(b.o, b.c)), bh = Math.max(1, Math.abs(y(b.o) - y(b.c)));
         s += '<rect class="kx-candle" x="' + (cx - bw / 2).toFixed(1) + '" y="' + top.toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + bh.toFixed(1) + '" fill="' + (rising && !b.closeOnly ? surf : col) + '" stroke="' + col + '" stroke-width="1"/>';
-        if (vmax > 0 && b.v > 0) {
-          var vh = Math.max(0.5, b.v / vmax * (volH - 3));
-          s += '<rect x="' + (cx - bw / 2).toFixed(1) + '" y="' + (volBot - vh).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + vh.toFixed(1) + '" fill="' + col + '" opacity="0.5"/>';
-        }
       });
-      // MA lines
-      [[5, ma5c], [20, ma20c]].forEach(function (m) {
-        var d = "", started = false;
-        bars.forEach(function (b, i) {
-          var v = ma(m[0], st.offset + i);
-          if (v === null) return;
-          d += (started ? "L" : "M") + x(i).toFixed(1) + " " + y(v).toFixed(1);
-          started = true;
+
+      // Overlay lines
+      if (indPref.overlay === "MA") {
+        [[ind.ma5, c2], [ind.ma20, c1], [ind.ma60, c4]].forEach(function (m) {
+          var d = linePath(m[0], y);
+          if (d) s += '<path d="' + d + '" fill="none" stroke="' + m[1] + '" stroke-width="1.2" opacity="0.92"/>';
         });
-        if (d) s += '<path d="' + d + '" fill="none" stroke="' + m[1] + '" stroke-width="1.2" opacity="0.9"/>';
-      });
-      // separator strip: volume header (outside price pane and volume pane)
+      } else if (indPref.overlay === "BOLL") {
+        [[ind.bollUp, c2, "1.1"], [ind.bollMid, c1, "1.2"], [ind.bollDn, c4, "1.1"]].forEach(function (m) {
+          var d = linePath(m[0], y);
+          if (d) s += '<path d="' + d + '" fill="none" stroke="' + m[1] + '" stroke-width="' + m[2] + '" opacity="0.9"/>';
+        });
+      }
+
+      // separator strip (outside price pane and sub-pane)
       s += '<line x1="0" x2="' + W + '" y1="' + (stripTop + 0.5) + '" y2="' + (stripTop + 0.5) + '" stroke="' + grid + '"/>';
-      s += '<text x="' + Lp + '" y="' + (stripTop + 13) + '" font-size="10.5" fill="' + txt2 + '">成交量</text>';
-      if (vmax > 0) s += '<text x="' + (Rp + 6) + '" y="' + (stripTop + 13) + '" font-size="10" fill="' + txt + '">最大 ' + esc(fmtVolAxis(vmax)) + "</text>";
+      s += '<text class="kx-sub-readout" x="' + Lp + '" y="' + (stripTop + 14) + '" font-size="10.5" fill="' + txt2 + '"></text>';
+
+      // sub-pane rendering
+      if (indPref.sub === "VOL") {
+        var vmax = 0;
+        bars.forEach(function (b) { vmax = Math.max(vmax, b.v || 0); });
+        if (vmax > 0) {
+          bars.forEach(function (b, i) {
+            if (!(b.v > 0)) return;
+            var rising = b.c >= b.o, col = rising ? up : down;
+            var vh = Math.max(0.5, b.v / vmax * (volH - 4));
+            s += '<rect x="' + (x(i) - bw / 2).toFixed(1) + '" y="' + (volBot - vh).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + vh.toFixed(1) + '" fill="' + col + '" opacity="0.52"/>';
+          });
+          s += '<text x="' + (Rp + 6) + '" y="' + (stripTop + 14) + '" font-size="10" fill="' + txt + '">最大 ' + esc(fmtVolAxis(vmax)) + "</text>";
+        }
+      } else if (indPref.sub === "MACD") {
+        var mAbs = 0;
+        for (var i = 0; i < bars.length; i++) {
+          var gi = st.offset + i;
+          [ind.dif[gi], ind.dea[gi], ind.macdBar[gi]].forEach(function (v) {
+            if (isNum(v)) mAbs = Math.max(mAbs, Math.abs(v));
+          });
+        }
+        if (!(mAbs > 0)) mAbs = 1;
+        var mMax = mAbs * 1.15;
+        function yM(v) { return volTop + 4 + (1 - (v + mMax) / (2 * mMax)) * (volH - 8); }
+        var y0 = yM(0);
+        s += '<line x1="' + Lp + '" x2="' + Rp + '" y1="' + y0.toFixed(1) + '" y2="' + y0.toFixed(1) + '" stroke="' + grid + '" stroke-dasharray="2 3"/>';
+        for (var i = 0; i < bars.length; i++) {
+          var v = ind.macdBar[st.offset + i];
+          if (!isNum(v)) continue;
+          var col = v >= 0 ? up : down;
+          var yy = yM(v);
+          var top = Math.min(y0, yy), bh = Math.max(0.6, Math.abs(y0 - yy));
+          s += '<rect x="' + (x(i) - bw / 2).toFixed(1) + '" y="' + top.toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + bh.toFixed(1) + '" fill="' + col + '" opacity="0.65"/>';
+        }
+        var dDif = linePath(ind.dif, yM), dDea = linePath(ind.dea, yM);
+        if (dDif) s += '<path d="' + dDif + '" fill="none" stroke="' + c1 + '" stroke-width="1.2"/>';
+        if (dDea) s += '<path d="' + dDea + '" fill="none" stroke="' + c2 + '" stroke-width="1.2"/>';
+        s += '<text x="' + (Rp + 6) + '" y="' + (volTop + 11) + '" font-size="10" fill="' + txt + '">' + esc(fmtMacd(mAbs, cur)) + "</text>";
+        s += '<text x="' + (Rp + 6) + '" y="' + (y0 + 3.5).toFixed(1) + '" font-size="10" fill="' + txt + '">0</text>';
+        s += '<text x="' + (Rp + 6) + '" y="' + (volBot - 3) + '" font-size="10" fill="' + txt + '">' + esc(fmtMacd(-mAbs, cur)) + "</text>";
+      } else if (indPref.sub === "RSI") {
+        function yR(v) { return volTop + 4 + (1 - v / 100) * (volH - 8); }
+        [70, 50, 30].forEach(function (lv) {
+          var yr = yR(lv);
+          s += '<line x1="' + Lp + '" x2="' + Rp + '" y1="' + yr.toFixed(1) + '" y2="' + yr.toFixed(1) + '" stroke="' + grid + '" stroke-dasharray="' + (lv === 50 ? "1 3" : "3 3") + '"/>';
+          if (lv !== 50) s += '<text x="' + (Rp + 6) + '" y="' + (yr + 3.5).toFixed(1) + '" font-size="10" fill="' + txt + '">' + lv + "</text>";
+        });
+        [[ind.rsi6, c2], [ind.rsi12, c1], [ind.rsi24, c4]].forEach(function (m) {
+          var d = linePath(m[0], yR);
+          if (d) s += '<path d="' + d + '" fill="none" stroke="' + m[1] + '" stroke-width="1.2" opacity="0.92"/>';
+        });
+      }
+
       s += '<line x1="0" x2="' + W + '" y1="' + (volBot + 0.5) + '" y2="' + (volBot + 0.5) + '" stroke="' + grid + '"/>';
       // axis separator
       s += '<line x1="' + (Rp + 0.5) + '" x2="' + (Rp + 0.5) + '" y1="0" y2="' + volBot + '" stroke="' + grid + '"/>';
@@ -354,8 +652,10 @@
       var lastX = -Infinity;
       for (var k = 0; k < labels; k++) {
         var i = Math.round(k * (bars.length - 1) / (labels - 1));
-        var lx = x(i), txtL = pref.range === "1Y" || pref.period === "week" ? bars[i].d.slice(2, 7).replace("-", "/") : bars[i].d.slice(5).replace("-", "/");
-        if (pref.range === "1Y" && pref.period === "day") txtL = bars[i].d.slice(2, 7).replace("-", "/");
+        var lx = x(i);
+        var txtL = pref.period === "month"
+          ? bars[i].d.slice(2, 7).replace("-", "/")
+          : (pref.range === "1Y" || pref.period === "week" ? bars[i].d.slice(2, 7).replace("-", "/") : bars[i].d.slice(5).replace("-", "/"));
         var anchor = k === 0 ? "start" : k === labels - 1 ? "end" : "middle";
         var tx = k === 0 ? Math.max(Lp, lx - bw) : k === labels - 1 ? Math.min(Rp, lx + bw) : lx;
         var approxW = txtL.length * 6.2;
@@ -410,7 +710,7 @@
       var bt = badge.querySelector("text");
       bt.setAttribute("y", (by + 13).toFixed(1));
       bt.textContent = cur === "KRW" ? (b.c / 10000).toFixed(1) + "万" : b.c.toFixed(b.c < 1 ? 3 : 2);
-      var db = layer.querySelector(".kx-dbadge"), dl = fmtD(b.d), dw = dl.length * 6.4 + 12;
+      var db = layer.querySelector(".kx-dbadge"), dl = pref.period === "month" ? fmtD(b.d).slice(0, 7) : fmtD(b.d), dw = dl.length * 6.4 + 12;
       var dx = Math.max(0, Math.min(g.Rp - dw, cx - dw / 2));
       db.querySelector("rect").setAttribute("x", dx.toFixed(1)); db.querySelector("rect").setAttribute("width", dw.toFixed(1));
       var dt = db.querySelector("text"); dt.setAttribute("x", (dx + dw / 2).toFixed(1)); dt.textContent = dl;
@@ -424,14 +724,15 @@
       var idx = i >= 0 ? i : bars.length - 1;
       var b = bars[idx], pc = prevClose(idx);
       var chg = b.c - pc, pct = pc ? (b.c / pc - 1) * 100 : null;
-      var per = pref.period === "week" ? "周" : "日";
+      var per = pref.period === "month" ? "月" : pref.period === "week" ? "周" : "日";
+      var dateLabel = pref.period === "month" ? fmtD(b.d).slice(0, 7) + " 当月" : fmtD(b.d) + (pref.period === "week" ? " 当周" : "");
       readout.classList.toggle("is-active", !!active);
       readout.setAttribute("data-idx", String(idx));
       readout.setAttribute("data-date", b.d);
       readout.innerHTML =
         '<div class="kx-r1">' +
           '<span class="kx-tag' + (active ? " on" : "") + '">' + (active ? "拖动定位中" : "最新") + "</span>" +
-          '<span class="kx-date">' + esc(fmtD(b.d)) + (pref.period === "week" ? " 当周" : "") + "</span>" +
+          '<span class="kx-date">' + esc(dateLabel) + "</span>" +
           '<span class="kx-close" data-close="' + b.c + '">' + esc(fmtP(b.c, cur)) + "</span>" +
           '<span class="kx-chg ' + cls(chg) + '">' + esc(fmtChg(chg, cur)) + " (" + esc(fmtPct(pct)) + ")</span>" +
         "</div>" +
@@ -442,6 +743,7 @@
           "<span><i>量</i>" + esc(b.v ? fmtVol(b.v) : "—") + "</span>" +
         "</div>" +
         '<div class="kx-r3 muted">' + (active ? "当前" + per + "涨跌相对上一" + per + "收盘价" : "显示最新一根 K 线 · 在图表上左右拖动可查看历史") + "</div>";
+      updateIndReadouts(st.offset + idx, b);
     }
 
     function haptic() {
@@ -506,7 +808,6 @@
         if (!ts) return;
         clearTimeout(ts.timer);
         if (ts.mode === "undecided" && e && e.changedTouches && e.changedTouches[0]) {
-          // 轻点：定位到点按的那根 K 线
           setActive(idxAt(svg, e.changedTouches[0].clientX), true);
           ts.mode = "scrub";
         }
@@ -522,12 +823,12 @@
       var lastW = 0;
       ro = new ResizeObserver(function () {
         var w = Math.floor(plot.clientWidth);
-        if (st.view.length >= 2 && w && Math.abs(w - lastW) > 1) { lastW = w; draw(); }
+        if (st.view.length >= 2 && w && Math.abs(w - lastW) > 1) { lastW = w; draw(); showReadout(st.pinned && st.active >= 0 ? st.active : -1, st.pinned && st.active >= 0); }
       });
       ro.observe(plot);
     }
     reload();
   }
 
-  window.StockKline = { mount: mount, load: load, pref: pref };
+  window.StockKline = { mount: mount, load: load, pref: pref, indPref: indPref };
 })();

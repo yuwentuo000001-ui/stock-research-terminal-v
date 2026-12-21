@@ -886,3 +886,145 @@ html[data-theme="dark"] .mc-pill[aria-pressed="true"] { color: #0f1115; }
   .wl-item { padding: 8px 10px; }
   .wl-item-ops { gap: 4px; }
 }
+
+
+/* ---------------- K 线技术指标工具条与无遮挡读数条 ---------------- */
+.kx-ind-groups { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-left: auto; }
+.kx-ind-strip {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px;
+  font-size: 12px; color: var(--text-2); font-variant-numeric: tabular-nums;
+  padding: 4px 8px; border-radius: 8px; background: var(--surface-2); border: 1px solid var(--border);
+  min-height: 26px;
+}
+.kx-iv { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.kx-iv b { color: var(--text); font-weight: 600; }
+.kx-iv-label { color: var(--text-3); font-weight: 600; }
+.kx-dot-c { display: inline-block; width: 8px; height: 2.5px; border-radius: 2px; flex-shrink: 0; }
+
+/* ---------------- 我的持仓与浮盈亏管理 ---------------- */
+.btn-primary {
+  background: var(--accent); border-color: var(--accent); color: #ffffff; font-weight: 600;
+}
+.btn-primary:hover { filter: brightness(1.06); border-color: var(--accent); }
+html[data-theme="dark"] .btn-primary { color: #0f1115; }
+
+.pf-panel { margin-bottom: 16px; }
+.pf-head {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+  margin-bottom: 12px;
+}
+.pf-title-wrap { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.pf-title { margin: 0; font-size: 16px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+.pf-count {
+  font-size: 12px; font-weight: 600; color: var(--accent); background: var(--accent-soft);
+  padding: 1px 8px; border-radius: 999px;
+}
+.pf-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.pf-empty {
+  padding: 12px 14px; border: 1px dashed var(--border-strong); border-radius: 10px;
+  background: var(--surface-2); color: var(--text-2); font-size: 13px; line-height: 1.5;
+}
+
+.pf-sum-grid {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 10px;
+  margin-bottom: 14px;
+}
+.pf-sum-card {
+  border: 1px solid var(--border); border-radius: 12px; background: var(--surface-2);
+  padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; min-width: 0;
+}
+.pf-sum-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.pf-cur-badge {
+  font-size: 11.5px; font-weight: 700; padding: 2px 8px; border-radius: 999px;
+  background: var(--accent-soft); color: var(--accent); border: 1px solid color-mix(in srgb, var(--accent) 28%, transparent);
+}
+.pf-sum-main { display: flex; flex-direction: column; gap: 2px; }
+.pf-sum-k { font-size: 11.5px; color: var(--text-3); }
+.pf-sum-v { font-size: 22px; font-weight: 750; font-variant-numeric: tabular-nums; letter-spacing: -0.2px; }
+.pf-sum-metrics {
+  display: flex; flex-direction: column; gap: 4px; padding-top: 8px; border-top: 1px solid var(--border);
+  font-size: 12.5px; font-variant-numeric: tabular-nums;
+}
+.pf-sum-metrics > div { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.pf-mk { color: var(--text-3); white-space: nowrap; }
+.pf-mv { font-weight: 600; text-align: right; }
+
+.pf-group-label {
+  font-size: 12.5px; font-weight: 700; color: var(--text-2); margin: 12px 0 6px;
+}
+.pf-table th, .pf-table td { white-space: nowrap; }
+.pf-link {
+  appearance: none; background: none; border: none; padding: 0; font: inherit; font-weight: 600;
+  color: var(--accent); cursor: pointer; text-align: left;
+}
+.pf-link:hover { text-decoration: underline; }
+.pf-note-line { margin-top: 2px; white-space: normal; overflow-wrap: anywhere; }
+.pf-weight { display: flex; flex-direction: column; gap: 3px; min-width: 72px; font-size: 12px; font-variant-numeric: tabular-nums; }
+.pf-bar { height: 5px; width: 100%; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--border); overflow: hidden; }
+.pf-bar i { display: block; height: 100%; border-radius: 999px; background: var(--accent); }
+.pf-ops { display: inline-flex; align-items: center; gap: 6px; }
+.pf-btn-sm { padding: 3px 9px; font-size: 12px; border-radius: 7px; }
+.pf-btn-del { color: var(--up); border-color: color-mix(in srgb, var(--up) 35%, var(--border)); }
+.pf-btn-del:hover { background: color-mix(in srgb, var(--up) 10%, transparent); border-color: var(--up); }
+
+.pf-cards { display: none; flex-direction: column; gap: 10px; }
+.pf-card {
+  border: 1px solid var(--border); border-radius: 11px; background: var(--surface);
+  padding: 11px 12px; display: flex; flex-direction: column; gap: 8px;
+}
+.pf-card-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.pf-card-name { min-width: 0; font-size: 14px; }
+.pf-card-pnl { text-align: right; font-weight: 700; font-size: 13.5px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pf-card-pnl span { display: block; font-size: 11.5px; font-weight: 600; }
+.pf-card-grid {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 10px;
+  padding: 8px 0; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border);
+  font-size: 12.5px; font-variant-numeric: tabular-nums;
+}
+.pf-card-grid > div { display: flex; justify-content: space-between; gap: 6px; }
+.pf-card-grid span { color: var(--text-3); }
+.pf-card-grid b { font-weight: 600; color: var(--text); }
+.pf-card-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.pf-card-foot .pf-weight { flex: 1; max-width: 140px; }
+
+/* 个股页持仓条 */
+.pf-strip {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px;
+  margin: -4px 0 12px; padding: 9px 12px;
+  border-radius: 11px; border: 1px solid color-mix(in srgb, var(--accent) 30%, var(--border));
+  background: var(--accent-soft); font-size: 13px; font-variant-numeric: tabular-nums;
+}
+.pf-strip-tag {
+  font-size: 11.5px; font-weight: 700; color: #fff; background: var(--accent);
+  padding: 2px 8px; border-radius: 999px; white-space: nowrap;
+}
+html[data-theme="dark"] .pf-strip-tag { color: #0f1115; }
+.pf-strip-items { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; flex: 1; min-width: 0; }
+.pf-strip-items b { font-weight: 700; }
+.pf-strip-edit { margin-left: auto; background: var(--surface); }
+
+/* 持仓录入弹窗 */
+.pf-form { display: flex; flex-direction: column; gap: 12px; }
+.pf-field-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.pf-field { display: flex; flex-direction: column; gap: 5px; font-size: 12.5px; color: var(--text-2); font-weight: 600; }
+.pf-input {
+  width: 100%; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--border-strong);
+  background: var(--surface); color: var(--text); font: inherit; font-size: 14px; font-weight: 400;
+}
+.pf-input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+.pf-preview {
+  padding: 9px 11px; border-radius: 9px; background: var(--surface-2); border: 1px solid var(--border);
+  font-size: 12.5px; font-variant-numeric: tabular-nums; line-height: 1.5;
+}
+.pf-form-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-top: 4px; }
+.pf-form-right { display: flex; align-items: center; gap: 8px; }
+
+@media (max-width: 720px) {
+  .pf-table-wrap { display: none; }
+  .pf-cards { display: flex; }
+  .kx-ind-groups { margin-left: 0; width: 100%; }
+}
+@media (max-width: 520px) {
+  .pf-field-row { grid-template-columns: minmax(0, 1fr); }
+  .pf-strip-edit { margin-left: 0; }
+}

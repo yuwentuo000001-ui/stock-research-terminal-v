@@ -371,7 +371,12 @@
       }
     },
     exportCode: function () {
-      return wlEncode({ v: 1, o: wl.order, c: wl.custom });
+      var payload = { v: 2, o: wl.order, c: wl.custom };
+      if (window.StockPortfolio) {
+        var p = window.StockPortfolio.exportData();
+        if (p && Object.keys(p).length) payload.p = p;
+      }
+      return wlEncode(payload);
     },
     importCode: function (raw) {
       var obj;
@@ -400,10 +405,15 @@
       wl.order = nextOrder;
       wl.custom = nextCustom;
       saveWatchlist();
+      var pfCount = 0;
+      if (obj.p && typeof obj.p === "object" && window.StockPortfolio) {
+        var pr = window.StockPortfolio.importData(obj.p, "replace_empty");
+        if (pr && pr.ok) pfCount = pr.count;
+      }
       if (state.view !== "ALL" && state.view !== "MACRO" && wl.order.indexOf(state.view) < 0) {
         state.view = wl.order[0] || "ALL";
       }
-      return { ok: true, count: nextOrder.length };
+      return { ok: true, count: nextOrder.length, pfCount: pfCount };
     },
     openModal: function () { openWatchlistModal(); }
   };
@@ -754,6 +764,7 @@
       '<div class="toolbar spacer"><button type="button" class="btn" data-action="manage-watchlist">⚙ 管理自选</button></div></div>' +
       (state.data.stale ? '<div class="stale-banner">数据截至 ' + esc(state.data.dataAsOf || state.data.asOfClose || "—") + '，本次自动更新部分失败（' + esc(state.data.lastError || "") + '），受影响标的当前展示为历史缓存。</div>' : "") +
       '<div id="tv-tape-wrap" class="tv-tape-wrap"><div class="muted small" style="margin-bottom:4px">实时报价 · TradingView</div><div id="tv-tape" class="tradingview-widget-container tv-tape"></div></div>';
+    if (window.StockPortfolio && window.StockPortfolio.renderOverviewPanel) h += window.StockPortfolio.renderOverviewPanel();
     h += '<div class="card"><div class="table-wrap"><table><thead><tr>' + SORT_COLS.map(function (c) {
       var arrow = state.sortKey === c.key ? (state.sortDir === 1 ? " ▲" : " ▼") : "";
       return '<th class="sortable" data-sort="' + c.key + '" title="点击排序">' + esc(c.label) + arrow + "</th>";
@@ -1030,7 +1041,8 @@
     var visible = state.order.filter(function (m) { return !state.hidden[m]; });
     var h = '<div class="section-head"><h2 class="stock-title">' + esc(s.name || s.ticker) + '<span class="t">' + esc(s.ticker) + "</span>" +
       (s.exchange || s.note ? '<span class="n">' + esc([s.exchange, s.note].filter(Boolean).join(" · ")) + "</span>" : "") + "</h2>" +
-      '<div class="toolbar spacer">' + seg("cols", state.cols, [["1", "单列"], ["2", "双列"]]) + '<button type="button" class="btn" data-action="reset">重置布局</button></div></div>';
+      '<div class="toolbar spacer">' + (window.StockPortfolio ? window.StockPortfolio.renderStockActionBtn(s) : "") + seg("cols", state.cols, [["1", "单列"], ["2", "双列"]]) + '<button type="button" class="btn" data-action="reset">重置布局</button></div></div>';
+    if (window.StockPortfolio && window.StockPortfolio.renderStockStrip) h += window.StockPortfolio.renderStockStrip(s);
     h += modulePickerHtml();
     if (s.pending) h += '<div class="card"><p class="muted" style="margin:0">该股票已加入 data/config.json，但尚未抓取到数据。等待下一次自动更新，或在 GitHub Actions 中手动运行一次刷新。</p></div>';
     var hoverInfo = null;
@@ -1408,7 +1420,14 @@
   };
 
   // ---------------------------------------------------------------- boot
+  function registerSw() {
+    if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1")) {
+      navigator.serviceWorker.register("./sw.js").catch(function () {});
+    }
+  }
+
   function boot() {
+    registerSw();
     loadLayout();
     loadPriceMode();
     applyTheme(currentTheme(), false);
