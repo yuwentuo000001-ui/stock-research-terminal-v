@@ -1253,15 +1253,19 @@ html[data-theme="dark"] .mc-earn-disclaimer { background: rgba(251, 191, 36, 0.1
 .sc-toggle:hover { text-decoration: underline; }
 .sc-open-hint { font-size: 12px; color: var(--text-3); font-weight: 600; white-space: nowrap; }
 
+.sc-head .stock-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; }
+.sc-head .stock-title .n { line-height: 1.45; }
 .sc-src {
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 10px;
-  font-size: 11px; color: var(--text-3); line-height: 1.4;
+  font-size: 11px; color: var(--text-3); line-height: 1.45;
 }
-.sc-src a { color: var(--text-2); text-decoration: underline; }
+.sc-src > span { min-width: 0; }
+.sc-src a { color: var(--text-2); text-decoration: underline; white-space: nowrap; flex-shrink: 0; }
 .sc-footnote { margin-top: 16px; line-height: 1.55; }
 .sc-footnote a { color: var(--accent); }
 
 @media (max-width: 767px) {
+  body[data-tab="screener"] .topbar-inner .sd-search { display: none; }
   .btab { padding: 5px 2px 4px; font-size: 10.5px; }
   .btab .tab-ic svg { width: 21px; height: 21px; }
   .sc-grid { grid-template-columns: 1fr; }

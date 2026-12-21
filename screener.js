@@ -10,7 +10,7 @@
   "use strict";
 
   var LS_CARDS = "stockdash.screener.cards.v1";
-  var SS_SUBS = "stockdash.screener.subs.v1";
+  var SS_SUBS = "stockdash.screener.subs.v2";
   var DEFAULT_CARDS = ["NVDA", "INTC", "ORCL", "TSLA", "AAPL"];
 
   var store = {
@@ -266,6 +266,7 @@
           rd: isNum(r[20]) ? r[20] : null,
           accn: r[21] || "",
           loc: r[22] || "",
+          bsEnd: r[23] || "",
           sourceType: "SEC EDGAR XBRL Frames"
         };
         finRows.push(obj);
@@ -322,7 +323,7 @@
             rev: rev, revPrev: revPrev, revYoY: revYoY,
             ni: ni, gp: null, gm: null, nm: nm,
             cash: cash, assets: null, liab: null, eq: null, dta: null,
-            rd: null, accn: "", loc: "",
+            rd: null, accn: "", loc: "", bsEnd: cash !== null ? endD : "",
             sourceType: "SEC EDGAR Company Facts"
           };
         });
@@ -358,17 +359,25 @@
       var docs = rec.primaryDocument || [];
       var dates = rec.filingDate || [];
       var form10k = "", date10k = "", url10k = "";
+      var primaryIdx = -1, amendIdx = -1;
       for (var i = 0; i < forms.length; i++) {
         var fm = String(forms[i] || "").toUpperCase();
-        if (fm === "10-K" || fm === "20-F" || fm === "40-F" || fm === "10-K/A") {
-          form10k = fm;
-          date10k = dates[i] || "";
-          var accClean = String(accns[i] || "").replace(/-/g, "");
-          var cikNum = String(parseInt(cik, 10));
-          if (accClean && docs[i]) {
-            url10k = "https://www.sec.gov/Archives/edgar/data/" + cikNum + "/" + accClean + "/" + docs[i];
-          }
+        if (primaryIdx < 0 && (fm === "10-K" || fm === "20-F" || fm === "40-F")) {
+          primaryIdx = i;
           break;
+        }
+        if (amendIdx < 0 && (fm === "10-K/A" || fm === "20-F/A" || fm === "40-F/A")) {
+          amendIdx = i;
+        }
+      }
+      var pickIdx = primaryIdx >= 0 ? primaryIdx : amendIdx;
+      if (pickIdx >= 0) {
+        form10k = String(forms[pickIdx] || "").toUpperCase();
+        date10k = dates[pickIdx] || "";
+        var accClean = String(accns[pickIdx] || "").replace(/-/g, "");
+        var cikNum = String(parseInt(cik, 10));
+        if (accClean && docs[pickIdx]) {
+          url10k = "https://www.sec.gov/Archives/edgar/data/" + cikNum + "/" + accClean + "/" + docs[pickIdx];
         }
       }
       store.subs[cik] = {
@@ -416,6 +425,20 @@
     return "";
   }
 
+  function formatPeriodText(fin) {
+    if (!fin) return "暂无 SEC XBRL 年报";
+    if (fin.end) return "财年截至 " + fin.end;
+    return fin.period || "最新财年";
+  }
+
+  function isFinancialCompany(sub) {
+    if (!sub || sub.status !== "ok") return false;
+    var sicNum = parseInt(sub.sic, 10);
+    if (isFinite(sicNum) && sicNum >= 6000 && sicNum <= 6999) return true;
+    var desc = String(sub.sicDesc || "");
+    return /bank|insur|financ|broker|credit|reit|real estate investment|savings|depository|mortgage/i.test(desc);
+  }
+
   function analyzeCompany(fin, sub, cik) {
     var strengths = [];
     var weaknesses = [];
@@ -423,13 +446,15 @@
 
     if (!fin) {
       return {
-        strengths: ["暂未在 SEC EDGAR XBRL 财报库中检索到该标的的标准化美元年报（可能为 ETF、基金、新上市或非标准申报主体）"],
+        strengths: ["暂未在 SEC EDGAR XBRL 财报库中检索到该标的的标准化美元年报（可能为 ETF、ETN、基金、新上市或非标准申报主体）"],
         weaknesses: ["缺少 SEC XBRL 标准化财务科目，无法自动对比现金流与盈利能力"],
-        risks: ["信息披露口径差异风险：建议直接点击下方 SEC EDGAR 链接核查原始申报文件"]
+        risks: ["信息披露口径差异：建议直接点击下方 SEC EDGAR 链接核查原始申报文件"]
       };
     }
 
-    var p = fin.period || "最新财年";
+    var p = formatPeriodText(fin);
+    var isFin = isFinancialCompany(sub);
+    var formLabel = (sub && sub.form10k) || "10-K";
     var nonUsd = fin.cur && fin.cur !== "USD";
     var fmtMoney = function (v, signed) {
       if (!isNum(v)) return "—";
@@ -443,7 +468,7 @@
 
     // --- 优势（仅当官方 SEC 指标明确满足条件时列出，绝不编造） ---
     if (isNum(fin.ocf) && fin.ocf > 0) {
-      strengths.push("经营现金流为正：" + fmtMoney(fin.ocf, true) + "（" + p + "，主营业务具备正向造血能力）");
+      strengths.push("经营现金流为正：" + fmtMoney(fin.ocf, true) + "（" + p + "，主营业务实现正向现金流入）");
     }
     if (isNum(fin.fcf) && fin.fcf > 0) {
       strengths.push("自由现金流为正：" + fmtMoney(fin.fcf, true) + "（扣除资本开支 " + fmtMoney(fin.capex, false) + " 后仍实现净流入）");
@@ -465,17 +490,17 @@
     }
     if (isNum(fin.cash) && isNum(fin.liab) && fin.cash > fin.liab) {
       strengths.push("现金储备覆盖全部负债：现金 " + fmtMoney(fin.cash, false) + " > 总负债 " + fmtMoney(fin.liab, false));
-    } else if (isNum(fin.dta) && fin.dta < 35) {
+    } else if (!isFin && isNum(fin.dta) && fin.dta < 35) {
       strengths.push("资产负债率较低：" + fmtPct(fin.dta, false) + "，财务结构稳健");
     }
-    if (isNum(fin.rd) && isNum(fin.rev) && fin.rev > 0 && (fin.rd / fin.rev) >= 0.1) {
-      strengths.push("研发投入占比高：" + fmtMoney(fin.rd, false) + "（占营收 " + fmtPct(fin.rd / fin.rev * 100, false) + "）");
+    if (isNum(fin.rd) && isNum(fin.rev) && fin.rev > 0 && (fin.rd / fin.rev) >= 0.1 && ((isNum(fin.ni) && fin.ni > 0) || (isNum(fin.ocf) && fin.ocf > 0))) {
+      strengths.push("持续保持高强度研发投入：" + fmtMoney(fin.rd, false) + "（占营收 " + fmtPct(fin.rd / fin.rev * 100, false) + "）");
     }
     if (!strengths.length) {
       strengths.push("已按 SEC XBRL 披露 " + p + " 官方财报，核心正向财务亮点暂不突出，可展开查看完整财务明细");
     }
 
-    // --- 不足（仅由真实负向或偏弱 SEC 指标触发） ---
+    // --- 不足（仅由真实负向或偏弱 SEC 指标客观陈述） ---
     if (isNum(fin.ocf) && fin.ocf < 0) {
       weaknesses.push("经营现金流为负：" + fmtMoney(fin.ocf, true) + "（" + p + " 主营业务现金净流出）");
     }
@@ -486,36 +511,38 @@
       weaknesses.push("净利润录得亏损：" + fmtMoney(fin.ni, true) + (isNum(fin.nm) ? "（净利率 " + fmtPct(fin.nm, false) + "）" : ""));
     }
     if (isNum(fin.revYoY) && fin.revYoY < 0) {
-      weaknesses.push("营收同比下滑：" + fmtPct(fin.revYoY, true) + "（上期 " + fmtMoney(fin.revPrev, false) + " → 本期 " + fmtMoney(fin.rev, false) + "）");
+      weaknesses.push("营收同比下降：" + fmtPct(fin.revYoY, true) + "（" + p + "，上期 " + fmtMoney(fin.revPrev, false) + " → 本期 " + fmtMoney(fin.rev, false) + "）");
     }
     if (isNum(fin.gm) && fin.gm < 20) {
       weaknesses.push("毛利率偏低：" + fmtPct(fin.gm, false) + "（盈利缓冲空间较薄）");
     }
-    if (isNum(fin.dta) && fin.dta >= 70) {
+    if (!isFin && isNum(fin.dta) && fin.dta >= 70) {
       weaknesses.push("资产负债率偏高：" + fmtPct(fin.dta, false) + "（总负债 " + fmtMoney(fin.liab, false) + " / 总资产 " + fmtMoney(fin.assets, false) + "）");
     }
     if (!weaknesses.length) {
-      weaknesses.push("按已披露 " + p + " 核心财务指标暂未触发负现金流、亏损、营收下滑或高负债弱项");
+      weaknesses.push("按已披露 " + p + " 核心财务指标暂未触发负现金流、亏损、营收下滑" + (isFin ? "等弱项" : "或高负债弱项"));
     }
 
-    // --- 风险（定量财报预警 + 引导阅读官方 SEC 10-K/20-F Item 1A） ---
+    // --- 风险（严格陈述客观财报事实 + 引导阅读官方 SEC 10-K/20-F Item 1A） ---
     if (isNum(fin.ocf) && fin.ocf < 0) {
-      risks.push("现金消耗与再融资风险：" + p + " 经营现金流净流出 " + fmtMoney(fin.ocf, true) + (isNum(fin.cash) ? "，期末现金 " + fmtMoney(fin.cash, false) : ""));
+      risks.push("经营现金流净流出：" + p + " 净流出 " + fmtMoney(fin.ocf, true) + (isNum(fin.cash) ? "，期末现金 " + fmtMoney(fin.cash, false) : ""));
     }
     if (isNum(fin.fcf) && fin.fcf < 0 && isNum(fin.ocf) && fin.ocf > 0) {
-      risks.push("大额资本开支回报周期风险：资本开支 " + fmtMoney(fin.capex, false) + " 使自由现金流转负（" + fmtMoney(fin.fcf, true) + "）");
+      risks.push("资本开支（" + fmtMoney(fin.capex, false) + "）高于经营现金流，导致自由现金流为负（" + fmtMoney(fin.fcf, true) + "）");
     }
     if (isNum(fin.ni) && fin.ni < 0) {
-      risks.push("盈利能力承压风险：" + p + " 净亏损 " + fmtMoney(fin.ni, true));
+      risks.push("盈利承压：" + p + " 录得净亏损 " + fmtMoney(fin.ni, true));
     }
-    if (isNum(fin.dta) && fin.dta >= 75) {
-      risks.push("高杠杆与偿债压力风险：资产负债率达 " + fmtPct(fin.dta, false));
+    if (!isFin && isNum(fin.dta) && fin.dta >= 75) {
+      risks.push("负债占比偏高：资产负债率达 " + fmtPct(fin.dta, false) + "（总负债 " + fmtMoney(fin.liab, false) + "）");
+    } else if (isFin && isNum(fin.dta) && fin.dta >= 70) {
+      risks.push("金融/保险类机构负债结构受业务属性影响，资产负债率 " + fmtPct(fin.dta, false) + " 不直接等同于高杠杆风险，请结合官方 " + formLabel + " 监管资本披露阅读");
     }
     if (isNum(fin.revYoY) && fin.revYoY <= -10) {
-      risks.push("业务需求收缩风险：营收同比降幅达 " + fmtPct(fin.revYoY, true));
+      risks.push("营收同比下降 " + fmtPct(fin.revYoY, true) + "（" + p + "，上期 " + fmtMoney(fin.revPrev, false) + " → 本期 " + fmtMoney(fin.rev, false) + "）");
     }
     if (!risks.length) {
-      risks.push("按已披露核心财务指标暂未触发负现金流/亏损/高负债预警，请结合官方 " + ((sub && sub.form10k) || "10-K") + " Item 1A 风险披露阅读");
+      risks.push("按已披露核心财务指标暂未触发负现金流/亏损" + (isFin ? "" : "/高负债") + "预警，请结合官方 " + formLabel + " Item 1A 风险披露阅读");
     }
 
     return { strengths: strengths, weaknesses: weaknesses, risks: risks };
@@ -525,17 +552,17 @@
   function searchUniverse(q) {
     var s = String(q || "").trim().toLowerCase();
     if (!s) return [];
-    var exact = [], starts = [], contains = [];
+    var t1 = [], t2 = [], t3 = [], t4 = [];
     var list = store.usList;
     for (var i = 0; i < list.length; i++) {
       var it = list[i];
       var sl = it.sym.toLowerCase();
-      if (sl === s) exact.push(it);
-      else if (sl.indexOf(s) === 0) starts.push(it);
-      else if (it.hay.indexOf(s) >= 0) contains.push(it);
-      if (exact.length + starts.length + contains.length >= 40) break;
+      if (sl === s) t1.push(it);
+      else if (sl.indexOf(s) === 0) t2.push(it);
+      else if (sl.indexOf(s) > 0) t3.push(it);
+      else if (it.hay.indexOf(s) >= 0) t4.push(it);
     }
-    return exact.concat(starts, contains).slice(0, 15);
+    return t1.concat(t2, t3, t4).slice(0, 20);
   }
 
   function filteredRows() {
@@ -554,18 +581,40 @@
     var key, dir;
     if (ui.sortBy === "ocf_asc") { key = "ocf"; dir = 1; }
     else if (ui.sortBy === "fcf_desc") { key = "fcf"; dir = -1; }
+    else if (ui.sortBy === "fcf_asc") { key = "fcf"; dir = 1; }
     else if (ui.sortBy === "rev_desc") { key = "rev"; dir = -1; }
     else if (ui.sortBy === "yoy_desc") { key = "revYoY"; dir = -1; }
     else { key = "ocf"; dir = -1; }
 
+    // 按 CIK 去重多类股（如 GOOG / GOOGL、BRK.A / BRK.B），优先保留无点号/主类代码
+    function sharePriority(sym) {
+      if (sym === "GOOGL" || sym === "BRK.B") return 0;
+      if (sym.indexOf(".") < 0 && sym.indexOf("-") < 0) return 1;
+      return 2;
+    }
     out.sort(function (a, b) {
       var av = a[key], bv = b[key];
       var an = isNum(av), bn = isNum(bv);
       if (an !== bn) return an ? -1 : 1;
       if (!an) return a.sym.localeCompare(b.sym);
-      return (av - bv) * dir;
+      var diff = (av - bv) * dir;
+      if (diff !== 0) return diff;
+      var pa = sharePriority(a.sym), pb = sharePriority(b.sym);
+      if (pa !== pb) return pa - pb;
+      return a.sym.localeCompare(b.sym);
     });
-    return out;
+
+    var seenCik = {};
+    var deduped = [];
+    for (var i = 0; i < out.length; i++) {
+      var r = out[i];
+      if (r.cik) {
+        if (seenCik[r.cik]) continue;
+        seenCik[r.cik] = true;
+      }
+      deduped.push(r);
+    }
+    return deduped;
   }
 
   // ---------------------------------------------------------------- navigation to stock detail
@@ -615,19 +664,19 @@
     var titleMain = item.zh || (sub && sub.entityName) || item.en || sym;
     var titleSub = item.zh && (item.en || (sub && sub.entityName)) ? (item.en || sub.entityName) : "";
     var ex = (fin && fin.ex) || item.ex || "US";
-    var periodText = fin ? (fin.period + (fin.end ? " · 截至 " + fin.end : "")) : "暂无 SEC XBRL 年报";
+    var periodText = formatPeriodText(fin) + (fin && fin.bsEnd && fin.end && fin.bsEnd !== fin.end ? " · 资产负债表截至 " + fin.bsEnd : "");
 
     // 主营业务（严格来自 SEC EDGAR SIC 官方分类 + 本地已核验简注，零编造）
     var bizHtml = "";
     if (sub && sub.status === "ok" && sub.sicDesc) {
       bizHtml = esc(sub.sicDesc) + (sub.sic ? ' <span class="muted">（SEC SIC ' + esc(sub.sic) + "）</span>" : "");
-      if (note) bizHtml = '<strong>' + esc(note) + "</strong> · " + bizHtml;
+      if (note) bizHtml = '<strong>' + esc(note) + '</strong><span class="muted">（看板摘要）</span> · ' + bizHtml;
     } else if (sub && sub.status === "loading") {
-      bizHtml = (note ? '<strong>' + esc(note) + "</strong> · " : "") + '<span class="muted">正在从 SEC EDGAR 获取官方 SIC 行业分类…</span>';
+      bizHtml = (note ? '<strong>' + esc(note) + '</strong><span class="muted">（看板摘要）</span> · ' : "") + '<span class="muted">正在从 SEC EDGAR 获取官方 SIC 行业分类…</span>';
     } else if (note) {
-      bizHtml = '<strong>' + esc(note) + '</strong> <span class="muted">（来自看板配置；SEC SIC 分类待加载）</span>';
+      bizHtml = '<strong>' + esc(note) + '</strong> <span class="muted">（看板摘要；SEC SIC 分类待加载）</span>';
     } else {
-      bizHtml = '<span class="muted">SEC EDGAR 暂无该标的主营业务/SIC 分类披露（可能为 ETF、基金或非标准申报主体）</span>';
+      bizHtml = '<span class="muted">SEC EDGAR 暂无该标的 SIC 行业分类披露（可能为 ETF、ETN、基金或非标准申报主体）</span>';
     }
 
     var cur = (fin && fin.cur) || "USD";
@@ -671,7 +720,7 @@
         ["总负债", fmtM(fin.liab, false)],
         ["资产负债率", fmtPct(fin.dta, false)],
         ["研发费用", fmtM(fin.rd, false)],
-        ["申报期间", fin.end || fin.period || "—"]
+        ["财年截止", fin.end || fin.period || "—"]
       ];
       metricsHtml = '<div class="sc-metrics">' + items.map(function (kv) {
         return '<div class="sc-m"><div class="sc-m-k">' + kv[0] + '</div><div class="sc-m-v num">' + esc(kv[1]) + '</div></div>';
@@ -696,7 +745,7 @@
       '</div>' +
 
       '<div class="sc-biz' + (expanded ? " is-full" : "") + '">' +
-        '<span class="sc-biz-lbl">主营业务</span>' +
+        '<span class="sc-biz-lbl">行业分类（SEC SIC）</span>' +
         '<span class="sc-biz-val">' + bizHtml + '</span>' +
       '</div>' +
 
@@ -846,6 +895,7 @@
             '<option value="ocf_desc"' + (ui.sortBy === "ocf_desc" ? " selected" : "") + '>经营现金流 高→低</option>' +
             '<option value="ocf_asc"' + (ui.sortBy === "ocf_asc" ? " selected" : "") + '>经营现金流 低→高（负现金流优先）</option>' +
             '<option value="fcf_desc"' + (ui.sortBy === "fcf_desc" ? " selected" : "") + '>自由现金流 高→低</option>' +
+            '<option value="fcf_asc"' + (ui.sortBy === "fcf_asc" ? " selected" : "") + '>自由现金流 低→高（负现金流优先）</option>' +
             '<option value="rev_desc"' + (ui.sortBy === "rev_desc" ? " selected" : "") + '>营业收入 高→低</option>' +
             '<option value="yoy_desc"' + (ui.sortBy === "yoy_desc" ? " selected" : "") + '>营收同比增速 高→低</option>' +
           '</select>' +
@@ -972,6 +1022,10 @@
       if (addBtn) {
         e.stopPropagation();
         var asym = addBtn.getAttribute("data-sc-add");
+        if (addBtn.closest(".sc-drop")) {
+          ui.searchOpen = false;
+          ui.query = "";
+        }
         addCard(asym);
         return;
       }
@@ -984,6 +1038,10 @@
       var cfBtn = t.closest("[data-sc-cf]");
       if (cfBtn) {
         ui.cfFilter = cfBtn.getAttribute("data-sc-cf");
+        if (ui.cfFilter === "ocf_neg") ui.sortBy = "ocf_asc";
+        else if (ui.cfFilter === "fcf_neg") ui.sortBy = "fcf_asc";
+        else if (ui.cfFilter === "fcf_pos") ui.sortBy = "fcf_desc";
+        else if (ui.cfFilter === "ocf_pos" || ui.cfFilter === "all") ui.sortBy = "ocf_desc";
         ui.resultsOpen = ui.cfFilter !== "all" || ui.exFilter !== "all" || ui.profFilter !== "all";
         ui.resultsLimit = 12;
         redraw();
@@ -1032,10 +1090,15 @@
         var rows = filteredRows();
         var added = 0;
         var list = loadCards();
+        var usedCik = {};
+        list.forEach(function (s) { var ck = lookupCik(s); if (ck) usedCik[ck] = true; });
         for (var i = 0; i < rows.length && added < n; i++) {
-          if (list.indexOf(rows[i].sym) < 0) {
-            list.unshift(rows[i].sym);
-            enrichCard(rows[i].sym);
+          var sym = rows[i].sym;
+          var ck = rows[i].cik || lookupCik(sym);
+          if (list.indexOf(sym) < 0 && (!ck || !usedCik[ck])) {
+            list.unshift(sym);
+            if (ck) usedCik[ck] = true;
+            enrichCard(sym);
             added++;
           }
         }

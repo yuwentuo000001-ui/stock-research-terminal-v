@@ -5,27 +5,27 @@
   1. data/universe.json：NASDAQ Trader 全美股证券名单（NASDAQ / NYSE / AMEX）
   2. data/sec_cik.json：SEC 官方 company_tickers.json 映射（代码 -> 10 位 CIK）
   3. SEC EDGAR XBRL Frames API（https://data.sec.gov/api/xbrl/frames/us-gaap/<tag>/USD/<period>.json）
-     覆盖最近两个完整日历年度（如 CY2025、CY2024）及期末资产负债表快照明细：
+     覆盖最近两个完整日历年度（如 CY2025、CY2024）及各季度末资产负债表快照明细：
        - 经营现金流（OCF）：NetCashProvidedByUsedInOperatingActivities（缺失时回退 ContinuingOperations）
-       - 资本开支（CapEx）：PaymentsToAcquirePropertyPlantAndEquipment
-       - 营收（Revenue）：RevenueFromContractWithCustomerExcludingAssessedTax / Revenues / SalesRevenueNet
-       - 净利润（Net Income）：NetIncomeLoss / ProfitLoss
+       - 资本开支（CapEx）：PaymentsToAcquirePropertyPlantAndEquipment（统一取绝对值作为现金流出）
+       - 营收（Revenue）：Revenues 优先，再回退 RevenueFromContractWithCustomerExcludingAssessedTax / SalesRevenueNet
+       - 净利润（Net Income）：NetIncomeLoss / ProfitLoss（严格与 10-K/20-F 申报号 accn 及财年截止日对齐，过滤 DEF 14A 缩放值）
        - 毛利（Gross Profit）：GrossProfit
-       - 现金及等价物：CashAndCashEquivalentsAtCarryingValue（缺失时回退 CashCashEquivalentsRestrictedCash...）
-       - 总资产 / 总负债 / 股东权益：Assets / Liabilities / StockholdersEquity
+       - 现金及等价物、总资产、总负债、股东权益：跨季度末快照匹配财年截止日（±15 天），并记录真实 bsEnd
        - 研发费用：ResearchAndDevelopmentExpense
-  4. data/sec_xbrl_shards/*.json：对 Frames 未覆盖的 USD 口径美股（含部分 IFRS 美元申报主体）做补充。
+  4. data/sec_xbrl_shards/*.json：对 Frames 未覆盖或需核验 10-K 净利润的 USD 口径美股做补充。
 
 任何网络异常均尽量保留已有有效数据并以非破坏方式退出。
 """
 import gzip
 import json
 import os
+import re
 import sys
 import time
 import urllib.error
 import urllib.request
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -39,7 +39,7 @@ OUT_PATH = os.path.join(DATA, "us_screener.json")
 FRAMES_URL = "https://data.sec.gov/api/xbrl/frames/us-gaap/{tag}/USD/{period}.json"
 SEC_UA = os.environ.get("SEC_USER_AGENT") or "StockResearchTerminal/1.0 (yuwentuo000001-ui@example.com)"
 
-# 按优先级排列的官方 US-GAAP 科目
+# 按优先级排列的官方 US-GAAP 科目（Revenues 总营收排在最前，避免 REIT/银行/保险只取到部分合同收入）
 DURATION_TAGS = {
     "ocf": [
         "NetCashProvidedByUsedInOperatingActivities",
@@ -50,8 +50,8 @@ DURATION_TAGS = {
         "PaymentsToAcquireProductiveAssets",
     ],
     "rev": [
-        "RevenueFromContractWithCustomerExcludingAssessedTax",
         "Revenues",
+        "RevenueFromContractWithCustomerExcludingAssessedTax",
         "SalesRevenueNet",
         "RevenueFromContractWithCustomerIncludingAssessedTax",
     ],
@@ -89,8 +89,31 @@ FIELDS = [
     "rev", "revPrev", "revYoY",
     "ni", "gp", "gm", "nm",
     "cash", "assets", "liab", "eq", "dta",
-    "rd", "accn", "loc",
+    "rd", "accn", "loc", "bsEnd",
 ]
+
+# 排除 ETN、商品/杠杆 ETF 信托、SPAC 权证/单位/优先股/债券，避免误挂发行银行或共用信托财报
+NON_OPERATING_SYM_RE = re.compile(r"[\.\-/](W|WS|WT|U|R|P|PR[A-Z]?)$", re.IGNORECASE)
+NON_OPERATING_NAME_RE = re.compile(
+    r"("
+    r"\bETNs?\b|Exchange[\s-]Traded\s+Notes?|\bETFs?\b|\bETVs?\b|Exchange[\s-]Traded\s+Funds?|"
+    r"\bProShares\b|\bDirexion\b|\bVelocityShares\b|\biPath\b|\bMicroSectors\b|\bETRACS\b|"
+    r"\bTeucrium\b|\bInvesco\s+DB\b|\bSPDR\b|\biShares\b|\bGraniteShares\b|\bWisdomTree\b|"
+    r"\bGrayscale\b|\bBitwise\b|\b21Shares\b|"
+    r"-\s*Units?\b|\bWarrants?\b|\bRights?\b|"
+    r"\bMedium-Term\s+.*Notes?\b|\bSenior\s+Notes?\b|\bSubordinated\s+Notes?\b|\bNotes\s+due\b|\bDebentures?\b|"
+    r"\bPreferred\b|\bDepositary\s+Shares?\b|\bDepository\s+Shares?\b"
+    r")",
+    re.IGNORECASE,
+)
+
+
+def is_non_operating_security(sym, name_en):
+    if NON_OPERATING_SYM_RE.search(sym or ""):
+        return True
+    if name_en and NON_OPERATING_NAME_RE.search(name_en):
+        return True
+    return False
 
 
 def log(*a):
@@ -99,6 +122,29 @@ def log(*a):
 
 def now_iso():
     return datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
+
+
+def parse_ymd(s):
+    if not s or len(s) < 10:
+        return None
+    try:
+        return date(int(s[0:4]), int(s[5:7]), int(s[8:10]))
+    except Exception:
+        return None
+
+
+def days_abs_diff(d1, d2):
+    dt1, dt2 = parse_ymd(d1), parse_ymd(d2)
+    if dt1 is None or dt2 is None:
+        return None
+    return abs((dt1 - dt2).days)
+
+
+def days_signed_diff(d_new, d_old):
+    dt1, dt2 = parse_ymd(d_new), parse_ymd(d_old)
+    if dt1 is None or dt2 is None:
+        return None
+    return (dt1 - dt2).days
 
 
 def fetch_frame(tag, period, timeout=45):
@@ -111,22 +157,28 @@ def fetch_frame(tag, period, timeout=45):
             "Accept": "application/json",
         },
     )
-    try:
-        with urllib.request.urlopen(req, timeout=timeout) as r:
-            raw = r.read()
-            if r.headers.get("Content-Encoding") == "gzip":
-                raw = gzip.decompress(raw)
-            obj = json.loads(raw)
-            return obj.get("data", [])
-    except urllib.error.HTTPError as e:
-        if e.code == 404:
-            log(f"404 (skip): {tag} {period}")
+    for attempt in range(2):
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as r:
+                raw = r.read()
+                if r.headers.get("Content-Encoding") == "gzip":
+                    raw = gzip.decompress(raw)
+                obj = json.loads(raw)
+                return obj.get("data", [])
+        except urllib.error.HTTPError as e:
+            if e.code == 404:
+                log(f"404 (skip): {tag} {period}")
+                return []
+            if e.code == 429 and attempt == 0:
+                log(f"429 backoff: {tag} {period}")
+                time.sleep(1.5)
+                continue
+            log(f"HTTP {e.code} on {tag} {period}: {e}")
             return []
-        log(f"HTTP {e.code} on {tag} {period}: {e}")
-        return []
-    except Exception as e:
-        log(f"ERR on {tag} {period}: {e}")
-        return []
+        except Exception as e:
+            log(f"ERR on {tag} {period}: {e}")
+            return []
+    return []
 
 
 def cik10(v):
@@ -154,6 +206,19 @@ def round1(x):
     return round(float(x), 1)
 
 
+def pick_tag_item(tag_dict, tags, c, ref_end=None, max_days=15):
+    for tag in tags:
+        it = tag_dict[tag].get(c)
+        if not it:
+            continue
+        if ref_end:
+            dd = days_abs_diff(it["end"], ref_end)
+            if dd is not None and dd > max_days:
+                continue
+        return it, tag
+    return None, None
+
+
 def build():
     if not os.path.exists(UNIVERSE_PATH) or not os.path.exists(CIK_PATH):
         log("Missing universe.json or sec_cik.json, aborting.")
@@ -169,46 +234,71 @@ def build():
     # 收集全美股列表：universe.json 中 market == "US"
     # items 格式：[symbol, nameZh, nameEn, exchange, market]
     us_items = []
+    excluded_non_op = 0
     cik_to_syms = {}
     for row in universe.get("rows", []):
         if len(row) < 5 or row[4] != "US":
             continue
-        sym, _zh, _en, ex, _mkt = row[0], row[1], row[2], row[3], row[4]
+        sym, _zh, en, ex, _mkt = row[0], row[1], row[2], row[3], row[4]
+        non_op = is_non_operating_security(sym, en)
+        if non_op:
+            excluded_non_op += 1
         c = ""
-        for v in ticker_variants(sym):
-            if v in cik_map:
-                c = cik10(cik_map[v])
-                break
-        us_items.append((sym, ex, c))
+        if not non_op:
+            for v in ticker_variants(sym):
+                if v in cik_map:
+                    c = cik10(cik_map[v])
+                    break
+        us_items.append((sym, ex, c, non_op))
         if c:
             cik_to_syms.setdefault(c, []).append((sym, ex))
 
-    log(f"Loaded {len(us_items)} US tickers from universe.json; {len(cik_to_syms)} unique CIKs matched.")
+    # 过滤被 >= 4 只基金/信托共同挂靠的共享信托 CIK（正常公司双类股最多 2-3 只）
+    shared_trust_ciks = {c for c, syms in cik_to_syms.items() if len(syms) >= 4}
+    if shared_trust_ciks:
+        log(f"Excluding {len(shared_trust_ciks)} shared trust/fund CIKs (>=4 tickers): {sorted(shared_trust_ciks)}")
+        for c in shared_trust_ciks:
+            cik_to_syms.pop(c, None)
+
+    log(
+        f"Loaded {len(us_items)} US tickers from universe.json "
+        f"(excluded {excluded_non_op} ETN/ETF/Warrant/Unit/Preferred/Note securities); "
+        f"{len(cik_to_syms)} unique operating CIKs matched."
+    )
 
     cur_year = datetime.now(timezone.utc).year
     # 最近两个完整日历年度（如 2026 年 -> CY2025, CY2024）
     years = [cur_year - 1, cur_year - 2]
     dur_periods = [f"CY{y}" for y in years]
-    inst_periods = [f"CY{y}Q4I" for y in years]
+    # 资产负债表跨季度末快照，覆盖非 12 月财年公司（如 AAPL 9月、MSFT 6月、ORCL 5月、NVDA 1月）
+    inst_periods = [
+        f"CY{cur_year}Q3I", f"CY{cur_year}Q2I", f"CY{cur_year}Q1I",
+        f"CY{cur_year - 1}Q4I", f"CY{cur_year - 1}Q3I", f"CY{cur_year - 1}Q2I", f"CY{cur_year - 1}Q1I",
+        f"CY{cur_year - 2}Q4I", f"CY{cur_year - 2}Q3I", f"CY{cur_year - 2}Q2I", f"CY{cur_year - 2}Q1I",
+    ]
 
-    # 按 period -> metric -> cik10 -> {val, end, accn, loc}
-    dur_store = {p: {k: {} for k in DURATION_TAGS} for p in dur_periods}
-    inst_store = {p: {k: {} for k in INSTANT_TAGS} for p in inst_periods}
+    # 按 period -> metric -> tag -> cik10 -> {val, end, accn, loc}
+    dur_store = {
+        p: {m: {t: {} for t in tags} for m, tags in DURATION_TAGS.items()}
+        for p in dur_periods
+    }
+    inst_store = {
+        p: {m: {t: {} for t in tags} for m, tags in INSTANT_TAGS.items()}
+        for p in inst_periods
+    }
 
     req_count = 0
     for p in dur_periods:
         for metric, tags in DURATION_TAGS.items():
-            target = dur_store[p][metric]
             for tag in tags:
                 rows = fetch_frame(tag, p)
                 req_count += 1
-                time.sleep(0.18)
+                time.sleep(0.13)
+                target = dur_store[p][metric][tag]
                 for r in rows:
                     c = cik10(r.get("cik"))
                     if not c or c not in cik_to_syms:
                         continue
-                    if c in target:
-                        continue  # 高优先级 tag 已有则不覆盖
                     val = r.get("val")
                     if not isinstance(val, (int, float)):
                         continue
@@ -218,20 +308,19 @@ def build():
                         "accn": str(r.get("accn") or ""),
                         "loc": str(r.get("loc") or ""),
                     }
-            log(f"  {p} {metric}: {len(target)} US CIKs")
+            covered = len({c for t in tags for c in dur_store[p][metric][t]})
+            log(f"  {p} {metric}: {covered} US CIKs")
 
     for p in inst_periods:
         for metric, tags in INSTANT_TAGS.items():
-            target = inst_store[p][metric]
             for tag in tags:
                 rows = fetch_frame(tag, p)
                 req_count += 1
-                time.sleep(0.18)
+                time.sleep(0.13)
+                target = inst_store[p][metric][tag]
                 for r in rows:
                     c = cik10(r.get("cik"))
                     if not c or c not in cik_to_syms:
-                        continue
-                    if c in target:
                         continue
                     val = r.get("val")
                     if not isinstance(val, (int, float)):
@@ -242,11 +331,10 @@ def build():
                         "accn": str(r.get("accn") or ""),
                         "loc": str(r.get("loc") or ""),
                     }
-            log(f"  {p} {metric}: {len(target)} US CIKs")
 
     log(f"Fetched {req_count} SEC EDGAR XBRL frames.")
 
-    # 读取本地 sec_xbrl_shards 作为补充（针对 Frames 未覆盖的 USD 口径主体，如 IFRS 美元申报美股）
+    # 读取本地 sec_xbrl_shards 作为补充（针对 Frames 未覆盖的 USD 口径主体，及 10-K 净利润兜底）
     shard_by_sym = {}
     if os.path.isdir(SHARD_DIR):
         for fn in os.listdir(SHARD_DIR):
@@ -266,83 +354,208 @@ def build():
     log(f"Loaded {len(shard_by_sym)} USD companies from local sec_xbrl_shards for supplemental coverage.")
 
     p_new, p_old = dur_periods[0], dur_periods[1]
-    i_new, i_old = inst_periods[0], inst_periods[1]
+
+    def get_shard_for(sym):
+        for v in ticker_variants(sym):
+            if v in shard_by_sym:
+                return shard_by_sym[v]
+        return None
+
+    def pick_best_instant(c, ref_end, primary_accns):
+        """为公司 c 匹配与财年截止日 ref_end 最接近的资产负债表快照（优先 ±15 天内且同 accn）。"""
+        candidates = []
+        for ip in inst_periods:
+            # 找该快照的代表日期与 accn
+            a_it, _ = pick_tag_item(inst_store[ip]["assets"], INSTANT_TAGS["assets"], c)
+            c_it, _ = pick_tag_item(inst_store[ip]["cash"], INSTANT_TAGS["cash"], c)
+            l_it, _ = pick_tag_item(inst_store[ip]["liab"], INSTANT_TAGS["liab"], c)
+            e_it, _ = pick_tag_item(inst_store[ip]["eq"], INSTANT_TAGS["eq"], c)
+            rep = a_it or c_it or l_it or e_it
+            if not rep:
+                continue
+            bs_end = rep["end"]
+            dd = days_abs_diff(bs_end, ref_end) if ref_end else None
+            accn_match = 1 if (primary_accns and rep["accn"] in primary_accns) else 0
+            within_15 = 1 if (dd is not None and dd <= 15) else 0
+            candidates.append((within_15, accn_match, -(dd if dd is not None else 99999), bs_end, ip))
+        if not candidates:
+            return None, None, None, None, ""
+        # 优先 within_15 -> accn_match -> 距离最近 -> 日期最新
+        candidates.sort(key=lambda x: (x[0], x[1], x[2], x[3]), reverse=True)
+        _, _, _, best_end, best_ip = candidates[0]
+        cash_it, _ = pick_tag_item(inst_store[best_ip]["cash"], INSTANT_TAGS["cash"], c, ref_end=best_end, max_days=15)
+        assets_it, _ = pick_tag_item(inst_store[best_ip]["assets"], INSTANT_TAGS["assets"], c, ref_end=best_end, max_days=15)
+        liab_it, _ = pick_tag_item(inst_store[best_ip]["liab"], INSTANT_TAGS["liab"], c, ref_end=best_end, max_days=15)
+        eq_it, _ = pick_tag_item(inst_store[best_ip]["eq"], INSTANT_TAGS["eq"], c, ref_end=best_end, max_days=15)
+        return (
+            cash_it["val"] if cash_it else None,
+            assets_it["val"] if assets_it else None,
+            liab_it["val"] if liab_it else None,
+            eq_it["val"] if eq_it else None,
+            best_end,
+        )
 
     rows_out = []
     ocf_pos = 0
     ocf_neg = 0
     fcf_pos = 0
     fcf_neg = 0
+    stats = {
+        "ni_profitloss_fallback": 0,
+        "ni_shard_fallback": 0,
+        "ni_dropped_def14a": 0,
+        "capex_abs_fixed": 0,
+        "gm_guarded": 0,
+        "bs_aligned": 0,
+        "bs_diff_date": 0,
+    }
 
-    for sym, ex, c in us_items:
+    for sym, ex, c, non_op in us_items:
+        if non_op or (c and c in shared_trust_ciks):
+            continue
+
         rec = None
         if c:
-            # 优先使用较新年度（p_new）的经营现金流 / 营收 / 净利润；若该年度无数据则回退 p_old
-            has_new = any(c in dur_store[p_new][m] for m in ("ocf", "rev", "ni"))
-            has_old = any(c in dur_store[p_old][m] for m in ("ocf", "rev", "ni"))
-            has_inst_new = any(c in inst_store[i_new][m] for m in ("cash", "assets", "liab"))
-            has_inst_old = any(c in inst_store[i_old][m] for m in ("cash", "assets", "liab"))
+            def has_core_dur(p):
+                for m in ("ocf", "rev", "gp", "capex", "rd"):
+                    for t in DURATION_TAGS[m]:
+                        if c in dur_store[p][m][t]:
+                            return True
+                return False
 
-            if has_new or has_old or has_inst_new or has_inst_old:
-                p_use = p_new if has_new else (p_old if has_old else (p_new if has_inst_new else p_old))
-                i_use = i_new if (p_use == p_new and has_inst_new) else (i_old if has_inst_old else i_new)
+            has_new = has_core_dur(p_new)
+            has_old = has_core_dur(p_old)
 
-                def get_d(p, m):
-                    x = dur_store[p][m].get(c)
-                    return x["val"] if x else None
+            if has_new or has_old:
+                p_use = p_new if has_new else p_old
 
-                def get_i(p, m):
-                    x = inst_store[p][m].get(c)
-                    return x["val"] if x else None
+                # 1) 确定 10-K/20-F 主锚点（ocf > rev > gp > capex > rd，这些科目绝不出现在 DEF 14A）
+                ocf_it, _ = pick_tag_item(dur_store[p_use]["ocf"], DURATION_TAGS["ocf"], c)
+                rev_it_raw, rev_tag_raw = pick_tag_item(dur_store[p_use]["rev"], DURATION_TAGS["rev"], c)
+                gp_it_raw, _ = pick_tag_item(dur_store[p_use]["gp"], DURATION_TAGS["gp"], c)
+                capex_it_raw, _ = pick_tag_item(dur_store[p_use]["capex"], DURATION_TAGS["capex"], c)
+                rd_it_raw, _ = pick_tag_item(dur_store[p_use]["rd"], DURATION_TAGS["rd"], c)
 
-                ocf = get_d(p_use, "ocf")
-                capex = get_d(p_use, "capex")
-                # US-GAAP PaymentsToAcquirePropertyPlantAndEquipment 为正向现金流出，偶尔有负数冲回，取原值相减（仅当两者同时存在）
+                anchor = ocf_it or rev_it_raw or gp_it_raw or capex_it_raw or rd_it_raw
+                primary_end = anchor["end"] if anchor else ""
+
+                # 2) 按 primary_end ±15 天对齐所有期间科目
+                ocf_it, _ = pick_tag_item(dur_store[p_use]["ocf"], DURATION_TAGS["ocf"], c, ref_end=primary_end)
+                capex_it, _ = pick_tag_item(dur_store[p_use]["capex"], DURATION_TAGS["capex"], c, ref_end=primary_end)
+                gp_it, _ = pick_tag_item(dur_store[p_use]["gp"], DURATION_TAGS["gp"], c, ref_end=primary_end)
+                rd_it, _ = pick_tag_item(dur_store[p_use]["rd"], DURATION_TAGS["rd"], c, ref_end=primary_end)
+                rev_it, rev_tag = pick_tag_item(dur_store[p_use]["rev"], DURATION_TAGS["rev"], c, ref_end=primary_end)
+
+                # 若毛利 > 已选营收，尝试寻找更大的同截止日总营收 tag
+                if gp_it and rev_it and gp_it["val"] > rev_it["val"]:
+                    for t in DURATION_TAGS["rev"]:
+                        cand = dur_store[p_use]["rev"][t].get(c)
+                        if not cand:
+                            continue
+                        dd = days_abs_diff(cand["end"], primary_end)
+                        if dd is not None and dd <= 15 and cand["val"] >= gp_it["val"]:
+                            rev_it, rev_tag = cand, t
+                            break
+
+                # 收集已知的 10-K/20-F 申报号 accn（用于严格过滤 DEF 14A 混入的净利润）
+                primary_accns = {
+                    x["accn"]
+                    for x in (ocf_it, rev_it, gp_it, capex_it, rd_it)
+                    if x and x.get("accn")
+                }
+
+                # 3) 净利润（ni）：严格要求与 10-K/20-F accn 及 primary_end（±15 天）一致，彻底清除 DEF 14A 缩放值
+                ni = None
+                ni_it = None
+                for t in DURATION_TAGS["ni"]:
+                    cand = dur_store[p_use]["ni"][t].get(c)
+                    if not cand:
+                        continue
+                    dd = days_abs_diff(cand["end"], primary_end)
+                    if dd is not None and dd > 15:
+                        continue
+                    if primary_accns and cand["accn"] in primary_accns:
+                        ni_it = cand
+                        ni = cand["val"]
+                        if t == "ProfitLoss":
+                            stats["ni_profitloss_fallback"] += 1
+                        break
+
+                if ni is None:
+                    # Frames 的 NetIncomeLoss/ProfitLoss 均未匹配 10-K accn（多为 DEF 14A 覆盖了 Frames 槽位）
+                    # 优先尝试本地 sec_xbrl_shards 中同截止日的 10-K/20-F 官方净利润
+                    sh = get_shard_for(sym)
+                    if sh and sh.get("a") and primary_end:
+                        for arow in sh["a"]:
+                            if not arow or not arow[0] or len(arow) < 4 or arow[3] is None:
+                                continue
+                            dd = days_abs_diff(str(arow[0]), primary_end)
+                            if dd is not None and dd <= 15:
+                                ni = arow[3]
+                                stats["ni_shard_fallback"] += 1
+                                break
+                    if ni is None:
+                        # 检查是否确实丢弃了错配的 Frames ni
+                        if any(c in dur_store[p_use]["ni"][t] for t in DURATION_TAGS["ni"]):
+                            stats["ni_dropped_def14a"] += 1
+
+                # 4) 现金流与 CapEx 符号归一化（SAH 等偶发负值资本开支取绝对流出）
+                ocf = ocf_it["val"] if ocf_it else None
+                capex = capex_it["val"] if capex_it else None
+                if capex is not None and capex < 0:
+                    capex = abs(capex)
+                    stats["capex_abs_fixed"] += 1
                 fcf = (ocf - capex) if (ocf is not None and capex is not None) else None
 
-                rev = get_d(p_use, "rev")
-                rev_prev = get_d(p_old, "rev") if p_use == p_new else None
-                rev_yoy = round1((rev - rev_prev) / rev_prev * 100.0) if (rev is not None and rev_prev is not None and rev_prev > 0) else None
+                # 5) 营收同比（强制两年使用完全相同的 XBRL tag，且截止日相距 350–380 天）
+                rev = rev_it["val"] if rev_it else None
+                rev_prev = None
+                rev_yoy = None
+                if p_use == p_new and rev_it and rev_tag:
+                    prev_it = dur_store[p_old]["rev"][rev_tag].get(c)
+                    if prev_it and prev_it["val"] > 0:
+                        sd = days_signed_diff(rev_it["end"], prev_it["end"])
+                        if sd is not None and 350 <= sd <= 380:
+                            rev_prev = prev_it["val"]
+                            rev_yoy = round1((rev - rev_prev) / rev_prev * 100.0)
 
-                ni = get_d(p_use, "ni")
-                gp = get_d(p_use, "gp")
-                gm = round1(gp / rev * 100.0) if (gp is not None and rev is not None and rev > 0) else None
+                gp = gp_it["val"] if gp_it else None
+                gm = None
+                if gp is not None and rev is not None and rev > 0:
+                    raw_gm = gp / rev * 100.0
+                    if -200.0 <= raw_gm <= 100.0:
+                        gm = round1(raw_gm)
+                    else:
+                        stats["gm_guarded"] += 1
                 nm = round1(ni / rev * 100.0) if (ni is not None and rev is not None and rev > 0) else None
+                rd = rd_it["val"] if rd_it else None
 
-                cash = get_i(i_use, "cash")
-                assets = get_i(i_use, "assets")
-                liab = get_i(i_use, "liab")
-                eq = get_i(i_use, "eq")
+                # 6) 跨季度末匹配资产负债表快照
+                cash, assets, liab, eq, bs_end = pick_best_instant(c, primary_end, primary_accns)
+                if bs_end and primary_end:
+                    dd_bs = days_abs_diff(bs_end, primary_end)
+                    if dd_bs is not None and dd_bs <= 15:
+                        stats["bs_aligned"] += 1
+                    else:
+                        stats["bs_diff_date"] += 1
                 dta = round1(liab / assets * 100.0) if (liab is not None and assets is not None and assets > 0) else None
-                rd = get_d(p_use, "rd")
 
-                # 提取 end / accn / loc
-                meta_src = (
-                    dur_store[p_use]["ocf"].get(c)
-                    or dur_store[p_use]["rev"].get(c)
-                    or dur_store[p_use]["ni"].get(c)
-                    or inst_store[i_use]["assets"].get(c)
-                    or inst_store[i_use]["cash"].get(c)
-                    or {}
-                )
+                meta_src = ocf_it or rev_it or gp_it or capex_it or rd_it or {}
+                fy_label = ("FY" + primary_end[:4]) if len(primary_end) >= 4 else p_use
+
                 rec = [
-                    sym, c, ex, p_use, meta_src.get("end", ""),
+                    sym, c, ex, fy_label, primary_end,
                     ocf, capex, fcf,
                     rev, rev_prev, rev_yoy,
                     ni, gp, gm, nm,
                     cash, assets, liab, eq, dta,
-                    rd, meta_src.get("accn", ""), meta_src.get("loc", ""),
+                    rd, meta_src.get("accn", ""), meta_src.get("loc", ""), bs_end,
                 ]
 
         # 若 Frames 未覆盖，尝试用本地 sec_xbrl_shards 中的 USD 年报补充
         if rec is None:
-            sh = None
-            for v in ticker_variants(sym):
-                if v in shard_by_sym:
-                    sh = shard_by_sym[v]
-                    break
+            sh = get_shard_for(sym)
             if sh and sh.get("a"):
-                # a: [[end, start, rev, ni, eps, ocf, cash, form, filed], ...]（通常按时间倒序或正序，取最新）
                 ann = sorted([r for r in sh["a"] if r and r[0]], key=lambda r: r[0], reverse=True)
                 if ann:
                     latest = ann[0]
@@ -352,9 +565,14 @@ def build():
                     ni = latest[3] if len(latest) > 3 else None
                     ocf = latest[5] if len(latest) > 5 else None
                     cash = latest[6] if len(latest) > 6 else None
-                    rev_prev = prev[2] if (prev and len(prev) > 2) else None
+                    rev_prev = None
+                    rev_yoy = None
+                    if prev and len(prev) > 2 and prev[2] is not None and prev[2] > 0 and rev is not None:
+                        sd = days_signed_diff(end_d, str(prev[0] or ""))
+                        if sd is not None and 350 <= sd <= 380:
+                            rev_prev = prev[2]
+                            rev_yoy = round1((rev - rev_prev) / rev_prev * 100.0)
                     if any(x is not None for x in (ocf, rev, ni, cash)):
-                        rev_yoy = round1((rev - rev_prev) / rev_prev * 100.0) if (rev is not None and rev_prev is not None and rev_prev > 0) else None
                         nm = round1(ni / rev * 100.0) if (ni is not None and rev is not None and rev > 0) else None
                         fy = "FY" + end_d[:4] if len(end_d) >= 4 else "FY"
                         rec = [
@@ -363,7 +581,7 @@ def build():
                             rev, rev_prev, rev_yoy,
                             ni, None, None, nm,
                             cash, None, None, None, None,
-                            None, "", "",
+                            None, "", "", end_d if cash is not None else "",
                         ]
 
         if rec is not None:
@@ -379,7 +597,7 @@ def build():
                 elif rec[7] < 0:
                     fcf_neg += 1
 
-    # 默认按经营现金流降序排列（空值排在后面），便于前端直接展示头部公司
+    # 默认按经营现金流降序排列（空值排在后面）
     rows_out.sort(key=lambda r: (r[5] is not None, r[5] if r[5] is not None else -1e30, r[8] if r[8] is not None else -1e30), reverse=True)
 
     payload = {
@@ -408,6 +626,7 @@ def build():
         f"{len(rows_out)} / {len(us_items)} US companies covered | "
         f"OCF+: {ocf_pos}, OCF-: {ocf_neg} | FCF+: {fcf_pos}, FCF-: {fcf_neg}"
     )
+    log(f"Quality stats: {json.dumps(stats)}")
     return 0
 
 
