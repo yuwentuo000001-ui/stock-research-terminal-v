@@ -199,7 +199,7 @@
 
     var h = holdings[tk] || {};
     var name = (s && s.name) || h.name || tk;
-    var price = null, dayPct = null, currency = inferCurrency(tk, (s && s.currency) || h.currency), loading = false, clickable = !!(SD && SD.findStock && SD.findStock(tk));
+    var price = null, dayPct = null, currency = inferCurrency(tk, (s && s.currency) || h.currency), loading = false, clickable = true; // 所有持仓股票名称均可点击：不在自选中的以「预览」方式打开个股研究
     var heldQuote = false;
 
     if (s) {
@@ -384,7 +384,7 @@
         var wPct = isNum(it.weight) ? it.weight.toFixed(1) + "%" : "—";
         var wBar = isNum(it.weight) ? Math.max(2, Math.min(100, it.weight)).toFixed(1) : "0";
         var nameCell = (it.clickable
-          ? '<button type="button" class="pf-link" data-view="' + esc(it.ticker) + '">' + esc(it.name) + "</button>"
+          ? '<button type="button" class="pf-link" data-pf-open="' + esc(it.ticker) + '">' + esc(it.name) + "</button>"
           : '<span>' + esc(it.name) + "</span>") +
           ' <span class="muted small">' + esc(it.ticker) + "</span>" +
           (it.note ? '<div class="muted small pf-note-line">' + esc(it.note) + "</div>" : "");
@@ -412,7 +412,7 @@
           '<div class="pf-card-top">' +
             '<div class="pf-card-name">' +
               (it.clickable
-                ? '<button type="button" class="pf-link" data-view="' + esc(it.ticker) + '">' + esc(it.name) + "</button>"
+                ? '<button type="button" class="pf-link" data-pf-open="' + esc(it.ticker) + '">' + esc(it.name) + "</button>"
                 : '<b>' + esc(it.name) + "</b>") +
               ' <span class="muted small">' + esc(it.ticker) + "</span>" +
             "</div>" +
@@ -744,6 +744,23 @@
       if (tk && remove(tk)) {
         if (window.StockDash && window.StockDash.render) window.StockDash.render();
       }
+      return;
+    }
+    var openBtn = e.target.closest("[data-pf-open]");
+    if (openBtn) {
+      e.stopPropagation();
+      var otk = normTicker(openBtn.getAttribute("data-pf-open"));
+      var SD = window.StockDash;
+      if (!otk || !SD) return;
+      var inList = SD.findStock && SD.findStock(otk);
+      if (inList && !inList.preview) {
+        if (SD.openStock) SD.openStock(otk);
+        else { SD.state.view = otk; SD.render(); }
+      } else if (window.StockDashHooks && window.StockDashHooks.openPreview) {
+        var hh = holdings[otk] || {};
+        window.StockDashHooks.openPreview(otk, hh.name || (openBtn.textContent || "").trim());
+      }
+      window.scrollTo({ top: 0, behavior: "auto" });
       return;
     }
     var syncBtn = e.target.closest("[data-pf-sync]");

@@ -205,6 +205,54 @@
     }
     return null;
   };
+  // 供持仓面板 / 日历等入口打开一只不在自选中的股票：复用搜索预览机制（不自动加入自选）
+  window.StockDashHooks.openPreview = function (ticker, name) {
+    var sym = String(ticker || "").trim();
+    if (!sym) return false;
+    if (SD.markNav) SD.markNav();
+    if (!isPinned(sym)) {
+      var bm = SD.baseStockMap ? SD.baseStockMap() : {};
+      if (bm[sym]) {
+        adhoc = { symbol: sym, zh: bm[sym].name || sym, en: bm[sym].nameEn || "", ex: "", market: /\.KS$/i.test(sym) ? "KR" : /\.HK$/i.test(sym) ? "HK" : "US", base: true };
+      } else {
+        var custom = SD.watchlist && SD.watchlist.getCustom ? SD.watchlist.getCustom() : {};
+        if (custom && custom[sym]) adhoc = custom[sym];
+        else adhoc = { symbol: sym, zh: name || sym, en: "", ex: "", market: /\.HK$/i.test(sym) ? "HK" : /\.K[SQ]$/i.test(sym) ? "KR" : "US" };
+      }
+      lsSet(LS_ADHOC, adhoc);
+      rememberPreview(adhoc);
+    }
+    state.view = sym;
+    state.tab = "stocks";
+    state.lastStock = sym;
+    SD.saveLayout();
+    SD.render();
+    window.scrollTo({ top: 0, behavior: "auto" });
+    return true;
+  };
+  var LS_PREVIEW_CACHE = "stockdash.previewCache.v1";
+  function rememberPreview(meta) {
+    if (!meta || !meta.symbol) return;
+    var c = lsGet(LS_PREVIEW_CACHE, {});
+    if (!c || typeof c !== "object") c = {};
+    c[meta.symbol] = meta;
+    var keys = Object.keys(c);
+    while (keys.length > 12) delete c[keys.shift()];
+    lsSet(LS_PREVIEW_CACHE, c);
+  }
+  // 浏览器前进/后退回到某只预览股票时，若预览已被替换，尝试按缓存恢复
+  window.StockDashHooks.ensurePreviewFor = function (sym) {
+    if (!sym || isPinned(sym)) return;
+    if (adhoc && adhoc.symbol === sym) return;
+    var bm = SD.baseStockMap ? SD.baseStockMap() : {};
+    if (bm[sym]) adhoc = { symbol: sym, zh: bm[sym].name || sym, en: bm[sym].nameEn || "", ex: "", market: /\.KS$/i.test(sym) ? "KR" : /\.HK$/i.test(sym) ? "HK" : "US", base: true };
+    else {
+      var c = lsGet(LS_PREVIEW_CACHE, {});
+      if (c && c[sym] && typeof c[sym] === "object") adhoc = c[sym];
+      else return;
+    }
+    lsSet(LS_ADHOC, adhoc);
+  };
   window.StockDashHooks.extraStocks = function () {
     var list = pins.map(dynStock);
     if (adhoc && !isPinned(adhoc.symbol) && !list.some(function (s) { return s.ticker === adhoc.symbol; })) list.push(adhoc && dynStock(adhoc));
@@ -414,6 +462,7 @@
     search.q = "";
     input.blur();
     remember(r.symbol);
+    if (SD.markNav) SD.markNav();
     var tr = trackedFor(r);
     if (tr) {
       // 默认追踪股票若已被用户移出自选，不自动加回：仅作为预览打开，由用户决定是否「+ 加入自选」
@@ -426,6 +475,7 @@
       if (!isPinned(r.symbol)) { adhoc = metaFromRow(r); lsSet(LS_ADHOC, adhoc); }
       state.view = r.symbol;
     }
+    if (adhoc && adhoc.symbol === state.view) rememberPreview(adhoc);
     if (state.tab) { state.tab = "stocks"; state.lastStock = state.view; }
     SD.saveLayout();
     SD.render();
@@ -1023,7 +1073,7 @@
   }, true);
   document.addEventListener("keydown", function (e) {
     var c = e.target.closest && e.target.closest('.chip-dyn[role="button"]');
-    if (c && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); state.view = c.getAttribute("data-view"); if (state.tab) { state.tab = "stocks"; state.lastStock = state.view; } SD.saveLayout(); SD.render(); }
+    if (c && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); if (SD.markNav) SD.markNav(); window.scrollTo({ top: 0, behavior: "auto" }); state.view = c.getAttribute("data-view"); if (state.tab) { state.tab = "stocks"; state.lastStock = state.view; } SD.saveLayout(); SD.render(); }
   });
 
   // 已持有但不在自选中的搜索股票：单独拉取腾讯实时行情（仅美股/港股），供持仓面板计算浮盈亏
@@ -1061,9 +1111,13 @@
     });
   };
 
-  // When navigating away from an unpinned adhoc stock, drop the preview chip unless it's the current view.
+  // 仅当用户在「个股研究」中明确选择了另一只股票时才丢弃预览；
+  // 切到「总览持仓」(view=ALL) /「事件日历」(view=MACRO) /「宏观数据」时保留预览，回到个股研究仍显示它。
   window.StockDashHooks.beforeRender = function () {
-    if (adhoc && state.view !== adhoc.symbol) { adhoc = null; lsSet(LS_ADHOC, null); }
+    if (!adhoc || state.view === adhoc.symbol) return;
+    if (state.tab && state.tab !== "stocks") return;
+    if (state.view === "ALL" || state.view === "MACRO" || !state.view) return;
+    adhoc = null; lsSet(LS_ADHOC, null);
   };
   window.StockDashHooks.restoreView = function () {
     // 刷新后若上次查看的是未加自选的搜索股票，则恢复该预览

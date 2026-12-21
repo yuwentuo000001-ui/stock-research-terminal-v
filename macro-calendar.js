@@ -1009,7 +1009,9 @@
         }).join("") +
         "</ul></div>";
     }
-    body += '<div class="em-actions">' + icsSingleBtn(ev) + (ev.links && ev.links.length ? ev.links.map(function (lk) {
+    var macroSub = { FOMC: "fomc", NFP: "nfp", CPI: "cpi", PCE: "pce" }[ev.type];
+    var macroBtn = macroSub ? '<button type="button" class="btn em-btn-primary mc-macro-btn" data-mc-macro="' + macroSub + '">查看宏观数据 →</button>' : "";
+    body += '<div class="em-actions">' + macroBtn + icsSingleBtn(ev) + (ev.links && ev.links.length ? ev.links.map(function (lk) {
       return '<a class="btn' + (lk.primary ? " em-btn-primary" : "") + '" href="' + esc(lk.url) + '" target="_blank" rel="noopener noreferrer">' + esc(lk.label) + " ↗</a>";
     }).join("") : "") + "</div>" +
       '<p class="muted small mc-ics-hint">日历提醒：' + (ev.published ? "该事件已公布，仍可导出留存。" : "提前 1 天、提前 30 分钟各提醒一次。") + "重复导入会更新同一事件，不会重复创建。</p>";
@@ -1109,6 +1111,22 @@
     if (ics1) { e.preventDefault(); exportSingleIcs(ics1.getAttribute("data-mc-ics")); return; }
     var icsB = e.target.closest && e.target.closest("[data-mc-ics-batch]");
     if (icsB) { e.preventDefault(); if (!icsB.disabled) exportBatchIcs(); return; }
+    var mm = e.target.closest && e.target.closest("[data-mc-macro]");
+    if (mm) {
+      e.preventDefault();
+      var sub = mm.getAttribute("data-mc-macro");
+      var SDm = window.StockDash;
+      closeModal();
+      if (SDm && SDm.state && ["fomc", "nfp", "cpi", "pce"].indexOf(sub) >= 0) {
+        if (SDm.markNav) SDm.markNav();
+        SDm.state.tab = "macro";
+        SDm.state.macroSub = sub;
+        if (SDm.saveLayout) SDm.saveLayout();
+        SDm.render();
+        window.scrollTo({ top: 0, behavior: "auto" });
+      }
+      return;
+    }
     var go = e.target.closest && e.target.closest("[data-mc-goto]");
     if (go) { e.preventDefault(); gotoStock(go.getAttribute("data-mc-goto")); return; }
     var op = e.target.closest && e.target.closest("[data-mc-open]");

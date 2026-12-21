@@ -55,7 +55,7 @@ body {
 button { font-family: inherit; }
 a { color: var(--text); }
 
-.topbar { position: sticky; top: 0; z-index: 10; background: var(--surface); border-bottom: 1px solid var(--border); }
+.topbar { position: sticky; top: 0; z-index: 10; background: var(--surface); border-bottom: 1px solid var(--border); padding-top: env(safe-area-inset-top); }
 .topbar-inner { max-width: 1280px; margin: 0 auto; padding: 12px 20px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .brand { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; min-width: 0; }
 h1 { font-size: 18px; margin: 0; font-weight: 650; letter-spacing: 0.2px; }
@@ -631,73 +631,6 @@ html[data-theme="dark"] .fomc-node.cpi-st-low .nd-badge, html[data-theme="dark"]
 }
 .ia-disclosure a { color: var(--accent, #2563eb); }
 
-/* ---------------------------------------------------------------- 显示模块：可折叠标签条 */
-.modbar {
-  background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
-  padding: 6px 8px 6px 12px; margin: 0 0 14px; box-shadow: var(--shadow); min-width: 0;
-}
-.modbar-row { display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 32px; }
-.modbar-label { flex: 0 0 auto; font-size: 12px; color: var(--text-3); white-space: nowrap; letter-spacing: 0.2px; }
-.modbar-chips { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 6px; overflow: hidden; flex-wrap: nowrap; }
-.modbar.expanded .modbar-chips { visibility: hidden; }
-.modbar-actions { flex: 0 0 auto; display: flex; align-items: center; gap: 6px; margin-left: auto; }
-.modbar-empty { font-size: 12.5px; color: var(--text-3); white-space: nowrap; }
-
-.modchip {
-  appearance: none; flex: 0 0 auto; display: inline-flex; align-items: center; gap: 5px;
-  height: 30px; padding: 0 11px 0 9px; border-radius: 999px; font-size: 13px; line-height: 1;
-  white-space: nowrap; cursor: pointer; border: 1px solid transparent;
-  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease, transform 80ms ease;
-  -webkit-tap-highlight-color: transparent;
-}
-.modchip[hidden] { display: none; }
-.modchip:active { transform: scale(0.97); }
-.modchip:focus-visible, .modbar-more:focus-visible, .modbar-fold:focus-visible, .modbar-all:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.modchip .modchip-ic { font-size: 11px; font-weight: 700; line-height: 1; opacity: 0.9; }
-.modchip.on {
-  background: var(--accent-soft); color: var(--accent);
-  border-color: rgba(37, 99, 235, 0.28); font-weight: 550;
-}
-html[data-theme="dark"] .modchip.on { border-color: rgba(96, 165, 250, 0.35); }
-.modchip.on:hover { border-color: var(--accent); }
-.modchip.off { background: transparent; color: var(--text-3); border-color: var(--border); border-style: dashed; }
-.modchip.off:hover { color: var(--text); border-color: var(--border-strong); background: var(--surface-2); }
-
-.modbar-more {
-  appearance: none; flex: 0 0 auto; height: 30px; padding: 0 10px; border-radius: 999px; cursor: pointer;
-  font-size: 12.5px; white-space: nowrap; color: var(--text-2);
-  background: var(--surface-2); border: 1px solid var(--border);
-}
-.modbar-more:hover { color: var(--text); border-color: var(--border-strong); }
-.modbar-more[hidden] { display: none; }
-.modbar.expanded .modbar-more { display: none; }
-.modbar-fold {
-  appearance: none; flex: 0 0 auto; height: 30px; padding: 0 9px; border-radius: 999px; cursor: pointer;
-  font-size: 12.5px; white-space: nowrap; color: var(--text-2); background: transparent; border: 1px solid transparent;
-}
-.modbar-fold:hover { background: var(--surface-2); color: var(--text); }
-.modbar.expanded .modbar-fold { color: var(--accent); }
-
-.modbar-panel { border-top: 1px solid var(--border); margin: 6px 4px 0 0; padding: 10px 0 4px 0; display: flex; flex-direction: column; gap: 12px; }
-.modbar-panel[hidden] { display: none; }
-.modbar-sec { display: flex; flex-direction: column; gap: 7px; min-width: 0; }
-.modbar-sec-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; color: var(--text-3); min-height: 22px; }
-.modbar-all {
-  appearance: none; border: 1px solid var(--border); background: var(--surface); color: var(--accent);
-  border-radius: 999px; padding: 2px 10px; font-size: 12px; cursor: pointer;
-}
-.modbar-all:hover { border-color: var(--accent); background: var(--accent-soft); }
-.modbar-wrap { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
-.modbar-hint { margin: 0; padding-top: 2px; color: var(--text-3); font-size: 12px; }
-
-@media (max-width: 600px) {
-  .modbar { padding: 5px 6px 5px 10px; border-radius: 12px; }
-  .modbar-row { gap: 6px; }
-  .modchip { height: 28px; font-size: 12.5px; padding: 0 10px 0 8px; }
-  .modbar-more, .modbar-fold { height: 28px; font-size: 12px; padding: 0 8px; }
-}
-
-
 /* ---- Watchlist Navigation & Manager Modal ---- */
 .chip-nav { flex: 0 0 auto; min-width: 96px; padding: 8px 14px; font-weight: 600; }
 .chip-manage {
@@ -1136,3 +1069,19 @@ html[data-theme="dark"] .mc-earn-disclaimer { background: rgba(251, 191, 36, 0.1
   .badge { white-space: normal; }
 }
 .topbar { z-index: 60; } /* 搜索下拉需高于手机底部导航（z-index 40） */
+
+/* 手机端紧凑顶栏：标题与「深色模式」同一行，搜索框第二行（省去约 40px 固定高度） */
+@media (max-width: 767px) {
+  .topbar-inner {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center;
+    column-gap: 8px; row-gap: 8px; padding-top: 8px; padding-bottom: 8px;
+  }
+  .topbar-inner .brand { grid-column: 1; grid-row: 1; gap: 6px; }
+  .topbar-inner .brand h1 { font-size: 17px; }
+  .topbar-inner #theme-toggle { grid-column: 2; grid-row: 1; justify-self: end; white-space: nowrap; padding-left: 10px; padding-right: 10px; }
+  .topbar-inner .sd-search { grid-column: 1 / -1; grid-row: 2; order: 0; flex: none; width: 100%; max-width: none; }
+}
+@media (max-width: 359px) {
+  .topbar-inner .brand h1 { font-size: 16px; }
+  .topbar-inner .badge { font-size: 11px; padding: 1px 8px; }
+}
