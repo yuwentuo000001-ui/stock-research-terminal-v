@@ -41,7 +41,7 @@ jobs:
         continue-on-error: true
         run: python scripts/build_universe.py
 
-      - name: 更新 SEC EDGAR 数据（sec_cik.json 代码对照、sec_xbrl.json 官方 XBRL、sec_filings.json 公告快照；下载失败时保留旧文件）
+      - name: 更新 SEC EDGAR 数据（sec_cik.json 代码对照、sec_xbrl_core.json + sec_xbrl_shards/ 官方 XBRL 分片、sec_filings.json 公告快照；下载失败时保留旧文件）
         continue-on-error: true
         run: python scripts/build_sec.py
 
@@ -69,13 +69,14 @@ jobs:
         run: |
           python -c "import json; json.load(open('data/stocks.json', encoding='utf-8')); json.load(open('data/config.json', encoding='utf-8'))"
           if [ -f data/universe.json ]; then python -c "import json; json.load(open('data/universe.json', encoding='utf-8'))"; fi
-          for f in data/sec_cik.json data/sec_xbrl.json data/sec_filings.json data/earnings_archive.json data/fomc.json data/nfp.json data/cpi.json data/pce.json; do if [ -f $f ]; then python -c "import json; json.load(open('$f', encoding='utf-8'))"; fi; done
+          for f in data/sec_cik.json data/sec_xbrl_core.json data/sec_xbrl_shards/*.json data/sec_filings.json data/earnings_archive.json data/fomc.json data/nfp.json data/cpi.json data/pce.json; do if [ -f $f ]; then python -c "import json; json.load(open('$f', encoding='utf-8'))"; fi; done
 
       - name: 如有变化则提交
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/stocks.json data/universe.json data/sec_cik.json data/sec_xbrl.json data/sec_filings.json data/earnings_archive.json data/fomc.json data/nfp.json data/cpi.json data/pce.json
+          git rm -q --cached --ignore-unmatch data/sec_xbrl.json   # 旧的 5.5 MB 单体 XBRL 文件已拆分，确保不再保留
+          git add -A data/stocks.json data/universe.json data/sec_cik.json data/sec_xbrl_core.json data/sec_xbrl_shards data/sec_filings.json data/earnings_archive.json data/fomc.json data/nfp.json data/cpi.json data/pce.json
           if git diff --cached --quiet; then
             echo "数据无变化"
           else

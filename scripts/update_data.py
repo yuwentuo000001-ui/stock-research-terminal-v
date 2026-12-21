@@ -28,7 +28,28 @@ from zoneinfo import ZoneInfo
 ROOT = Path(__file__).resolve().parent.parent
 CONFIG_PATH = ROOT / "data" / "config.json"
 STOCKS_PATH = ROOT / "data" / "stocks.json"
-SEC_XBRL_PATH = ROOT / "data" / "sec_xbrl.json"
+SEC_XBRL_PATH = ROOT / "data" / "sec_xbrl.json"   # 旧单体文件（已拆分，仅作兼容兜底）
+SEC_XBRL_CORE_PATH = ROOT / "data" / "sec_xbrl_core.json"
+SEC_XBRL_SHARD_DIR = ROOT / "data" / "sec_xbrl_shards"
+
+
+def load_sec_xbrl_for_tracked() -> dict:
+    """读取追踪美股的 SEC XBRL：优先核心包 data/sec_xbrl_core.json，再补充分片；兼容旧单体文件。"""
+    doc = load_json(SEC_XBRL_CORE_PATH, None)
+    if not isinstance(doc, dict):
+        legacy = load_json(SEC_XBRL_PATH, None)
+        if isinstance(legacy, dict):
+            return legacy
+        doc = {}
+    ciks = dict(doc.get("ciks") or {})
+    if SEC_XBRL_SHARD_DIR.is_dir():
+        for p in sorted(SEC_XBRL_SHARD_DIR.glob("*.json")):
+            d = load_json(p, {})
+            for c, v in (d.get("ciks") or {}).items():
+                ciks.setdefault(c, v)
+    out = dict(doc)
+    out["ciks"] = ciks
+    return out
 
 CN_TZ = dt.timezone(dt.timedelta(hours=8))
 MAX_NEWS = 12
@@ -849,7 +870,7 @@ def main():
         return 1
     data = load_json(STOCKS_PATH, {"schemaVersion": 1, "stocks": []})
     by_ticker = {s.get("ticker"): s for s in data.get("stocks", [])}
-    sec_xbrl = load_json(SEC_XBRL_PATH, {})
+    sec_xbrl = load_sec_xbrl_for_tracked()
     sec_xbrl_ciks = sec_xbrl.get("ciks") or {}
     now_iso = dt.datetime.now(CN_TZ).replace(microsecond=0).isoformat()
 

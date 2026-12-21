@@ -1,6 +1,6 @@
 /* 财报档案 · 分公司卡片（替换「财报分析」模块内容，模块 id 仍为 analysis，已保存的拖拽布局不受影响）。
  *  - 追踪的 5 只股票：data/earnings_archive.json（由 scripts/build_earnings_archive.py 根据 stocks.json、SEC 公告与 SEC XBRL 生成）
- *  - 搜索打开的美股：浏览器直连 SEC EDGAR submissions（允许跨域）+ data/sec_xbrl.json 动态生成卡片
+ *  - 搜索打开的美股：浏览器直连 SEC EDGAR submissions（允许跨域）+ SEC XBRL 分片（data/sec_xbrl_shards/）动态生成卡片
  *  - 搜索打开的港股：港交所披露易中英文公告入口卡片
  *  - 点击卡片打开详情弹窗：Tab 1 中文翻译与完整明细 / Tab 2 英文原件留存
  */
@@ -12,8 +12,7 @@
   var H = window.StockDashHooks = window.StockDashHooks || {};
 
   var archive = null, archiveLoading = null;
-  var cikMap = null, cikLoading = null;
-  var xbrl = null, xbrlLoading = null;
+  var xbrl = null;          // 最近一次按需加载的 XBRL 视图 {updatedAt, ciks}
   var subs = {};            // cik -> {status, data, error}
   var ui = { scope: "current", type: "all", company: null };
   var dynReports = {};      // ticker -> reports[]
@@ -49,21 +48,13 @@
     if (!archiveLoading) archiveLoading = getJson("data/earnings_archive.json").then(function (d) { archive = d; return d; }, function () { archiveLoading = null; archive = { companies: [], failed: true }; return archive; });
     return archiveLoading;
   }
-  function loadCik() {
-    if (cikMap) return Promise.resolve(cikMap);
-    if (!cikLoading) cikLoading = getJson("data/sec_cik.json").then(function (d) { cikMap = d.map || {}; return cikMap; }, function () { cikLoading = null; cikMap = {}; return cikMap; });
-    return cikLoading;
+  // XBRL 与 CIK 通过 sec.js 提供的 window.loadSecXbrlForTicker 按需加载：
+  // 默认追踪美股只读 data/sec_xbrl_core.json；搜索打开的其他美股只下载对应首字母的一个分片。
+  function loadSecFor(ticker) {
+    if (typeof window.loadSecXbrlForTicker === "function") return window.loadSecXbrlForTicker(ticker);
+    return Promise.resolve({ ticker: ticker, cik: null, company: null });
   }
-  function loadXbrl() {
-    if (xbrl) return Promise.resolve(xbrl);
-    if (!xbrlLoading) xbrlLoading = getJson("data/sec_xbrl.json").then(function (d) { xbrl = d; return d; }, function () { xbrlLoading = null; xbrl = { ciks: {} }; return xbrl; });
-    return xbrlLoading;
-  }
-  function lookupCik(t) {
-    if (!cikMap) return null;
-    t = String(t || "").toUpperCase();
-    return cikMap[t] || cikMap[t.replace(/\./g, "-")] || cikMap[t.replace(/-/g, ".")] || null;
-  }
+
   function safeUrl(u) { return /^https?:\/\//i.test(u || "") ? u : "#"; }
   function translateUrl(u) { return "https://translate.google.com/translate?sl=en&tl=zh-CN&u=" + encodeURIComponent(u); }
   function companyOf(sym) {
@@ -256,8 +247,10 @@
 
   // ------------------------------------------------------------ dynamic reports for searched US stocks
   function ensureDynamic(ticker, name, box) {
-    Promise.all([loadCik(), loadXbrl()]).then(function () {
-      var cik = lookupCik(ticker);
+    loadSecFor(ticker).then(function (info) {
+      var cik = info.cik;
+      xbrl = { updatedAt: info.updatedAt, ciks: {} };
+      if (cik && info.company) xbrl.ciks[cik] = info.company;
       if (!cik) {
         dynReports[ticker] = { error: "SEC EDGAR 代码对照表中没有找到 " + ticker + "（可能是 ETF、基金或未在美国 SEC 注册的证券），暂无 SEC 财报卡片。", length: 0, filter: 0 };
         dynReports[ticker].error = dynReports[ticker].error;

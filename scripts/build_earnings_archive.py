@@ -4,7 +4,8 @@
 数据来源（全部为真实数据，脚本不生成任何数字）：
   data/stocks.json        看板追踪的 5 只股票逐季财报（营收、同比、利润、EPS、毛利率）与人工整理的最新季中文分析
   data/sec_filings.json   SEC EDGAR 公告快照（表格、提交日期、报告期、accession number、主文档名）
-  data/sec_xbrl.json      SEC 官方 XBRL 核心科目（营收、净利润、稀释 EPS、经营现金流、现金）
+  data/sec_xbrl_core.json SEC 官方 XBRL 核心科目（营收、净利润、稀释 EPS、经营现金流、现金），只含默认追踪美股；
+                          缺少某家公司时再从 data/sec_xbrl_shards/<首字母>.json 分片读取
   SEC EDGAR 申报目录 index.json（可选，联网时读取 8-K 附件 99.1 业绩新闻稿的确切文件名；失败时用内置的已核实文件名）
 
 SEC 原文链接格式：https://www.sec.gov/Archives/edgar/data/<CIK>/<accession 去横线>/<文件名>
@@ -118,10 +119,39 @@ def pct_s(p):
 FETCH_ERRORS = []
 
 
+def load_sec_xbrl():
+    """读取默认追踪美股的 SEC XBRL：优先 data/sec_xbrl_core.json，缺公司时补读对应分片；
+    兼容旧的单体 data/sec_xbrl.json（若仍存在）。"""
+    core_path = os.path.join(DATA, "sec_xbrl_core.json")
+    if os.path.exists(core_path):
+        doc = json.load(open(core_path, encoding="utf-8"))
+    elif os.path.exists(os.path.join(DATA, "sec_xbrl.json")):
+        return load("sec_xbrl.json")
+    else:
+        doc = {"ciks": {}}
+    ciks = dict(doc.get("ciks") or {})
+    filings = load("sec_filings.json").get("ciks") or {}
+    stocks = {s["ticker"]: s for s in load("stocks.json")["stocks"]}
+    for sym in ORDER:
+        cik = ((stocks.get(sym) or {}).get("secFilings") or {}).get("cik")
+        if not cik or cik in ciks:
+            continue
+        k = sym[:1].upper()
+        k = k if "A" <= k <= "Z" else "other"
+        sp = os.path.join(DATA, "sec_xbrl_shards", k + ".json")
+        if os.path.exists(sp):
+            ciks.update(json.load(open(sp, encoding="utf-8")).get("ciks") or {})
+    doc["ciks"] = ciks
+    missing = [sym for sym in ORDER if sym != "000660.KS" and ((stocks.get(sym) or {}).get("secFilings") or {}).get("cik") not in ciks]
+    if missing:
+        print("[archive] warning: no XBRL data for", ", ".join(missing))
+    return doc
+
+
 def main():
     stocks = {s["ticker"]: s for s in load("stocks.json")["stocks"]}
     sec_filings_doc = load("sec_filings.json")
-    sec_xbrl_doc = load("sec_xbrl.json")
+    sec_xbrl_doc = load_sec_xbrl()
     filings = sec_filings_doc["ciks"]
     xbrl = sec_xbrl_doc["ciks"]
     online = "--offline" not in sys.argv

@@ -62,7 +62,7 @@
 - 类型筛选：全部 / 季报 / 年报 / 业绩快报。
 - 卡片只展示核心指标（营收及同比、净利润或营业利润、毛利率等）和一句中文结论；点击卡片打开详情弹窗。
 - 弹窗有两个标签：「中文翻译与完整明细」（中文摘要、亮点、财务明细表、指引与风险，并提供「全文网页翻译」按钮）和「英文原件留存」（英文标题、表格、提交日期、Accession Number、英文要点与财务科目，提供「打开官方英文原件 (SEC / IR)」和「复制英文原文摘要」）。按 Esc、点 × 或点背景可关闭。
-- 搜索打开的美股：由浏览器直连 SEC EDGAR 公告和 `data/sec_xbrl.json` 动态生成卡片，表格科目与 8-K 事项自动译为中文；中概股等只提交 6-K 的外国公司，其 6-K 标为「公告 6-K」。
+- 搜索打开的美股：由浏览器直连 SEC EDGAR 公告和 `data/sec_xbrl_shards/` 中对应首字母的 XBRL 分片动态生成卡片，表格科目与 8-K 事项自动译为中文；中概股等只提交 6-K 的外国公司，其 6-K 标为「公告 6-K」。
 - 搜索打开的港股：显示港交所披露易中英文公告入口卡片。
 - 数据：`data/earnings_archive.json`，由 `python scripts/build_earnings_archive.py` 根据 `stocks.json`、SEC 公告和 SEC XBRL 生成（`--offline` 时使用已核实的 8-K 附件文件名）。
 
@@ -125,7 +125,8 @@
 | `data/universe.json` | 搜索用的美股 + 港股名单 |
 | `sec.js` | 「SEC 官方公告」模块：浏览器直连 SEC EDGAR 读取最新公告，展示官方 XBRL 财报 |
 | `data/sec_cik.json` | 美股代码 -> SEC CIK 对照表（来自 SEC company_tickers.json） |
-| `data/sec_xbrl.json` | 各公司核心 XBRL 财务科目（由 SEC companyfacts 批量包压缩生成；XBRL 接口不允许浏览器跨域读取） |
+| `data/sec_xbrl_core.json` | 默认追踪美股（NVDA / INTC / ORCL / TSLA）的核心 XBRL 财务科目，约 5 KB，打开默认股票时只下载这个文件 |
+| `data/sec_xbrl_shards/<key>.json` | 全部公司核心 XBRL 财务科目，按代码首字母 A–Z 分片（非 A–Z 为 other.json）；搜索打开其他美股时只按需下载对应的一个分片（由 SEC companyfacts 批量包压缩生成；XBRL 接口不允许浏览器跨域读取） |
 | `data/sec_filings.json` | 追踪中美股的 SEC 公告快照（浏览器无法直连 SEC 时的兜底） |
 | `earnings.js` | 「财报档案 · 分公司卡片」模块与财报详情弹窗 |
 | `data/earnings_archive.json` | 按公司分类的财报档案（5 家追踪公司，每家 9 张卡片） |

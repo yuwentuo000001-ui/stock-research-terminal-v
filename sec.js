@@ -2,7 +2,9 @@
  *  - 公告列表：浏览器直接请求 SEC EDGAR 官方接口 https://data.sec.gov/submissions/CIK##########.json
  *    （实测该接口返回 Access-Control-Allow-Origin: *，普通 Chrome 可直接读取；公司提交后几分钟内即可看到）
  *  - 官方 XBRL 财报：data.sec.gov/api/xbrl/* 的响应没有 CORS 头，浏览器无法直接读取，
- *    因此使用 GitHub Actions 在服务端从 SEC 官方 companyfacts 批量包压缩生成的 data/sec_xbrl.json。
+ *    因此使用 GitHub Actions 在服务端从 SEC 官方 companyfacts 批量包压缩生成的 XBRL 数据：
+ *    默认追踪美股只下载 data/sec_xbrl_core.json（约 5 KB），搜索打开的其他美股按代码首字母
+ *    按需下载 data/sec_xbrl_shards/<A-Z|other>.json 一个分片。
  *  - 兜底：直连失败时，追踪中的美股显示 data/sec_filings.json 中的公告快照；其他美股显示 SEC 官网直达链接。
  *  - 港股 / 韩股：SEC EDGAR 只覆盖在美国申报的公司，显示对应市场的公告入口。
  */
@@ -14,7 +16,7 @@
   var H = window.StockDashHooks = window.StockDashHooks || {};
 
   var cikMap = null, cikLoading = null;
-  var xbrl = null, xbrlLoading = null;
+  var xbrl = null;        // 当前展示股票的 XBRL 视图 {updatedAt, ciks:{cik: company}}
   var snap = null, snapLoading = null;
   var subs = {};          // cik -> {status: loading|live|fail, data, at, error}
   var filter = "all";     // all | periodic | current | xbrl
@@ -44,16 +46,113 @@
       return r.json();
     });
   }
+  // ------------------------------------------------------------ XBRL 核心包 + 分片按需加载（sec.js 与 earnings.js 共用）
+  var coreDoc = null, coreLoading = null;
+  var shardDocs = {};      // key -> doc
+  var shardLoading = {};   // key -> Promise
+  var resolvedCik = {};    // ticker -> cik（已解析过的代码）
+
+  function shardKey(t) {
+    var c = String(t || "").trim().charAt(0).toUpperCase();
+    return c >= "A" && c <= "Z" ? c : "other";
+  }
+  function tickerVariants(t) {
+    t = String(t || "").trim().toUpperCase();
+    var out = [t];
+    [t.replace(/\./g, "-"), t.replace(/-/g, "."), t.replace(/\//g, "-"), t.replace(/\//g, ".")].forEach(function (v) { if (out.indexOf(v) < 0) out.push(v); });
+    return out;
+  }
+  function lookupIn(map, t) {
+    if (!map) return null;
+    var vs = tickerVariants(t);
+    for (var i = 0; i < vs.length; i++) if (map[vs[i]]) return map[vs[i]];
+    return null;
+  }
+  function loadCore() {
+    if (coreDoc) return Promise.resolve(coreDoc);
+    if (!coreLoading) coreLoading = getJson("data/sec_xbrl_core.json").then(function (d) {
+      coreDoc = d || { ciks: {} }; coreDoc.ciks = coreDoc.ciks || {}; coreDoc.tickers = coreDoc.tickers || {};
+      return coreDoc;
+    }, function () { coreLoading = null; coreDoc = { ciks: {}, tickers: {}, failed: true }; return coreDoc; });
+    return coreLoading;
+  }
+  function loadShard(key) {
+    if (shardDocs[key]) return Promise.resolve(shardDocs[key]);
+    if (!shardLoading[key]) shardLoading[key] = getJson("data/sec_xbrl_shards/" + key + ".json").then(function (d) {
+      d = d || {}; d.ciks = d.ciks || {}; d.tickers = d.tickers || {};
+      shardDocs[key] = d;
+      return d;
+    }, function () {
+      shardLoading[key] = null;
+      return { ciks: {}, tickers: {}, failed: true };
+    });
+    return shardLoading[key];
+  }
   function loadCik() {
     if (cikMap) return Promise.resolve(cikMap);
     if (!cikLoading) cikLoading = getJson("data/sec_cik.json").then(function (d) { cikMap = d.map || {}; return cikMap; }, function (e) { cikLoading = null; throw e; });
     return cikLoading;
   }
-  function loadXbrl() {
-    if (xbrl) return Promise.resolve(xbrl);
-    if (!xbrlLoading) xbrlLoading = getJson("data/sec_xbrl.json").then(function (d) { xbrl = d; return d; }, function () { xbrlLoading = null; xbrl = { ciks: {}, failed: true }; return xbrl; });
-    return xbrlLoading;
+  function embeddedCik(t) {
+    try {
+      var list = (SD.state && SD.state.data && SD.state.data.stocks) || [];
+      for (var i = 0; i < list.length; i++) {
+        if (String(list[i].ticker).toUpperCase() === t && list[i].secFilings && list[i].secFilings.cik) return list[i].secFilings.cik;
+      }
+    } catch (e) {}
+    return null;
   }
+  /**
+   * 返回某美股代码对应的 SEC 数据：{ ticker, cik, company, updatedAt, core, shard, cikMapFailed }
+   *  - 默认追踪美股：只读 sec_xbrl_core.json（内存缓存），不下载任何分片，也不下载 sec_cik.json
+   *  - 其他美股：按代码首字母只下载一个分片；CIK 取自分片内的 tickers 对照，
+   *    分片里找不到时（例如没有 XBRL 数据的证券）才兜底下载 sec_cik.json 确认 CIK
+   */
+  function loadSecXbrlForTicker(ticker) {
+    var t = String(ticker || "").trim().toUpperCase();
+    return loadCore().then(function (core) {
+      var coreList = core.coreTickers || [];
+      var cik = lookupIn(core.tickers, t);
+      var isCore = !!cik || coreList.indexOf(t) >= 0;
+      if (!isCore && core.failed) {
+        var emb = embeddedCik(t);
+        if (emb) { cik = emb; isCore = true; }
+      }
+      if (isCore) {
+        if (!cik) cik = embeddedCik(t);
+        if (cik) resolvedCik[t] = cik;
+        return { ticker: t, cik: cik, company: cik ? core.ciks[cik] || null : null, updatedAt: core.updatedAt, core: true, shard: null };
+      }
+      var key = shardKey(t);
+      return loadShard(key).then(function (sh) {
+        var c = lookupIn(sh.tickers, t);
+        if (c) {
+          resolvedCik[t] = c;
+          return { ticker: t, cik: c, company: sh.ciks[c] || null, updatedAt: sh.updatedAt || core.updatedAt, core: false, shard: key };
+        }
+        return loadCik().then(function (m) {
+          var c2 = lookupIn(m, t);
+          if (c2) resolvedCik[t] = c2;
+          return { ticker: t, cik: c2, company: c2 ? sh.ciks[c2] || null : null, updatedAt: sh.updatedAt || core.updatedAt, core: false, shard: key };
+        }, function () {
+          return { ticker: t, cik: null, company: null, updatedAt: sh.updatedAt, core: false, shard: key, cikMapFailed: !sh.failed ? false : true };
+        });
+      });
+    });
+  }
+  window.loadSecXbrlForTicker = loadSecXbrlForTicker;
+  window.StockSecXbrl = { loadForTicker: loadSecXbrlForTicker, shardKey: shardKey, loadedShards: function () { return Object.keys(shardDocs); } };
+
+  function lookupCik(t) {
+    t = String(t || "").toUpperCase();
+    if (resolvedCik[t]) return resolvedCik[t];
+    var c = lookupIn(coreDoc && coreDoc.tickers, t) || embeddedCik(t);
+    if (c) return c;
+    var sh = shardDocs[shardKey(t)];
+    if (sh) { c = lookupIn(sh.tickers, t); if (c) return c; }
+    return cikMap ? lookupIn(cikMap, t) : null;
+  }
+
   function loadSnap() {
     if (snap) return Promise.resolve(snap);
     if (!snapLoading) snapLoading = getJson("data/sec_filings.json").then(function (d) { snap = d; return d; }, function () { snap = { ciks: {} }; return snap; });
@@ -68,11 +167,7 @@
     if (/\.(SS|SZ|T|TW|L)$/.test(t)) return "OTHER";
     return "US";
   }
-  function lookupCik(t) {
-    if (!cikMap) return null;
-    t = String(t || "").toUpperCase();
-    return cikMap[t] || cikMap[t.replace(/\./g, "-")] || cikMap[t.replace(/-/g, ".")] || cikMap[t.replace(/\//g, "-")] || null;
-  }
+
 
   // ------------------------------------------------------------ submissions
   function cacheGet(cik) {
@@ -271,19 +366,22 @@
   }
 
   function renderModule(box, ticker) {
-    var mySeq = ++seq;
-    Promise.all([loadCik().catch(function () { return null; }), loadXbrl(), loadSnap()]).then(function (res) {
+    ++seq;
+    Promise.all([loadSecXbrlForTicker(ticker), loadSnap()]).then(function (res) {
       if (!box.isConnected || box.getAttribute("data-sec-ticker") !== ticker) return;
-      if (!res[0]) {
-        box.innerHTML = '<div class="search-note">无法加载 SEC 代码对照表 data/sec_cik.json。</div>';
-        return;
-      }
-      var cik = lookupCik(ticker);
+      var info = res[0];
+      var cik = info.cik;
       if (!cik) {
+        if (info.cikMapFailed) {
+          box.innerHTML = '<div class="search-note">无法加载 SEC 代码对照表 data/sec_cik.json。</div>';
+          return;
+        }
         box.innerHTML = '<div class="search-note">在 SEC 官方公司代码表中没有找到 ' + esc(ticker) + ' 对应的 CIK（部分 ETF、权证或新上市证券没有独立的 SEC 申报主体）。</div>' +
           '<div class="ext-links">' + extLink("在 SEC EDGAR 搜索", "https://www.sec.gov/edgar/search/#/q=" + encodeURIComponent(ticker)) + "</div>";
         return;
       }
+      xbrl = { updatedAt: info.updatedAt, ciks: {} };
+      if (info.company) xbrl.ciks[cik] = info.company;
       paint(box, ticker, cik);
       if (filter !== "xbrl") {
         fetchSub(cik, false).then(function () {
