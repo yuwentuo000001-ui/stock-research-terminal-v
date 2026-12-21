@@ -565,6 +565,7 @@
   }
 
   function dynAnalysis(s) {
+    if (window.StockDashHooks.analysisHtml) return window.StockDashHooks.analysisHtml(s);
     var h = '<div class="search-note">通过搜索打开的' + (s.market === "HK" ? "港股" : "美股") + "：看板只对原本追踪的 5 只股票提供人工整理的中文财报分析，这里不做自动生成，以免出现不准确的结论。</div>";
     if (s.market !== "HK") {
       h += '<div id="tv-profile" class="tradingview-widget-container tv-profile" aria-label="TradingView 公司资料"></div>';
@@ -616,7 +617,7 @@
         if (!col) {
           if (mm === "price") { var r = dynPrice(s); body = r.html; if (r.tv) mounts.push("chart"); if (r.kline) mounts.push("kline"); kxStock = r.kline ? s : null; }
           else if (mm === "financials") { body = dynFinancials(s); if (s.market !== "HK") mounts.push("financials"); }
-          else if (mm === "analysis") { body = dynAnalysis(s); if (s.market !== "HK") mounts.push("profile"); }
+          else if (mm === "analysis") { body = dynAnalysis(s); if (s.market !== "HK" && !window.StockDashHooks.analysisHtml) mounts.push("profile"); }
           else if (mm === "valuation") { body = dynValuation(s); if (s.market !== "HK") mounts.push("info"); }
           else if (mm === "news") { body = dynNews(s); if (s.market !== "HK") mounts.push("timeline"); }
           else if (window.StockDashHooks.moduleHtml) body = window.StockDashHooks.moduleHtml(mm, s) || "";

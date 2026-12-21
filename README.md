@@ -54,6 +54,18 @@
 - 点击 **+ 加入自选** 可把搜索到的股票固定到顶部自选栏，保存在浏览器本地（localStorage），刷新后仍在；点 × 或「已加自选」可移除。
 - 名单文件 `data/universe.json` 由 `scripts/build_universe.py` 从 NASDAQ Trader 与港交所证券名单生成，每次自动更新时一并刷新；上游下载失败时保留旧名单，不影响部署。
 
+## 财报档案 · 分公司卡片
+
+原「财报分析」模块升级为「财报档案 · 分公司卡片」（模块 id 仍为 `analysis`，已保存的布局不受影响）：
+
+- 「当前公司 / 全部公司分类」切换；「全部公司分类」按 英伟达、英特尔、甲骨文、SK 海力士、特斯拉 分组展示，并可用公司按钮快速跳转。
+- 类型筛选：全部 / 季报 / 年报 / 业绩快报。
+- 卡片只展示核心指标（营收及同比、净利润或营业利润、毛利率等）和一句中文结论；点击卡片打开详情弹窗。
+- 弹窗有两个标签：「中文翻译与完整明细」（中文摘要、亮点、财务明细表、指引与风险，并提供「全文网页翻译」按钮）和「英文原件留存」（英文标题、表格、提交日期、Accession Number、英文要点与财务科目，提供「打开官方英文原件 (SEC / IR)」和「复制英文原文摘要」）。按 Esc、点 × 或点背景可关闭。
+- 搜索打开的美股：由浏览器直连 SEC EDGAR 公告和 `data/sec_xbrl.json` 动态生成卡片，表格科目与 8-K 事项自动译为中文；中概股等只提交 6-K 的外国公司，其 6-K 标为「公告 6-K」。
+- 搜索打开的港股：显示港交所披露易中英文公告入口卡片。
+- 数据：`data/earnings_archive.json`，由 `python scripts/build_earnings_archive.py` 根据 `stocks.json`、SEC 公告和 SEC XBRL 生成（`--offline` 时使用已核实的 8-K 附件文件名）。
+
 ## 文件说明
 
 | 文件 | 作用 |
@@ -67,6 +79,9 @@
 | `data/sec_cik.json` | 美股代码 -> SEC CIK 对照表（来自 SEC company_tickers.json） |
 | `data/sec_xbrl.json` | 各公司核心 XBRL 财务科目（由 SEC companyfacts 批量包压缩生成；XBRL 接口不允许浏览器跨域读取） |
 | `data/sec_filings.json` | 追踪中美股的 SEC 公告快照（浏览器无法直连 SEC 时的兜底） |
+| `earnings.js` | 「财报档案 · 分公司卡片」模块与财报详情弹窗 |
+| `data/earnings_archive.json` | 按公司分类的财报档案（5 家追踪公司，每家 9 张卡片） |
+| `scripts/build_earnings_archive.py` | 生成 `data/earnings_archive.json` |
 | `scripts/build_sec.py` / `scripts/sec_xbrl.py` | 生成上述 SEC 数据文件 |
 | `scripts/build_universe.py` | 生成 `data/universe.json`（附繁简转换表 `scripts/t2s_*.txt`） |
 | `scripts/update_data.py` | 每日更新脚本（yfinance + Google News RSS 回退，按字段安全合并） |

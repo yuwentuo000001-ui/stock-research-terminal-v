@@ -3,7 +3,7 @@
   "use strict";
 
   var MODULES = ["price", "financials", "analysis", "valuation", "news", "sec"];
-  var MODULE_TITLES = { price: "股价波动", financials: "财报数据", analysis: "财报分析", valuation: "估值与催化", news: "情报搜集", sec: "SEC 官方公告" };
+  var MODULE_TITLES = { price: "股价波动", financials: "财报数据", analysis: "财报档案 · 分公司卡片", valuation: "估值与催化", news: "情报搜集", sec: "SEC 官方公告" };
   var LS_LAYOUT = "stockdash.layout.v1";
   var LS_THEME = "stockdash.theme";
   var LS_PRICEMODE = "stockdash.priceMode";
@@ -656,6 +656,10 @@
   }
 
   function moduleAnalysis(s) {
+    if (window.StockDashHooks && window.StockDashHooks.analysisHtml) {
+      var eh = window.StockDashHooks.analysisHtml(s);
+      if (eh) return eh;
+    }
     var a = s.analysis || {};
     var any = ["highlights", "drivers", "guide", "risks"].some(function (k) { return (a[k] || []).length; });
     if (!any) return '<p class="muted">暂无人工整理的财报分析。可在 data/stocks.json 中为该股票填写 analysis 字段，自动更新不会覆盖它。</p>';
