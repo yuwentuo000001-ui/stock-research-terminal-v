@@ -701,15 +701,108 @@
     return h;
   }
 
+
+  // ---------------------------------------------------------------- 显示模块（可折叠标签条）
+  var modbarExpanded = false; // 仅本次会话内记忆，刷新后默认折叠
+  var MODBAR_HINT = "拖动模块标题栏的 ⋮⋮ 可调整顺序；手机上可用 ↑ ↓ 按钮移动。点击模块名称可收起或展开。布局会自动保存在本机浏览器中。";
+
+  function modChip(m, on) {
+    return '<button type="button" class="modchip ' + (on ? "on" : "off") + '" data-modchip="' + m + '" aria-pressed="' + on + '" title="' + (on ? "点击隐藏「" : "点击显示「") + esc(MODULE_TITLES[m]) + "」\">" +
+      '<span class="modchip-ic" aria-hidden="true">' + (on ? "✓" : "+") + "</span><span>" + esc(MODULE_TITLES[m]) + "</span></button>";
+  }
+
+  function modulePickerHtml() {
+    var shown = MODULES.filter(function (m) { return !state.hidden[m]; });
+    var hid = MODULES.filter(function (m) { return !!state.hidden[m]; });
+    var ex = modbarExpanded;
+    var h = '<div class="modbar' + (ex ? " expanded" : "") + '" data-modbar data-hidden-count="' + hid.length + '">';
+    h += '<div class="modbar-row">' +
+      '<span class="modbar-label">显示模块</span>' +
+      '<div class="modbar-chips"' + (ex ? ' aria-hidden="true"' : "") + ">" +
+      (shown.length ? shown.map(function (m) { return modChip(m, true); }).join("") : '<span class="modbar-empty">未显示任何模块</span>') +
+      "</div>" +
+      '<div class="modbar-actions">' +
+
+      '<button type="button" class="modbar-more" data-modbar-expand hidden></button>' +
+      '<button type="button" class="modbar-fold" data-modbar-toggle aria-expanded="' + ex + '" aria-controls="modbar-panel">' + (ex ? "收起 ▴" : "展开 ▾") + "</button>" +
+      "</div></div>";
+    h += '<div class="modbar-panel" id="modbar-panel"' + (ex ? "" : " hidden") + ">";
+    h += '<div class="modbar-sec"><div class="modbar-sec-head"><span>已显示（' + shown.length + "）</span>" + (hid.length ? '<button type="button" class="modbar-all" data-modbar-all>全部显示</button>' : "") + "</div>" +
+      '<div class="modbar-wrap">' + (shown.length ? shown.map(function (m) { return modChip(m, true); }).join("") : '<span class="modbar-empty">未显示任何模块</span>') + "</div></div>";
+    if (hid.length) {
+      h += '<div class="modbar-sec"><div class="modbar-sec-head"><span>未选中 / 已隐藏（' + hid.length + "）</span></div>" +
+        '<div class="modbar-wrap">' + hid.map(function (m) { return modChip(m, false); }).join("") + "</div></div>";
+    }
+    h += '<p class="modbar-hint">' + MODBAR_HINT + "</p>";
+    h += "</div></div>";
+    return h;
+  }
+
+  function layoutModbar() {
+    var bar = document.querySelector("[data-modbar]");
+    if (!bar || modbarExpanded) return;
+    var box = bar.querySelector(".modbar-chips");
+    var more = bar.querySelector(".modbar-more");
+    if (!box || !more) return;
+    var chips = Array.prototype.slice.call(box.querySelectorAll(".modchip"));
+    var unchecked = Number(bar.getAttribute("data-hidden-count") || 0);
+    var n = chips.length;
+    chips.forEach(function (c) { c.hidden = false; });
+    more.hidden = true;
+    if (!n) {
+      if (unchecked > 0) { more.hidden = false; more.textContent = "全部显示"; more.setAttribute("aria-label", "展开全部模块"); }
+      return;
+    }
+    var cs = getComputedStyle(box);
+    var gap = parseFloat(cs.columnGap || cs.gap) || 6;
+    var widths = chips.map(function (c) { return c.getBoundingClientRect().width; });
+    function countFit(avail) {
+      var k = 0, sum = 0;
+      while (k < n) {
+        var add = widths[k] + (k ? gap : 0);
+        if (sum + add > avail + 0.5) break;
+        sum += add; k++;
+      }
+      return k;
+    }
+    var fit = countFit(box.clientWidth);
+    if (fit === n && unchecked === 0) return;
+    var text = "";
+    for (var iter = 0; iter < 4; iter++) {
+      var over = n - fit;
+      if (over <= 0) text = unchecked > 0 ? "未选 (" + unchecked + ")" : "";
+      else if (unchecked > 0) text = "+" + over + " · " + unchecked + " 未选";
+      else text = "+" + over + " 更多";
+      if (!text) { more.hidden = true; fit = n; break; }
+      more.hidden = false;
+      if (more.textContent !== text) more.textContent = text;
+      var nf = countFit(box.clientWidth);
+      if (nf === fit) break;
+      fit = nf;
+    }
+    more.setAttribute("aria-label", "展开全部模块" + (text ? "（" + text + "）" : ""));
+    chips.forEach(function (c, i) { c.hidden = i >= fit; });
+  }
+
+  var modbarRO = null, modbarObserved = null;
+  function watchModbar() {
+    layoutModbar();
+    var bar = document.querySelector("[data-modbar]");
+    if (typeof ResizeObserver === "undefined") return;
+    if (!modbarRO) modbarRO = new ResizeObserver(function () { layoutModbar(); });
+    if (modbarObserved && modbarObserved !== bar) modbarRO.unobserve(modbarObserved);
+    if (bar && modbarObserved !== bar) { modbarRO.observe(bar); }
+    modbarObserved = bar;
+  }
+  window.addEventListener("resize", function () { layoutModbar(); });
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { layoutModbar(); });
+
   function renderStock(s) {
     var visible = state.order.filter(function (m) { return !state.hidden[m]; });
     var h = '<div class="section-head"><h2 class="stock-title">' + esc(s.name || s.ticker) + '<span class="t">' + esc(s.ticker) + "</span>" +
       (s.exchange || s.note ? '<span class="n">' + esc([s.exchange, s.note].filter(Boolean).join(" · ")) + "</span>" : "") + "</h2>" +
       '<div class="toolbar spacer">' + seg("cols", state.cols, [["1", "单列"], ["2", "双列"]]) + '<button type="button" class="btn" data-action="reset">重置布局</button></div></div>';
-    h += '<div class="module-toggles"><span class="muted small">显示模块</span>' + MODULES.map(function (m) {
-      return '<label><input type="checkbox" data-toggle="' + m + '"' + (state.hidden[m] ? "" : " checked") + "> " + MODULE_TITLES[m] + "</label>";
-    }).join("") + "</div>";
-    h += '<p class="hint">拖动模块标题栏的 ⋮⋮ 可调整顺序；手机上可用 ↑ ↓ 按钮移动。点击模块名称可收起或展开。布局会自动保存在本机浏览器中。</p>';
+    h += modulePickerHtml();
     if (s.pending) h += '<div class="card"><p class="muted" style="margin:0">该股票已加入 data/config.json，但尚未抓取到数据。等待下一次自动更新，或在 GitHub Actions 中手动运行一次刷新。</p></div>';
     var hoverInfo = null;
     var tvMounted = false, kxMounted = false;
@@ -778,6 +871,7 @@
     dynInfo = null;
     if (tvStock) mountAdvancedChart(tvStock);
     if (kxStock && window.StockKline) window.StockKline.mount($("#kx-host"), klineSourceFor(kxStock));
+    watchModbar();
     if (hover) {
       var box = $("#price-chart");
       attachHover(box, hover.data, hover.geom, function (p) {
@@ -813,6 +907,26 @@
 
   function bindEvents() {
     document.addEventListener("click", function (e) {
+      var mb = e.target.closest("[data-modchip],[data-modbar-expand],[data-modbar-toggle],[data-modbar-all]");
+      if (mb) {
+        if (mb.hasAttribute("data-modchip")) {
+          var mm = mb.getAttribute("data-modchip");
+          state.hidden[mm] = !state.hidden[mm];
+          saveLayout();
+          render();
+        } else if (mb.hasAttribute("data-modbar-all")) {
+          state.hidden = {};
+          saveLayout();
+          render();
+        } else {
+          modbarExpanded = !modbarExpanded;
+          render();
+        }
+        var fb = document.querySelector(mb.hasAttribute("data-modchip") ? '[data-modbar] [data-modchip="' + mb.getAttribute("data-modchip") + '"]:not([hidden])' : "[data-modbar-toggle]");
+        if (mb.hasAttribute("data-modchip") && modbarExpanded) fb = document.querySelector('.modbar-panel [data-modchip="' + mb.getAttribute("data-modchip") + '"]');
+        if (fb && fb.focus) { try { fb.focus({ preventScroll: true }); } catch (err) {} }
+        return;
+      }
       var t = e.target.closest("[data-view],[data-seg],[data-action],[data-collapse],[data-move],[data-news],[data-sort]");
       if (!t) return;
       if (t.hasAttribute("data-view")) { state.view = t.getAttribute("data-view"); }
@@ -902,6 +1016,7 @@
     findStock: findStock,
     render: render,
     saveLayout: saveLayout,
+    modulePickerHtml: modulePickerHtml,
     savePriceMode: savePriceMode,
     theme: currentTheme
   };

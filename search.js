@@ -603,10 +603,7 @@
       '<span class="n">' + (m.zh && m.en ? esc(m.en) + " · " : "") + "</span>" + (m.market === "HK" ? '<span class="mk mk-hk">港股 HKEX</span>' : '<span class="mk mk-us">美股 ' + esc(m.ex) + "</span>") +
       '<span class="mk mk-search">搜索结果</span></h2>' +
       '<div class="toolbar spacer">' + pinButton(s) + SD.seg("cols", state.cols, [["1", "单列"], ["2", "双列"]]) + '<button type="button" class="btn" data-action="reset">重置布局</button></div></div>';
-    h += '<div class="module-toggles"><span class="muted small">显示模块</span>' + SD.MODULES.map(function (mm) {
-      return '<label><input type="checkbox" data-toggle="' + mm + '"' + (state.hidden[mm] ? "" : " checked") + "> " + SD.MODULE_TITLES[mm] + "</label>";
-    }).join("") + "</div>";
-    h += '<p class="hint">拖动模块标题栏的 ⋮⋮ 可调整顺序；手机上可用 ↑ ↓ 按钮移动。点击模块名称可收起或展开。布局会自动保存在本机浏览器中。</p>';
+    h += SD.modulePickerHtml ? SD.modulePickerHtml() : "";
     var mounts = [];
     var kxStock = null;
     if (visible.length) {
