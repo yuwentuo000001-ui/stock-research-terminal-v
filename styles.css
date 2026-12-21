@@ -496,3 +496,29 @@ html[data-theme="dark"] .fomc-pill-next { color: #0f1115; }
   .fomc-takeaways dd { margin-bottom: 6px; }
   .fomc-sum-item .v { font-size: 16px; }
 }
+
+/* ---------------- 美国非农数据（NFP）：复用 FOMC 模块样式，仅补充就业表现配色 ---------------- */
+.nfp-lg-strong { background: #15803d; }
+.nfp-lg-moderate { background: var(--accent); }
+.nfp-lg-weak { background: #d97706; }
+.fomc-node.nfp-st-strong .nd-dot { background: #15803d; box-shadow: 0 0 0 1px #15803d; }
+.fomc-node.nfp-st-moderate .nd-dot { background: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.fomc-node.nfp-st-weak .nd-dot { background: #d97706; box-shadow: 0 0 0 1px #d97706; }
+.fomc-node.nfp-st-strong .nd-badge { background: rgba(21, 128, 61, 0.10); color: #15803d; }
+.fomc-node.nfp-st-moderate .nd-badge { background: var(--accent-soft); color: var(--accent); }
+.fomc-node.nfp-st-weak .nd-badge { background: rgba(217, 119, 6, 0.12); color: #b45309; }
+html[data-theme="dark"] .fomc-node.nfp-st-weak .nd-badge, html[data-theme="dark"] .nfp-b-weak { color: #fbbf24; }
+.nfp-b-strong { background: rgba(21, 128, 61, 0.10); color: #15803d; }
+.nfp-b-moderate { background: var(--accent-soft); color: var(--accent); }
+.nfp-b-weak { background: rgba(217, 119, 6, 0.12); color: #b45309; }
+.nfp-pill-ur { background: var(--surface-2); color: var(--text-2); border: 1px solid var(--border); }
+.nfp-v-strong { color: #15803d; }
+.nfp-v-weak { color: #b45309; }
+html[data-theme="dark"] .nfp-v-weak { color: #fbbf24; }
+.nfp-metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.nfp-metrics > span { background: var(--surface-2); border-radius: 8px; padding: 5px 6px; display: flex; flex-direction: column; min-width: 0; }
+.nfp-card.upcoming .nfp-metrics > span { background: var(--surface); }
+.nfp-metrics i { font-style: normal; font-size: 10.5px; color: var(--text-3); white-space: nowrap; }
+.nfp-metrics b { font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.nfp-dec-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 640px) { .nfp-dec-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

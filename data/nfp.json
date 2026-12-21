@@ -1,0 +1,1344 @@
+{
+ "updatedAt": "2026-12-21T07:14:09Z",
+ "sourceUrl": "https://www.bls.gov/schedule/news_release/empsit.htm",
+ "archiveUrl": "https://www.bls.gov/bls/news-release/empsit.htm",
+ "currentReleaseUrl": "https://www.bls.gov/news.release/empsit.nr0.htm",
+ "apiUrl": "https://api.bls.gov/publicAPI/v1/timeseries/data/",
+ "series": {
+  "payroll": "CES0000000001",
+  "unemp": "LNS14000000",
+  "ahe": "CES0500000003",
+  "lfpr": "LNS11300000"
+ },
+ "latestReleasedId": "nfp-202611",
+ "nextReleaseId": "nfp-202612",
+ "years": [
+  2026,
+  2027
+ ],
+ "counts": {
+  "2026": 12,
+  "2027": 12
+ },
+ "strengthThresholds": {
+  "strong": ">=150K",
+  "moderate": "50K–149K",
+  "weak": "<50K"
+ },
+ "fetchNotes": [
+  "wayback:https://www.bls.gov/bls/news-release/empsit.htm",
+  "wayback:https://www.bls.gov/news.release/archives/empsit_01092026.htm",
+  "wayback:https://www.bls.gov/news.release/archives/empsit_02112026.htm",
+  "wayback:https://www.bls.gov/news.release/archives/empsit_03062026.htm",
+  "wayback:https://www.bls.gov/news.release/archives/empsit_04032026.htm",
+  "wayback:https://www.bls.gov/news.release/archives/empsit_05082026.htm",
+  "wayback:https://www.bls.gov/news.release/archives/empsit_06052026.htm",
+  "wayback:https://www.bls.gov/news.release/archives/empsit_07022026.htm",
+  "wayback:https://www.bls.gov/news.release/archives/empsit_08072026.htm",
+  "wayback:https://www.bls.gov/news.release/archives/empsit_09042026.htm",
+  "wayback:https://www.bls.gov/news.release/archives/empsit_10022026.htm",
+  "wayback:https://www.bls.gov/news.release/archives/empsit_11062026.htm",
+  "wayback:https://www.bls.gov/news.release/archives/empsit_12042026.htm",
+  "wayback:https://www.bls.gov/schedule/news_release/empsit.htm"
+ ],
+ "releases": [
+  {
+   "id": "nfp-202512",
+   "refYear": 2025,
+   "refMonth": 12,
+   "refLabel": "2025年12月",
+   "title": "2025年12月非农就业报告",
+   "releaseDate": "2026-01-09",
+   "releaseTimeEt": "08:30",
+   "usDateText": "2026 年 1 月 9 日",
+   "beijing": {
+    "beijingDate": "2026-01-09",
+    "beijingTime": "21:30",
+    "beijingIso": "2026-01-09T21:30:00+08:00",
+    "usTimeZone": "EST",
+    "utcOffsetHours": -5
+   },
+   "year": 2026,
+   "scheduleConfirmed": true,
+   "status": "released",
+   "releaseUrl": "https://www.bls.gov/news.release/archives/empsit_01092026.htm",
+   "payrollChangeK": 50.0,
+   "payrollChangeRevisedK": -17.0,
+   "unemploymentRate": 4.4,
+   "aheLevel": 37.02,
+   "aheMomPct": 0.3,
+   "aheMomLittleChanged": false,
+   "aheYoyPct": 3.8,
+   "lfpr": 62.4,
+   "strength": "moderate",
+   "apiLatest": {
+    "payrollLevelK": 158432.0,
+    "unemploymentRate": 4.4,
+    "aheLevel": 37.02,
+    "lfpr": 62.4
+   },
+   "summaryZh": "2025年12月非农就业新增 5.0 万人（+50K），失业率 4.4%。平均时薪 $37.02，环比 +0.3%，同比 +3.8%；劳动参与率 62.4%。此后经修正，2025年12月非农变动目前为 −1.7 万人（−17K）。",
+   "takeawaysZh": [
+    {
+     "topic": "新增非农",
+     "text": "2025年12月非农就业新增 5.0 万人（+50K）（当期 BLS 官方新闻稿首次公布值）。"
+    },
+    {
+     "topic": "修正后数值",
+     "text": "按 BLS 当前数据（含后续修正），2025年12月非农变动为 −1.7 万人（−17K）。"
+    },
+    {
+     "topic": "失业率",
+     "text": "失业率 4.4%。"
+    },
+    {
+     "topic": "平均时薪",
+     "text": "平均时薪 $37.02，环比 +0.3%，同比 +3.8%（私营非农全体员工）。"
+    },
+    {
+     "topic": "劳动参与率",
+     "text": "劳动参与率 62.4%。"
+    }
+   ],
+   "leadEn": "Both total nonfarm payroll employment (+50,000) and the unemployment rate (4.4 percent) changed little in December, the U.S. Bureau of Labor Statistics reported today. Employment continued to trend up in food services and drinking places, health care, and social assistance. Retail trade lost jobs.",
+   "excerptEn": [
+    "THE EMPLOYMENT SITUATION -- DECEMBER 2025",
+    "Both total nonfarm payroll employment (+50,000) and the unemployment rate (4.4 percent) changed little in December, the U.S. Bureau of Labor Statistics reported today. Employment continued to trend up in food services and drinking places, health care, and social assistance. Retail trade lost jobs.",
+    "This news release presents statistics from two monthly surveys. The household survey measures labor force status, including unemployment, by demographic characteristics. The establishment survey measures nonfarm employment, hours, and earnings by industry. For more information about the concepts and statistical methodology used in these two surveys, see the Technical Note.",
+    "Household Survey Data",
+    "Both the unemployment rate, at 4.4 percent, and the number of unemployed people, at 7.5 million, changed little in December. (See table A-1.)",
+    "Among the major worker groups, the unemployment rates for adult men (3.9 percent), adult women (3.9 percent), teenagers (15.7 percent), Whites (3.8 percent), Blacks (7.5 percent), Asians (3.6 percent), and Hispanics (4.9 percent) showed little or no change over the month. (See tables A-1, A-2, and A-3.)",
+    "The number of people jobless less than 5 weeks edged down to 2.3 million in December. The number of long-term unemployed (those jobless for 27 weeks or more) changed little over the month at 1.9 million but is up by 397,000 over the year. The long-term unemployed accounted for 26.0 percent of all unemployed people in December. (See table A-12.)",
+    "Both the labor force participation rate, at 62.4 percent, and the employment-population ratio, at 59.7 percent, changed little in December. These measures have shown little change over the year. (See table A-1.)",
+    "The number of people employed part time for economic reasons, at 5.3 million, changed little in December but is up by 980,000 over the year. These individuals would have preferred full-time employment but were working part time because their hours had been reduced or they were unable to find full-time jobs. (See table A-8.)",
+    "The number of people not in the labor force who currently want a job was little changed at 6.2 million in December but is up by 684,000 over the year. These individuals were not counted as unemployed because they were not actively looking for work during the 4 weeks preceding the survey or were unavailable to take a job. (See table A-1.)",
+    "Among those not in the labor force who wanted a job, the number of people marginally attached to the labor force changed little at 1.8 million in December. These individuals wanted and were available for work and had looked for a job sometime in the prior 12 months but had not looked for work in the 4 weeks preceding the survey. The number of discouraged workers, a subset of the marginally attached who believed that no jobs were available for them, decreased by 183,000 in December to 461,000. (See Summary table A.)",
+    "Establishment Survey Data",
+    "Total nonfarm payroll employment changed little in December (+50,000). Employment continued to trend up in food services and drinking places, health care, and social assistance. Retail trade lost jobs. Payroll employment rose by 584,000 in 2025 (an average monthly gain of 49,000), less than the increase of 2.0 million in 2024 (an average monthly gain of 168,000). (See table B-1.)",
+    "Employment in food services and drinking places continued to trend up in December (+27,000). Food services and drinking places added an average of 12,000 jobs per month in 2025, similar to the average increase of 11,000 jobs per month in 2024.",
+    "Health care employment continued its upward trend in December (+21,000), with a gain of 16,000 jobs in hospitals. Health care employment rose by an average of 34,000 per month in 2025, less than the average monthly gain of 56,000 in 2024.",
+    "In December, employment in social assistance continued to trend up (+17,000), mostly in individual and family services (+13,000).",
+    "Retail trade lost 25,000 jobs in December. Over the month, employment declined in warehouse clubs, supercenters, and other general merchandise retailers (-19,000) and in food and beverage retailers (-9,000). Electronics and appliance retailers added 5,000 jobs. Retail trade employment showed little net change in both 2024 and 2025.",
+    "Federal government employment was little changed in December (+2,000). Since reaching a peak in January, federal government employment is down by 277,000, or 9.2 percent. (Employees on paid leave or receiving ongoing severance pay are counted as employed in the establishment survey.)",
+    "Employment showed little or no change over the month in other major industries, including mining, quarrying, and oil and gas extraction; construction; manufacturing; wholesale trade; transportation and warehousing; information; financial activities; professional and business services; and other services.",
+    "In December, average hourly earnings for all employees on private nonfarm payrolls rose by 12 cents, or 0.3 percent, to $37.02. Over the past 12 months, average hourly earnings have increased by 3.8 percent. In December, average hourly earnings of private-sector production and nonsupervisory employees, at $31.76, changed little (+3 cents). (See tables B-3 and B-8.)",
+    "The average workweek for all employees on private nonfarm payrolls edged down by 0.1 hour to 34.2 hours in December. In manufacturing, the average workweek edged down by 0.2 hour to 39.9 hours, and overtime was unchanged at 2.9 hours. The average workweek for production and nonsupervisory employees on private nonfarm payrolls remained at 33.7 hours. (See tables B-2 and B-7.)",
+    "The change in total nonfarm payroll employment for October was revised down by 68,000, from -105,000 to -173,000, and the change for November was revised down by 8,000, from +64,000 to +56,000. With these revisions, employment in October and November combined is 76,000 lower than previously reported. (Monthly revisions result from additional reports received from businesses and government agencies since the last published estimates and from the recalculation of seasonal factors.)",
+    "The Employment Situation for January is scheduled to be released on Friday, February 6, 2026, at 8:30 a.m. (ET)."
+   ],
+   "revisionsEn": "The change in total nonfarm payroll employment for October was revised down by 68,000, from -105,000 to -173,000, and the change for November was revised down by 8,000, from +64,000 to +56,000. With these revisions, employment in October and November combined is 76,000 lower than previously reported. (Monthly revisions result from additional reports received from businesses and government agencies since the last published estimates and from the recalculation of seasonal factors.)"
+  },
+  {
+   "id": "nfp-202601",
+   "refYear": 2026,
+   "refMonth": 1,
+   "refLabel": "2026年1月",
+   "title": "2026年1月非农就业报告",
+   "releaseDate": "2026-02-11",
+   "releaseTimeEt": "08:30",
+   "usDateText": "2026 年 2 月 11 日",
+   "beijing": {
+    "beijingDate": "2026-02-11",
+    "beijingTime": "21:30",
+    "beijingIso": "2026-02-11T21:30:00+08:00",
+    "usTimeZone": "EST",
+    "utcOffsetHours": -5
+   },
+   "year": 2026,
+   "scheduleConfirmed": true,
+   "status": "released",
+   "releaseUrl": "https://www.bls.gov/news.release/archives/empsit_02112026.htm",
+   "payrollChangeK": 130.0,
+   "payrollChangeRevisedK": 160.0,
+   "unemploymentRate": 4.3,
+   "aheLevel": 37.17,
+   "aheMomPct": 0.4,
+   "aheMomLittleChanged": false,
+   "aheYoyPct": 3.7,
+   "lfpr": 62.5,
+   "strength": "moderate",
+   "apiLatest": {
+    "payrollLevelK": 158592.0,
+    "unemploymentRate": 4.3,
+    "aheLevel": 37.15,
+    "lfpr": 62.1
+   },
+   "summaryZh": "2026年1月非农就业新增 13.0 万人（+130K），失业率 4.3%。平均时薪 $37.17，环比 +0.4%，同比 +3.7%；劳动参与率 62.5%。此后经修正，2026年1月非农变动目前为 +16.0 万人（+160K）。",
+   "takeawaysZh": [
+    {
+     "topic": "新增非农",
+     "text": "2026年1月非农就业新增 13.0 万人（+130K）（当期 BLS 官方新闻稿首次公布值）。"
+    },
+    {
+     "topic": "修正后数值",
+     "text": "按 BLS 当前数据（含后续修正），2026年1月非农变动为 +16.0 万人（+160K）。"
+    },
+    {
+     "topic": "失业率",
+     "text": "失业率 4.3%。"
+    },
+    {
+     "topic": "平均时薪",
+     "text": "平均时薪 $37.17，环比 +0.4%，同比 +3.7%（私营非农全体员工）。"
+    },
+    {
+     "topic": "劳动参与率",
+     "text": "劳动参与率 62.5%。"
+    }
+   ],
+   "leadEn": "Total nonfarm payroll employment rose by 130,000 in January, and the unemployment rate changed little at 4.3 percent, the U.S. Bureau of Labor Statistics reported today. Job gains occurred in health care, social assistance, and construction, while federal government and financial activities lost jobs.",
+   "excerptEn": [
+    "THE EMPLOYMENT SITUATION -- JANUARY 2026",
+    "Total nonfarm payroll employment rose by 130,000 in January, and the unemployment rate changed little at 4.3 percent, the U.S. Bureau of Labor Statistics reported today. Job gains occurred in health care, social assistance, and construction, while federal government and financial activities lost jobs.",
+    "This news release presents statistics from two monthly surveys. The household survey measures labor force status, including unemployment, by demographic characteristics. The establishment survey measures nonfarm employment, hours, and earnings by industry. For more information about the concepts and statistical methodology used in these two surveys, see the Technical Note.",
+    "Household Survey Data",
+    "Both the unemployment rate, at 4.3 percent, and the number of unemployed people, at 7.4 million, changed little in January. These measures are higher than a year earlier, when the jobless rate was 4.0 percent, and the number of unemployed people was 6.9 million. (See table A-1.)",
+    "Among the major worker groups, the unemployment rate for teenagers declined to 13.6 percent in January. The jobless rates for adult men (3.8 percent), adult women (4.0 percent), and people who are White (3.7 percent), Black (7.2 percent), Asian (4.1 percent), or Hispanic (4.7 percent) showed little change over the month. (See tables A-1, A-2, and A-3.)",
+    "The number of long-term unemployed (those jobless for 27 weeks or more) changed little in January at 1.8 million but is up by 386,000 from a year earlier. The long-term unemployed accounted for 25.0 percent of all unemployed people in January. (See table A-12.)",
+    "Both the labor force participation rate, at 62.5 percent, and the employment-population ratio, at 59.8 percent, changed little in January. These measures have shown little change over the year. (See table A-1.)",
+    "The number of people employed part time for economic reasons decreased by 453,000 to 4.9 million in January but is up by 410,000 over the year. These individuals would have preferred full-time employment but were working part time because their hours had been reduced or they were unable to find full-time jobs. (See table A-8.)",
+    "In January, the number of people not in the labor force who currently want a job decreased by 399,000 to 5.8 million. These individuals were not counted as unemployed because they were not actively looking for work during the 4 weeks preceding the survey or were unavailable to take a job. (See table A-1.)",
+    "Among those not in the labor force who wanted a job, the number of people marginally attached to the labor force changed little at 1.7 million in January. These individuals wanted and were available for work and had looked for a job sometime in the prior 12 months but had not looked for work in the 4 weeks preceding the survey. The number of discouraged workers, a subset of the marginally attached who believed that no jobs were available for them, also changed little at 475,000 in January. (See Summary table A.)",
+    "Establishment Survey Data",
+    "Total nonfarm payroll employment rose by 130,000 in January. Job gains occurred in health care, social assistance, and construction, while federal government and financial activities lost jobs. Payroll employment changed little in 2025 (+15,000 per month on average). (See table B-1. See the note at the end of this news release and table A for more information about the annual benchmark process.)",
+    "Health care added 82,000 jobs in January, with gains in ambulatory health care services (+50,000), hospitals (+18,000), and nursing and residential care facilities (+13,000). Job growth in health care averaged 33,000 per month in 2025.",
+    "Employment in social assistance increased by 42,000 in January, primarily in individual and family services (+38,000).",
+    "Construction added 33,000 jobs in January, reflecting an employment gain in nonresidential specialty trade contractors (+25,000). Employment in construction was essentially flat in 2025.",
+    "In January, federal government employment continued to decline (-34,000) as some federal employees who accepted a deferred resignation offer in 2025 came off federal payrolls. Since reaching a peak in October 2024, federal government employment is down by 327,000, or 10.9 percent.",
+    "Financial activities employment declined by 22,000 in January and is down by 49,000 since reaching a recent peak in May 2025. Within the industry, insurance carriers and related activities lost 11,000 jobs over the month.",
+    "Employment showed little change over the month in other major industries, including mining, quarrying, and oil and gas extraction; manufacturing; wholesale trade; retail trade; transportation and warehousing; information; professional and business services; leisure and hospitality; and other services.",
+    "In January, average hourly earnings for all employees on private nonfarm payrolls rose by 15 cents, or 0.4 percent, to $37.17. Over the past 12 months, average hourly earnings have increased by 3.7 percent. In January, average hourly earnings of private-sector production and nonsupervisory employees rose by 12 cents, or 0.4 percent, to $31.95. (See tables B-3 and B-8.)",
+    "The average workweek for all employees on private nonfarm payrolls edged up by 0.1 hour to 34.3 hours in January. In manufacturing, the average workweek edged up by 0.1 hour to 40.1 hours, and overtime was unchanged at 2.9 hours. The average workweek for production and nonsupervisory employees on private nonfarm payrolls increased by 0.1 hour to 33.8 hours. (See tables B-2 and B-7.)",
+    "The change in total nonfarm payroll employment for November was revised down by 15,000, from +56,000 to +41,000, and the change for December was revised down by 2,000, from +50,000 to +48,000. With these revisions, employment in November and December combined is 17,000 lower than previously reported. (Monthly revisions result from additional reports received from businesses and government agencies since the last published estimates and from the recalculation of seasonal factors. The annual benchmark process also contributed to the November and December revisions.)",
+    "The Employment Situation for February is scheduled to be released on Friday, March 6, 2026, at 8:30 a.m. (ET)."
+   ],
+   "revisionsEn": "The change in total nonfarm payroll employment for November was revised down by 15,000, from +56,000 to +41,000, and the change for December was revised down by 2,000, from +50,000 to +48,000. With these revisions, employment in November and December combined is 17,000 lower than previously reported. (Monthly revisions result from additional reports received from businesses and government agencies since the last published estimates and from the recalculation of seasonal factors. The annual benchmark process also contributed to the November and December revisions.)"
+  },
+  {
+   "id": "nfp-202602",
+   "refYear": 2026,
+   "refMonth": 2,
+   "refLabel": "2026年2月",
+   "title": "2026年2月非农就业报告",
+   "releaseDate": "2026-03-06",
+   "releaseTimeEt": "08:30",
+   "usDateText": "2026 年 3 月 6 日",
+   "beijing": {
+    "beijingDate": "2026-03-06",
+    "beijingTime": "21:30",
+    "beijingIso": "2026-03-06T21:30:00+08:00",
+    "usTimeZone": "EST",
+    "utcOffsetHours": -5
+   },
+   "year": 2026,
+   "scheduleConfirmed": true,
+   "status": "released",
+   "releaseUrl": "https://www.bls.gov/news.release/archives/empsit_03062026.htm",
+   "payrollChangeK": -92.0,
+   "payrollChangeRevisedK": -156.0,
+   "unemploymentRate": 4.4,
+   "aheLevel": 37.32,
+   "aheMomPct": 0.4,
+   "aheMomLittleChanged": false,
+   "aheYoyPct": 3.8,
+   "lfpr": 62.0,
+   "strength": "weak",
+   "apiLatest": {
+    "payrollLevelK": 158436.0,
+    "unemploymentRate": 4.4,
+    "aheLevel": 37.27,
+    "lfpr": 62.0
+   },
+   "summaryZh": "2026年2月非农就业减少 9.2 万人（−92K），失业率 4.4%。平均时薪 $37.32，环比 +0.4%，同比 +3.8%；劳动参与率 62.0%。此后经修正，2026年2月非农变动目前为 −15.6 万人（−156K）。",
+   "takeawaysZh": [
+    {
+     "topic": "新增非农",
+     "text": "2026年2月非农就业减少 9.2 万人（−92K）（当期 BLS 官方新闻稿首次公布值）。"
+    },
+    {
+     "topic": "修正后数值",
+     "text": "按 BLS 当前数据（含后续修正），2026年2月非农变动为 −15.6 万人（−156K）。"
+    },
+    {
+     "topic": "失业率",
+     "text": "失业率 4.4%。"
+    },
+    {
+     "topic": "平均时薪",
+     "text": "平均时薪 $37.32，环比 +0.4%，同比 +3.8%（私营非农全体员工）。"
+    },
+    {
+     "topic": "劳动参与率",
+     "text": "劳动参与率 62.0%。"
+    }
+   ],
+   "leadEn": "Total nonfarm payroll employment edged down by 92,000 in February, and the unemployment rate changed little at 4.4 percent, the U.S. Bureau of Labor Statistics reported today. Employment in health care decreased, reflecting strike activity. Employment in information and federal government continued to trend down.",
+   "excerptEn": [
+    "THE EMPLOYMENT SITUATION -- FEBRUARY 2026",
+    "Total nonfarm payroll employment edged down by 92,000 in February, and the unemployment rate changed little at 4.4 percent, the U.S. Bureau of Labor Statistics reported today. Employment in health care decreased, reflecting strike activity. Employment in information and federal government continued to trend down.",
+    "This news release presents statistics from two monthly surveys. The household survey measures labor force status, including unemployment, by demographic characteristics. The establishment survey measures nonfarm employment, hours, and earnings by industry. For more information about the concepts and statistical methodology used in these two surveys, see the Technical Note.",
+    "Household Survey Data",
+    "Both the unemployment rate, at 4.4 percent, and the number of unemployed people, at 7.6 million, changed little in February. (See table A-1. See the note at the end of this news release and tables A and B for more information about the annual population adjustments to the household survey estimates.)",
+    "Among the major worker groups, the unemployment rates for adult men (4.0 percent), adult women (4.1 percent), teenagers (14.9 percent), and people who are White (3.7 percent), Black (7.7 percent), Asian (4.8 percent), or Hispanic (5.2 percent) showed little or no change in February. (See tables A-1, A-2, and A-3.)",
+    "The number of long-term unemployed (those jobless for 27 weeks or more) changed little at 1.9 million in February but is up from 1.5 million a year earlier. The long-term unemployed accounted for 25.3 percent of all unemployed people in February. (See table A-12.)",
+    "Both the labor force participation rate, at 62.0 percent, and the employment-population ratio, at 59.3 percent, changed little in February. These measures showed little change over the year, after accounting for the annual adjustments to the population controls. (See table A-1. For additional information about the effects of the population adjustments, see the note at the end of this news release and table B.)",
+    "The number of people employed part time for economic reasons decreased by 477,000 to 4.4 million in February. These individuals would have preferred full-time employment but were working part time because their hours had been reduced or they were unable to find full-time jobs. (See table A-8.)",
+    "The number of people not in the labor force who currently want a job changed little in February at 6.0 million. These individuals were not counted as unemployed because they were not actively looking for work during the 4 weeks preceding the survey or were unavailable to take a job. (See table A-1.)",
+    "Among those not in the labor force who wanted a job, the number of people marginally attached to the labor force changed little at 1.6 million in February. These individuals wanted and were available for work and had looked for a job sometime in the prior 12 months but had not looked for work in the 4 weeks preceding the survey. The number of discouraged workers, a subset of the marginally attached who believed that no jobs were available for them, decreased by 109,000 in February to 366,000. (See Summary table A.)",
+    "Establishment Survey Data",
+    "Total nonfarm payroll employment edged down by 92,000 in February, following an increase in January (+126,000). Employment in health care decreased in February, reflecting strike activity. Employment in information and federal government continued to trend down. Payroll employment changed little on net in 2025. (See table B-1.)",
+    "Health care employment declined by 28,000 in February, following a large increase in January (+77,000). Offices of physicians lost 37,000 jobs in February, primarily due to strike activity. Hospitals added 12,000 jobs. Over the prior 12 months, health care had added an average of 36,000 jobs per month.",
+    "Employment in information continued to trend down in February (-11,000). The industry had lost an average of 5,000 jobs per month over the prior 12 months.",
+    "In February, federal government employment continued to decline (-10,000). Since reaching a peak in October 2024, federal government employment is down by 330,000, or 11.0 percent.",
+    "Employment in social assistance continued its upward trend in February (+9,000), driven by individual and family services (+12,000).",
+    "Transportation and warehousing employment changed little in February (-11,000). A job loss in couriers and messengers (-17,000) was partially offset by a gain in air transportation (+5,000). Employment in transportation and warehousing has declined by 157,000, or 2.4 percent, since reaching a peak in February 2025.",
+    "Employment showed little change over the month in other major industries, including mining, quarrying, and oil and gas extraction; construction; manufacturing; wholesale trade; retail trade; financial activities; professional and business services; leisure and hospitality; and other services.",
+    "In February, average hourly earnings for all employees on private nonfarm payrolls rose by 15 cents, or 0.4 percent, to $37.32. Over the past 12 months, average hourly earnings have increased by 3.8 percent. In February, average hourly earnings of private-sector production and nonsupervisory employees rose by 9 cents, or 0.3 percent, to $32.03. (See tables B-3 and B-8.)",
+    "In February, the average workweek for all employees on private nonfarm payrolls was unchanged at 34.3 hours. In manufacturing, the average workweek edged down by 0.1 hour to 40.1 hours, and overtime was unchanged at 3.0 hours. The average workweek for production and nonsupervisory employees on private nonfarm payrolls was unchanged at 33.8 hours. (See tables B-2 and B-7.)",
+    "The change in total nonfarm payroll employment for December was revised down by 65,000, from +48,000 to -17,000, and the change for January was revised down by 4,000, from +130,000 to +126,000. With these revisions, employment in December and January combined is 69,000 lower than previously reported. (Monthly revisions result from additional reports received from businesses and government agencies since the last published estimates and from the recalculation of seasonal factors.)",
+    "The Employment Situation for March is scheduled to be released on Friday, April 3, 2026, at 8:30 a.m. (ET)."
+   ],
+   "revisionsEn": "The change in total nonfarm payroll employment for December was revised down by 65,000, from +48,000 to -17,000, and the change for January was revised down by 4,000, from +130,000 to +126,000. With these revisions, employment in December and January combined is 69,000 lower than previously reported. (Monthly revisions result from additional reports received from businesses and government agencies since the last published estimates and from the recalculation of seasonal factors.)"
+  },
+  {
+   "id": "nfp-202603",
+   "refYear": 2026,
+   "refMonth": 3,
+   "refLabel": "2026年3月",
+   "title": "2026年3月非农就业报告",
+   "releaseDate": "2026-04-03",
+   "releaseTimeEt": "08:30",
+   "usDateText": "2026 年 4 月 3 日",
+   "beijing": {
+    "beijingDate": "2026-04-03",
+    "beijingTime": "20:30",
+    "beijingIso": "2026-04-03T20:30:00+08:00",
+    "usTimeZone": "EDT",
+    "utcOffsetHours": -4
+   },
+   "year": 2026,
+   "scheduleConfirmed": true,
+   "status": "released",
+   "releaseUrl": "https://www.bls.gov/news.release/archives/empsit_04032026.htm",
+   "payrollChangeK": 178.0,
+   "payrollChangeRevisedK": 214.0,
+   "unemploymentRate": 4.3,
+   "aheLevel": 37.38,
+   "aheMomPct": 0.2,
+   "aheMomLittleChanged": false,
+   "aheYoyPct": 3.5,
+   "lfpr": 61.9,
+   "strength": "strong",
+   "apiLatest": {
+    "payrollLevelK": 158650.0,
+    "unemploymentRate": 4.3,
+    "aheLevel": 37.35,
+    "lfpr": 61.9
+   },
+   "summaryZh": "2026年3月非农就业新增 17.8 万人（+178K），失业率 4.3%。平均时薪 $37.38，环比 +0.2%，同比 +3.5%；劳动参与率 61.9%。此后经修正，2026年3月非农变动目前为 +21.4 万人（+214K）。",
+   "takeawaysZh": [
+    {
+     "topic": "新增非农",
+     "text": "2026年3月非农就业新增 17.8 万人（+178K）（当期 BLS 官方新闻稿首次公布值）。"
+    },
+    {
+     "topic": "修正后数值",
+     "text": "按 BLS 当前数据（含后续修正），2026年3月非农变动为 +21.4 万人（+214K）。"
+    },
+    {
+     "topic": "失业率",
+     "text": "失业率 4.3%。"
+    },
+    {
+     "topic": "平均时薪",
+     "text": "平均时薪 $37.38，环比 +0.2%，同比 +3.5%（私营非农全体员工）。"
+    },
+    {
+     "topic": "劳动参与率",
+     "text": "劳动参与率 61.9%。"
+    }
+   ],
+   "leadEn": "Total nonfarm payroll employment increased by 178,000 in March, and the unemployment rate changed little at 4.3 percent, the U.S. Bureau of Labor Statistics reported today. Job gains occurred in health care, in construction, and in transportation and warehousing. Federal government employment continued to decline.",
+   "excerptEn": [
+    "THE EMPLOYMENT SITUATION -- March 2026",
+    "Total nonfarm payroll employment increased by 178,000 in March, and the unemployment rate changed little at 4.3 percent, the U.S. Bureau of Labor Statistics reported today. Job gains occurred in health care, in construction, and in transportation and warehousing. Federal government employment continued to decline.",
+    "This news release presents statistics from two monthly surveys. The household survey measures labor force status, including unemployment, by demographic characteristics. The establishment survey measures nonfarm employment, hours, and earnings by industry. For more information about the concepts and statistical methodology used in these two surveys, see the Technical Note.",
+    "Household Survey Data",
+    "Both the unemployment rate, at 4.3 percent, and the number of unemployed people, at 7.2 million, changed little in March. These measures also changed little over the year. (See table A-1.)",
+    "Among the major worker groups, the unemployment rate for people who are Asian (3.7 percent) decreased in March. The jobless rates for adult men (3.8 percent), adult women (4.0 percent), teenagers (13.7 percent), and people who are White (3.6 percent), Black (7.1 percent), or Hispanic (4.8 percent) showed little change over the month. (See tables A-1, A-2, and A-3.)",
+    "The number of long-term unemployed (those jobless for 27 weeks or more) changed little at 1.8 million in March but is up by 322,000 over the year. The long-term unemployed accounted for 25.4 percent of all unemployed people in March. (See table A-12.)",
+    "Both the labor force participation rate, at 61.9 percent, and the employment-population ratio, at 59.2 percent, changed little in March. These measures also showed little change over the year, after accounting for annual population control adjustments. (See table A-1.)",
+    "The number of people employed part time for economic reasons, at 4.5 million, changed little in March. These individuals would have preferred full-time employment but were working part time because their hours had been reduced or they were unable to find full-time jobs. (See table A-8.)",
+    "The number of people not in the labor force who currently want a job changed little at 6.0 million in March. These individuals were not counted as unemployed because they were not actively looking for work during the 4 weeks preceding the survey or were unavailable to take a job. (See table A-1.)",
+    "Among those not in the labor force who wanted a job, the number of people marginally attached to the labor force increased by 325,000 in March to 1.9 million. These individuals wanted and were available for work and had looked for a job sometime in the prior 12 months but had not looked for work in the 4 weeks preceding the survey. The number of discouraged workers, a subset of the marginally attached who believed that no jobs were available for them, increased by 144,000 in March to 510,000. (See Summary table A.)",
+    "Establishment Survey Data",
+    "Total nonfarm payroll employment increased by 178,000 in March, following a decrease in February (-133,000). In March, job gains occurred in health care, in construction, and in transportation and warehousing. Federal government employment continued to decline. Payroll employment had changed little on net over the prior 12 months. (See table B-1.)",
+    "Health care added 76,000 jobs in March. Employment in ambulatory health care services rose by 54,000, reflecting an increase of 35,000 in offices of physicians as workers returned from a strike. Employment also increased in hospitals (+15,000). Over the prior 12 months, health care had added an average of 29,000 jobs per month.",
+    "Employment in construction grew by 26,000 in March but had shown little net change over the prior 12 months.",
+    "In March, transportation and warehousing added 21,000 jobs, reflecting a gain in couriers and messengers (+20,000). Employment in transportation and warehousing is down by 139,000 since reaching a peak in February 2025.",
+    "Employment in social assistance continued its upward trend in March (+14,000), primarily in individual and family services (+11,000).",
+    "Federal government employment continued to decline in March (-18,000). Since reaching a peak in October 2024, federal government employment is down by 355,000, or 11.8 percent. Federal employees on furlough during the partial government shutdown were counted as employed in the establishment survey because they worked or received (or will receive) pay for the pay period that included the 12th of the month.",
+    "Employment in financial activities edged down by 15,000 in March, reflecting a loss in finance and insurance (-16,000). Employment in financial activities is down by 77,000 since reaching a peak in May 2025.",
+    "Employment showed little change over the month in other major industries, including mining, quarrying, and oil and gas extraction; manufacturing; wholesale trade; retail trade; information; professional and business services; leisure and hospitality; and other services.",
+    "In March, average hourly earnings for all employees on private nonfarm payrolls rose by 9 cents, or 0.2 percent, to $37.38. Over the year, average hourly earnings have increased by 3.5 percent. In March, average hourly earnings of private-sector production and nonsupervisory employees edged up by 5 cents, or 0.2 percent, to $32.07. (See tables B-3 and B-8.)",
+    "The average workweek for all employees on private nonfarm payrolls edged down by 0.1 hour to 34.2 hours in March. In manufacturing, the average workweek was unchanged at 40.2 hours, and overtime was also unchanged at 3.0 hours. The average workweek for production and nonsupervisory employees on private nonfarm payrolls remained at 33.8 hours. (See tables B-2 and B-7.)",
+    "The change in total nonfarm payroll employment for January was revised up by 34,000, from +126,000 to +160,000, and the change for February was revised down by 41,000, from -92,000 to -133,000. With these revisions, employment in January and February combined is 7,000 lower than previously reported. (Monthly revisions result from additional reports received from businesses and government agencies since the last published estimates and from the recalculation of seasonal factors.)",
+    "The Employment Situation for April is scheduled to be released on Friday, May 8, 2026, at 8:30 a.m. (ET)."
+   ],
+   "revisionsEn": "The change in total nonfarm payroll employment for January was revised up by 34,000, from +126,000 to +160,000, and the change for February was revised down by 41,000, from -92,000 to -133,000. With these revisions, employment in January and February combined is 7,000 lower than previously reported. (Monthly revisions result from additional reports received from businesses and government agencies since the last published estimates and from the recalculation of seasonal factors.)"
+  },
+  {
+   "id": "nfp-202604",
+   "refYear": 2026,
+   "refMonth": 4,
+   "refLabel": "2026年4月",
+   "title": "2026年4月非农就业报告",
+   "releaseDate": "2026-05-08",
+   "releaseTimeEt": "08:30",
+   "usDateText": "2026 年 5 月 8 日",
+   "beijing": {
+    "beijingDate": "2026-05-08",
+    "beijingTime": "20:30",
+    "beijingIso": "2026-05-08T20:30:00+08:00",
+    "usTimeZone": "EDT",
+    "utcOffsetHours": -4
+   },
+   "year": 2026,
+   "scheduleConfirmed": true,
+   "status": "released",
+   "releaseUrl": "https://www.bls.gov/news.release/archives/empsit_05082026.htm",
+   "payrollChangeK": 115.0,
+   "payrollChangeRevisedK": 148.0,
+   "unemploymentRate": 4.3,
+   "aheLevel": 37.41,
+   "aheMomPct": 0.2,
+   "aheMomLittleChanged": false,
+   "aheYoyPct": 3.6,
+   "lfpr": 61.8,
+   "strength": "moderate",
+   "apiLatest": {
+    "payrollLevelK": 158798.0,
+    "unemploymentRate": 4.3,
+    "aheLevel": 37.41,
+    "lfpr": 61.8
+   },
+   "summaryZh": "2026年4月非农就业新增 11.5 万人（+115K），失业率 4.3%。平均时薪 $37.41，环比 +0.2%，同比 +3.6%；劳动参与率 61.8%。此后经修正，2026年4月非农变动目前为 +14.8 万人（+148K）。",
+   "takeawaysZh": [
+    {
+     "topic": "新增非农",
+     "text": "2026年4月非农就业新增 11.5 万人（+115K）（当期 BLS 官方新闻稿首次公布值）。"
+    },
+    {
+     "topic": "修正后数值",
+     "text": "按 BLS 当前数据（含后续修正），2026年4月非农变动为 +14.8 万人（+148K）。"
+    },
+    {
+     "topic": "失业率",
+     "text": "失业率 4.3%。"
+    },
+    {
+     "topic": "平均时薪",
+     "text": "平均时薪 $37.41，环比 +0.2%，同比 +3.6%（私营非农全体员工）。"
+    },
+    {
+     "topic": "劳动参与率",
+     "text": "劳动参与率 61.8%。"
+    }
+   ],
+   "leadEn": "Total nonfarm payroll employment edged up by 115,000 in April, and the unemployment rate was unchanged at 4.3 percent, the U.S. Bureau of Labor Statistics reported today. Job gains occurred in health care, transportation and warehousing, and retail trade. Federal government employment continued to decline.",
+   "excerptEn": [
+    "THE EMPLOYMENT SITUATION -- APRIL 2026",
+    "Total nonfarm payroll employment edged up by 115,000 in April, and the unemployment rate was unchanged at 4.3 percent, the U.S. Bureau of Labor Statistics reported today. Job gains occurred in health care, transportation and warehousing, and retail trade. Federal government employment continued to decline.",
+    "This news release presents statistics from two monthly surveys. The household survey measures labor force status, including unemployment, by demographic characteristics. The establishment survey measures nonfarm employment, hours, and earnings by industry. For more information about the concepts and statistical methodology used in these two surveys, see the Technical Note.",
+    "Household Survey Data",
+    "The unemployment rate was unchanged at 4.3 percent in April, and the number of unemployed people changed little at 7.4 million. Both measures changed little over the year. (See table A-1.)",
+    "Among the major worker groups, the unemployment rates for adult men (4.0 percent), adult women (3.9 percent), teenagers (14.4 percent), and people who are White (3.7 percent), Black (7.3 percent), Asian (3.3 percent), or Hispanic (5.0 percent) showed little change in April. (See tables A-1, A-2, and A-3.)",
+    "The number of people jobless less than 5 weeks increased by 358,000 to 2.5 million in April. The number of long-term unemployed (those jobless for 27 weeks or more) was essentially unchanged at 1.8 million and accounted for 25.3 percent of all unemployed people. (See table A-12.)",
+    "Both the labor force participation rate, at 61.8 percent, and the employment-population ratio, at 59.1 percent, changed little in April. These measures edged down over the year after accounting for annual population control adjustments. (See table A-1.)",
+    "The number of people employed part time for economic reasons increased by 445,000 to 4.9 million in April. These individuals would have preferred full-time employment but were working part time because their hours had been reduced or they were unable to find full-time jobs. (See table A-8.)",
+    "The number of people not in the labor force who currently want a job changed little at 6.1 million in April. These individuals were not counted as unemployed because they were not actively looking for work during the 4 weeks preceding the survey or were unavailable to take a job. (See table A-1.)",
+    "Among those not in the labor force who wanted a job, the number of people marginally attached to the labor force changed little at 1.8 million in April. These individuals wanted and were available for work and had looked for a job sometime in the prior 12 months but had not looked for work in the 4 weeks preceding the survey. The number of discouraged workers, a subset of the marginally attached who believed that no jobs were available for them, was also little changed in April at 475,000. (See Summary table A.)",
+    "Establishment Survey Data",
+    "Total nonfarm payroll employment edged up by 115,000 in April, after showing little net change over the prior 12 months. In April, job gains occurred in health care, transportation and warehousing, and retail trade. Federal government employment continued to decline. (See table B-1.)",
+    "In April, health care added 37,000 jobs, in line with the average monthly gain of 32,000 over the prior 12 months. Over the month, job gains occurred in nursing and residential care facilities (+15,000) and home health care services (+11,000).",
+    "Transportation and warehousing employment increased by 30,000 in April, reflecting a gain in couriers and messengers (+38,000). However, employment in transportation and warehousing is down by 105,000 since reaching a peak in February 2025.",
+    "Retail trade added 22,000 jobs in April. Employment increased in warehouse clubs, supercenters, and other general merchandise retailers (+18,000) and in building material and garden equipment and supplies dealers (+13,000). These gains were partially offset by job losses in department stores (-7,000) and in electronics and appliance retailers (-2,000). Retail trade employment had shown little net change over the prior 12 months.",
+    "Employment in social assistance continued to trend up in April (+17,000), reflecting a gain of 24,000 jobs in individual and family services.",
+    "Federal government employment continued to decline in April (-9,000). Since reaching a peak in October 2024, federal government employment is down by 348,000, or 11.5 percent. Federal employees on furlough during the partial government shutdown were counted as employed in the establishment survey because they worked or received (or will receive) pay for the pay period that included the 12th of the month.",
+    "Employment in information continued to trend down in April (-13,000). Telecommunications lost 3,000 jobs, while employment continued to trend down in motion picture and sound recording industries (-6,000) and in computing infrastructure providers, data processing, web hosting, and related services (-4,000). Information employment is down by 342,000, or 11.0 percent, since its most recent peak in November 2022.",
+    "Employment showed little change over the month in other major industries, including mining, quarrying, and oil and gas extraction; construction; manufacturing; wholesale trade; financial activities; professional and business services; leisure and hospitality; and other services.",
+    "In April, average hourly earnings for all employees on private nonfarm payrolls rose by 6 cents, or 0.2 percent, to $37.41. Over the year, average hourly earnings have increased by 3.6 percent. In April, average hourly earnings of private-sector production and nonsupervisory employees rose by 11 cents, or 0.3 percent, to $32.23. (See tables B-3 and B-8.)",
+    "The average workweek for all employees on private nonfarm payrolls edged up by 0.1 hour to 34.3 hours in April. In manufacturing, the average workweek edged up by 0.1 hour to 40.4 hours, and overtime was unchanged at 3.0 hours. The average workweek for production and nonsupervisory employees on private nonfarm payrolls remained at 33.8 hours. (See tables B-2 and B-7.)",
+    "The change in total nonfarm payroll employment for February was revised down by 23,000, from -133,000 to -156,000, and the change for March was revised up by 7,000, from +178,000 to +185,000. With these revisions, employment in February and March combined is 16,000 lower than previously reported. (Monthly revisions result from additional reports received from businesses and government agencies since the last published estimates and from the recalculation of seasonal factors.)",
+    "The Employment Situation for May is scheduled to be released on Friday, June 5, 2026, at 8:30 a.m. (ET)."
+   ],
+   "revisionsEn": "The change in total nonfarm payroll employment for February was revised down by 23,000, from -133,000 to -156,000, and the change for March was revised up by 7,000, from +178,000 to +185,000. With these revisions, employment in February and March combined is 16,000 lower than previously reported. (Monthly revisions result from additional reports received from businesses and government agencies since the last published estimates and from the recalculation of seasonal factors.)"
+  },
+  {
+   "id": "nfp-202605",
+   "refYear": 2026,
+   "refMonth": 5,
+   "refLabel": "2026年5月",
+   "title": "2026年5月非农就业报告",
+   "releaseDate": "2026-06-05",
+   "releaseTimeEt": "08:30",
+   "usDateText": "2026 年 6 月 5 日",
+   "beijing": {
+    "beijingDate": "2026-06-05",
+    "beijingTime": "20:30",
+    "beijingIso": "2026-06-05T20:30:00+08:00",
+    "usTimeZone": "EDT",
+    "utcOffsetHours": -4
+   },
+   "year": 2026,
+   "scheduleConfirmed": true,
+   "status": "released",
+   "releaseUrl": "https://www.bls.gov/news.release/archives/empsit_06052026.htm",
+   "payrollChangeK": 172.0,
+   "payrollChangeRevisedK": 63.0,
+   "unemploymentRate": 4.3,
+   "aheLevel": 37.53,
+   "aheMomPct": 0.3,
+   "aheMomLittleChanged": false,
+   "aheYoyPct": 3.4,
+   "lfpr": 61.8,
+   "strength": "strong",
+   "apiLatest": {
+    "payrollLevelK": 158861.0,
+    "unemploymentRate": 4.3,
+    "aheLevel": 37.49,
+    "lfpr": 61.8
+   },
+   "summaryZh": "2026年5月非农就业新增 17.2 万人（+172K），失业率 4.3%。平均时薪 $37.53，环比 +0.3%，同比 +3.4%；劳动参与率 61.8%。此后经修正，2026年5月非农变动目前为 +6.3 万人（+63K）。",
+   "takeawaysZh": [
+    {
+     "topic": "新增非农",
+     "text": "2026年5月非农就业新增 17.2 万人（+172K）（当期 BLS 官方新闻稿首次公布值）。"
+    },
+    {
+     "topic": "修正后数值",
+     "text": "按 BLS 当前数据（含后续修正），2026年5月非农变动为 +6.3 万人（+63K）。"
+    },
+    {
+     "topic": "失业率",
+     "text": "失业率 4.3%。"
+    },
+    {
+     "topic": "平均时薪",
+     "text": "平均时薪 $37.53，环比 +0.3%，同比 +3.4%（私营非农全体员工）。"
+    },
+    {
+     "topic": "劳动参与率",
+     "text": "劳动参与率 61.8%。"
+    }
+   ],
+   "leadEn": "Total nonfarm payroll employment increased by 172,000 in May, and the unemployment rate was unchanged at 4.3 percent, the U.S. Bureau of Labor Statistics reported today. Job gains occurred in leisure and hospitality, local government, and health care. Employment in financial activities declined.",
+   "excerptEn": [
+    "THE EMPLOYMENT SITUATION - MAY 2026",
+    "Total nonfarm payroll employment increased by 172,000 in May, and the unemployment rate was unchanged at 4.3 percent, the U.S. Bureau of Labor Statistics reported today. Job gains occurred in leisure and hospitality, local government, and health care. Employment in financial activities declined.",
+    "This news release presents statistics from two monthly surveys. The household survey measures labor force status, including unemployment, by demographic characteristics. The establishment survey measures nonfarm employment, hours, and earnings by industry. For more information about the concepts and statistical methodology used in these two surveys, see the Technical Note.",
+    "Household Survey Data",
+    "The major labor market indicators from the survey of households continued to show little or no change in May. The unemployment rate held at 4.3 percent and has remained in a narrow range of 4.3 percent to 4.5 percent since July 2025. The number of unemployed people, at 7.3 million, changed little over the month. (See table A-1.)",
+    "Among the major worker groups, the unemployment rates showed little or no change in May for adult men (4.0 percent), adult women (3.8 percent), teenagers (14.7 percent), and people who are White (3.8 percent), Black (6.6 percent), Asian (3.8 percent), or Hispanic (5.0 percent). (See tables A-1, A-2, and A-3.)",
+    "The number of people jobless less than 5 weeks declined by 286,000 to 2.2 million in May, largely offsetting an increase in the prior month. The number of long-term unemployed (those jobless for 27 weeks or more) was little changed over the month at 2.0 million but is up by 524,000 over the year. The long-term unemployed accounted for 27.5 percent of all unemployed people in May. (See table A-12.)",
+    "The labor force participation rate held at 61.8 percent in May, and the employment-population ratio changed little at 59.2 percent. These measures showed little change over the year, after accounting for annual population control adjustments. (See table A-1.)",
+    "The number of people employed part time for economic reasons, at 4.8 million, changed little in May. These individuals would have preferred full-time employment but were working part time because their hours had been reduced or they were unable to find full-time jobs. (See table A-8.)",
+    "In May, the number of people not in the labor force who currently want a job changed little at 6.2 million. These individuals were not counted as unemployed because they were not actively looking for work during the 4 weeks preceding the survey or were unavailable to take a job. (See table A-1.)",
+    "Among those not in the labor force who wanted a job, the number of people marginally attached to the labor force changed little at 1.7 million in May. These individuals wanted and were available for work and had looked for a job sometime in the prior 12 months but had not looked for work in the 4 weeks preceding the survey. The number of discouraged workers, a subset of the marginally attached who believed that no jobs were available for them, was 486,000 in May, essentially unchanged from the previous month. (See Summary table A.)",
+    "Establishment Survey Data",
+    "Total nonfarm payroll employment increased by 172,000 in May, similar to the gain of 179,000 in April. In May, job gains occurred in leisure and hospitality, local government, and health care. Employment in financial activities declined. (See table B-1.)",
+    "Leisure and hospitality added 70,000 jobs in May, well above the average monthly gain of 14,000 over the prior 12 months. Over the month, food services and drinking places added 48,000 jobs.",
+    "In May, employment in local government rose by 55,000, largely reflecting a gain in local government, excluding education (+44,000).",
+    "Health care added 35,000 jobs in May, in line with the average monthly gain of 38,000 over the prior 12 months. Over the month, ambulatory health care services added 26,000 jobs, including a gain of 11,000 in home health care services. Employment continued to trend up in hospitals (+6,000).",
+    "Social assistance employment continued to trend up in May (+12,000), mostly in individual and family services (+10,000). Over the prior 12 months, social assistance had added an average of 17,000 jobs per month.",
+    "Employment in mining, quarrying, and oil and gas extraction increased by 5,000 in May and is up by 10,000 since February.",
+    "Financial activities employment declined by 22,000 in May and is down by 107,000 since a recent peak in May 2025. Over the month, job losses occurred in insurance carriers and related activities (-11,000) and commercial banking (-3,000).",
+    "Employment in transportation and warehousing was essentially unchanged in May (+1,000) but is down by 92,000 since reaching a peak in February 2025. Over the month, transit and ground passenger transportation (+9,000) and warehousing and storage (+6,000) added jobs. Air transportation lost 9,000 jobs, largely reflecting a business closure.",
+    "Employment showed little change over the month in other major industries, including construction, manufacturing, wholesale trade, retail trade, information, professional and business services, and other services.",
+    "In May, average hourly earnings for all employees on private nonfarm payrolls rose by 12 cents, or 0.3 percent, to $37.53. Over the year, average hourly earnings have increased by 3.4 percent. In May, average hourly earnings of private-sector production and nonsupervisory employees rose by 8 cents, or 0.2 percent, to $32.31. (See tables B-3 and B-8.)",
+    "The average workweek for all employees on private nonfarm payrolls was unchanged at 34.3 hours in May. In manufacturing, the average workweek was unchanged at 40.4 hours, and overtime edged up to 3.1 hours. The average workweek for production and nonsupervisory employees on private nonfarm payrolls remained at 33.8 hours. (See tables B-2 and B-7.)",
+    "The change in total nonfarm payroll employment for March was revised up by 29,000, from +185,000 to +214,000, and the change for April was revised up by 64,000, from +115,000 to +179,000. With these revisions, employment in March and April combined is 93,000 higher than previously reported. (Monthly revisions result from additional reports received from businesses and government agencies since the last published estimates and from the recalculation of seasonal factors.)",
+    "The Employment Situation for June is scheduled to be released on Thursday, July 2, 2026, at 8:30 a.m. (ET)."
+   ],
+   "revisionsEn": "The change in total nonfarm payroll employment for March was revised up by 29,000, from +185,000 to +214,000, and the change for April was revised up by 64,000, from +115,000 to +179,000. With these revisions, employment in March and April combined is 93,000 higher than previously reported. (Monthly revisions result from additional reports received from businesses and government agencies since the last published estimates and from the recalculation of seasonal factors.)"
+  },
+  {
+   "id": "nfp-202606",
+   "refYear": 2026,
+   "refMonth": 6,
+   "refLabel": "2026年6月",
+   "title": "2026年6月非农就业报告",
+   "releaseDate": "2026-07-02",
+   "releaseTimeEt": "08:30",
+   "usDateText": "2026 年 7 月 2 日",
+   "beijing": {
+    "beijingDate": "2026-07-02",
+    "beijingTime": "20:30",
+    "beijingIso": "2026-07-02T20:30:00+08:00",
+    "usTimeZone": "EDT",
+    "utcOffsetHours": -4
+   },
+   "year": 2026,
+   "scheduleConfirmed": true,
+   "status": "released",
+   "releaseUrl": "https://www.bls.gov/news.release/archives/empsit_07022026.htm",
+   "payrollChangeK": 57.0,
+   "payrollChangeRevisedK": 31.0,
+   "unemploymentRate": 4.2,
+   "aheLevel": 37.64,
+   "aheMomPct": 0.3,
+   "aheMomLittleChanged": false,
+   "aheYoyPct": 3.5,
+   "lfpr": 61.5,
+   "strength": "moderate",
+   "apiLatest": {
+    "payrollLevelK": 158892.0,
+    "unemploymentRate": 4.2,
+    "aheLevel": 37.59,
+    "lfpr": 61.5
+   },
+   "summaryZh": "2026年6月非农就业新增 5.7 万人（+57K），失业率 4.2%。平均时薪 $37.64，环比 +0.3%，同比 +3.5%；劳动参与率 61.5%。此后经修正，2026年6月非农变动目前为 +3.1 万人（+31K）。",
+   "takeawaysZh": [
+    {
+     "topic": "新增非农",
+     "text": "2026年6月非农就业新增 5.7 万人（+57K）（当期 BLS 官方新闻稿首次公布值）。"
+    },
+    {
+     "topic": "修正后数值",
+     "text": "按 BLS 当前数据（含后续修正），2026年6月非农变动为 +3.1 万人（+31K）。"
+    },
+    {
+     "topic": "失业率",
+     "text": "失业率 4.2%。"
+    },
+    {
+     "topic": "平均时薪",
+     "text": "平均时薪 $37.64，环比 +0.3%，同比 +3.5%（私营非农全体员工）。"
+    },
+    {
+     "topic": "劳动参与率",
+     "text": "劳动参与率 61.5%。"
+    }
+   ],
+   "leadEn": "Both total nonfarm payroll employment (+57,000) and the unemployment rate (4.2 percent) changed little in June, the U.S. Bureau of Labor Statistics reported today. Employment continued to trend up in professional and business services, social assistance, and health care. Leisure and hospitality lost jobs.",
+   "excerptEn": [
+    "THE EMPLOYMENT SITUATION - JUNE 2026",
+    "Both total nonfarm payroll employment (+57,000) and the unemployment rate (4.2 percent) changed little in June, the U.S. Bureau of Labor Statistics reported today. Employment continued to trend up in professional and business services, social assistance, and health care. Leisure and hospitality lost jobs.",
+    "This news release presents statistics from two monthly surveys. The household survey measures labor force status, including unemployment, by demographic characteristics. The establishment survey measures nonfarm employment, hours, and earnings by industry. For more information about the concepts and statistical methodology used in these two surveys, see the Technical Note.",
+    "Household Survey Data",
+    "Both the unemployment rate, at 4.2 percent, and the number of unemployed people, at 7.1 million, changed little in June. These measures also changed little over the year. (See table A-1.)",
+    "Among the major worker groups, the unemployment rates showed little or no change in June for adult men (3.9 percent), adult women (3.7 percent), teenagers (14.6 percent), and people who are White (3.6 percent), Black (6.6 percent), Asian (3.9 percent), or Hispanic (5.2 percent). (See tables A-1, A-2, and A-3.)",
+    "The number of long-term unemployed (those jobless for 27 weeks or more) changed little at 1.9 million in June but is up by 286,000 over the year. The long-term unemployed accounted for 27.3 percent of all unemployed people in June. (See table A-12.)",
+    "The labor force participation rate decreased by 0.3 percentage point to 61.5 percent in June, and the employment-population ratio edged down by 0.2 percentage point to 59.0 percent. Both measures changed little over the year after accounting for annual population control adjustments. (See table A-1.)",
+    "The number of people employed part time for economic reasons changed little at 4.7 million in June. These individuals would have preferred full-time employment but were working part time because their hours had been reduced or they were unable to find full-time jobs. (See table A-8.)",
+    "In June, the number of people not in the labor force who currently want a job changed little at 6.0 million. These individuals were not counted as unemployed because they were not actively looking for work during the 4 weeks preceding the survey or were unavailable to take a job. (See table A-1.)",
+    "Among those not in the labor force who wanted a job, the number of people marginally attached to the labor force changed little at 1.8 million in June. These individuals wanted and were available for work and had looked for a job sometime in the prior 12 months but had not looked for work in the 4 weeks preceding the survey. The number of discouraged workers, a subset of the marginally attached who believed that no jobs were available for them, was essentially unchanged in June at 477,000. (See Summary table A.)",
+    "Establishment Survey Data",
+    "Total nonfarm payroll employment changed little in June (+57,000), roughly in line with the average monthly change over the prior 12 months (+36,000). In June, employment continued to trend up in professional and business services, social assistance, and health care. Employment in leisure and hospitality declined. (See table B-1.)",
+    "Employment in professional and business services continued to trend up in June (+36,000). The industry has added 172,000 jobs since a recent low in October 2025.",
+    "Social assistance added 25,000 jobs in June, primarily in individual and family services (+17,000). Over the prior 12 months, social assistance had added an average of 16,000 jobs per month.",
+    "In June, employment in health care continued its upward trend (+22,000) but at a slower pace than the average monthly gain over the prior 12 months (+38,000). In June, hospitals added 9,000 jobs.",
+    "Leisure and hospitality employment declined by 61,000 in June, reflecting weaker than usual seasonal hiring. Thus far in 2026, employment in the industry has shown little net change.",
+    "Employment showed little or no change over the month in other major industries, including mining, quarrying, and oil and gas extraction; construction; manufacturing; wholesale trade; retail trade; transportation and warehousing; information; financial activities; other services; and government.",
+    "In June, average hourly earnings for all employees on private nonfarm payrolls rose by 13 cents, or 0.3 percent, to $37.64. Over the year, average hourly earnings have increased by 3.5 percent. In June, average hourly earnings of private-sector production and nonsupervisory employees rose by 7 cents, or 0.2 percent, to $32.38. (See tables B-3 and B-8.)",
+    "The average workweek for all employees on private nonfarm payrolls was unchanged at 34.3 hours in June. In manufacturing, the average workweek edged down to 40.3 hours, and overtime edged up to 3.2 hours. The average workweek for production and nonsupervisory employees on private nonfarm payrolls declined by 0.1 hour to 33.7 hours. (See tables B-2 and B-7.)",
+    "The change in total nonfarm payroll employment for April was revised down by 31,000, from +179,000 to +148,000, and the change for May was revised down by 43,000, from +172,000 to +129,000. With these revisions, employment in April and May combined is 74,000 lower than previously reported. (Monthly revisions result from additional reports received from businesses and government agencies since the last published estimates and from the recalculation of seasonal factors.)",
+    "The Employment Situation news release for July 2026 is scheduled to be published on Friday, August 7, 2026, at 8:30 a.m. (ET)."
+   ],
+   "revisionsEn": "The change in total nonfarm payroll employment for April was revised down by 31,000, from +179,000 to +148,000, and the change for May was revised down by 43,000, from +172,000 to +129,000. With these revisions, employment in April and May combined is 74,000 lower than previously reported. (Monthly revisions result from additional reports received from businesses and government agencies since the last published estimates and from the recalculation of seasonal factors.)"
+  },
+  {
+   "id": "nfp-202607",
+   "refYear": 2026,
+   "refMonth": 7,
+   "refLabel": "2026年7月",
+   "title": "2026年7月非农就业报告",
+   "releaseDate": "2026-08-07",
+   "releaseTimeEt": "08:30",
+   "usDateText": "2026 年 8 月 7 日",
+   "beijing": {
+    "beijingDate": "2026-08-07",
+    "beijingTime": "20:30",
+    "beijingIso": "2026-08-07T20:30:00+08:00",
+    "usTimeZone": "EDT",
+    "utcOffsetHours": -4
+   },
+   "year": 2026,
+   "scheduleConfirmed": true,
+   "status": "released",
+   "releaseUrl": "https://www.bls.gov/news.release/archives/empsit_08072026.htm",
+   "payrollChangeK": -23.0,
+   "payrollChangeRevisedK": -10.0,
+   "unemploymentRate": 4.1,
+   "aheLevel": 37.62,
+   "aheMomPct": 0.0,
+   "aheMomLittleChanged": true,
+   "aheYoyPct": 3.2,
+   "lfpr": 61.4,
+   "strength": "weak",
+   "apiLatest": {
+    "payrollLevelK": 158882.0,
+    "unemploymentRate": 4.1,
+    "aheLevel": 37.64,
+    "lfpr": 61.4
+   },
+   "summaryZh": "2026年7月非农就业减少 2.3 万人（−23K），失业率 4.1%。平均时薪 $37.62，环比基本持平，同比 +3.2%；劳动参与率 61.4%。此后经修正，2026年7月非农变动目前为 −1.0 万人（−10K）。",
+   "takeawaysZh": [
+    {
+     "topic": "新增非农",
+     "text": "2026年7月非农就业减少 2.3 万人（−23K）（当期 BLS 官方新闻稿首次公布值）。"
+    },
+    {
+     "topic": "修正后数值",
+     "text": "按 BLS 当前数据（含后续修正），2026年7月非农变动为 −1.0 万人（−10K）。"
+    },
+    {
+     "topic": "失业率",
+     "text": "失业率 4.1%。"
+    },
+    {
+     "topic": "平均时薪",
+     "text": "平均时薪 $37.62，环比基本持平，同比 +3.2%（私营非农全体员工）。"
+    },
+    {
+     "topic": "劳动参与率",
+     "text": "劳动参与率 61.4%。"
+    }
+   ],
+   "leadEn": "Both nonfarm payroll employment (-23,000) and the unemployment rate (4.1 percent) changed little in July, the U.S. Bureau of Labor Statistics reported today. Employment declined in local government education and retail trade. Employment continued to trend up in health care.",
+   "excerptEn": [
+    "THE EMPLOYMENT SITUATION - JULY 2026",
+    "Both nonfarm payroll employment (-23,000) and the unemployment rate (4.1 percent) changed little in July, the U.S. Bureau of Labor Statistics reported today. Employment declined in local government education and retail trade. Employment continued to trend up in health care.",
+    "This news release presents statistics from two monthly surveys. The household survey measures labor force status, including unemployment, by demographic characteristics. The establishment survey measures nonfarm employment, hours, and earnings by industry. For more information about the concepts and statistical methodology used in these two surveys, see the Technical Note.",
+    "Household Survey Data",
+    "Both the unemployment rate, at 4.1 percent, and the number of unemployed people, at 6.9 million, changed little in July. These measures also changed little over the year. (See table A-1.)",
+    "Among the major worker groups, the unemployment rates for teenagers (12.1 percent) and people who are Hispanic (4.6 percent) declined in July. The jobless rates for adult men (3.9 percent), adult women (3.7 percent), and people who are White (3.6 percent), Black (6.3 percent), or Asian (4.0 percent) showed little or no change over the month. (See tables A-1, A-2, and A-3.)",
+    "Among the unemployed, the number of people on temporary layoff increased by 153,000 to 921,000 in July. The number of permanent job losers changed little at 1.7 million. (See table A-11.)",
+    "In July, the number of people jobless less than 5 weeks edged down to 2.0 million and is down by 344,000 over the year. The number of long-term unemployed (those jobless for 27 weeks or more) edged down over the month to 1.8 million but changed little over the year. The long-term unemployed accounted for 25.5 percent of all unemployed people in July. (See table A-12.)",
+    "Both the labor force participation rate, at 61.4 percent, and the employment-population ratio, at 58.9 percent, changed little in July. Since January, the labor force participation rate declined by 0.7 percentage point, and the employment-population ratio decreased by 0.5 percentage point. (See table A-1.)",
+    "The number of people employed part time for economic reasons changed little at 4.8 million in July. These individuals would have preferred full-time employment but were working part time because their hours had been reduced or they were unable to find full-time jobs. (See table A-8.)",
+    "In July, the number of people not in the labor force who currently want a job changed little at 5.9 million. These individuals were not counted as unemployed because they were not actively looking for work during the 4 weeks preceding the survey or were unavailable to take a job. (See table A-1.)",
+    "Among those not in the labor force who wanted a job, the number of people marginally attached to the labor force changed little at 1.8 million in July. These individuals wanted and were available for work and had looked for a job sometime in the prior 12 months but had not looked for work in the 4 weeks preceding the survey. The number of discouraged workers, a subset of the marginally attached who believed that no jobs were available for them, was essentially unchanged in July at 476,000. (See Summary table A.)",
+    "Establishment Survey Data",
+    "Total nonfarm payroll employment changed little in July (-23,000), following an average monthly gain of 34,000 over the prior 12 months. In July, employment declined in local government education and retail trade. Employment continued to trend up in health care. (See table B-1.)",
+    "Employment in local government education declined by 50,000 in July, after showing little net change over the prior 12 months.",
+    "Retail trade lost 19,000 jobs in July. Employment declined in warehouse clubs, supercenters, and other general merchandise retailers (-21,000) and in gasoline stations and fuel dealers (-5,000). Sporting goods, hobby, musical instrument, book, and miscellaneous retailers added 10,000 jobs. Retail trade employment had shown little net change over the prior 12 months.",
+    "Employment in financial activities continued to trend down in July (-14,000), reflecting losses in credit intermediation and related activities (-9,000) and insurance carriers and related activities (-7,000). Financial activities employment is down by 121,000 since a recent peak in May 2025.",
+    "In July, employment in health care continued its upward trend (+22,000) but at a slower pace than the average monthly gain over the prior 12 months (+36,000). Employment in ambulatory health care services continued to trend up over the month (+18,000).",
+    "Employment showed little change over the month in other major industries, including mining, quarrying, and oil and gas extraction; construction; manufacturing; wholesale trade; transportation and warehousing; information; professional and business services; social assistance; leisure and hospitality; and other services.",
+    "In July, average hourly earnings for all employees on private nonfarm payrolls, at $37.62, were little changed (+2 cents). Over the year, average hourly earnings have increased by 3.2 percent. In July, average hourly earnings of private-sector production and nonsupervisory employees, at $32.40, were little changed (+4 cents). (See tables B-3 and B-8.)",
+    "The average workweek for all employees on private nonfarm payrolls was unchanged at 34.3 hours in July. In manufacturing, the average workweek was also unchanged at 40.4 hours, and overtime edged down by 0.1 hour to 3.1 hours. The average workweek for production and nonsupervisory employees on private nonfarm payrolls remained at 33.8 hours. (See tables B-2 and B-7.)",
+    "The change in total nonfarm payroll employment for May was revised down by 66,000, from +129,000 to +63,000, and the change for June was revised down by 37,000, from +57,000 to +20,000. With these revisions, employment in May and June combined is 103,000 lower than previously reported. (Monthly revisions result from additional reports received from businesses and government agencies since the last published estimates and from the recalculation of seasonal factors.)",
+    "The Employment Situation for August 2026 is scheduled to be published on Friday, September 4, 2026, at 8:30 a.m. (ET)."
+   ],
+   "revisionsEn": "The change in total nonfarm payroll employment for May was revised down by 66,000, from +129,000 to +63,000, and the change for June was revised down by 37,000, from +57,000 to +20,000. With these revisions, employment in May and June combined is 103,000 lower than previously reported. (Monthly revisions result from additional reports received from businesses and government agencies since the last published estimates and from the recalculation of seasonal factors.)"
+  },
+  {
+   "id": "nfp-202608",
+   "refYear": 2026,
+   "refMonth": 8,
+   "refLabel": "2026年8月",
+   "title": "2026年8月非农就业报告",
+   "releaseDate": "2026-09-04",
+   "releaseTimeEt": "08:30",
+   "usDateText": "2026 年 9 月 4 日",
+   "beijing": {
+    "beijingDate": "2026-09-04",
+    "beijingTime": "20:30",
+    "beijingIso": "2026-09-04T20:30:00+08:00",
+    "usTimeZone": "EDT",
+    "utcOffsetHours": -4
+   },
+   "year": 2026,
+   "scheduleConfirmed": true,
+   "status": "released",
+   "releaseUrl": "https://www.bls.gov/news.release/archives/empsit_09042026.htm",
+   "payrollChangeK": 162.0,
+   "payrollChangeRevisedK": 186.0,
+   "unemploymentRate": 4.1,
+   "aheLevel": 37.75,
+   "aheMomPct": 0.3,
+   "aheMomLittleChanged": false,
+   "aheYoyPct": 3.1,
+   "lfpr": 61.6,
+   "strength": "strong",
+   "apiLatest": {
+    "payrollLevelK": 159068.0,
+    "unemploymentRate": 4.1,
+    "aheLevel": 37.76,
+    "lfpr": 61.6
+   },
+   "summaryZh": "2026年8月非农就业新增 16.2 万人（+162K），失业率 4.1%。平均时薪 $37.75，环比 +0.3%，同比 +3.1%；劳动参与率 61.6%。此后经修正，2026年8月非农变动目前为 +18.6 万人（+186K）。",
+   "takeawaysZh": [
+    {
+     "topic": "新增非农",
+     "text": "2026年8月非农就业新增 16.2 万人（+162K）（当期 BLS 官方新闻稿首次公布值）。"
+    },
+    {
+     "topic": "修正后数值",
+     "text": "按 BLS 当前数据（含后续修正），2026年8月非农变动为 +18.6 万人（+186K）。"
+    },
+    {
+     "topic": "失业率",
+     "text": "失业率 4.1%。"
+    },
+    {
+     "topic": "平均时薪",
+     "text": "平均时薪 $37.75，环比 +0.3%，同比 +3.1%（私营非农全体员工）。"
+    },
+    {
+     "topic": "劳动参与率",
+     "text": "劳动参与率 61.6%。"
+    }
+   ],
+   "leadEn": "Total nonfarm payroll employment increased by 162,000 in August, and the unemployment rate was unchanged at 4.1 percent, the U.S. Bureau of Labor Statistics reported today. Employment increased in food services and drinking places and in local government education. The information industry lost jobs.",
+   "excerptEn": [
+    "THE EMPLOYMENT SITUATION - AUGUST 2026",
+    "Total nonfarm payroll employment increased by 162,000 in August, and the unemployment rate was unchanged at 4.1 percent, the U.S. Bureau of Labor Statistics reported today. Employment increased in food services and drinking places and in local government education. The information industry lost jobs.",
+    "This news release presents statistics from two monthly surveys. The household survey measures labor force status, including unemployment, by demographic characteristics. The establishment survey measures nonfarm employment, hours, and earnings by industry. For more information about the concepts and statistical methodology used in these two surveys, see the Technical Note.",
+    "Household Survey Data",
+    "The unemployment rate was unchanged at 4.1 percent in August, and the number of unemployed people changed little at 7.0 million. Both measures changed little over the year. (See table A-1.)",
+    "Among the major worker groups, the unemployment rate for people who are Asian declined to 3.2 percent in August. The rate for teenagers edged up to 14.1 percent over the month, mostly offsetting a decline in the prior month. The jobless rates for adult men (4.0 percent), adult women (3.5 percent), and people who are White (3.7 percent), Black (6.0 percent), or Hispanic (4.8 percent) showed little change in August. (See tables A-1, A-2, and A-3.)",
+    "The number of long-term unemployed (those jobless for 27 weeks or more) changed little at 1.9 million in August. The long-term unemployed accounted for 27.0 percent of all unemployed people. (See table A-12.)",
+    "The labor force participation rate edged up to 61.6 percent in August but is down by 0.5 percentage point since January. The employment-population ratio, at 59.1 percent, changed little over the month and since January. (See table A-1.)",
+    "The number of people employed part time for economic reasons decreased by 414,000 to 4.4 million in August. These individuals would have preferred full-time employment but were working part time because their hours had been reduced or they were unable to find full-time jobs. (See table A-8.)",
+    "In August, the number of people not in the labor force who currently want a job changed little at 5.7 million. These individuals were not counted as unemployed because they were not actively looking for work during the 4 weeks preceding the survey or were unavailable to take a job. (See table A-1.)",
+    "Among those not in the labor force who wanted a job, the number of people marginally attached to the labor force changed little at 1.7 million in August. These individuals wanted and were available for work and had looked for a job sometime in the prior 12 months but had not looked for work in the 4 weeks preceding the survey. The number of discouraged workers, a subset of the marginally attached who believed that no jobs were available for them, changed little in August at 441,000. (See Summary table A.)",
+    "Establishment Survey Data",
+    "Total nonfarm payroll employment rose by 162,000 in August, higher than the average monthly gain of 31,000 over the prior 12 months. In August, employment increased in food services and drinking places and in local government education. The information industry lost jobs. (See table B-1.)",
+    "Employment in food services and drinking places increased by 59,000 in August, well above the average monthly gain of 12,000 over the prior 12 months.",
+    "Local government education added 42,000 jobs in August, largely offsetting a decrease in the prior month. Local government education has shown little net change since January 2025.",
+    "In August, employment in manufacturing continued its upward trend (+16,000) and is up by 58,000 since a recent low in December 2025. Employment in machinery manufacturing (+6,000) and in fabricated metal product manufacturing (+6,000) continued trending up in August.",
+    "Employment in health care continued to trend up in August (+13,000) but at a slower pace than the average monthly gain over the prior 12 months (+32,000). Over the month, home health care services (+11,000) and hospitals (+8,000) added jobs.",
+    "Information employment declined by 23,000 in August, following losses that had averaged 8,000 per month over the prior 12 months. In August, job losses occurred in computing infrastructure providers, data processing, web hosting, and related services (-8,000), in publishing industries (-7,000), and in broadcasting and content providers (-5,000).",
+    "Construction employment changed little in August (+22,000). Employment in nonresidential specialty trade contractors continued to trend up (+8,000), similar to the average monthly gain over the prior 12 months (+6,000).",
+    "Employment showed little change over the month in other major industries, including mining, quarrying, and oil and gas extraction; wholesale trade; retail trade; transportation and warehousing; financial activities; professional and business services; social assistance; and other services.",
+    "In August, average hourly earnings for all employees on private nonfarm payrolls rose by 10 cents, or 0.3 percent, to $37.75. Over the year, average hourly earnings have increased by 3.1 percent. In August, average hourly earnings of private-sector production and nonsupervisory employees rose by 11 cents, or 0.3 percent, to $32.53. (See tables B-3 and B-8.)",
+    "The average workweek for all employees on private nonfarm payrolls edged up by 0.1 hour to 34.4 hours in August. In manufacturing, the average workweek edged up by 0.1 hour to 40.5 hours, and overtime was unchanged at 3.1 hours. The average workweek for production and nonsupervisory employees on private nonfarm payrolls remained at 33.8 hours. (See tables B-2 and B-7.)",
+    "The change in total nonfarm payroll employment for June was revised up by 11,000, from +20,000 to +31,000, and the change for July was revised up by 44,000, from -23,000 to +21,000. With these revisions, employment in June and July combined is 55,000 higher than previously reported. (Monthly revisions result from additional reports received from businesses and government agencies since the last published estimates and from the recalculation of seasonal factors.)",
+    "The Employment Situation for September 2026 is scheduled to be published on Friday, October 2, 2026, at 8:30 a.m. (ET)."
+   ],
+   "revisionsEn": "The change in total nonfarm payroll employment for June was revised up by 11,000, from +20,000 to +31,000, and the change for July was revised up by 44,000, from -23,000 to +21,000. With these revisions, employment in June and July combined is 55,000 higher than previously reported. (Monthly revisions result from additional reports received from businesses and government agencies since the last published estimates and from the recalculation of seasonal factors.)"
+  },
+  {
+   "id": "nfp-202609",
+   "refYear": 2026,
+   "refMonth": 9,
+   "refLabel": "2026年9月",
+   "title": "2026年9月非农就业报告",
+   "releaseDate": "2026-10-02",
+   "releaseTimeEt": "08:30",
+   "usDateText": "2026 年 10 月 2 日",
+   "beijing": {
+    "beijingDate": "2026-10-02",
+    "beijingTime": "20:30",
+    "beijingIso": "2026-10-02T20:30:00+08:00",
+    "usTimeZone": "EDT",
+    "utcOffsetHours": -4
+   },
+   "year": 2026,
+   "scheduleConfirmed": true,
+   "status": "released",
+   "releaseUrl": "https://www.bls.gov/news.release/archives/empsit_10022026.htm",
+   "payrollChangeK": 29.0,
+   "payrollChangeRevisedK": 3.0,
+   "unemploymentRate": 4.2,
+   "aheLevel": 37.81,
+   "aheMomPct": 0.1,
+   "aheMomLittleChanged": false,
+   "aheYoyPct": 3.0,
+   "lfpr": 61.8,
+   "strength": "weak",
+   "apiLatest": {
+    "payrollLevelK": 159071.0,
+    "unemploymentRate": 4.2,
+    "aheLevel": 37.88,
+    "lfpr": 61.8
+   },
+   "summaryZh": "2026年9月非农就业新增 2.9 万人（+29K），失业率 4.2%。平均时薪 $37.81，环比 +0.1%，同比 +3.0%；劳动参与率 61.8%。此后经修正，2026年9月非农变动目前为 +0.3 万人（+3K）。",
+   "takeawaysZh": [
+    {
+     "topic": "新增非农",
+     "text": "2026年9月非农就业新增 2.9 万人（+29K）（当期 BLS 官方新闻稿首次公布值）。"
+    },
+    {
+     "topic": "修正后数值",
+     "text": "按 BLS 当前数据（含后续修正），2026年9月非农变动为 +0.3 万人（+3K）。"
+    },
+    {
+     "topic": "失业率",
+     "text": "失业率 4.2%。"
+    },
+    {
+     "topic": "平均时薪",
+     "text": "平均时薪 $37.81，环比 +0.1%，同比 +3.0%（私营非农全体员工）。"
+    },
+    {
+     "topic": "劳动参与率",
+     "text": "劳动参与率 61.8%。"
+    }
+   ],
+   "leadEn": "Both nonfarm payroll employment (+29,000) and the unemployment rate (4.2 percent) changed little in September, the U.S. Bureau of Labor Statistics reported today. Employment in all major industries changed little over the month.",
+   "excerptEn": [
+    "THE EMPLOYMENT SITUATION - SEPTEMBER 2026",
+    "Both nonfarm payroll employment (+29,000) and the unemployment rate (4.2 percent) changed little in September, the U.S. Bureau of Labor Statistics reported today. Employment in all major industries changed little over the month.",
+    "This news release presents statistics from two monthly surveys. The household survey measures labor force status, including unemployment, by demographic characteristics. The establishment survey measures nonfarm employment, hours, and earnings by industry. For more information about the concepts and statistical methodology used in these two surveys, see the Technical Note.",
+    "Household Survey Data",
+    "Both the unemployment rate, at 4.2 percent, and the number of unemployed people, at 7.1 million, changed little in September. The unemployment rate has remained in a narrow range of 4.1 percent to 4.3 percent since March. (See table A-1.)",
+    "Among the major worker groups, the unemployment rate for people who are Black (7.0 percent) increased in September. The jobless rates for adult men (3.9 percent), adult women (3.6 percent), teenagers (14.5 percent), and people who are White (3.6 percent), Asian (2.9 percent), or Hispanic (4.7 percent) showed little change over the month. (See tables A-1, A-2, and A-3.)",
+    "The number of long-term unemployed (those jobless for 27 weeks or more) was essentially unchanged at 1.9 million in September. The long-term unemployed accounted for 27.1 percent of all unemployed people. (See table A-12.)",
+    "Both the labor force participation rate, at 61.8 percent, and the employment-population ratio, at 59.2 percent, changed little in September. These measures showed little net change since January. (See table A-1.)",
+    "The number of people employed part time for economic reasons changed little at 4.5 million in September. These individuals would have preferred full-time employment but were working part time because their hours had been reduced or they were unable to find full-time jobs. (See table A-8.)",
+    "In September, the number of people not in the labor force who currently want a job changed little at 5.8 million. These individuals were not counted as unemployed because they were not actively looking for work during the 4 weeks preceding the survey or were unavailable to take a job. (See table A-1.)",
+    "Among those not in the labor force who wanted a job, the number of people marginally attached to the labor force decreased by 236,000 to 1.5 million in September. These individuals wanted and were available for work and had looked for a job sometime in the prior 12 months but had not looked for work in the 4 weeks preceding the survey. The number of discouraged workers, a subset of the marginally attached who believed that no jobs were available for them, changed little over the month at 414,000. (See Summary table A.)",
+    "Establishment Survey Data",
+    "Total nonfarm payroll employment changed little in September (+29,000), following an average monthly gain of 45,000 over the prior 12 months. Employment in all major industries changed little over the month. (See table B-1.)",
+    "Health care employment continued its upward trend in September (+17,000), but at a slower pace than the average monthly gain over the prior 12 months (+33,000). In September, employment continued to trend up in ambulatory health care services (+13,000) and in hospitals (+12,000), while nursing and residential care facilities lost jobs (-9,000).",
+    "Employment in construction changed little in September (+11,000). The industry had added an average of 10,000 jobs per month over the prior 12 months. In September, employment in nonresidential specialty trade contractors continued to trend up (+12,000).",
+    "Manufacturing employment was little changed in September (+9,000) but is up by 72,000 since a recent low in December 2025. Over the month, employment increased in plastics and rubber products manufacturing (+5,000) and in machinery manufacturing (+5,000).",
+    "In September, financial activities employment was little changed (-7,000). Employment in financial activities is down by 129,000 since a recent peak in May 2025, with most of the job loss in insurance carriers and related activities (-90,000).",
+    "Employment also showed little change over the month in other major industries, including mining, quarrying, and oil and gas extraction; wholesale trade; retail trade; transportation and warehousing; information; professional and business services; social assistance; leisure and hospitality; other services; and government.",
+    "In September, average hourly earnings for all employees on private nonfarm payrolls edged up by 5 cents, or 0.1 percent, to $37.81. Over the past 12 months, average hourly earnings have increased by 3.0 percent. In September, average hourly earnings of private-sector production and nonsupervisory employees rose by 7 cents, or 0.2 percent, to $32.60. (See tables B-3 and B-8.)",
+    "The average workweek for all employees on private nonfarm payrolls remained at 34.4 hours in September. In manufacturing, the average workweek was unchanged at 40.6 hours, and overtime held at 3.0 hours. The average workweek for production and nonsupervisory employees on private nonfarm payrolls remained at 33.8 hours. (See tables B-2 and B-7.)",
+    "The change in total nonfarm payroll employment for July was revised down by 31,000, from +21,000 to -10,000, and the change for August was revised down by 29,000, from +162,000 to +133,000. With these revisions, employment in July and August combined is 60,000 lower than previously reported. (Monthly revisions result from additional reports received from businesses and government agencies since the last published estimates and from the recalculation of seasonal factors.)",
+    "The Employment Situation for October 2026 is scheduled to be published on Friday, November 6, 2026, at 8:30 a.m. (ET)."
+   ],
+   "revisionsEn": "The change in total nonfarm payroll employment for July was revised down by 31,000, from +21,000 to -10,000, and the change for August was revised down by 29,000, from +162,000 to +133,000. With these revisions, employment in July and August combined is 60,000 lower than previously reported. (Monthly revisions result from additional reports received from businesses and government agencies since the last published estimates and from the recalculation of seasonal factors.)"
+  },
+  {
+   "id": "nfp-202610",
+   "refYear": 2026,
+   "refMonth": 10,
+   "refLabel": "2026年10月",
+   "title": "2026年10月非农就业报告",
+   "releaseDate": "2026-11-06",
+   "releaseTimeEt": "08:30",
+   "usDateText": "2026 年 11 月 6 日",
+   "beijing": {
+    "beijingDate": "2026-11-06",
+    "beijingTime": "21:30",
+    "beijingIso": "2026-11-06T21:30:00+08:00",
+    "usTimeZone": "EST",
+    "utcOffsetHours": -5
+   },
+   "year": 2026,
+   "scheduleConfirmed": true,
+   "status": "released",
+   "releaseUrl": "https://www.bls.gov/news.release/archives/empsit_11062026.htm",
+   "payrollChangeK": 165.0,
+   "payrollChangeRevisedK": 144.0,
+   "unemploymentRate": 4.1,
+   "aheLevel": 38.0,
+   "aheMomPct": 0.4,
+   "aheMomLittleChanged": false,
+   "aheYoyPct": 3.1,
+   "lfpr": 61.9,
+   "strength": "strong",
+   "apiLatest": {
+    "payrollLevelK": 159215.0,
+    "unemploymentRate": 4.1,
+    "aheLevel": 38.02,
+    "lfpr": 61.9
+   },
+   "summaryZh": "2026年10月非农就业新增 16.5 万人（+165K），失业率 4.1%。平均时薪 $38.00，环比 +0.4%，同比 +3.1%；劳动参与率 61.9%。此后经修正，2026年10月非农变动目前为 +14.4 万人（+144K）。",
+   "takeawaysZh": [
+    {
+     "topic": "新增非农",
+     "text": "2026年10月非农就业新增 16.5 万人（+165K）（当期 BLS 官方新闻稿首次公布值）。"
+    },
+    {
+     "topic": "修正后数值",
+     "text": "按 BLS 当前数据（含后续修正），2026年10月非农变动为 +14.4 万人（+144K）。"
+    },
+    {
+     "topic": "失业率",
+     "text": "失业率 4.1%。"
+    },
+    {
+     "topic": "平均时薪",
+     "text": "平均时薪 $38.00，环比 +0.4%，同比 +3.1%（私营非农全体员工）。"
+    },
+    {
+     "topic": "劳动参与率",
+     "text": "劳动参与率 61.9%。"
+    }
+   ],
+   "leadEn": "Total nonfarm payroll employment rose by 165,000 in October, and the unemployment rate changed little at 4.1 percent, the U.S. Bureau of Labor Statistics reported today. Employment increased in professional and business services, in health care, and in transportation and warehousing.",
+   "excerptEn": [
+    "THE EMPLOYMENT SITUATION - OCTOBER 2026",
+    "Total nonfarm payroll employment rose by 165,000 in October, and the unemployment rate changed little at 4.1 percent, the U.S. Bureau of Labor Statistics reported today. Employment increased in professional and business services, in health care, and in transportation and warehousing.",
+    "This news release presents statistics from two monthly surveys. The household survey measures labor force status, including unemployment, by demographic characteristics. The establishment survey measures nonfarm employment, hours, and earnings by industry. For more information about the concepts and statistical methodology used in these two surveys, see the Technical Note.",
+    "Household Survey Data",
+    "Both the unemployment rate, at 4.1 percent, and the number of unemployed people, at 7.1 million, changed little in October. The unemployment rate has remained in a narrow range of 4.1 percent to 4.3 percent since March. (See table A-1.)",
+    "Among the major worker groups, the unemployment rates showed little or no change in October for adult men (3.9 percent), adult women (3.6 percent), teenagers (13.9 percent), and people who are White (3.7 percent), Black (6.6 percent), Asian (2.8 percent), or Hispanic (4.7 percent). (See tables A-1, A-2, and A-3.)",
+    "The number of long-term unemployed (those jobless for 27 weeks or more), at 2.0 million, changed little over the month. The long-term unemployed accounted for 27.6 percent of all unemployed people. (See table A-12.)",
+    "Both the labor force participation rate, at 61.9 percent, and the employment-population ratio, at 59.3 percent, changed little in October. These measures have shown little net change since January. (See table A-1.)",
+    "The number of people employed part time for economic reasons increased by 339,000 to 4.8 million in October. These individuals would have preferred full-time employment but were working part time because their hours had been reduced or they were unable to find full-time jobs. (See table A-8.)",
+    "In October, the number of people not in the labor force who currently want a job changed little at 6.0 million. These individuals were not counted as unemployed because they were not actively looking for work during the 4 weeks preceding the survey or were unavailable to take a job. (See table A-1.)",
+    "Among those not in the labor force who wanted a job, the number of people marginally attached to the labor force changed little at 1.6 million in October. These individuals wanted and were available for work and had looked for a job sometime in the prior 12 months but had not looked for work in the 4 weeks preceding the survey. The number of discouraged workers, a subset of the marginally attached who believed that no jobs were available for them, also changed little over the month at 448,000. (See Summary table A.)",
+    "Establishment Survey Data",
+    "Total nonfarm payroll employment rose by 165,000 in October, higher than the average monthly gain of 48,000 over the prior 12 months. In October, employment increased in professional and business services, in health care, and in transportation and warehousing. (See table B-1.)",
+    "Employment in professional and business services increased by 70,000 in October, well above the average monthly gain of 15,000 over the prior 12 months. In October, employment continued to trend up in professional, scientific, and technical services (+33,000), in administrative and support and waste management and remediation services (+28,000), and in management of companies and enterprises (+9,000). Professional and business services has added 269,000 jobs since a recent low in October 2025.",
+    "Health care added 42,000 jobs in October, higher than the average monthly gain of 31,000 over the prior 12 months. In October, employment gains occurred in hospitals (+16,000), home health care services (+11,000), and outpatient care centers (+5,000).",
+    "In October, transportation and warehousing added 25,000 jobs, reflecting growth in couriers and messengers (+17,000) and air transportation (+4,000). Transportation and warehousing has added 104,000 jobs since a recent employment low in February, with couriers and messengers (+71,000) contributing most of the gain.",
+    "Manufacturing employment continued to trend up in October (+19,000) and has increased by 101,000 since a recent low in December 2025. In October, job gains occurred in computer and electronic product manufacturing (+7,000), machinery manufacturing (+4,000), and primary metal manufacturing (+4,000).",
+    "Employment showed little change over the month in other major industries, including mining, quarrying, and oil and gas extraction; construction; wholesale trade; retail trade; information; financial activities; social assistance; leisure and hospitality; other services; and government.",
+    "In October, average hourly earnings for all employees on private nonfarm payrolls increased by 14 cents, or 0.4 percent, to $38.00. Over the past 12 months, average hourly earnings have increased by 3.1 percent. In October, average hourly earnings of private-sector production and nonsupervisory employees rose by 12 cents, or 0.4 percent, to $32.75. (See tables B-3 and B-8.)",
+    "The average workweek for all employees on private nonfarm payrolls remained at 34.4 hours in October. In manufacturing, the average workweek was unchanged at 40.5 hours, and overtime edged up by 0.1 hour to 3.1 hours. The average workweek for production and nonsupervisory employees on private nonfarm payrolls declined by 0.1 hour to 33.8 hours. (See tables B-2 and B-7.)",
+    "The change in total nonfarm payroll employment for August was revised up by 53,000, from +133,000 to +186,000, and the change for September was revised up by 31,000, from +29,000 to +60,000. With these revisions, employment in August and September combined is 84,000 higher than previously reported. (Monthly revisions result from additional reports received from businesses and government agencies since the last published estimates and from the recalculation of seasonal factors.)",
+    "The Employment Situation for November 2026 is scheduled to be published on Friday, December 4, 2026, at 8:30 a.m. (ET)."
+   ],
+   "revisionsEn": "The change in total nonfarm payroll employment for August was revised up by 53,000, from +133,000 to +186,000, and the change for September was revised up by 31,000, from +29,000 to +60,000. With these revisions, employment in August and September combined is 84,000 higher than previously reported. (Monthly revisions result from additional reports received from businesses and government agencies since the last published estimates and from the recalculation of seasonal factors.)"
+  },
+  {
+   "id": "nfp-202611",
+   "refYear": 2026,
+   "refMonth": 11,
+   "refLabel": "2026年11月",
+   "title": "2026年11月非农就业报告",
+   "releaseDate": "2026-12-04",
+   "releaseTimeEt": "08:30",
+   "usDateText": "2026 年 12 月 4 日",
+   "beijing": {
+    "beijingDate": "2026-12-04",
+    "beijingTime": "21:30",
+    "beijingIso": "2026-12-04T21:30:00+08:00",
+    "usTimeZone": "EST",
+    "utcOffsetHours": -5
+   },
+   "year": 2026,
+   "scheduleConfirmed": true,
+   "status": "released",
+   "releaseUrl": "https://www.bls.gov/news.release/archives/empsit_12042026.htm",
+   "payrollChangeK": -6.0,
+   "payrollChangeRevisedK": -6.0,
+   "unemploymentRate": 4.0,
+   "aheLevel": 38.1,
+   "aheMomPct": 0.2,
+   "aheMomLittleChanged": false,
+   "aheYoyPct": 3.0,
+   "lfpr": 61.8,
+   "strength": "weak",
+   "apiLatest": {
+    "payrollLevelK": 159209.0,
+    "unemploymentRate": 4.0,
+    "aheLevel": 38.1,
+    "lfpr": 61.8
+   },
+   "summaryZh": "2026年11月非农就业基本持平（−0.6 万人，−6K），失业率 4.0%。平均时薪 $38.10，环比 +0.2%，同比 +3.0%；劳动参与率 61.8%。",
+   "takeawaysZh": [
+    {
+     "topic": "新增非农",
+     "text": "2026年11月非农就业基本持平（−0.6 万人，−6K）（当期 BLS 官方新闻稿首次公布值）。"
+    },
+    {
+     "topic": "修正后数值",
+     "text": "按 BLS 当前数据（含后续修正），2026年11月非农变动为 −0.6 万人（−6K）。"
+    },
+    {
+     "topic": "失业率",
+     "text": "失业率 4.0%。"
+    },
+    {
+     "topic": "平均时薪",
+     "text": "平均时薪 $38.10，环比 +0.2%，同比 +3.0%（私营非农全体员工）。"
+    },
+    {
+     "topic": "劳动参与率",
+     "text": "劳动参与率 61.8%。"
+    }
+   ],
+   "leadEn": "Total nonfarm payroll employment was essentially unchanged in November (-6,000), and the unemployment rate changed little at 4.0 percent, the U.S. Bureau of Labor Statistics reported today. Employment in all major industries showed little or no change over the month.",
+   "excerptEn": [
+    "THE EMPLOYMENT SITUATION - NOVEMBER 2026",
+    "Total nonfarm payroll employment was essentially unchanged in November (-6,000), and the unemployment rate changed little at 4.0 percent, the U.S. Bureau of Labor Statistics reported today. Employment in all major industries showed little or no change over the month.",
+    "This news release presents statistics from two monthly surveys. The household survey measures labor force status, including unemployment, by demographic characteristics. The establishment survey measures nonfarm employment, hours, and earnings by industry. For more information about the concepts and statistical methodology used in these two surveys, see the Technical Note.",
+    "Household Survey Data",
+    "Both the unemployment rate, at 4.0 percent, and the number of unemployed people, at 6.9 million, changed little in November. These measures are lower than a year earlier, when the jobless rate was 4.5 percent and the number of unemployed people was 7.8 million. (See table A-1.)",
+    "Among the major worker groups, the unemployment rate for people who are White (3.5 percent) edged down in November. The jobless rates for adult men (3.7 percent), adult women (3.6 percent), teenagers (13.5 percent), and people who are Black (6.4 percent), Asian (3.5 percent), or Hispanic (4.5 percent) showed little or no change over the month. (See tables A-1, A-2, and A-3.)",
+    "The number of people jobless less than 5 weeks declined by 253,000 to 1.9 million in November and is down by 623,000 over the year. The number of long-term unemployed (those jobless for 27 weeks or more) changed little over the month at 1.9 million and accounted for 28.0 percent of all unemployed people. (See table A-12.)",
+    "In November, the labor force participation rate changed little at 61.8 percent, and the employment-population ratio was unchanged at 59.3 percent. Both measures have shown little net change since January. (See table A-1.)",
+    "The number of people employed part time for economic reasons decreased by 384,000 to 4.5 million in November, more than offsetting an increase in the prior month. These individuals would have preferred full-time employment but were working part time because their hours had been reduced or they were unable to find full-time jobs. (See table A-8.)",
+    "In November, the number of people not in the labor force who currently want a job decreased by 547,000 to 5.5 million. These individuals were not counted as unemployed because they were not actively looking for work during the 4 weeks preceding the survey or were unavailable to take a job. (See table A-1.)",
+    "Among those not in the labor force who wanted a job, the number of people marginally attached to the labor force changed little at 1.5 million in November. These individuals wanted and were available for work and had looked for a job sometime in the prior 12 months but had not looked for work in the 4 weeks preceding the survey. The number of discouraged workers, a subset of the marginally attached who believed that no jobs were available for them, decreased by 120,000 in November to 328,000. (See Summary table A.)",
+    "Establishment Survey Data",
+    "Total nonfarm payroll employment was essentially unchanged in November (-6,000), following an average monthly gain of 67,000 over the prior 12 months. Employment in all major industries showed little or no change over the month. (See table B-1.)",
+    "Health care employment continued to trend up in November (+17,000) but at a slower pace than the average monthly gain over the prior 12 months (+30,000). Over the month, hospitals added 8,000 jobs.",
+    "Employment in manufacturing continued to trend up in November (+13,000) and has increased by 117,000 since a recent low in December 2025. Over the month, employment continued to trend up in semiconductor and other electronic component manufacturing (+3,000), primary metal manufacturing (+2,000), and machinery manufacturing (+2,000). Furniture and related product manufacturing lost 3,000 jobs.",
+    "Transportation and warehousing employment was little changed in November (-13,000). Couriers and messengers lost 22,000 jobs, following an increase of 18,000 in October.",
+    "In November, employment in retail trade changed little (-6,000). A job loss in sporting goods, hobby, musical instrument, book, and miscellaneous retailers (-17,000) was mostly offset by job gains in general merchandise retailers (+10,000) and in electronics and appliance retailers (+5,000).",
+    "Employment in financial activities changed little in November (-5,000). Credit intermediation and related activities lost 6,000 jobs over the month. Employment in financial activities is down by 129,000 since reaching a peak in May 2025.",
+    "Employment also showed little or no change over the month in other major industries, including mining, quarrying, and oil and gas extraction; construction; wholesale trade; information; professional and business services; social assistance; leisure and hospitality; other services; and government.",
+    "In November, average hourly earnings for all employees on private nonfarm payrolls increased by 8 cents, or 0.2 percent, to $38.10. Over the past 12 months, average hourly earnings have increased by 3.0 percent. In November, average hourly earnings of private-sector production and nonsupervisory employees rose by 8 cents, or 0.2 percent, to $32.86. (See tables B-3 and B-8.)",
+    "The average workweek for all employees on private nonfarm payrolls remained at 34.4 hours in November. In manufacturing, the average workweek was unchanged at 40.5 hours, and overtime edged up by 0.1 hour to 3.2 hours. The average workweek for production and nonsupervisory employees on private nonfarm payrolls was unchanged at 33.8 hours. (See tables B-2 and B-7.)",
+    "The change in total nonfarm payroll employment for September was revised down by 57,000, from +60,000 to +3,000, and the change for October was revised down by 21,000, from +165,000 to +144,000. With these revisions, employment in September and October combined is 78,000 lower than previously reported. (Monthly revisions result from additional reports received from businesses and government agencies since the last published estimates and from the recalculation of seasonal factors.)",
+    "The Employment Situation for December 2026 is scheduled to be published on Friday, January 8, 2027, at 8:30 a.m. (ET)."
+   ],
+   "revisionsEn": "The change in total nonfarm payroll employment for September was revised down by 57,000, from +60,000 to +3,000, and the change for October was revised down by 21,000, from +165,000 to +144,000. With these revisions, employment in September and October combined is 78,000 lower than previously reported. (Monthly revisions result from additional reports received from businesses and government agencies since the last published estimates and from the recalculation of seasonal factors.)"
+  },
+  {
+   "id": "nfp-202612",
+   "refYear": 2026,
+   "refMonth": 12,
+   "refLabel": "2026年12月",
+   "title": "2026年12月非农就业报告",
+   "releaseDate": "2027-01-08",
+   "releaseTimeEt": "08:30",
+   "usDateText": "2027 年 1 月 8 日",
+   "beijing": {
+    "beijingDate": "2027-01-08",
+    "beijingTime": "21:30",
+    "beijingIso": "2027-01-08T21:30:00+08:00",
+    "usTimeZone": "EST",
+    "utcOffsetHours": -5
+   },
+   "year": 2027,
+   "scheduleConfirmed": true,
+   "status": "upcoming",
+   "content": "暂时未公布数据",
+   "releaseUrl": null
+  },
+  {
+   "id": "nfp-202701",
+   "refYear": 2027,
+   "refMonth": 1,
+   "refLabel": "2027年1月",
+   "title": "2027年1月非农就业报告",
+   "releaseDate": "2027-02-05",
+   "releaseTimeEt": "08:30",
+   "usDateText": "2027 年 2 月 5 日",
+   "beijing": {
+    "beijingDate": "2027-02-05",
+    "beijingTime": "21:30",
+    "beijingIso": "2027-02-05T21:30:00+08:00",
+    "usTimeZone": "EST",
+    "utcOffsetHours": -5
+   },
+   "year": 2027,
+   "scheduleConfirmed": true,
+   "status": "upcoming",
+   "content": "暂时未公布数据",
+   "releaseUrl": null
+  },
+  {
+   "id": "nfp-202702",
+   "refYear": 2027,
+   "refMonth": 2,
+   "refLabel": "2027年2月",
+   "title": "2027年2月非农就业报告",
+   "releaseDate": "2027-03-05",
+   "releaseTimeEt": "08:30",
+   "usDateText": "2027 年 3 月 5 日",
+   "beijing": {
+    "beijingDate": "2027-03-05",
+    "beijingTime": "21:30",
+    "beijingIso": "2027-03-05T21:30:00+08:00",
+    "usTimeZone": "EST",
+    "utcOffsetHours": -5
+   },
+   "year": 2027,
+   "scheduleConfirmed": true,
+   "status": "upcoming",
+   "content": "暂时未公布数据",
+   "releaseUrl": null
+  },
+  {
+   "id": "nfp-202703",
+   "refYear": 2027,
+   "refMonth": 3,
+   "refLabel": "2027年3月",
+   "title": "2027年3月非农就业报告",
+   "releaseDate": "2027-04-02",
+   "releaseTimeEt": "08:30",
+   "usDateText": "2027 年 4 月 2 日",
+   "beijing": {
+    "beijingDate": "2027-04-02",
+    "beijingTime": "20:30",
+    "beijingIso": "2027-04-02T20:30:00+08:00",
+    "usTimeZone": "EDT",
+    "utcOffsetHours": -4
+   },
+   "year": 2027,
+   "scheduleConfirmed": true,
+   "status": "upcoming",
+   "content": "暂时未公布数据",
+   "releaseUrl": null
+  },
+  {
+   "id": "nfp-202704",
+   "refYear": 2027,
+   "refMonth": 4,
+   "refLabel": "2027年4月",
+   "title": "2027年4月非农就业报告",
+   "releaseDate": "2027-05-07",
+   "releaseTimeEt": "08:30",
+   "usDateText": "2027 年 5 月 7 日",
+   "beijing": {
+    "beijingDate": "2027-05-07",
+    "beijingTime": "20:30",
+    "beijingIso": "2027-05-07T20:30:00+08:00",
+    "usTimeZone": "EDT",
+    "utcOffsetHours": -4
+   },
+   "year": 2027,
+   "scheduleConfirmed": true,
+   "status": "upcoming",
+   "content": "暂时未公布数据",
+   "releaseUrl": null
+  },
+  {
+   "id": "nfp-202705",
+   "refYear": 2027,
+   "refMonth": 5,
+   "refLabel": "2027年5月",
+   "title": "2027年5月非农就业报告",
+   "releaseDate": "2027-06-04",
+   "releaseTimeEt": "08:30",
+   "usDateText": "2027 年 6 月 4 日",
+   "beijing": {
+    "beijingDate": "2027-06-04",
+    "beijingTime": "20:30",
+    "beijingIso": "2027-06-04T20:30:00+08:00",
+    "usTimeZone": "EDT",
+    "utcOffsetHours": -4
+   },
+   "year": 2027,
+   "scheduleConfirmed": true,
+   "status": "upcoming",
+   "content": "暂时未公布数据",
+   "releaseUrl": null
+  },
+  {
+   "id": "nfp-202706",
+   "refYear": 2027,
+   "refMonth": 6,
+   "refLabel": "2027年6月",
+   "title": "2027年6月非农就业报告",
+   "releaseDate": "2027-07-02",
+   "releaseTimeEt": "08:30",
+   "usDateText": "2027 年 7 月 2 日",
+   "beijing": {
+    "beijingDate": "2027-07-02",
+    "beijingTime": "20:30",
+    "beijingIso": "2027-07-02T20:30:00+08:00",
+    "usTimeZone": "EDT",
+    "utcOffsetHours": -4
+   },
+   "year": 2027,
+   "scheduleConfirmed": true,
+   "status": "upcoming",
+   "content": "暂时未公布数据",
+   "releaseUrl": null
+  },
+  {
+   "id": "nfp-202707",
+   "refYear": 2027,
+   "refMonth": 7,
+   "refLabel": "2027年7月",
+   "title": "2027年7月非农就业报告",
+   "releaseDate": "2027-08-06",
+   "releaseTimeEt": "08:30",
+   "usDateText": "2027 年 8 月 6 日",
+   "beijing": {
+    "beijingDate": "2027-08-06",
+    "beijingTime": "20:30",
+    "beijingIso": "2027-08-06T20:30:00+08:00",
+    "usTimeZone": "EDT",
+    "utcOffsetHours": -4
+   },
+   "year": 2027,
+   "scheduleConfirmed": true,
+   "status": "upcoming",
+   "content": "暂时未公布数据",
+   "releaseUrl": null
+  },
+  {
+   "id": "nfp-202708",
+   "refYear": 2027,
+   "refMonth": 8,
+   "refLabel": "2027年8月",
+   "title": "2027年8月非农就业报告",
+   "releaseDate": "2027-09-03",
+   "releaseTimeEt": "08:30",
+   "usDateText": "2027 年 9 月 3 日",
+   "beijing": {
+    "beijingDate": "2027-09-03",
+    "beijingTime": "20:30",
+    "beijingIso": "2027-09-03T20:30:00+08:00",
+    "usTimeZone": "EDT",
+    "utcOffsetHours": -4
+   },
+   "year": 2027,
+   "scheduleConfirmed": true,
+   "status": "upcoming",
+   "content": "暂时未公布数据",
+   "releaseUrl": null
+  },
+  {
+   "id": "nfp-202709",
+   "refYear": 2027,
+   "refMonth": 9,
+   "refLabel": "2027年9月",
+   "title": "2027年9月非农就业报告",
+   "releaseDate": "2027-10-08",
+   "releaseTimeEt": "08:30",
+   "usDateText": "2027 年 10 月 8 日",
+   "beijing": {
+    "beijingDate": "2027-10-08",
+    "beijingTime": "20:30",
+    "beijingIso": "2027-10-08T20:30:00+08:00",
+    "usTimeZone": "EDT",
+    "utcOffsetHours": -4
+   },
+   "year": 2027,
+   "scheduleConfirmed": true,
+   "status": "upcoming",
+   "content": "暂时未公布数据",
+   "releaseUrl": null
+  },
+  {
+   "id": "nfp-202710",
+   "refYear": 2027,
+   "refMonth": 10,
+   "refLabel": "2027年10月",
+   "title": "2027年10月非农就业报告",
+   "releaseDate": "2027-11-05",
+   "releaseTimeEt": "08:30",
+   "usDateText": "2027 年 11 月 5 日",
+   "beijing": {
+    "beijingDate": "2027-11-05",
+    "beijingTime": "20:30",
+    "beijingIso": "2027-11-05T20:30:00+08:00",
+    "usTimeZone": "EDT",
+    "utcOffsetHours": -4
+   },
+   "year": 2027,
+   "scheduleConfirmed": true,
+   "status": "upcoming",
+   "content": "暂时未公布数据",
+   "releaseUrl": null
+  },
+  {
+   "id": "nfp-202711",
+   "refYear": 2027,
+   "refMonth": 11,
+   "refLabel": "2027年11月",
+   "title": "2027年11月非农就业报告",
+   "releaseDate": "2027-12-03",
+   "releaseTimeEt": "08:30",
+   "usDateText": "2027 年 12 月 3 日",
+   "beijing": {
+    "beijingDate": "2027-12-03",
+    "beijingTime": "21:30",
+    "beijingIso": "2027-12-03T21:30:00+08:00",
+    "usTimeZone": "EST",
+    "utcOffsetHours": -5
+   },
+   "year": 2027,
+   "scheduleConfirmed": true,
+   "status": "upcoming",
+   "content": "暂时未公布数据",
+   "releaseUrl": null
+  }
+ ]
+}

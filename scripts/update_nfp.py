@@ -1,0 +1,460 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""生成 data/nfp.json：美国非农就业报告（Employment Situation），按公布年份归类 2026 / 2027。
+
+数据来源（仅美国劳工统计局 BLS 官方）：
+  - 发布日程：https://www.bls.gov/schedule/news_release/empsit.htm
+  - 历史发布存档索引：https://www.bls.gov/bls/news-release/empsit.htm
+  - 每期官方新闻稿：https://www.bls.gov/news.release/archives/empsit_MMDDYYYY.htm
+  - BLS 公共数据 API v1：CES0000000001（非农就业总人数）、LNS14000000（失业率）、
+    CES0500000003（平均时薪）、LNS11300000（劳动参与率）——用于给出“当前修正后”数值。
+卡片主数值采用当期官方新闻稿首次公布的数字（与新闻稿原文一致）；API 修正值单独列出。
+bls.gov 网页对部分自动抓取返回 403 时，改读 Internet Archive 保存的同一 bls.gov 页面快照。
+
+仅使用 Python 标准库。关键数据获取失败时保留已有 data/nfp.json 并以 0 退出。
+"""
+import datetime as dt
+import gzip
+import html
+import json
+import os
+import re
+import sys
+import urllib.request
+from zoneinfo import ZoneInfo
+
+BASE = "https://www.bls.gov"
+SCHED_URL = BASE + "/schedule/news_release/empsit.htm"
+ARCH_URL = BASE + "/bls/news-release/empsit.htm"
+CURRENT_URL = BASE + "/news.release/empsit.nr0.htm"
+API_URL = "https://api.bls.gov/publicAPI/v1/timeseries/data/"
+SERIES = {"payroll": "CES0000000001", "unemp": "LNS14000000", "ahe": "CES0500000003", "lfpr": "LNS11300000"}
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+OUT = os.path.join(ROOT, "data", "nfp.json")
+YEARS = [2026, 2027]
+UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
+ET = ZoneInfo("America/New_York")
+BJ = ZoneInfo("Asia/Shanghai")
+MONTHS = {m: i + 1 for i, m in enumerate(["January", "February", "March", "April", "May", "June", "July",
+                                          "August", "September", "October", "November", "December"])}
+MON_ABBR = {"Jan": 1, "Feb": 2, "Mar": 3, "Apr": 4, "May": 5, "Jun": 6, "Jul": 7, "Aug": 8, "Sep": 9, "Sept": 9,
+            "Oct": 10, "Nov": 11, "Dec": 12}
+NOTES = []
+
+
+def log(*a):
+    print(*a, file=sys.stderr)
+
+
+def _get(url, data=None, headers=None, timeout=45, tries=4):
+    import time
+    import urllib.error
+    h = {"User-Agent": UA, "Accept": "text/html,application/json,*/*", "Accept-Language": "en-US,en;q=0.9"}
+    if headers:
+        h.update(headers)
+    last = None
+    for i in range(tries):
+        try:
+            req = urllib.request.Request(url, data=data, headers=h)
+            with urllib.request.urlopen(req, timeout=timeout) as r:
+                raw = r.read()
+                if raw[:2] == b"\x1f\x8b":
+                    raw = gzip.decompress(raw)
+                return r.status, raw.decode("utf-8", "replace")
+        except urllib.error.HTTPError as e:
+            if e.code in (403, 404):
+                raise
+            last = e
+        except Exception as e:  # 网络/SSL 偶发错误，重试
+            last = e
+        time.sleep(2 + 2 * i)
+    raise last
+
+
+def fetch_bls(url):
+    """先直接访问 bls.gov；失败时读取 Internet Archive 上同一官方页面的快照。返回 (text, via)。"""
+    try:
+        st, txt = _get(url)
+        if st == 200 and "Access Denied" not in txt[:3000]:
+            return txt, "bls.gov"
+    except Exception as e:  # noqa
+        log("bls.gov 直接访问失败 %s: %s" % (url, e))
+    try:
+        st, txt = _get("https://web.archive.org/web/2026id_/" + url, timeout=90)
+        if st == 200 and ("THE EMPLOYMENT SITUATION" in txt.upper() or "Employment Situation" in txt) and "Access Denied" not in txt[:3000]:
+            NOTES.append("wayback:" + url)
+            return txt, "archive.org snapshot of " + url
+    except Exception as e:  # noqa
+        log("archive.org 快照访问失败 %s: %s" % (url, e))
+    raise RuntimeError("无法获取 " + url)
+
+
+def fetch_api():
+    body = json.dumps({"seriesid": list(SERIES.values()), "startyear": str(YEARS[0] - 2), "endyear": str(YEARS[-1])}).encode()
+    st, txt = _get(API_URL, data=body, headers={"Content-Type": "application/json"})
+    d = json.loads(txt)
+    if d.get("status") != "REQUEST_SUCCEEDED":
+        raise RuntimeError("BLS API: %s" % d.get("status"))
+    inv = {v: k for k, v in SERIES.items()}
+    out = {}
+    for s in d["Results"]["series"]:
+        key = inv.get(s["seriesID"])
+        m = {}
+        for x in s["data"]:
+            if not re.match(r"^M(0[1-9]|1[0-2])$", x["period"]):
+                continue
+            try:
+                m[(int(x["year"]), int(x["period"][1:]))] = float(x["value"])
+            except ValueError:
+                pass
+        out[key] = m
+    return out
+
+
+def pre_text(page):
+    pres = re.findall(r"<pre[^>]*>(.*?)</pre>", page, re.S | re.I)
+    if pres:
+        t = html.unescape(re.sub(r"<[^>]+>", "", pres[0]))  # 第一个 <pre> 为新闻稿正文，其后为 FAQ 与技术说明
+    else:
+        t = html.unescape(re.sub(r"<[^>]+>", "", page))
+    return t.replace("\r", "").replace("\xa0", " ")
+
+
+def paragraphs(t):
+    ps = [re.sub(r"\s+", " ", p).strip() for p in re.split(r"\n\s*\n", t) if p.strip()]
+    return ps
+
+
+def num(s):
+    return int(s.replace(",", ""))
+
+
+def signed(s):
+    return int(s.replace(",", "").replace("+", ""))
+
+
+def parse_release(page):
+    t = pre_text(page)
+    ps = paragraphs(t)
+    ti = next((i for i, p in enumerate(ps) if p.upper().startswith("THE EMPLOYMENT SITUATION")), None)
+    if ti is None:
+        raise ValueError("未找到新闻稿标题")
+    title = ps[ti]
+    m = re.search(r"THE EMPLOYMENT SITUATION\s*[-–—]+\s*([A-Z]+)\s+(\d{4})", title.upper())
+    ref = (int(m.group(2)), MONTHS[m.group(1).capitalize()]) if m else None
+    emb = re.search(r"8:30 a\.m\. \(ET\)\s+\w+,\s+([A-Z][a-z]+)\.?\s+(\d{1,2}),\s+(\d{4})", t)
+    rel_date = None
+    if emb:
+        mon = emb.group(1)
+        mi = MONTHS.get(mon) or MON_ABBR.get(mon[:3])
+        rel_date = dt.date(int(emb.group(3)), mi, int(emb.group(2)))
+    lead = ps[ti + 1]
+    # 正文摘要：标题到下期发布预告为止（不含表格、FAQ 与技术说明）
+    excerpt = []
+    for p in ps[ti:]:
+        core = p.lstrip("_ ")
+        if core.startswith("Table A") or core.startswith("HOUSEHOLD DATA") or core.startswith("ESTABLISHMENT DATA"):
+            break
+        if core.startswith("____") or set(core) <= set("_| ") and core:
+            continue
+        if core.startswith("|") or (core.count("|") >= 2):
+            continue
+        excerpt.append(core)
+        if "scheduled to be" in core:
+            break
+    body = ps[ti:]
+
+    res = {"title": title.replace("--", "-"), "ref": ref, "releaseDate": rel_date.isoformat() if rel_date else None,
+           "lead": lead, "excerpt": excerpt}
+
+    # 非农变动（首次公布）
+    ch = None
+    mm = re.search(r"nonfarm payroll employment \(([+-][\d,]+)\)", lead)
+    if not mm:
+        mm = re.search(r"nonfarm payroll employment[^(]*?\(([+-][\d,]+)\)", lead)
+    if mm:
+        ch = signed(mm.group(1))
+    else:
+        mm = re.search(r"nonfarm payroll employment (rose|increased|edged up|edged down|declined|decreased|fell)(?: by)? ([\d,]+)", lead)
+        if mm:
+            ch = num(mm.group(2)) * (-1 if mm.group(1) in ("edged down", "declined", "decreased", "fell") else 1)
+        elif re.search(r"nonfarm payroll employment (?:was|changed little|was essentially unchanged)", lead) and "unchanged" in lead:
+            ch = 0
+    res["payrollChangeK"] = ch / 1000.0 if ch is not None else None
+
+    ur = re.search(r"unemployment rate[^.]*?(\d+\.\d) percent", lead)
+    res["unemploymentRate"] = float(ur.group(1)) if ur else None
+
+    ahe_p = next((p for p in body if "average hourly earnings for all employees on private nonfarm payrolls" in p), "")
+    res["aheText"] = ahe_p or None
+    a = re.search(r"to \$(\d+\.\d+)|", ahe_p)
+    lv = re.search(r"\$(\d+\.\d+)", ahe_p)
+    res["aheLevel"] = float(lv.group(1)) if lv else None
+    mo = re.search(r"(?:rose|increased|edged up|edged down|declined|decreased|fell) by \d+ cents?, or (\d+\.\d) percent", ahe_p)
+    res["aheMomPct"] = None
+    if mo:
+        v = float(mo.group(1))
+        if re.search(r"(edged down|declined|decreased|fell) by \d+ cents?", ahe_p):
+            v = -v
+        res["aheMomPct"] = v
+    elif re.search(r"little changed|unchanged", ahe_p.split("Over the")[0]):
+        res["aheMomPct"] = 0.0
+        res["aheMomLittleChanged"] = True
+    yo = re.search(r"(?:[Oo]ver the (?:past 12 months|year)|over the year),? average hourly earnings have (?:increased|risen) by (\d+\.\d) percent", ahe_p)
+    if not yo:
+        yo = re.search(r"average hourly earnings have (?:increased|risen) by (\d+\.\d) percent", ahe_p)
+    res["aheYoyPct"] = float(yo.group(1)) if yo else None
+
+    lf = None
+    for p in body:
+        if "labor force participation rate" in p and (p.startswith("In ") or p.startswith("Both the labor") or p.startswith("The labor")):
+            g = re.search(r"labor force participation rate.*?(\d\d\.\d) percent", p)
+            if g:
+                lf = float(g.group(1))
+                res["lfprText"] = p
+                break
+    res["lfpr"] = lf
+
+    rv = next((p for p in body if p.startswith("The change in total nonfarm payroll employment for")), None)
+    res["revisionsText"] = rv
+    nx = re.search(r"scheduled to be (?:published|released) on \w+, ([A-Z][a-z]+ \d{1,2}, \d{4})", t)
+    res["nextScheduledText"] = nx.group(1) if nx else None
+    est = next((p for p in body if p.startswith("Total nonfarm payroll employment") and "following an average monthly" in p), None)
+    res["establishmentLead"] = est
+    return res
+
+
+def parse_archive_index(page):
+    """返回 {(refYear, refMonth): archive_url}"""
+    out = {}
+    for href, label in re.findall(r'<a[^>]+href="([^"]+)"[^>]*>(.*?)</a>', page, re.S):
+        lab = html.unescape(re.sub(r"<[^>]+>", "", label)).strip()
+        m = re.match(r"^([A-Z][a-z]+) (\d{4}) Employment Situation$", lab)
+        if m and "/news.release/archives/empsit_" in href and href.endswith(".htm"):
+            out[(int(m.group(2)), MONTHS[m.group(1)])] = BASE + href[href.find("/news.release"):]
+    return out
+
+
+def parse_schedule(page):
+    """返回 {(refYear, refMonth): (releaseDate, time)}"""
+    out = {}
+    for row in re.findall(r"<tr[^>]*>(.*?)</tr>", page, re.S):
+        cells = [html.unescape(re.sub(r"<[^>]+>", "", c)).strip() for c in re.findall(r"<t[dh][^>]*>(.*?)</t[dh]>", row, re.S)]
+        if len(cells) < 3:
+            continue
+        a = re.match(r"^([A-Z][a-z]+)\s+(\d{4})$", cells[0])
+        b = re.match(r"^([A-Z][a-z]+)\.?\s+(\d{1,2}),\s+(\d{4})$", cells[1])
+        if a and b:
+            mi = MON_ABBR.get(b.group(1)[:3])
+            out[(int(a.group(2)), MONTHS[a.group(1)])] = (dt.date(int(b.group(3)), mi, int(b.group(2))), cells[2])
+    return out
+
+
+def beijing(d):
+    t = dt.datetime(d.year, d.month, d.day, 8, 30, tzinfo=ET)
+    b = t.astimezone(BJ)
+    return {"beijingDate": b.strftime("%Y-%m-%d"), "beijingTime": b.strftime("%H:%M"), "beijingIso": b.isoformat(),
+            "usTimeZone": t.tzname(), "utcOffsetHours": int(t.utcoffset().total_seconds() // 3600)}
+
+
+def prev_month(y, m):
+    return (y - 1, 12) if m == 1 else (y, m - 1)
+
+
+def strength(k):
+    if k is None:
+        return None
+    if k >= 150:
+        return "strong"
+    if k >= 50:
+        return "moderate"
+    return "weak"
+
+
+def wan(k):
+    v = k / 10.0
+    return ("+" if v > 0 else "−" if v < 0 else "") + ("%.1f" % abs(v))
+
+
+def kk(k):
+    return ("+" if k > 0 else "−" if k < 0 else "") + ("%g" % abs(k)) + "K"
+
+
+def zh_texts(ref, p, revised):
+    mon = "%d年%d月" % ref
+    k = p["payrollChangeK"]
+    ur = p["unemploymentRate"]
+    if k is None:
+        head = "%s非农就业变动未能解析" % mon
+    elif k > 0:
+        head = "%s非农就业新增 %s 万人（%s）" % (mon, wan(k).lstrip("+"), kk(k))
+    elif k < 0 and abs(k) < 10:
+        head = "%s非农就业基本持平（%s 万人，%s）" % (mon, wan(k), kk(k))
+    elif k < 0:
+        head = "%s非农就业减少 %s 万人（%s）" % (mon, wan(k).lstrip("−"), kk(k))
+    else:
+        head = "%s非农就业基本持平" % mon
+    s = head + ("，失业率 %s%%" % ur if ur is not None else "") + "。"
+    parts = []
+    if p.get("aheLevel") is not None:
+        t = "平均时薪 $%.2f" % p["aheLevel"]
+        if p.get("aheMomLittleChanged"):
+            t += "，环比基本持平"
+        elif p.get("aheMomPct") is not None:
+            t += "，环比 %+.1f%%" % p["aheMomPct"]
+        if p.get("aheYoyPct") is not None:
+            t += "，同比 +%.1f%%" % p["aheYoyPct"]
+        parts.append(t)
+    if p.get("lfpr") is not None:
+        parts.append("劳动参与率 %.1f%%" % p["lfpr"])
+    if parts:
+        s += "；".join(parts) + "。"
+    if revised is not None and k is not None and abs(revised - k) >= 0.5:
+        s += "此后经修正，%s非农变动目前为 %s 万人（%s）。" % (mon, wan(revised), kk(revised))
+    takeaways = [["新增非农", head + "（当期 BLS 官方新闻稿首次公布值）。"]]
+    if revised is not None:
+        takeaways.append(["修正后数值", "按 BLS 当前数据（含后续修正），%s非农变动为 %s 万人（%s）。" % (mon, wan(revised), kk(revised))])
+    if ur is not None:
+        takeaways.append(["失业率", "失业率 %s%%。" % ur])
+    if p.get("aheLevel") is not None:
+        takeaways.append(["平均时薪", parts[0] + "（私营非农全体员工）。"])
+    if p.get("lfpr") is not None:
+        takeaways.append(["劳动参与率", "劳动参与率 %.1f%%。" % p["lfpr"]])
+    return s, takeaways
+
+
+def main():
+    today_et = dt.datetime.now(ET).date()
+    old = {}
+    if os.path.exists(OUT):
+        try:
+            old = {r["id"]: r for r in json.load(open(OUT, encoding="utf-8")).get("releases", [])}
+        except Exception:
+            old = {}
+    try:
+        sched_page, via1 = fetch_bls(SCHED_URL)
+        arch_page, via2 = fetch_bls(ARCH_URL)
+        schedule = parse_schedule(sched_page)
+        archives = parse_archive_index(arch_page)
+    except Exception as e:
+        log("日程或存档索引获取失败：%s；保留旧文件" % e)
+        return 0 if os.path.exists(OUT) else 1
+    if not schedule:
+        log("未能解析发布日程；保留旧文件")
+        return 0 if os.path.exists(OUT) else 1
+    api = None
+    try:
+        api = fetch_api()
+    except Exception as e:
+        log("BLS API 获取失败：%s（继续，仅使用新闻稿数值）" % e)
+
+    # 参考月份集合：发布年份在 YEARS 内
+    refs = set()
+    for (ry, rm), (d, _) in schedule.items():
+        if d.year in YEARS:
+            refs.add((ry, rm))
+    for (ry, rm), url in archives.items():
+        m = re.search(r"empsit_(\d{2})(\d{2})(\d{4})\.htm", url)
+        if m and int(m.group(3)) in YEARS:
+            refs.add((ry, rm))
+
+    releases = []
+    for ref in sorted(refs):
+        ry, rm = ref
+        rid = "nfp-%d%02d" % ref
+        url = archives.get(ref)
+        item = {"id": rid, "refYear": ry, "refMonth": rm, "refLabel": "%d年%d月" % ref,
+                "title": "%d年%d月非农就业报告" % ref}
+        parsed = None
+        if url:
+            try:
+                page, _ = fetch_bls(url)
+                parsed = parse_release(page)
+            except Exception as e:
+                log("新闻稿获取失败 %s: %s" % (url, e))
+        rel_d = None
+        if parsed and parsed.get("releaseDate"):
+            rel_d = dt.date.fromisoformat(parsed["releaseDate"])
+        elif ref in schedule:
+            rel_d = schedule[ref][0]
+        elif url:
+            m = re.search(r"empsit_(\d{2})(\d{2})(\d{4})\.htm", url)
+            rel_d = dt.date(int(m.group(3)), int(m.group(1)), int(m.group(2)))
+        if rel_d is None:
+            continue
+        if ref in schedule and schedule[ref][0] != rel_d:
+            log("注意：%s 日程日期 %s 与新闻稿日期 %s 不一致" % (rid, schedule[ref][0], rel_d))
+        item.update({"releaseDate": rel_d.isoformat(), "releaseTimeEt": "08:30",
+                     "usDateText": "%d 年 %d 月 %d 日" % (rel_d.year, rel_d.month, rel_d.day),
+                     "beijing": beijing(rel_d), "year": rel_d.year,
+                     "scheduleConfirmed": ref in schedule or bool(url)})
+        released = rel_d <= today_et and parsed is not None
+        if released:
+            revised = None
+            api_vals = {}
+            if api:
+                pv = api["payroll"].get(ref)
+                pp = api["payroll"].get(prev_month(*ref))
+                if pv is not None and pp is not None:
+                    revised = pv - pp
+                api_vals = {"payrollLevelK": pv, "unemploymentRate": api["unemp"].get(ref),
+                            "aheLevel": api["ahe"].get(ref), "lfpr": api["lfpr"].get(ref)}
+            s, tk = zh_texts(ref, parsed, revised)
+            item.update({
+                "status": "released",
+                "releaseUrl": url,
+                "payrollChangeK": parsed["payrollChangeK"],
+                "payrollChangeRevisedK": revised,
+                "unemploymentRate": parsed["unemploymentRate"],
+                "aheLevel": parsed["aheLevel"],
+                "aheMomPct": parsed["aheMomPct"],
+                "aheMomLittleChanged": bool(parsed.get("aheMomLittleChanged")),
+                "aheYoyPct": parsed["aheYoyPct"],
+                "lfpr": parsed["lfpr"],
+                "strength": strength(parsed["payrollChangeK"]),
+                "apiLatest": api_vals,
+                "summaryZh": s,
+                "takeawaysZh": [{"topic": a, "text": b} for a, b in tk],
+                "leadEn": parsed["lead"],
+                "excerptEn": parsed["excerpt"],
+                "revisionsEn": parsed.get("revisionsText"),
+            })
+        elif rel_d <= today_et and old.get(rid, {}).get("status") == "released":
+            item = old[rid]
+        else:
+            item.update({"status": "upcoming", "content": "暂时未公布数据", "releaseUrl": None})
+        releases.append(item)
+
+    releases.sort(key=lambda r: r["releaseDate"])
+    rel = [r for r in releases if r["status"] == "released"]
+    up = [r for r in releases if r["status"] == "upcoming"]
+    if not rel:
+        log("没有解析到任何已公布报告；保留旧文件")
+        return 0 if os.path.exists(OUT) else 1
+    now = dt.datetime.now(dt.timezone.utc).replace(microsecond=0)
+    counts = {str(y): len([r for r in releases if r["year"] == y]) for y in YEARS}
+    data = {
+        "updatedAt": now.isoformat().replace("+00:00", "Z"),
+        "sourceUrl": SCHED_URL,
+        "archiveUrl": ARCH_URL,
+        "currentReleaseUrl": CURRENT_URL,
+        "apiUrl": API_URL,
+        "series": SERIES,
+        "latestReleasedId": rel[-1]["id"],
+        "nextReleaseId": up[0]["id"] if up else None,
+        "years": YEARS,
+        "counts": counts,
+        "strengthThresholds": {"strong": ">=150K", "moderate": "50K–149K", "weak": "<50K"},
+        "fetchNotes": sorted(set(NOTES)),
+        "releases": releases,
+    }
+    tmp = OUT + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(data, f, ensure_ascii=False, indent=1)
+    os.replace(tmp, OUT)
+    print("已写入 %s：%s；最新 %s；下次 %s" % (OUT, counts, rel[-1]["id"], data["nextReleaseId"]))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

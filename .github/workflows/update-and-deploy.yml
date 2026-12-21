@@ -49,17 +49,21 @@ jobs:
         continue-on-error: true
         run: python scripts/update_fomc.py
 
+      - name: 更新美国非农数据 data/nfp.json（bls.gov 官方发布日程、Employment Situation 新闻稿与 BLS 公共数据 API；下载失败时保留旧文件）
+        continue-on-error: true
+        run: python scripts/update_nfp.py
+
       - name: 校验 JSON
         run: |
           python -c "import json; json.load(open('data/stocks.json', encoding='utf-8')); json.load(open('data/config.json', encoding='utf-8'))"
           if [ -f data/universe.json ]; then python -c "import json; json.load(open('data/universe.json', encoding='utf-8'))"; fi
-          for f in data/sec_cik.json data/sec_xbrl.json data/sec_filings.json data/fomc.json; do if [ -f $f ]; then python -c "import json; json.load(open('$f', encoding='utf-8'))"; fi; done
+          for f in data/sec_cik.json data/sec_xbrl.json data/sec_filings.json data/fomc.json data/nfp.json; do if [ -f $f ]; then python -c "import json; json.load(open('$f', encoding='utf-8'))"; fi; done
 
       - name: 如有变化则提交
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/stocks.json data/universe.json data/sec_cik.json data/sec_xbrl.json data/sec_filings.json data/fomc.json
+          git add data/stocks.json data/universe.json data/sec_cik.json data/sec_xbrl.json data/sec_filings.json data/fomc.json data/nfp.json
           if git diff --cached --quiet; then
             echo "数据无变化"
           else
