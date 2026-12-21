@@ -39,6 +39,17 @@
 - **tvSymbol（可选）**：data/config.json 中每只股票可填写 TradingView 代码，格式为“交易所:代码”，例如 NASDAQ:NVDA、NYSE:ORCL、KRX:000660。不填时会自动推断：.KS / .KQ 对应 KRX，.HK 对应 HKEX，无后缀的美股直接使用原代码。
 - 注意：韩国（KRX）、香港（HKEX）、日本（TSE）交易所的行情因授权限制无法在 TradingView 免费嵌入组件中显示。对这些股票，「实时行情」会自动改为显示本地走势图，并附上在 TradingView 网站查看的链接。
 
+## 搜索美股与港股
+
+- 顶部搜索框可搜索全部美股（NASDAQ / NYSE / AMEX，含 ETF，约 12,000 只）和全部港股（主板、创业板、ETF、房地产信托基金，约 3,200 只，不含窝轮、牛熊证、债券和人民币柜台）。
+- 支持股票代码（`AAPL`、`0700`、`700`、`0700.HK`）、简体或繁体中文名（`腾讯`、`騰訊`、`苹果`）和英文名；下拉框内可按 全部 / 美股 / 港股 筛选。电脑上按 `/` 可直接聚焦搜索框，用 ↑ ↓ 选择、Enter 打开、Esc 关闭。
+- 搜索到原本追踪的股票（如 NVDA）会直接打开它的完整看板；其他股票会在看板内打开：
+  - **美股**：腾讯证券公开行情报价 + TradingView 的 K 线、财务、公司资料和新闻组件；也可切换到本地绘制的 K 线。
+  - **港股**：港股无法在 TradingView 免费嵌入组件中显示，因此使用腾讯证券公开行情，在看板内直接显示报价、市盈率、市净率、市值和前复权日 K / 周 K（蜡烛图或收盘线）。
+  - 搜索打开的股票没有人工整理的中文财报分析，页面会说明这一点，并提供 TradingView、Yahoo Finance、雪球、东方财富、SEC / 披露易等链接。
+- 点击 **+ 加入自选** 可把搜索到的股票固定到顶部自选栏，保存在浏览器本地（localStorage），刷新后仍在；点 × 或「已加自选」可移除。
+- 名单文件 `data/universe.json` 由 `scripts/build_universe.py` 从 NASDAQ Trader 与港交所证券名单生成，每次自动更新时一并刷新；上游下载失败时保留旧名单，不影响部署。
+
 ## 文件说明
 
 | 文件 | 作用 |
@@ -46,6 +57,9 @@
 | `index.html` / `styles.css` / `app.js` | 看板页面（纯静态，无构建步骤） |
 | `data/config.json` | 自选股列表（名称、货币、交易所、备注） |
 | `data/stocks.json` | 看板数据（价格、周线、季度财报、分析、估值、新闻） |
+| `search.js` | 搜索框与搜索打开的美股/港股视图 |
+| `data/universe.json` | 搜索用的美股 + 港股名单 |
+| `scripts/build_universe.py` | 生成 `data/universe.json`（附繁简转换表 `scripts/t2s_*.txt`） |
 | `scripts/update_data.py` | 每日更新脚本（yfinance + Google News RSS 回退，按字段安全合并） |
 | `requirements.txt` | Python 依赖（仅 yfinance） |
 | `.github/workflows/update-and-deploy.yml` | 自动更新与部署流程 |

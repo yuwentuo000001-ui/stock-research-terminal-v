@@ -37,14 +37,20 @@ jobs:
       - name: 更新 data/stocks.json
         run: python scripts/update_data.py
 
+      - name: 更新搜索名单 data/universe.json（美股 + 港股；下载失败时保留旧文件）
+        continue-on-error: true
+        run: python scripts/build_universe.py
+
       - name: 校验 JSON
-        run: python -c "import json; json.load(open('data/stocks.json', encoding='utf-8')); json.load(open('data/config.json', encoding='utf-8'))"
+        run: |
+          python -c "import json; json.load(open('data/stocks.json', encoding='utf-8')); json.load(open('data/config.json', encoding='utf-8'))"
+          if [ -f data/universe.json ]; then python -c "import json; json.load(open('data/universe.json', encoding='utf-8'))"; fi
 
       - name: 如有变化则提交
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/stocks.json
+          git add data/stocks.json data/universe.json
           if git diff --cached --quiet; then
             echo "数据无变化"
           else

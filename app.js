@@ -162,7 +162,7 @@
   function mountTickerTape() {
     var box = document.getElementById("tv-tape");
     if (!box) return;
-    var symbols = state.stocks.map(function (x) {
+    var symbols = state.stocks.filter(function (x) { return !x.dynamic; }).map(function (x) {
       return { proName: tvSymbolOf(x), title: x.name || x.ticker };
     });
     if (!symbols.length) return;
@@ -230,6 +230,13 @@
   }
 
   function buildStocks() {
+    var base = buildBaseStocks();
+    if (window.StockDashHooks && window.StockDashHooks.extraStocks) {
+      base = base.concat(window.StockDashHooks.extraStocks());
+    }
+    return base;
+  }
+  function buildBaseStocks() {
     var byTicker = {};
     (state.data.stocks || []).forEach(function (s) { byTicker[s.ticker] = s; });
     var list = (state.config && state.config.watchlist) || [];
@@ -463,13 +470,14 @@
 
   function renderWatchlist() {
     var el = $("#watchlist");
-    var html = state.stocks.map(function (s) {
+    var html = state.stocks.filter(function (s) { return !s.dynamic; }).map(function (s) {
       var active = state.view === s.ticker;
       return '<button type="button" class="chip" data-view="' + esc(s.ticker) + '" aria-pressed="' + active + '">' +
         '<div class="chip-row"><span class="chip-name">' + esc(s.name || s.ticker) + '</span><span class="chip-ticker">' + esc(s.ticker) + "</span></div>" +
         '<div class="chip-row"><span class="chip-price">' + (s.pending ? "待更新" : fmtPrice(s.price, s.currency)) + '</span><span class="chip-pct ' + pctClass(s.dayPct) + '">' + (s.pending ? "" : fmtPct(s.dayPct)) + "</span></div>" +
         "</button>";
     }).join("");
+    if (window.StockDashHooks && window.StockDashHooks.watchlistExtraHtml) html += window.StockDashHooks.watchlistExtraHtml();
     html += '<button type="button" class="chip chip-overview" data-view="ALL" aria-pressed="' + (state.view === "ALL") + '">总览对比</button>';
     el.innerHTML = html;
   }
@@ -498,7 +506,7 @@
   }
 
   function renderOverview() {
-    var rows = state.stocks.slice();
+    var rows = state.stocks.filter(function (s) { return !s.dynamic; });
     if (state.sortKey) {
       var k = state.sortKey, dir = state.sortDir;
       rows.sort(function (a, b) {
@@ -534,7 +542,7 @@
     var fx = state.data.fxRates && state.data.fxRates.USDKRW;
     h += '<p class="note" style="margin:10px 0 0">点击表头排序，再点一次切换升降序；点击股票行进入该股票。市值排序按美元口径' + (fx ? "（韩元按美元兑韩元 " + fx + " 折算）" : "") + "。利润率口径因公司而异，已在数值后标注；市盈率不适用表示过去 12 个月亏损或无数据。</p></div>";
 
-    var series = state.stocks.map(function (s) {
+    var series = state.stocks.filter(function (s) { return !s.dynamic; }).map(function (s) {
       var pts = sliceRange(s.weekly || [], state.cmpRange);
       if (!pts.length) return { name: s.name, pts: [] };
       var base = pts[0].c;
@@ -705,7 +713,11 @@
     return { html: h, hover: hoverInfo, tv: tvMounted };
   }
 
+  var dynInfo = null;
   function render() {
+    state.stocks = buildStocks();
+    if (window.StockDashHooks && window.StockDashHooks.beforeRender) window.StockDashHooks.beforeRender();
+    state.stocks = buildStocks();
     renderWatchlist();
     var app = $("#app");
     var hover = null;
@@ -717,11 +729,14 @@
       var s = findStock(state.view) || state.stocks[0];
       if (!s) { app.innerHTML = '<p class="muted">没有可显示的股票，请检查 data/config.json。</p>'; return; }
       state.view = s.ticker;
-      var r = renderStock(s);
+      var r = s.dynamic && window.StockDashHooks && window.StockDashHooks.renderDynamic ? window.StockDashHooks.renderDynamic(s) : renderStock(s);
       app.innerHTML = r.html;
       hover = r.hover;
-      if (r.tv) tvStock = s;
+      if (r.tv && !s.dynamic) tvStock = s;
+      dynInfo = s.dynamic ? { s: s, info: r } : null;
     }
+    if (window.StockDashHooks && window.StockDashHooks.afterRender) window.StockDashHooks.afterRender(dynInfo ? dynInfo.s : null, dynInfo ? dynInfo.info : null);
+    dynInfo = null;
     if (tvStock) mountAdvancedChart(tvStock);
     if (hover) {
       var box = $("#price-chart");
@@ -834,6 +849,23 @@
     });
   }
 
+  // 供 search.js 使用的接口
+  window.StockDashHooks = window.StockDashHooks || {};
+  window.StockDash = {
+    state: state,
+    MODULES: MODULES,
+    MODULE_TITLES: MODULE_TITLES,
+    esc: esc,
+    isNum: isNum,
+    cssVar: cssVar,
+    seg: seg,
+    findStock: findStock,
+    render: render,
+    saveLayout: saveLayout,
+    savePriceMode: savePriceMode,
+    theme: currentTheme
+  };
+
   // ---------------------------------------------------------------- boot
   function boot() {
     loadLayout();
@@ -847,6 +879,8 @@
       state.data = res[0];
       state.config = res[1];
       state.stocks = buildStocks();
+      if (window.StockDashHooks && window.StockDashHooks.restoreView) window.StockDashHooks.restoreView();
+      state.stocks = buildStocks();
       if (state.view !== "ALL" && !findStock(state.view)) state.view = state.stocks.length ? state.stocks[0].ticker : "ALL";
       var badge = $("#updated-badge");
       badge.textContent = fmtUpdated(state.data.updatedAt) + (state.data.asOfClose ? " · 收盘 " + fmtDate(state.data.asOfClose) : "");
@@ -857,5 +891,7 @@
     });
   }
 
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
+  // 等 search.js 注册完成后再启动，保证刷新后能恢复上次查看的搜索股票
+  function start() { setTimeout(boot, 0); }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
 })();
