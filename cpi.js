@@ -135,7 +135,7 @@
           '<span class="nd-dot"></span>' +
           '<span class="nd-days">' + esc(m.releaseDate.slice(5).replace("-", "/")) + "</span>" +
           '<span class="nd-badge">' + (rel ? (nn(m.headlineYoy) ? "同比未公布" : "同比 " + esc(sp(m.headlineYoy))) : "未公布") + "</span>" +
-          '<span class="nd-range">' + (rel ? esc(m.refMonth) + "月数据 · 环比 " + esc(sp(m.headlineMom)) : esc(m.refMonth) + "月数据 · 北京 " + esc(m.beijing.beijingDate.slice(5).replace("-", "/")) + " " + esc(m.beijing.beijingTime)) + "</span>" +
+          '<span class="nd-range"><span class="nd-rl">' + esc(m.refMonth) + '月数据</span><span class="nd-rl">' + (rel ? "环比 " + esc(sp(m.headlineMom)) : "北京 " + esc(m.beijing.beijingDate.slice(5).replace("-", "/")) + " " + esc(m.beijing.beijingTime)) + "</span></span>" +
           "</button>";
       });
       h += "</div></div>";

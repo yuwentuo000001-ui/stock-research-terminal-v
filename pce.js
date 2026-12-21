@@ -143,7 +143,7 @@
           '<span class="nd-dot"></span>' +
           '<span class="nd-days">' + esc(m.releaseDate.slice(5).replace("-", "/")) + "</span>" +
           '<span class="nd-badge">' + (rel ? (nn(m.coreYoy) ? "同比未公布" : "核心 " + esc(sp(m.coreYoy))) : "未公布") + "</span>" +
-          '<span class="nd-range">' + esc(refs) + "月数据 · " + (rel ? "核心环比 " + esc(sp(m.coreMom)) : "北京 " + esc(m.beijing.beijingDate.slice(5).replace("-", "/")) + " " + esc(m.beijing.beijingTime)) + "</span>" +
+          '<span class="nd-range"><span class="nd-rl">' + esc(refs) + '月数据</span><span class="nd-rl">' + (rel ? "核心环比 " + esc(sp(m.coreMom)) : "北京 " + esc(m.beijing.beijingDate.slice(5).replace("-", "/")) + " " + esc(m.beijing.beijingTime)) + "</span></span>" +
           "</button>";
       });
       h += "</div></div>";

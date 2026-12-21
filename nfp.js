@@ -130,7 +130,7 @@
           '<span class="nd-dot"></span>' +
           '<span class="nd-days">' + esc(m.releaseDate.slice(5).replace("-", "/")) + "</span>" +
           '<span class="nd-badge">' + (rel ? esc(fmtK(m.payrollChangeK)) : "未公布") + "</span>" +
-          '<span class="nd-range">' + (rel ? esc(m.refMonth) + "月数据 · 失业率 " + esc(pct(m.unemploymentRate)) : esc(m.refMonth) + "月数据 · 北京 " + esc(m.beijing.beijingDate.slice(5).replace("-", "/")) + " " + esc(m.beijing.beijingTime)) + "</span>" +
+          '<span class="nd-range"><span class="nd-rl">' + esc(m.refMonth) + '月数据</span><span class="nd-rl">' + (rel ? "失业率 " + esc(pct(m.unemploymentRate)) : "北京 " + esc(m.beijing.beijingDate.slice(5).replace("-", "/")) + " " + esc(m.beijing.beijingTime)) + "</span></span>" +
           "</button>";
       });
       h += "</div></div>";
