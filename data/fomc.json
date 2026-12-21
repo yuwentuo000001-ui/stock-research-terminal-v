@@ -1,0 +1,744 @@
+{
+ "updatedAt": "2026-12-21T06:44:29Z",
+ "sourceUrl": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm",
+ "currentTargetRange": "4.00%–4.25%",
+ "currentTargetLow": 4.0,
+ "currentTargetHigh": 4.25,
+ "lastHeldMeetingId": "fomc-20261209",
+ "nextMeetingId": "fomc-20270127",
+ "years": [
+  2026,
+  2027
+ ],
+ "counts": {
+  "2026": 8,
+  "2027": 8
+ },
+ "meetings": [
+  {
+   "id": "fomc-20260128",
+   "year": 2026,
+   "monthLabel": "1 月",
+   "startDate": "2026-01-27",
+   "endDate": "2026-01-28",
+   "usDateText": "2026 年 1 月 27–28 日",
+   "decisionDate": "2026-01-28",
+   "beijing": {
+    "beijingDate": "2026-01-29",
+    "beijingTime": "03:00",
+    "beijingIso": "2026-01-29T03:00:00+08:00",
+    "usTimeZone": "EST",
+    "utcOffsetHours": -5
+   },
+   "sep": false,
+   "pressConferenceUrl": "https://www.federalreserve.gov/monetarypolicy/fomcpressconf20260128.htm",
+   "sepUrl": null,
+   "minutesUrl": "https://www.federalreserve.gov/monetarypolicy/fomcminutes20260128.htm",
+   "minutesReleased": "February 18, 2026",
+   "status": "held",
+   "statementUrl": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20260128a.htm",
+   "implementationNoteUrl": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20260128a1.htm",
+   "releaseTimeEt": "2:00 p.m. EST",
+   "action": "hold",
+   "changeBp": 0,
+   "targetLow": 3.5,
+   "targetHigh": 3.75,
+   "targetRange": "3.50%–3.75%",
+   "vote": {
+    "for": 10,
+    "against": 2,
+    "text": "10-2"
+   },
+   "dissentEn": "Stephen I. Miran and Christopher J. Waller, who preferred to lower the target range for the federal funds rate by 1/4 percentage point at this meeting.",
+   "summaryZh": "维持联邦基金利率目标区间 3.50%–3.75% 不变，投票 10 比 2。声明称经济活动稳健扩张，就业增长仍低，失业率出现企稳迹象，通胀仍略偏高。",
+   "takeawaysZh": [
+    {
+     "topic": "经济活动",
+     "text": "现有指标显示经济活动一直以稳健的步伐扩张。"
+    },
+    {
+     "topic": "劳动力市场",
+     "text": "就业增长仍处于低位，失业率已出现一些企稳迹象。"
+    },
+    {
+     "topic": "通胀",
+     "text": "通胀仍略偏高。经济前景的不确定性仍处于高位，委员会关注双重使命两方面的风险。"
+    },
+    {
+     "topic": "政策指引",
+     "text": "在考虑进一步调整利率目标区间的幅度和时点时，委员会将仔细评估新公布的数据、不断演变的前景以及风险平衡；若出现可能妨碍实现目标的风险，将准备适时调整政策立场。"
+    },
+    {
+     "topic": "投票情况",
+     "text": "10 票赞成、2 票反对：Stephen I. Miran 和 Christopher J. Waller 倾向于在本次会议上将目标区间下调 0.25 个百分点。"
+    }
+   ],
+   "zhAuto": false,
+   "statementEn": [
+    "Available indicators suggest that economic activity has been expanding at a solid pace. Job gains have remained low, and the unemployment rate has shown some signs of stabilization. Inflation remains somewhat elevated.",
+    "The Committee seeks to achieve maximum employment and inflation at the rate of 2 percent over the longer run. Uncertainty about the economic outlook remains elevated. The Committee is attentive to the risks to both sides of its dual mandate.",
+    "In support of its goals, the Committee decided to maintain the target range for the federal funds rate at 3-1/2 to 3-3/4 percent. In considering the extent and timing of additional adjustments to the target range for the federal funds rate, the Committee will carefully assess incoming data, the evolving outlook, and the balance of risks. The Committee is strongly committed to supporting maximum employment and returning inflation to its 2 percent objective.",
+    "In assessing the appropriate stance of monetary policy, the Committee will continue to monitor the implications of incoming information for the economic outlook. The Committee would be prepared to adjust the stance of monetary policy as appropriate if risks emerge that could impede the attainment of the Committee's goals. The Committee's assessments will take into account a wide range of information, including readings on labor market conditions, inflation pressures and inflation expectations, and financial and international developments.",
+    "Voting for the monetary policy action were Jerome H. Powell, Chair; John C. Williams, Vice Chair; Michael S. Barr; Michelle W. Bowman; Lisa D. Cook; Beth M. Hammack; Philip N. Jefferson; Neel Kashkari; Lorie K. Logan; and Anna Paulson. Voting against this action were Stephen I. Miran and Christopher J. Waller, who preferred to lower the target range for the federal funds rate by 1/4 percentage point at this meeting."
+   ]
+  },
+  {
+   "id": "fomc-20260318",
+   "year": 2026,
+   "monthLabel": "3 月",
+   "startDate": "2026-03-17",
+   "endDate": "2026-03-18",
+   "usDateText": "2026 年 3 月 17–18 日",
+   "decisionDate": "2026-03-18",
+   "beijing": {
+    "beijingDate": "2026-03-19",
+    "beijingTime": "02:00",
+    "beijingIso": "2026-03-19T02:00:00+08:00",
+    "usTimeZone": "EDT",
+    "utcOffsetHours": -4
+   },
+   "sep": true,
+   "pressConferenceUrl": "https://www.federalreserve.gov/monetarypolicy/fomcpresconf20260318.htm",
+   "sepUrl": "https://www.federalreserve.gov/monetarypolicy/fomcprojtabl20260318.htm",
+   "minutesUrl": "https://www.federalreserve.gov/monetarypolicy/fomcminutes20260318.htm",
+   "minutesReleased": "April 08, 2026",
+   "status": "held",
+   "statementUrl": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20260318a.htm",
+   "implementationNoteUrl": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20260318a1.htm",
+   "releaseTimeEt": "2:00 p.m. EDT",
+   "action": "hold",
+   "changeBp": 0,
+   "targetLow": 3.5,
+   "targetHigh": 3.75,
+   "targetRange": "3.50%–3.75%",
+   "vote": {
+    "for": 11,
+    "against": 1,
+    "text": "11-1"
+   },
+   "dissentEn": "Stephen I. Miran, who preferred to lower the target range for the federal funds rate by 1/4 percentage point at this meeting.",
+   "summaryZh": "维持联邦基金利率目标区间 3.50%–3.75% 不变，投票 11 比 1；本次会议公布经济预测摘要（点阵图）。声明称经济活动稳健扩张，就业增长仍低，通胀仍略偏高，并指出中东局势对美国经济的影响存在不确定性。",
+   "takeawaysZh": [
+    {
+     "topic": "经济活动",
+     "text": "现有指标显示经济活动一直以稳健的步伐扩张。"
+    },
+    {
+     "topic": "劳动力市场",
+     "text": "就业增长仍处于低位，近几个月失业率变化不大。"
+    },
+    {
+     "topic": "通胀",
+     "text": "通胀仍略偏高。"
+    },
+    {
+     "topic": "政策指引",
+     "text": "经济前景不确定性仍高，中东局势对美国经济的影响存在不确定性；委员会将仔细评估新数据、前景演变和风险平衡，以决定进一步调整的幅度和时点。"
+    },
+    {
+     "topic": "投票情况",
+     "text": "11 票赞成、1 票反对：Stephen I. Miran 倾向于在本次会议上将目标区间下调 0.25 个百分点。"
+    }
+   ],
+   "zhAuto": false,
+   "statementEn": [
+    "Available indicators suggest that economic activity has been expanding at a solid pace. Job gains have remained low, and the unemployment rate has been little changed in recent months. Inflation remains somewhat elevated.",
+    "The Committee seeks to achieve maximum employment and inflation at the rate of 2 percent over the longer run. Uncertainty about the economic outlook remains elevated. The implications of developments in the Middle East for the U.S. economy are uncertain. The Committee is attentive to the risks to both sides of its dual mandate.",
+    "In support of its goals, the Committee decided to maintain the target range for the federal funds rate at 3-1/2 to 3-3/4 percent. In considering the extent and timing of additional adjustments to the target range for the federal funds rate, the Committee will carefully assess incoming data, the evolving outlook, and the balance of risks. The Committee is strongly committed to supporting maximum employment and returning inflation to its 2 percent objective.",
+    "In assessing the appropriate stance of monetary policy, the Committee will continue to monitor the implications of incoming information for the economic outlook. The Committee would be prepared to adjust the stance of monetary policy as appropriate if risks emerge that could impede the attainment of the Committee's goals. The Committee's assessments will take into account a wide range of information, including readings on labor market conditions, inflation pressures and inflation expectations, and financial and international developments.",
+    "Voting for the monetary policy action were Jerome H. Powell, Chair; John C. Williams, Vice Chair; Michael S. Barr; Michelle W. Bowman; Lisa D. Cook; Beth M. Hammack; Philip N. Jefferson; Neel Kashkari; Lorie K. Logan; Anna Paulson; and Christopher J. Waller. Voting against this action was Stephen I. Miran, who preferred to lower the target range for the federal funds rate by 1/4 percentage point at this meeting."
+   ]
+  },
+  {
+   "id": "fomc-20260429",
+   "year": 2026,
+   "monthLabel": "4 月",
+   "startDate": "2026-04-28",
+   "endDate": "2026-04-29",
+   "usDateText": "2026 年 4 月 28–29 日",
+   "decisionDate": "2026-04-29",
+   "beijing": {
+    "beijingDate": "2026-04-30",
+    "beijingTime": "02:00",
+    "beijingIso": "2026-04-30T02:00:00+08:00",
+    "usTimeZone": "EDT",
+    "utcOffsetHours": -4
+   },
+   "sep": false,
+   "pressConferenceUrl": "https://www.federalreserve.gov/monetarypolicy/fomcpresconf20260429.htm",
+   "sepUrl": null,
+   "minutesUrl": "https://www.federalreserve.gov/monetarypolicy/fomcminutes20260429.htm",
+   "minutesReleased": "May 20, 2026",
+   "status": "held",
+   "statementUrl": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20260429a.htm",
+   "implementationNoteUrl": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20260429a1.htm",
+   "releaseTimeEt": "2:00 p.m. EDT",
+   "action": "hold",
+   "changeBp": 0,
+   "targetLow": 3.5,
+   "targetHigh": 3.75,
+   "targetRange": "3.50%–3.75%",
+   "vote": {
+    "for": 8,
+    "against": 4,
+    "text": "8-4"
+   },
+   "dissentEn": "Stephen I. Miran, who preferred to lower the target range for the federal funds rate by 1/4 percentage point at this meeting; and Beth M. Hammack, Neel Kashkari, and Lorie K. Logan, who supported maintaining the target range for the federal funds rate but did not support inclusion of an easing bias in the statement at this time.",
+   "summaryZh": "维持联邦基金利率目标区间 3.50%–3.75% 不变，投票 8 比 4。声明称经济活动稳健扩张，通胀偏高，部分反映全球能源价格近期上涨；中东局势加剧了经济前景的不确定性。",
+   "takeawaysZh": [
+    {
+     "topic": "经济活动",
+     "text": "近期指标显示经济活动一直以稳健的步伐扩张。"
+    },
+    {
+     "topic": "劳动力市场",
+     "text": "平均而言就业增长仍处于低位，近几个月失业率变化不大。"
+    },
+    {
+     "topic": "通胀",
+     "text": "通胀偏高，部分反映全球能源价格近期上涨。"
+    },
+    {
+     "topic": "政策指引",
+     "text": "中东局势导致经济前景高度不确定；委员会将仔细评估新数据、前景演变和风险平衡，以决定进一步调整的幅度和时点。"
+    },
+    {
+     "topic": "投票情况",
+     "text": "8 票赞成、4 票反对：Stephen I. Miran 倾向于本次下调 0.25 个百分点；Beth M. Hammack、Neel Kashkari 和 Lorie K. Logan 支持维持目标区间，但不支持此时在声明中加入宽松倾向。"
+    }
+   ],
+   "zhAuto": false,
+   "statementEn": [
+    "Recent indicators suggest that economic activity has been expanding at a solid pace. Job gains have remained low, on average, and the unemployment rate has been little changed in recent months. Inflation is elevated, in part reflecting the recent increase in global energy prices.",
+    "The Committee seeks to achieve maximum employment and inflation at the rate of 2 percent over the longer run. Developments in the Middle East are contributing to a high level of uncertainty about the economic outlook. The Committee is attentive to the risks to both sides of its dual mandate.",
+    "In support of its goals, the Committee decided to maintain the target range for the federal funds rate at 3-1/2 to 3-3/4 percent. In considering the extent and timing of additional adjustments to the target range for the federal funds rate, the Committee will carefully assess incoming data, the evolving outlook, and the balance of risks. The Committee is strongly committed to supporting maximum employment and returning inflation to its 2 percent objective.",
+    "In assessing the appropriate stance of monetary policy, the Committee will continue to monitor the implications of incoming information for the economic outlook. The Committee would be prepared to adjust the stance of monetary policy as appropriate if risks emerge that could impede the attainment of the Committee's goals. The Committee's assessments will take into account a wide range of information, including readings on labor market conditions, inflation pressures and inflation expectations, and financial and international developments.",
+    "Voting for the monetary policy action were Jerome H. Powell, Chair; John C. Williams, Vice Chair; Michael S. Barr; Michelle W. Bowman; Lisa D. Cook; Philip N. Jefferson; Anna Paulson; and Christopher J. Waller. Voting against this action were Stephen I. Miran, who preferred to lower the target range for the federal funds rate by 1/4 percentage point at this meeting; and Beth M. Hammack, Neel Kashkari, and Lorie K. Logan, who supported maintaining the target range for the federal funds rate but did not support inclusion of an easing bias in the statement at this time."
+   ]
+  },
+  {
+   "id": "fomc-20260617",
+   "year": 2026,
+   "monthLabel": "6 月",
+   "startDate": "2026-06-16",
+   "endDate": "2026-06-17",
+   "usDateText": "2026 年 6 月 16–17 日",
+   "decisionDate": "2026-06-17",
+   "beijing": {
+    "beijingDate": "2026-06-18",
+    "beijingTime": "02:00",
+    "beijingIso": "2026-06-18T02:00:00+08:00",
+    "usTimeZone": "EDT",
+    "utcOffsetHours": -4
+   },
+   "sep": true,
+   "pressConferenceUrl": "https://www.federalreserve.gov/monetarypolicy/fomcpresconf20260617.htm",
+   "sepUrl": "https://www.federalreserve.gov/monetarypolicy/fomcprojtabl20260617.htm",
+   "minutesUrl": "https://www.federalreserve.gov/monetarypolicy/fomcminutes20260617.htm",
+   "minutesReleased": "July 08, 2026",
+   "status": "held",
+   "statementUrl": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20260617a.htm",
+   "implementationNoteUrl": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20260617a1.htm",
+   "releaseTimeEt": "2:00 p.m. EDT",
+   "action": "hold",
+   "changeBp": 0,
+   "targetLow": 3.5,
+   "targetHigh": 3.75,
+   "targetRange": "3.50%–3.75%",
+   "vote": {
+    "for": 12,
+    "against": 0,
+    "text": "12-0"
+   },
+   "dissentEn": null,
+   "summaryZh": "维持联邦基金利率目标区间 3.50%–3.75% 不变，以 12 比 0 通过；本次会议公布经济预测摘要（点阵图）。声明称尽管不确定性偏高，经济活动仍稳健扩张，通胀相对 2% 目标仍偏高。",
+   "takeawaysZh": [
+    {
+     "topic": "利率决议",
+     "text": "委员会决定维持联邦基金利率目标区间在 3.50%–3.75%，并重申维持银行体系充足准备金的政策。"
+    },
+    {
+     "topic": "经济活动",
+     "text": "尽管不确定性偏高（部分源于中东冲突），经济活动仍以稳健步伐扩张；生产率增长和资本投资强劲。"
+    },
+    {
+     "topic": "劳动力市场",
+     "text": "就业增长与劳动力增长保持同步，失业率变化不大。"
+    },
+    {
+     "topic": "通胀",
+     "text": "通胀相对委员会 2% 的目标仍偏高，部分反映推动能源等部分行业价格上涨的供给冲击。委员会将实现价格稳定。"
+    },
+    {
+     "topic": "投票情况",
+     "text": "声明以 12 比 0 的投票通过。"
+    }
+   ],
+   "zhAuto": false,
+   "statementEn": [
+    "The Federal Open Market Committee approved the following statement for release by a 12 - 0 vote:",
+    "The Committee decided to maintain the target range for the federal funds rate at 3-1/2 to 3-3/4 percent, in support of the Federal Reserve's dual mandate. The Committee reaffirmed its policy of maintaining ample reserves in the banking system.",
+    "Economic activity is expanding at a solid pace despite elevated uncertainty that owes, in part, to the conflict in the Middle East. Productivity growth and capital investment are strong. Job gains have kept pace with the workforce, and the unemployment rate has changed little.",
+    "Inflation remains elevated relative to the Committee's 2 percent goal, in part reflecting supply shocks that have driven price increases in certain sectors, including energy. The Committee will deliver price stability."
+   ]
+  },
+  {
+   "id": "fomc-20260729",
+   "year": 2026,
+   "monthLabel": "7 月",
+   "startDate": "2026-07-28",
+   "endDate": "2026-07-29",
+   "usDateText": "2026 年 7 月 28–29 日",
+   "decisionDate": "2026-07-29",
+   "beijing": {
+    "beijingDate": "2026-07-30",
+    "beijingTime": "02:00",
+    "beijingIso": "2026-07-30T02:00:00+08:00",
+    "usTimeZone": "EDT",
+    "utcOffsetHours": -4
+   },
+   "sep": false,
+   "pressConferenceUrl": "https://www.federalreserve.gov/monetarypolicy/fomcpresconf20260729.htm",
+   "sepUrl": null,
+   "minutesUrl": "https://www.federalreserve.gov/monetarypolicy/fomcminutes20260729.htm",
+   "minutesReleased": "August 19, 2026",
+   "status": "held",
+   "statementUrl": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20260729a.htm",
+   "implementationNoteUrl": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20260729a1.htm",
+   "releaseTimeEt": "2:00 p.m. EDT",
+   "action": "hold",
+   "changeBp": 0,
+   "targetLow": 3.5,
+   "targetHigh": 3.75,
+   "targetRange": "3.50%–3.75%",
+   "vote": {
+    "for": 9,
+    "against": 3,
+    "text": "9-3"
+   },
+   "dissentEn": "Beth M. Hammack, Neel Kashkari, and Lorie K. Logan, who preferred to raise the target range for the federal funds rate by 1/4 percentage point at this meeting.",
+   "summaryZh": "维持联邦基金利率目标区间 3.50%–3.75% 不变，投票 9 比 3，三名反对者倾向加息 0.25 个百分点。声明称经济活动稳健扩张，通胀相对 2% 目标仍偏高。",
+   "takeawaysZh": [
+    {
+     "topic": "利率决议",
+     "text": "委员会决定维持联邦基金利率目标区间在 3.50%–3.75%，并继续维持银行体系充足准备金的政策。"
+    },
+    {
+     "topic": "经济活动",
+     "text": "尽管不确定性偏高（部分源于中东冲突），经济活动仍以稳健步伐扩张；生产率增长和资本投资强劲。"
+    },
+    {
+     "topic": "劳动力市场",
+     "text": "就业增长与劳动力增长保持同步，失业率变化不大。"
+    },
+    {
+     "topic": "通胀",
+     "text": "通胀相对委员会 2% 的目标仍偏高，部分反映推动能源等部分行业价格上涨的供给冲击。委员会将实现价格稳定。"
+    },
+    {
+     "topic": "投票情况",
+     "text": "9 票赞成、3 票反对：Beth M. Hammack、Neel Kashkari 和 Lorie K. Logan 倾向于在本次会议上将目标区间上调 0.25 个百分点。"
+    }
+   ],
+   "zhAuto": false,
+   "statementEn": [
+    "The Federal Open Market Committee approved the following statement for release by a 9 - 3 vote:",
+    "The Committee decided to maintain the target range for the federal funds rate at 3-1/2 to 3-3/4 percent, in support of the Federal Reserve's dual mandate. The Committee is continuing its policy of maintaining ample reserves in the banking system.",
+    "Economic activity is expanding at a solid pace despite elevated uncertainty that owes, in part, to the conflict in the Middle East. Productivity growth and capital investment are strong. Job gains have kept pace with the workforce, and the unemployment rate has changed little.",
+    "Inflation remains elevated relative to the Committee's 2 percent goal, in part reflecting supply shocks that have driven price increases in certain sectors, including energy. The Committee will deliver price stability.",
+    "Voting against the monetary policy action were Beth M. Hammack, Neel Kashkari, and Lorie K. Logan, who preferred to raise the target range for the federal funds rate by 1/4 percentage point at this meeting."
+   ]
+  },
+  {
+   "id": "fomc-20260916",
+   "year": 2026,
+   "monthLabel": "9 月",
+   "startDate": "2026-09-15",
+   "endDate": "2026-09-16",
+   "usDateText": "2026 年 9 月 15–16 日",
+   "decisionDate": "2026-09-16",
+   "beijing": {
+    "beijingDate": "2026-09-17",
+    "beijingTime": "02:00",
+    "beijingIso": "2026-09-17T02:00:00+08:00",
+    "usTimeZone": "EDT",
+    "utcOffsetHours": -4
+   },
+   "sep": true,
+   "pressConferenceUrl": "https://www.federalreserve.gov/monetarypolicy/fomcpresconf20260916.htm",
+   "sepUrl": "https://www.federalreserve.gov/monetarypolicy/fomcprojtabl20260916.htm",
+   "minutesUrl": "https://www.federalreserve.gov/monetarypolicy/fomcminutes20260916.htm",
+   "minutesReleased": "October 07, 2026",
+   "status": "held",
+   "statementUrl": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20260916a.htm",
+   "implementationNoteUrl": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20260916a1.htm",
+   "releaseTimeEt": "2:00 p.m. EDT",
+   "action": "hike",
+   "changeBp": 25,
+   "targetLow": 3.75,
+   "targetHigh": 4.0,
+   "targetRange": "3.75%–4.00%",
+   "vote": {
+    "for": 12,
+    "against": 0,
+    "text": "12-0"
+   },
+   "dissentEn": null,
+   "summaryZh": "加息 25 个基点，将联邦基金利率目标区间上调至 3.75%–4.00%，以 12 比 0 通过；本次会议公布经济预测摘要（点阵图）。声明称经济活动稳健扩张，通胀仍偏高，此次行动将支持通胀更及时地回到 2% 目标。",
+   "takeawaysZh": [
+    {
+     "topic": "利率决议",
+     "text": "委员会决定将联邦基金利率目标区间上调 0.25 个百分点至 3.75%–4.00%，并继续维持银行体系充足准备金的政策。"
+    },
+    {
+     "topic": "经济活动",
+     "text": "经济活动以稳健步伐扩张；尽管不确定性仍偏高（部分源于地缘政治事态），国内支出保持韧性。生产率增长强劲，资本投资稳健。"
+    },
+    {
+     "topic": "劳动力市场",
+     "text": "就业增长与劳动力增长保持同步，失业率变化不大。"
+    },
+    {
+     "topic": "通胀",
+     "text": "通胀仍偏高。今日的政策行动将支持通胀更及时地回到委员会 2% 的目标。委员会将实现价格稳定。"
+    },
+    {
+     "topic": "投票情况",
+     "text": "声明以 12 比 0 的投票通过。"
+    }
+   ],
+   "zhAuto": false,
+   "statementEn": [
+    "The Federal Open Market Committee approved the following statement for release by a 12 - 0 vote:",
+    "The Committee decided to raise the target range for the federal funds rate by 1/4 percentage point to 3-3/4 to 4 percent, in support of the Federal Reserve's dual mandate. The Committee is continuing its policy of maintaining ample reserves in the banking system.",
+    "Economic activity is expanding at a solid pace. While uncertainty remains elevated owing, in part, to geopolitical developments, domestic spending has been resilient. Productivity growth is strong, and capital investment is robust. Job gains have kept pace with the workforce, and the unemployment rate has changed little.",
+    "Inflation remains elevated. Today's policy action will support a timelier return to the Committee's 2 percent goal. The Committee will deliver price stability."
+   ]
+  },
+  {
+   "id": "fomc-20261028",
+   "year": 2026,
+   "monthLabel": "10 月",
+   "startDate": "2026-10-27",
+   "endDate": "2026-10-28",
+   "usDateText": "2026 年 10 月 27–28 日",
+   "decisionDate": "2026-10-28",
+   "beijing": {
+    "beijingDate": "2026-10-29",
+    "beijingTime": "02:00",
+    "beijingIso": "2026-10-29T02:00:00+08:00",
+    "usTimeZone": "EDT",
+    "utcOffsetHours": -4
+   },
+   "sep": false,
+   "pressConferenceUrl": "https://www.federalreserve.gov/monetarypolicy/fomcpresconf20261028.htm",
+   "sepUrl": null,
+   "minutesUrl": "https://www.federalreserve.gov/monetarypolicy/fomcminutes20261028.htm",
+   "minutesReleased": "November 18, 2026",
+   "status": "held",
+   "statementUrl": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20261028a.htm",
+   "implementationNoteUrl": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20261028a1.htm",
+   "releaseTimeEt": "2:00 p.m. EDT",
+   "action": "hold",
+   "changeBp": 0,
+   "targetLow": 3.75,
+   "targetHigh": 4.0,
+   "targetRange": "3.75%–4.00%",
+   "vote": {
+    "for": 10,
+    "against": 2,
+    "text": "10-2"
+   },
+   "dissentEn": "Lisa D. Cook and Beth M. Hammack, who preferred to raise the target range for the federal funds rate by 1/4 percentage point at this meeting.",
+   "summaryZh": "维持联邦基金利率目标区间 3.75%–4.00% 不变，投票 10 比 2，两名反对者倾向加息 0.25 个百分点。声明称经济活动以强劲步伐扩张，通胀仍偏高。",
+   "takeawaysZh": [
+    {
+     "topic": "利率决议",
+     "text": "委员会决定维持联邦基金利率目标区间在 3.75%–4.00%，并继续维持银行体系充足准备金的政策。"
+    },
+    {
+     "topic": "经济活动",
+     "text": "经济活动以强劲步伐扩张；尽管不确定性仍偏高（部分源于地缘政治事态），国内支出保持韧性。生产率增长强劲，资本投资稳健。"
+    },
+    {
+     "topic": "劳动力市场",
+     "text": "就业增长与劳动力增长保持同步，失业率变化不大。"
+    },
+    {
+     "topic": "通胀",
+     "text": "通胀仍偏高。积累更多信息将帮助委员会确定适当的政策立场，以确保通胀及时回到 2% 的目标。委员会将实现价格稳定。"
+    },
+    {
+     "topic": "投票情况",
+     "text": "10 票赞成、2 票反对：Lisa D. Cook 和 Beth M. Hammack 倾向于在本次会议上将目标区间上调 0.25 个百分点。"
+    }
+   ],
+   "zhAuto": false,
+   "statementEn": [
+    "The Federal Open Market Committee approved the following statement for release by a 10 - 2 vote:",
+    "The Committee decided to maintain the target range for the federal funds rate at 3-3/4 to 4 percent, in support of the Federal Reserve's dual mandate. The Committee is continuing its policy of maintaining ample reserves in the banking system.",
+    "Economic activity is expanding at a strong pace. While uncertainty remains elevated owing, in part, to geopolitical developments, domestic spending has been resilient. Productivity growth is strong, and capital investment is robust. Job gains have kept pace with the workforce, and the unemployment rate has changed little.",
+    "Inflation remains elevated. The accumulation of more information will help the Committee determine the policy stance appropriate to ensure a timely return of inflation to the Committee's 2 percent goal. The Committee will deliver price stability.",
+    "Voting against the monetary policy action were Lisa D. Cook and Beth M. Hammack, who preferred to raise the target range for the federal funds rate by 1/4 percentage point at this meeting."
+   ]
+  },
+  {
+   "id": "fomc-20261209",
+   "year": 2026,
+   "monthLabel": "12 月",
+   "startDate": "2026-12-08",
+   "endDate": "2026-12-09",
+   "usDateText": "2026 年 12 月 8–9 日",
+   "decisionDate": "2026-12-09",
+   "beijing": {
+    "beijingDate": "2026-12-10",
+    "beijingTime": "03:00",
+    "beijingIso": "2026-12-10T03:00:00+08:00",
+    "usTimeZone": "EST",
+    "utcOffsetHours": -5
+   },
+   "sep": true,
+   "pressConferenceUrl": "https://www.federalreserve.gov/monetarypolicy/fomcpresconf20261209.htm",
+   "sepUrl": "https://www.federalreserve.gov/monetarypolicy/fomcprojtabl20261209.htm",
+   "minutesUrl": null,
+   "minutesReleased": null,
+   "status": "held",
+   "statementUrl": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20261209a.htm",
+   "implementationNoteUrl": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20261209a1.htm",
+   "releaseTimeEt": "2:00 p.m. EST",
+   "action": "hike",
+   "changeBp": 25,
+   "targetLow": 4.0,
+   "targetHigh": 4.25,
+   "targetRange": "4.00%–4.25%",
+   "vote": {
+    "for": 12,
+    "against": 0,
+    "text": "12-0"
+   },
+   "dissentEn": null,
+   "summaryZh": "加息 25 个基点，将联邦基金利率目标区间上调至 4.00%–4.25%，以 12 比 0 通过；本次会议公布经济预测摘要（点阵图）。声明称经济活动以强劲步伐扩张，通胀仍偏高，此次行动将有助于支持通胀及时回到 2% 目标。",
+   "takeawaysZh": [
+    {
+     "topic": "利率决议",
+     "text": "委员会决定将联邦基金利率目标区间上调 0.25 个百分点至 4.00%–4.25%，并继续维持银行体系充足准备金的政策。"
+    },
+    {
+     "topic": "经济活动",
+     "text": "经济活动以强劲步伐扩张；尽管不确定性仍偏高（部分源于地缘政治事态），国内支出保持韧性。生产率增长强劲，资本投资稳健。"
+    },
+    {
+     "topic": "劳动力市场",
+     "text": "就业增长与劳动力增长保持同步，失业率变化不大。"
+    },
+    {
+     "topic": "通胀",
+     "text": "通胀仍偏高。今日的政策行动将有助于支持通胀及时回到委员会 2% 的目标。委员会将实现价格稳定。"
+    },
+    {
+     "topic": "投票情况",
+     "text": "声明以 12 比 0 的投票通过。"
+    }
+   ],
+   "zhAuto": false,
+   "statementEn": [
+    "The Federal Open Market Committee approved the following statement for release by a 12-0 vote:",
+    "The Committee decided to raise the target range for the federal funds rate by 1/4 percentage point to 4 to 4-1/4 percent, in support of the Federal Reserve's dual mandate. The Committee is continuing its policy of maintaining ample reserves in the banking system.",
+    "Economic activity is expanding at a strong pace. While uncertainty remains elevated owing, in part, to geopolitical developments, domestic spending has been resilient. Productivity growth is strong, and capital investment is robust. Job gains have kept pace with the workforce, and the unemployment rate has changed little.",
+    "Inflation remains elevated. Today's policy action will help support a timely return of inflation to the Committee's 2 percent goal. The Committee will deliver price stability."
+   ]
+  },
+  {
+   "id": "fomc-20270127",
+   "year": 2027,
+   "monthLabel": "1 月",
+   "startDate": "2027-01-26",
+   "endDate": "2027-01-27",
+   "usDateText": "2027 年 1 月 26–27 日",
+   "decisionDate": "2027-01-27",
+   "beijing": {
+    "beijingDate": "2027-01-28",
+    "beijingTime": "03:00",
+    "beijingIso": "2027-01-28T03:00:00+08:00",
+    "usTimeZone": "EST",
+    "utcOffsetHours": -5
+   },
+   "sep": false,
+   "pressConferenceUrl": null,
+   "sepUrl": null,
+   "minutesUrl": null,
+   "minutesReleased": null,
+   "status": "upcoming",
+   "content": "暂时未开启会议",
+   "statementUrl": null
+  },
+  {
+   "id": "fomc-20270317",
+   "year": 2027,
+   "monthLabel": "3 月",
+   "startDate": "2027-03-16",
+   "endDate": "2027-03-17",
+   "usDateText": "2027 年 3 月 16–17 日",
+   "decisionDate": "2027-03-17",
+   "beijing": {
+    "beijingDate": "2027-03-18",
+    "beijingTime": "02:00",
+    "beijingIso": "2027-03-18T02:00:00+08:00",
+    "usTimeZone": "EDT",
+    "utcOffsetHours": -4
+   },
+   "sep": true,
+   "pressConferenceUrl": null,
+   "sepUrl": null,
+   "minutesUrl": null,
+   "minutesReleased": null,
+   "status": "upcoming",
+   "content": "暂时未开启会议",
+   "statementUrl": null
+  },
+  {
+   "id": "fomc-20270428",
+   "year": 2027,
+   "monthLabel": "4 月",
+   "startDate": "2027-04-27",
+   "endDate": "2027-04-28",
+   "usDateText": "2027 年 4 月 27–28 日",
+   "decisionDate": "2027-04-28",
+   "beijing": {
+    "beijingDate": "2027-04-29",
+    "beijingTime": "02:00",
+    "beijingIso": "2027-04-29T02:00:00+08:00",
+    "usTimeZone": "EDT",
+    "utcOffsetHours": -4
+   },
+   "sep": false,
+   "pressConferenceUrl": null,
+   "sepUrl": null,
+   "minutesUrl": null,
+   "minutesReleased": null,
+   "status": "upcoming",
+   "content": "暂时未开启会议",
+   "statementUrl": null
+  },
+  {
+   "id": "fomc-20270609",
+   "year": 2027,
+   "monthLabel": "6 月",
+   "startDate": "2027-06-08",
+   "endDate": "2027-06-09",
+   "usDateText": "2027 年 6 月 8–9 日",
+   "decisionDate": "2027-06-09",
+   "beijing": {
+    "beijingDate": "2027-06-10",
+    "beijingTime": "02:00",
+    "beijingIso": "2027-06-10T02:00:00+08:00",
+    "usTimeZone": "EDT",
+    "utcOffsetHours": -4
+   },
+   "sep": true,
+   "pressConferenceUrl": null,
+   "sepUrl": null,
+   "minutesUrl": null,
+   "minutesReleased": null,
+   "status": "upcoming",
+   "content": "暂时未开启会议",
+   "statementUrl": null
+  },
+  {
+   "id": "fomc-20270728",
+   "year": 2027,
+   "monthLabel": "7 月",
+   "startDate": "2027-07-27",
+   "endDate": "2027-07-28",
+   "usDateText": "2027 年 7 月 27–28 日",
+   "decisionDate": "2027-07-28",
+   "beijing": {
+    "beijingDate": "2027-07-29",
+    "beijingTime": "02:00",
+    "beijingIso": "2027-07-29T02:00:00+08:00",
+    "usTimeZone": "EDT",
+    "utcOffsetHours": -4
+   },
+   "sep": false,
+   "pressConferenceUrl": null,
+   "sepUrl": null,
+   "minutesUrl": null,
+   "minutesReleased": null,
+   "status": "upcoming",
+   "content": "暂时未开启会议",
+   "statementUrl": null
+  },
+  {
+   "id": "fomc-20270915",
+   "year": 2027,
+   "monthLabel": "9 月",
+   "startDate": "2027-09-14",
+   "endDate": "2027-09-15",
+   "usDateText": "2027 年 9 月 14–15 日",
+   "decisionDate": "2027-09-15",
+   "beijing": {
+    "beijingDate": "2027-09-16",
+    "beijingTime": "02:00",
+    "beijingIso": "2027-09-16T02:00:00+08:00",
+    "usTimeZone": "EDT",
+    "utcOffsetHours": -4
+   },
+   "sep": true,
+   "pressConferenceUrl": null,
+   "sepUrl": null,
+   "minutesUrl": null,
+   "minutesReleased": null,
+   "status": "upcoming",
+   "content": "暂时未开启会议",
+   "statementUrl": null
+  },
+  {
+   "id": "fomc-20271027",
+   "year": 2027,
+   "monthLabel": "10 月",
+   "startDate": "2027-10-26",
+   "endDate": "2027-10-27",
+   "usDateText": "2027 年 10 月 26–27 日",
+   "decisionDate": "2027-10-27",
+   "beijing": {
+    "beijingDate": "2027-10-28",
+    "beijingTime": "02:00",
+    "beijingIso": "2027-10-28T02:00:00+08:00",
+    "usTimeZone": "EDT",
+    "utcOffsetHours": -4
+   },
+   "sep": false,
+   "pressConferenceUrl": null,
+   "sepUrl": null,
+   "minutesUrl": null,
+   "minutesReleased": null,
+   "status": "upcoming",
+   "content": "暂时未开启会议",
+   "statementUrl": null
+  },
+  {
+   "id": "fomc-20271117",
+   "year": 2027,
+   "monthLabel": "11 月",
+   "startDate": "2027-11-16",
+   "endDate": "2027-11-17",
+   "usDateText": "2027 年 11 月 16–17 日",
+   "decisionDate": "2027-11-17",
+   "beijing": {
+    "beijingDate": "2027-11-18",
+    "beijingTime": "03:00",
+    "beijingIso": "2027-11-18T03:00:00+08:00",
+    "usTimeZone": "EST",
+    "utcOffsetHours": -5
+   },
+   "sep": true,
+   "pressConferenceUrl": null,
+   "sepUrl": null,
+   "minutesUrl": null,
+   "minutesReleased": null,
+   "status": "upcoming",
+   "content": "暂时未开启会议",
+   "statementUrl": null
+  }
+ ]
+}

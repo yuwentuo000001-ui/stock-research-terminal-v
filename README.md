@@ -66,6 +66,17 @@
 - 搜索打开的港股：显示港交所披露易中英文公告入口卡片。
 - 数据：`data/earnings_archive.json`，由 `python scripts/build_earnings_archive.py` 根据 `stocks.json`、SEC 公告和 SEC XBRL 生成（`--offline` 时使用已核实的 8-K 附件文件名）。
 
+## 美联储 FOMC 会议
+
+新增第 7 个可拖拽、可折叠的模块「美联储 FOMC 会议」（模块 id `fomc`）。之前保存过 5 或 6 个模块布局的浏览器会自动把新模块追加到末尾，原有顺序不变。预置股票和搜索打开的美股/港股页面都会显示该模块。
+
+- 顶部摘要：当前联邦基金利率目标区间、最近一次决议，以及下次会议日期、决议公布的北京时间和倒计时。
+- 全年时间线：2026 年与 2027 年各 8 次会议。已召开的节点用实心圆点并标出决议（维持 / 加息 / 降息）和目标区间；未召开的节点用虚线圆点并标出日期和北京时间；◆ 表示该次会议公布经济预测摘要（点阵图）。点击节点会滚动并高亮对应卡片。时间线随「年份」筛选切换。
+- 筛选：年份（全部 / 2026 年 / 2027 年）、状态（全部 / 已召开 / 未召开）、决议与类型（全部 / 降息 / 加息 / 维持利率 / 含点阵图 (SEP)）。
+- 已召开卡片：状态、决议与目标区间、是否含点阵图、美国会议日期、北京时间决议公布时间、中文核心摘要和投票结果；点击打开详情弹窗，含「中文核心要点」（决议摘要、目标区间、变动幅度、投票、按主题翻译的要点，以及声明 / 新闻发布会 / SEP / 纪要链接）和「英文原件留存」（官方英文声明全文、官方声明 / 发布会 / SEP / 纪要链接、「复制英文原文」、「网页全文中译」）。
+- 未召开卡片：清楚写出美国会议日期与北京时间决议公布时间（夏令时为次日 02:00，冬令时为次日 03:00）、倒计时，内容只写「暂时未开启会议」；点击可查看日程详情与美联储官网日程链接。
+- 数据：`data/fomc.json`，由 `python scripts/update_fomc.py`（仅标准库）从美联储官网 https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm 及各次会议官方声明解析生成，GitHub Actions 每日自动同步；下载失败时保留旧文件。
+
 ## 文件说明
 
 | 文件 | 作用 |
@@ -82,6 +93,9 @@
 | `earnings.js` | 「财报档案 · 分公司卡片」模块与财报详情弹窗 |
 | `data/earnings_archive.json` | 按公司分类的财报档案（5 家追踪公司，每家 9 张卡片） |
 | `scripts/build_earnings_archive.py` | 生成 `data/earnings_archive.json` |
+| `fomc.js` | 「美联储 FOMC 会议」模块：时间线、筛选、会议卡片与详情弹窗 |
+| `data/fomc.json` | 2026 / 2027 年 FOMC 会议日程、决议、投票与官方声明原文 |
+| `scripts/update_fomc.py` | 从 federalreserve.gov 生成 `data/fomc.json`（仅标准库） |
 | `scripts/build_sec.py` / `scripts/sec_xbrl.py` | 生成上述 SEC 数据文件 |
 | `scripts/build_universe.py` | 生成 `data/universe.json`（附繁简转换表 `scripts/t2s_*.txt`） |
 | `scripts/update_data.py` | 每日更新脚本（yfinance + Google News RSS 回退，按字段安全合并） |
