@@ -2,7 +2,14 @@
 (function () {
   "use strict";
 
-  var MODULES = ["price", "financials", "analysis", "valuation", "news", "sec", "fomc", "nfp", "cpi", "pce"];
+  // 个股页模块（宏观模块已拆分到「宏观数据」一级 Tab，旧布局中残留的 fomc/nfp/cpi/pce 会被自动忽略）
+  var MODULES = ["price", "valuation", "financials", "analysis", "sec", "news"];
+  var TABS = ["overview", "stocks", "macro", "calendar"];
+  var STOCK_SUBS = { market: ["price", "valuation"], earnings: ["financials", "analysis"], filings: ["sec", "news"] };
+  var STOCK_SUB_LABELS = { market: "行情估值", earnings: "财报分析", filings: "公告新闻" };
+  var MACRO_SUBS = ["fomc", "nfp", "cpi", "pce"];
+  var MACRO_SUB_LABELS = { fomc: "美联储 FOMC", nfp: "美国非农 NFP", cpi: "美国通胀 CPI", pce: "美国通胀 PCE" };
+  var LS_TABS = "stockdash.tabs.v1";
   var MODULE_TITLES = { price: "股价波动", financials: "财报数据", analysis: "财报档案 · 分公司卡片", valuation: "估值与催化", news: "情报搜集", sec: "SEC 官方公告", fomc: "美联储 FOMC 会议", nfp: "美国非农数据（NFP）", cpi: "美国 CPI 通胀数据", pce: "美国 PCE 通胀数据" };
   var LS_LAYOUT = "stockdash.layout.v1";
   var LS_THEME = "stockdash.theme";
@@ -30,7 +37,11 @@
     newsFilter: "全部",
     sortKey: null,
     sortDir: -1,
-    dragId: null
+    dragId: null,
+    tab: "overview",       // overview | stocks | macro | calendar
+    stockSub: "market",    // market | earnings | filings
+    macroSub: "fomc",      // fomc | nfp | cpi | pce
+    lastStock: null
   };
 
   // ---------------------------------------------------------------- utils
@@ -200,7 +211,8 @@
         MODULES.forEach(function (m) { if (ord.indexOf(m) < 0) ord.push(m); });
         state.order = ord;
       }
-      if (o.hidden && typeof o.hidden === "object") state.hidden = o.hidden;
+      // 「显示模块」开关已移除：旧的隐藏设置一律忽略，避免模块无法再显示
+      state.hidden = {};
       if (o.collapsed && typeof o.collapsed === "object") state.collapsed = o.collapsed;
       if (o.cols === "1" || o.cols === "2") state.cols = o.cols;
       if (typeof o.view === "string") state.view = o.view;
@@ -677,15 +689,20 @@
       "</ul></div>";
   }
 
+  function stockIsActive(s) {
+    return state.tab === "stocks" && state.view === s.ticker;
+  }
+
   function renderWatchlist() {
     var el = $("#watchlist");
-    var html = '<button type="button" class="chip chip-overview chip-nav" data-view="ALL" aria-pressed="' + (state.view === "ALL") + '">总览对比</button>';
-    html += '<button type="button" class="chip chip-overview chip-nav" data-view="MACRO" aria-pressed="' + (state.view === "MACRO") + '">宏观日历</button>';
-    html += state.stocks.map(function (s) {
+    if (!el) return;
+    el.hidden = state.tab !== "stocks";
+    if (el.hidden) { el.innerHTML = ""; return; }
+    var html = state.stocks.map(function (s) {
       if (s.dynamic && window.StockDashHooks && window.StockDashHooks.renderDynChip) {
         return window.StockDashHooks.renderDynChip(s);
       }
-      var active = state.view === s.ticker;
+      var active = stockIsActive(s);
       return '<button type="button" class="chip" data-view="' + esc(s.ticker) + '" aria-pressed="' + active + '">' +
         '<div class="chip-row"><span class="chip-name">' + esc(s.name || s.ticker) + '</span><span class="chip-ticker">' + esc(s.ticker) + "</span></div>" +
         '<div class="chip-row"><span class="chip-price">' + (s.pending ? "待更新" : fmtPrice(s.price, s.currency)) + '</span><span class="chip-pct ' + pctClass(s.dayPct) + '">' + (s.pending ? "" : fmtPct(s.dayPct)) + "</span></div>" +
@@ -693,6 +710,12 @@
     }).join("");
     html += '<button type="button" class="chip chip-manage" data-action="manage-watchlist" aria-label="管理自选股" title="排序、增删或跨设备同步自选股">⚙ 管理自选</button>';
     el.innerHTML = html;
+    var cur = el.querySelector('[aria-pressed="true"]');
+    if (cur && el.scrollWidth > el.clientWidth) {
+      var l = cur.offsetLeft - el.offsetLeft, rr = l + cur.offsetWidth;
+      if (l < el.scrollLeft) el.scrollLeft = Math.max(0, l - 8);
+      else if (rr > el.scrollLeft + el.clientWidth) el.scrollLeft = rr - el.clientWidth + 8;
+    }
   }
 
   // ---- overview
@@ -1040,17 +1063,136 @@
   window.addEventListener("resize", function () { layoutModbar(); });
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { layoutModbar(); });
 
+  // ---------------------------------------------------------------- 多 Tab 导航
+  var TAB_META = {
+    overview: { label: "总览持仓", short: "总览", icon: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7.5" height="7.5" rx="1.8"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="1.8"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="1.8"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="1.8"/></svg>' },
+    stocks: { label: "个股研究", short: "个股", icon: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V5"/><path d="M4 19h16"/><path d="M7 15l4-5 3 3 5-7"/></svg>' },
+    macro: { label: "宏观数据", short: "宏观", icon: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3c2.6 2.6 3.9 5.6 3.9 9s-1.3 6.4-3.9 9c-2.6-2.6-3.9-5.6-3.9-9S9.4 5.6 12 3z"/></svg>' },
+    calendar: { label: "事件日历", short: "日历", icon: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2.2"/><path d="M3 10h18"/><path d="M8 3v4"/><path d="M16 3v4"/><path d="M8 14h2"/><path d="M14 14h2"/><path d="M8 17.5h2"/></svg>' }
+  };
+
+  function tabButton(t, mobile) {
+    var m = TAB_META[t], on = state.tab === t;
+    return '<button type="button" class="' + (mobile ? "btab" : "ptab") + '" role="tab" data-tab="' + t + '" aria-selected="' + on + '"' + (on ? ' aria-current="page"' : "") + '>' +
+      '<span class="tab-ic">' + m.icon + "</span><span class=\"tab-label\">" + (mobile ? m.short : m.label) + "</span></button>";
+  }
+  function renderTabs() {
+    var top = $("#primary-tabs"), bot = $("#bottom-tabs");
+    if (top) top.innerHTML = TABS.map(function (t) { return tabButton(t, false); }).join("");
+    if (bot) bot.innerHTML = TABS.map(function (t) { return tabButton(t, true); }).join("");
+    document.body.setAttribute("data-tab", state.tab);
+  }
+
+  function subtabsHtml(kind, items, labels, active) {
+    return '<div class="subtabs subtabs-' + kind + '" role="tablist" aria-label="' + (kind === "stock" ? "个股研究分类" : "宏观数据分类") + '">' + items.map(function (k) {
+      var on = k === active;
+      return '<button type="button" class="subtab" role="tab" data-subtab="' + kind + ":" + k + '" aria-selected="' + on + '">' + esc(labels[k]) + "</button>";
+    }).join("") + "</div>";
+  }
+
+  function saveTabs() {
+    try { localStorage.setItem(LS_TABS, JSON.stringify({ tab: state.tab, stockSub: state.stockSub, macroSub: state.macroSub, stock: state.lastStock })); } catch (e) {}
+    writeHash();
+  }
+  function hashFor() {
+    if (state.tab === "stocks") return "#stocks/" + state.stockSub + (state.view && state.view !== "ALL" && state.view !== "MACRO" ? "/" + encodeURIComponent(state.view) : "");
+    if (state.tab === "macro") return "#macro/" + state.macroSub;
+    return "#" + state.tab;
+  }
+  var writingHash = false;
+  function writeHash() {
+    var h = hashFor();
+    if (location.hash === h) return;
+    writingHash = true;
+    try { history.replaceState(null, "", h); } catch (e) { try { location.hash = h; } catch (e2) {} }
+    setTimeout(function () { writingHash = false; }, 0);
+  }
+  function parseHash() {
+    var h = String(location.hash || "").replace(/^#\/?/, "");
+    if (!h) return null;
+    var parts = h.split("/").map(function (x) { try { return decodeURIComponent(x); } catch (e) { return x; } });
+    var tab = parts[0];
+    if (TABS.indexOf(tab) < 0) return null;
+    var o = { tab: tab };
+    if (tab === "stocks") {
+      if (parts[1] && STOCK_SUBS[parts[1]]) o.stockSub = parts[1];
+      if (parts[2]) o.stock = parts[2];
+    } else if (tab === "macro" && parts[1] && MACRO_SUBS.indexOf(parts[1]) >= 0) o.macroSub = parts[1];
+    return o;
+  }
+  function applyTabState(o) {
+    if (!o) return;
+    if (o.tab && TABS.indexOf(o.tab) >= 0) state.tab = o.tab;
+    if (o.stockSub && STOCK_SUBS[o.stockSub]) state.stockSub = o.stockSub;
+    if (o.macroSub && MACRO_SUBS.indexOf(o.macroSub) >= 0) state.macroSub = o.macroSub;
+  }
+  function loadTabs() {
+    var saved = null;
+    try { saved = JSON.parse(localStorage.getItem(LS_TABS) || "null"); } catch (e) {}
+    if (saved && typeof saved === "object") {
+      applyTabState(saved);
+      if (typeof saved.stock === "string") state.lastStock = saved.stock;
+    } else {
+      state.tab = "overview";
+    }
+    var fromHash = parseHash();
+    if (fromHash) {
+      applyTabState(fromHash);
+      if (fromHash.stock) state.pendingHashStock = fromHash.stock;
+    }
+  }
+  function setTab(tab) {
+    if (TABS.indexOf(tab) < 0) return;
+    state.tab = tab;
+  }
+  function openStock(ticker, sub) {
+    if (ticker) { state.view = ticker; state.lastStock = ticker; }
+    if (sub && STOCK_SUBS[sub]) state.stockSub = sub;
+    state.tab = "stocks";
+  }
+
+  function stockHeaderQuote(s) {
+    var price = s.price, pct = s.dayPct, cur = s.currency, loading = false;
+    if (s.dynamic && window.StockDashHooks && window.StockDashHooks.getDynOverviewData) {
+      var m = window.StockDashHooks.getDynOverviewData(s);
+      price = m.price; pct = m.dayPct; cur = m.currency; loading = !!m.loading && !isNum(m.price);
+    }
+    if (s.pending) return '<span class="sh-price muted">待更新</span>';
+    if (!isNum(price)) return '<span class="sh-price muted">' + (loading ? "加载中…" : "—") + "</span>";
+    return '<span class="sh-price">' + fmtPrice(price, cur) + '</span><span class="sh-pct ' + pctClass(pct) + '">' + fmtPct(pct) + "</span>";
+  }
+
+  function subModules() {
+    var group = STOCK_SUBS[state.stockSub] || STOCK_SUBS.market;
+    return state.order.filter(function (m) { return group.indexOf(m) >= 0; });
+  }
+
+  function cardHtml(m, body, col, pos, total) {
+    return '<section class="card' + (col ? " collapsed" : "") + '" data-module="' + m + '">' +
+      '<div class="card-head" draggable="true" data-drag="' + m + '">' +
+      '<span class="handle" title="拖动调整顺序" aria-hidden="true">⋮⋮</span>' +
+      '<button type="button" class="card-title" data-collapse="' + m + '" aria-expanded="' + (!col) + '"><span class="name">' + MODULE_TITLES[m] + '</span><span class="state">' + (col ? "展开 ▾" : "收起 ▴") + "</span></button>" +
+      (total > 1 ? '<button type="button" class="icon-btn" data-move="' + m + '" data-dir="-1" aria-label="上移"' + (pos === 0 ? " disabled" : "") + ">↑</button>" +
+      '<button type="button" class="icon-btn" data-move="' + m + '" data-dir="1" aria-label="下移"' + (pos === total - 1 ? " disabled" : "") + ">↓</button>" : "") +
+      "</div>" + (col ? "" : '<div class="card-body">' + body + "</div>") + "</section>";
+  }
+
+  function stockSubtabsHtml() {
+    return subtabsHtml("stock", ["market", "earnings", "filings"], STOCK_SUB_LABELS, state.stockSub);
+  }
+
   function renderStock(s) {
-    var visible = state.order.filter(function (m) { return !state.hidden[m]; });
-    var h = '<div class="section-head"><h2 class="stock-title">' + esc(s.name || s.ticker) + '<span class="t">' + esc(s.ticker) + "</span>" +
+    var visible = subModules();
+    var h = '<div class="section-head stock-head"><h2 class="stock-title">' + esc(s.name || s.ticker) + '<span class="t">' + esc(s.ticker) + "</span>" +
       (s.exchange || s.note ? '<span class="n">' + esc([s.exchange, s.note].filter(Boolean).join(" · ")) + "</span>" : "") + "</h2>" +
-      '<div class="toolbar spacer">' + (window.StockPortfolio ? window.StockPortfolio.renderStockActionBtn(s) : "") + seg("cols", state.cols, [["1", "单列"], ["2", "双列"]]) + '<button type="button" class="btn" data-action="reset">重置布局</button></div></div>';
+       '<div class="stock-head-quote" id="stock-head-quote">' + stockHeaderQuote(s) + "</div>" +
+      '<div class="toolbar spacer">' + (window.StockPortfolio ? window.StockPortfolio.renderStockActionBtn(s) : "") + seg("cols", state.cols, [["1", "单列"], ["2", "双列"]]) + "</div></div>";
     if (window.StockPortfolio && window.StockPortfolio.renderStockStrip) h += window.StockPortfolio.renderStockStrip(s);
-    h += modulePickerHtml();
+    h += stockSubtabsHtml();
     if (s.pending) h += '<div class="card"><p class="muted" style="margin:0">该股票已加入 data/config.json，但尚未抓取到数据。等待下一次自动更新，或在 GitHub Actions 中手动运行一次刷新。</p></div>';
     var hoverInfo = null;
     var tvMounted = false, kxMounted = false;
-    if (visible.length && !s.pending) {
+    if (!s.pending) {
       h += '<div class="grid cols-' + state.cols + '">';
       visible.forEach(function (m, pos) {
         var col = !!state.collapsed[m];
@@ -1063,17 +1205,9 @@
           else if (m === "news") body = moduleNews(s);
           else if (window.StockDashHooks && window.StockDashHooks.moduleHtml) body = window.StockDashHooks.moduleHtml(m, s) || "";
         }
-        h += '<section class="card' + (col ? " collapsed" : "") + '" data-module="' + m + '">' +
-          '<div class="card-head" draggable="true" data-drag="' + m + '">' +
-          '<span class="handle" title="拖动调整顺序" aria-hidden="true">⋮⋮</span>' +
-          '<button type="button" class="card-title" data-collapse="' + m + '" aria-expanded="' + (!col) + '"><span class="name">' + MODULE_TITLES[m] + '</span><span class="state">' + (col ? "展开 ▾" : "收起 ▴") + "</span></button>" +
-          '<button type="button" class="icon-btn" data-move="' + m + '" data-dir="-1" aria-label="上移"' + (pos === 0 ? " disabled" : "") + ">↑</button>" +
-          '<button type="button" class="icon-btn" data-move="' + m + '" data-dir="1" aria-label="下移"' + (pos === visible.length - 1 ? " disabled" : "") + ">↓</button>" +
-          "</div>" + (col ? "" : '<div class="card-body">' + body + "</div>") + "</section>";
+        h += cardHtml(m, body, col, pos, visible.length);
       });
       h += "</div>";
-    } else if (!visible.length) {
-      h += '<p class="secondary">所有模块均已隐藏，可在上方“显示模块”中重新打开，或点击“重置布局”。</p>';
     }
     if (s.stale) {
       h = '<div class="stale-banner">数据截至 ' + esc(s.dataAsOf || s.lastCloseDate || "—") + '，本次自动更新失败，当前展示为历史缓存' + (s.lastError ? "（" + esc(s.lastError) + "）" : "") + "。</div>" + h;
@@ -1088,28 +1222,65 @@
     return { html: h, hover: hoverInfo, tv: tvMounted, kline: kxMounted };
   }
 
+  function renderMacroTab() {
+    var sub = MACRO_SUBS.indexOf(state.macroSub) >= 0 ? state.macroSub : "fomc";
+    var body = window.StockDashHooks && window.StockDashHooks.moduleHtml ? window.StockDashHooks.moduleHtml(sub, null) || "" : "";
+    return '<div class="section-head macro-head"><h2 class="stock-title">宏观数据 <span class="n">美联储 FOMC · 非农 · CPI · PCE（官方来源）</span></h2></div>' +
+      subtabsHtml("macro", MACRO_SUBS, MACRO_SUB_LABELS, sub) +
+      '<section class="card macro-card" data-module="' + sub + '"><div class="card-body">' + (body || '<p class="muted">宏观数据模块加载中…</p>') + "</div></section>";
+  }
+
   var dynInfo = null;
+  var lastView = null;
+  function syncViewWithTab() {
+    // 外部代码（搜索、宏观日历跳转、键盘选择等）把 state.view 改成某只股票时，自动切到「个股研究」
+    if (lastView !== null && state.view !== lastView && state.view !== "ALL" && state.view !== "MACRO") {
+      state.tab = "stocks";
+      state.lastStock = state.view;
+    }
+    if (state.tab === "overview") state.view = "ALL";
+    else if (state.tab === "calendar") state.view = "MACRO";
+    else if (state.tab === "stocks") {
+      if (state.view === "ALL" || state.view === "MACRO" || !state.view || !findStock(state.view)) {
+        var want = state.lastStock && findStock(state.lastStock) ? state.lastStock : null;
+        if (!want) {
+          var first = state.stocks.filter(function (x) { return !x.preview; })[0] || state.stocks[0];
+          want = first ? first.ticker : null;
+        }
+        state.view = want || "ALL";
+        if (!want) state.tab = "overview";
+      }
+      if (state.view !== "ALL") state.lastStock = state.view;
+    }
+    // macro：保留 state.view 为上次的股票代码，便于回到个股
+  }
+
   function render() {
     state.stocks = buildStocks();
     if (window.StockDashHooks && window.StockDashHooks.beforeRender) window.StockDashHooks.beforeRender();
     state.stocks = buildStocks();
+    syncViewWithTab();
+    renderTabs();
     renderWatchlist();
     var app = $("#app");
     var hover = null;
     var tvStock = null, kxStock = null;
-    if (state.view === "ALL") {
+    dynInfo = null;
+    if (state.tab === "overview") {
       app.innerHTML = renderOverview();
       mountTickerTape();
-    } else if (state.view === "MACRO") {
+    } else if (state.tab === "calendar") {
       if (window.StockDashHooks && window.StockDashHooks.renderMacro) window.StockDashHooks.renderMacro(app);
       else app.innerHTML = '<p class="muted">宏观日历模块加载中…</p>';
+    } else if (state.tab === "macro") {
+      app.innerHTML = renderMacroTab();
     } else {
       var s = findStock(state.view) || state.stocks[0];
-      if (!s) { app.innerHTML = '<p class="muted">没有可显示的股票，请检查 data/config.json。</p>'; return; }
+      if (!s) { app.innerHTML = '<p class="muted">没有可显示的股票，请检查 data/config.json。</p>'; lastView = state.view; return; }
       state.view = s.ticker;
+      if (s.dynamic && window.StockDashHooks && window.StockDashHooks.ensureOverviewData) window.StockDashHooks.ensureOverviewData([s]);
       var r = s.dynamic && window.StockDashHooks && window.StockDashHooks.renderDynamic ? window.StockDashHooks.renderDynamic(s) : renderStock(s);
       if (s.basePreview && r && typeof r.html === "string") {
-        // 预览中的默认追踪股票（已被移出自选）：提供「+ 加入自选」按钮，由用户决定是否加回
         var pinHtml = '<button type="button" class="btn pin-btn" data-sd-pin="' + esc(s.ticker) + '">+ 加入自选</button><span class="preview-note">预览中（未在自选）</span>';
         if (r.html.indexOf('<div class="toolbar spacer">') >= 0) {
           r.html = r.html.replace('<div class="toolbar spacer">', '<div class="toolbar spacer">' + pinHtml);
@@ -1123,19 +1294,19 @@
       if (r.kline && !s.dynamic) kxStock = s;
       dynInfo = s.dynamic ? { s: s, info: r } : null;
     }
+    lastView = state.view;
+    saveTabs();
     if (window.StockDashHooks && window.StockDashHooks.afterRender) window.StockDashHooks.afterRender(dynInfo ? dynInfo.s : null, dynInfo ? dynInfo.info : null);
     dynInfo = null;
     if (tvStock) mountAdvancedChart(tvStock);
     if (kxStock && window.StockKline) window.StockKline.mount($("#kx-host"), klineSourceFor(kxStock));
-    watchModbar();
     if (hover) {
       var box = $("#price-chart");
       attachHover(box, hover.data, hover.geom, function (p) {
         var el = $("#price-readout");
         if (!el) return;
         if (!p) {
-          var last = hover.data[hover.data.length - 1];
-          p = last;
+          p = hover.data[hover.data.length - 1];
         }
         var pct = (p.c / hover.base - 1) * 100;
         el.innerHTML = '<span class="secondary small">' + esc(fmtDate(p.d)) + " 收盘：" + fmtPrice(p.c, hover.cur) + '　区间涨跌 <span class="' + pctClass(pct) + '">' + fmtPct(pct) + "</span></span>";
@@ -1153,7 +1324,7 @@
     state.order = next;
   }
   function moveBy(id, dir) {
-    var vis = state.order.filter(function (m) { return !state.hidden[m]; });
+    var vis = subModules();
     var vi = vis.indexOf(id);
     var target = vis[vi + dir];
     if (target === undefined) return;
@@ -1163,6 +1334,24 @@
 
   function bindEvents() {
     document.addEventListener("click", function (e) {
+      var tb = e.target.closest("button[data-tab],[data-subtab]");
+      if (tb) {
+        if (tb.hasAttribute("data-tab")) {
+          var nt = tb.getAttribute("data-tab");
+          var changed = nt !== state.tab;
+          state.tab = nt;
+          saveLayout();
+          render();
+          if (changed) window.scrollTo({ top: 0, behavior: "auto" });
+        } else {
+          var parts = tb.getAttribute("data-subtab").split(":");
+          if (parts[0] === "stock" && STOCK_SUBS[parts[1]]) state.stockSub = parts[1];
+          else if (parts[0] === "macro" && MACRO_SUBS.indexOf(parts[1]) >= 0) state.macroSub = parts[1];
+          saveLayout();
+          render();
+        }
+        return;
+      }
       var mb = e.target.closest("[data-modchip],[data-modbar-expand],[data-modbar-toggle],[data-modbar-all]");
       if (mb) {
         if (mb.hasAttribute("data-modchip")) {
@@ -1185,7 +1374,12 @@
       }
       var t = e.target.closest("[data-view],[data-seg],[data-action],[data-collapse],[data-move],[data-news],[data-sort]");
       if (!t) return;
-      if (t.hasAttribute("data-view")) { state.view = t.getAttribute("data-view"); }
+      if (t.hasAttribute("data-view")) {
+        var v = t.getAttribute("data-view");
+        if (v === "ALL") state.tab = "overview";
+        else if (v === "MACRO") state.tab = "calendar";
+        else { state.view = v; state.lastStock = v; state.tab = "stocks"; }
+      }
       else if (t.hasAttribute("data-seg")) {
         var name = t.getAttribute("data-seg"), val = t.getAttribute("data-val");
         state[name] = val;
@@ -1447,8 +1641,14 @@
     seg: seg,
     findStock: findStock,
     render: render,
+    openStock: function (ticker, sub) { openStock(ticker, sub); saveLayout(); render(); },
+    setTab: function (t) { setTab(t); render(); },
     saveLayout: saveLayout,
     modulePickerHtml: modulePickerHtml,
+    subModules: subModules,
+    cardHtml: cardHtml,
+    stockSubtabsHtml: stockSubtabsHtml,
+    stockHeaderQuote: stockHeaderQuote,
     savePriceMode: savePriceMode,
     theme: currentTheme
   };
@@ -1463,6 +1663,7 @@
   function boot() {
     registerSw();
     loadLayout();
+    loadTabs();
     loadPriceMode();
     applyTheme(currentTheme(), false);
     bindEvents();
@@ -1475,7 +1676,19 @@
       state.stocks = buildStocks();
       if (window.StockDashHooks && window.StockDashHooks.restoreView) window.StockDashHooks.restoreView();
       state.stocks = buildStocks();
-      if (state.view !== "ALL" && state.view !== "MACRO" && !findStock(state.view)) state.view = state.stocks.length ? state.stocks[0].ticker : "ALL";
+      if (state.pendingHashStock && findStock(state.pendingHashStock)) { state.view = state.pendingHashStock; state.lastStock = state.pendingHashStock; }
+      state.pendingHashStock = null;
+      if (state.view && state.view !== "ALL" && state.view !== "MACRO" && !state.lastStock) state.lastStock = state.view;
+      if (state.view !== "ALL" && state.view !== "MACRO" && state.view && !findStock(state.view)) state.view = state.stocks.length ? state.stocks[0].ticker : "ALL";
+      window.addEventListener("hashchange", function () {
+        if (writingHash) return;
+        var o = parseHash();
+        if (!o) return;
+        applyTabState(o);
+        if (o.stock && findStock(o.stock)) { state.view = o.stock; state.lastStock = o.stock; state.tab = "stocks"; }
+        else if (o.tab === "stocks" && (state.view === "ALL" || state.view === "MACRO")) state.view = state.lastStock || state.view;
+        render();
+      });
       var badge = $("#updated-badge");
       badge.textContent = fmtUpdated(state.data.updatedAt) + " · 各市场最新已收盘" + (state.data.stale ? "（部分缓存）" : "");
       render();

@@ -851,7 +851,7 @@
     if (!SD || !SD.state || !ticker) return;
     closeModal();
     if (SD.findStock && SD.findStock(ticker)) {
-      SD.state.view = ticker;
+      SD.state.view = ticker; if (SD.state.tab) { SD.state.tab = "stocks"; SD.state.lastStock = ticker; }
       if (SD.saveLayout) SD.saveLayout();
       SD.render();
     } else {
@@ -867,6 +867,7 @@
         try { lay = JSON.parse(localStorage.getItem("stockdash.layout.v1") || "{}") || {}; } catch (e2) { lay = {}; }
         lay.view = ticker;
         localStorage.setItem("stockdash.layout.v1", JSON.stringify(lay));
+        try { history.replaceState(null, "", "#stocks/market/" + encodeURIComponent(ticker)); } catch (e3) {}
       } catch (e) {}
       location.reload();
       return;

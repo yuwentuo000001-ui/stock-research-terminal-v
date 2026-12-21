@@ -1061,3 +1061,78 @@ html[data-theme="dark"] .mc-earn-disclaimer { background: rgba(251, 191, 36, 0.1
 .mc-ics-hint { margin: 10px 0 0; }
 .mc-modal .em-actions .btn { max-width: 100%; }
 .pf-sum-note { margin-top: 8px; padding-top: 6px; border-top: 1px dashed var(--border, rgba(127,127,127,.3)); line-height: 1.45; }
+
+/* ================================================================ 多 Tab 导航（一级 Tab + 子 Tab + 手机底部导航） */
+.primary-tabs {
+  max-width: 1280px; margin: 0 auto; padding: 0 20px; display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none;
+}
+.primary-tabs::-webkit-scrollbar { display: none; }
+.ptab {
+  appearance: none; border: 0; background: transparent; color: var(--text-2); cursor: pointer;
+  display: inline-flex; align-items: center; gap: 7px; padding: 10px 14px 11px; font: inherit; font-size: 15px; font-weight: 600;
+  border-bottom: 2.5px solid transparent; white-space: nowrap; border-radius: 8px 8px 0 0;
+}
+.ptab:hover { color: var(--text); background: var(--accent-soft); }
+.ptab[aria-selected="true"] { color: var(--accent); border-bottom-color: var(--accent); }
+.tab-ic { display: inline-flex; }
+.tab-ic svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.ptab .tab-ic svg { width: 17px; height: 17px; }
+
+.bottom-tabs { display: none; }
+
+.stock-selector { margin-bottom: 14px; -webkit-overflow-scrolling: touch; scroll-snap-type: x proximity; }
+.stock-selector .chip { scroll-snap-align: start; }
+
+.subtabs {
+  display: inline-flex; gap: 4px; padding: 4px; margin: 0 0 14px; max-width: 100%;
+  background: var(--surface-2, var(--bg)); border: 1px solid var(--border); border-radius: 12px;
+  overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch;
+}
+.subtabs::-webkit-scrollbar { display: none; }
+.subtab {
+  appearance: none; border: 0; background: transparent; color: var(--text-2); cursor: pointer; font: inherit;
+  font-size: 14px; font-weight: 600; padding: 7px 16px; border-radius: 9px; white-space: nowrap; flex: 0 0 auto;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+.subtab:hover { color: var(--text); }
+.subtab[aria-selected="true"] { background: var(--surface); color: var(--accent); box-shadow: 0 1px 3px rgba(16, 24, 40, 0.12); }
+
+.stock-head { align-items: center; }
+.stock-head-quote { display: inline-flex; align-items: baseline; gap: 8px; font-variant-numeric: tabular-nums; }
+.sh-price { font-size: 22px; font-weight: 700; }
+.sh-pct { font-size: 15px; font-weight: 600; }
+.macro-card > .card-body { padding-top: 4px; }
+
+@media (max-width: 767px) {
+  .primary-tabs { display: none; }
+  .bottom-tabs {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; display: grid; grid-template-columns: repeat(4, 1fr);
+    padding: 6px 6px calc(6px + env(safe-area-inset-bottom));
+    background: color-mix(in srgb, var(--surface) 82%, transparent);
+    -webkit-backdrop-filter: saturate(180%) blur(18px); backdrop-filter: saturate(180%) blur(18px);
+    border-top: 1px solid var(--border);
+  }
+  .btab {
+    appearance: none; border: 0; background: transparent; color: var(--text-3); cursor: pointer; font: inherit;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+    padding: 5px 4px 4px; border-radius: 10px; font-size: 11px; font-weight: 600; min-height: 48px;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .btab .tab-ic svg { width: 23px; height: 23px; }
+  .btab[aria-selected="true"] { color: var(--accent); }
+  .btab[aria-selected="true"] .tab-ic { background: var(--accent-soft); border-radius: 999px; padding: 2px 14px; }
+  .container { padding-bottom: calc(84px + env(safe-area-inset-bottom)); }
+  .subtabs { display: flex; width: 100%; }
+  .subtab { flex: 1 0 auto; padding: 8px 12px; }
+  .sh-price { font-size: 20px; }
+  .stock-selector .chip { flex-basis: 128px; min-width: 128px; }
+}
+@media (max-width: 480px) {
+  .subtabs-macro { gap: 2px; padding: 3px; }
+  .subtabs-macro .subtab { flex: 1 1 0; padding: 8px 4px; font-size: 12.5px; text-align: center; }
+}
+@media (max-width: 374px) {
+  .subtabs-macro .subtab { font-size: 11.5px; padding: 8px 2px; }
+  .badge { white-space: normal; }
+}
+.topbar { z-index: 60; } /* 搜索下拉需高于手机底部导航（z-index 40） */

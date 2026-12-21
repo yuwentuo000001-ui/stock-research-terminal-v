@@ -426,6 +426,7 @@
       if (!isPinned(r.symbol)) { adhoc = metaFromRow(r); lsSet(LS_ADHOC, adhoc); }
       state.view = r.symbol;
     }
+    if (state.tab) { state.tab = "stocks"; state.lastStock = state.view; }
     SD.saveLayout();
     SD.render();
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -649,41 +650,33 @@
   }
 
   window.StockDashHooks.renderDynamic = function (s) {
-    var visible = state.order.filter(function (m) { return !state.hidden[m]; });
+    var visible = SD.subModules ? SD.subModules() : state.order.filter(function (m) { return !state.hidden[m]; });
     var m = s.meta;
-    var h = '<div class="section-head"><h2 class="stock-title">' + esc(s.name) + '<span class="t">' + esc(s.ticker) + "</span>" +
+    var hq = "";
+    if (SD.stockHeaderQuote) hq = '<div class="stock-head-quote" id="stock-head-quote">' + SD.stockHeaderQuote(s) + "</div>";
+    var h = '<div class="section-head stock-head"><h2 class="stock-title">' + esc(s.name) + '<span class="t">' + esc(s.ticker) + "</span>" +
       '<span class="n">' + (m.zh && m.en ? esc(m.en) + " · " : "") + "</span>" + (m.market === "HK" ? '<span class="mk mk-hk">港股 HKEX</span>' : '<span class="mk mk-us">美股 ' + esc(m.ex) + "</span>") +
-      '<span class="mk mk-search">搜索结果</span></h2>' +
-      '<div class="toolbar spacer">' + pinButton(s) + (window.StockPortfolio ? window.StockPortfolio.renderStockActionBtn(s) : "") + SD.seg("cols", state.cols, [["1", "单列"], ["2", "双列"]]) + '<button type="button" class="btn" data-action="reset">重置布局</button></div></div>';
+      '<span class="mk mk-search">搜索结果</span></h2>' + hq +
+      '<div class="toolbar spacer">' + pinButton(s) + (window.StockPortfolio ? window.StockPortfolio.renderStockActionBtn(s) : "") + SD.seg("cols", state.cols, [["1", "单列"], ["2", "双列"]]) + "</div></div>";
     if (window.StockPortfolio && window.StockPortfolio.renderStockStrip) h += window.StockPortfolio.renderStockStrip(s);
-    h += SD.modulePickerHtml ? SD.modulePickerHtml() : "";
+    if (SD.stockSubtabsHtml) h += SD.stockSubtabsHtml();
     var mounts = [];
     var kxStock = null;
-    if (visible.length) {
-      h += '<div class="grid cols-' + state.cols + '">';
-      visible.forEach(function (mm, pos) {
-        var col = !!state.collapsed[mm];
-        var body = "";
-        if (!col) {
-          if (mm === "price") { var r = dynPrice(s); body = r.html; if (r.tv) mounts.push("chart"); if (r.kline) mounts.push("kline"); kxStock = r.kline ? s : null; }
-          else if (mm === "financials") { body = dynFinancials(s); if (s.market !== "HK") mounts.push("financials"); }
-          else if (mm === "analysis") { body = dynAnalysis(s); if (s.market !== "HK" && !window.StockDashHooks.analysisHtml) mounts.push("profile"); }
-          else if (mm === "valuation") { body = dynValuation(s); if (s.market !== "HK") mounts.push("info"); }
-          else if (mm === "news") { body = dynNews(s); if (s.market !== "HK") mounts.push("timeline"); }
-          else if (window.StockDashHooks.moduleHtml) body = window.StockDashHooks.moduleHtml(mm, s) || "";
-        }
-        h += '<section class="card' + (col ? " collapsed" : "") + '" data-module="' + mm + '">' +
-          '<div class="card-head" draggable="true" data-drag="' + mm + '">' +
-          '<span class="handle" title="拖动调整顺序" aria-hidden="true">⋮⋮</span>' +
-          '<button type="button" class="card-title" data-collapse="' + mm + '" aria-expanded="' + (!col) + '"><span class="name">' + SD.MODULE_TITLES[mm] + '</span><span class="state">' + (col ? "展开 ▾" : "收起 ▴") + "</span></button>" +
-          '<button type="button" class="icon-btn" data-move="' + mm + '" data-dir="-1" aria-label="上移"' + (pos === 0 ? " disabled" : "") + ">↑</button>" +
-          '<button type="button" class="icon-btn" data-move="' + mm + '" data-dir="1" aria-label="下移"' + (pos === visible.length - 1 ? " disabled" : "") + ">↓</button>" +
-          "</div>" + (col ? "" : '<div class="card-body">' + body + "</div>") + "</section>";
-      });
-      h += "</div>";
-    } else {
-      h += '<p class="secondary">所有模块均已隐藏，可在上方“显示模块”中重新打开，或点击“重置布局”。</p>';
-    }
+    h += '<div class="grid cols-' + state.cols + '">';
+    visible.forEach(function (mm, pos) {
+      var col = !!state.collapsed[mm];
+      var body = "";
+      if (!col) {
+        if (mm === "price") { var r = dynPrice(s); body = r.html; if (r.tv) mounts.push("chart"); if (r.kline) mounts.push("kline"); kxStock = r.kline ? s : null; }
+        else if (mm === "financials") { body = dynFinancials(s); if (s.market !== "HK") mounts.push("financials"); }
+        else if (mm === "analysis") { body = dynAnalysis(s); if (s.market !== "HK" && !window.StockDashHooks.analysisHtml) mounts.push("profile"); }
+        else if (mm === "valuation") { body = dynValuation(s); if (s.market !== "HK") mounts.push("info"); }
+        else if (mm === "news") { body = dynNews(s); if (s.market !== "HK") mounts.push("timeline"); }
+        else if (window.StockDashHooks.moduleHtml) body = window.StockDashHooks.moduleHtml(mm, s) || "";
+      }
+      h += SD.cardHtml ? SD.cardHtml(mm, body, col, pos, visible.length) : "";
+    });
+    h += "</div>";
     return { html: h, mounts: mounts, kx: kxStock };
   };
 
@@ -793,6 +786,8 @@
       var q = quotes[key];
       var box = $("#dyn-quote");
       if (box) box.innerHTML = quoteStatsHtml(s, q === undefined ? null : q);
+      var hq = $("#stock-head-quote");
+      if (hq && SD.stockHeaderQuote) hq.innerHTML = SD.stockHeaderQuote(s);
       var fs = $("#dyn-fin-stats"); if (fs) fs.innerHTML = finStats(s, q === undefined ? null : q);
       var vs = $("#dyn-val-stats"); if (vs) vs.innerHTML = finStats(s, q === undefined ? null : q);
       updateChipQuotes();
@@ -930,7 +925,7 @@
       });
       if (kPromises.length) {
         Promise.all(kPromises).then(function () {
-          if (state.view === "ALL") SD.render();
+          if (state.view === "ALL" || (state.tab === "stocks" && $("#stock-head-quote"))) SD.render();
         });
       }
     }
@@ -940,7 +935,7 @@
       }).then(function () {
         needKeys.forEach(function (k) { delete ovLoading["q|" + k]; });
         paintChips();
-        if (state.view === "ALL") SD.render();
+        if (state.view === "ALL" || (state.tab === "stocks" && $("#stock-head-quote"))) SD.render();
         fetchMissingKlines();
       });
     } else {
@@ -954,7 +949,7 @@
 
   window.StockDashHooks.renderDynChip = function (s) {
     var q = quotes[gtSymbol(s.meta)];
-    var active = state.view === s.ticker;
+    var active = state.view === s.ticker && (!state.tab || state.tab === "stocks");
     var pinned = isPinned(s.ticker);
     return '<div class="chip chip-dyn' + (pinned ? "" : " chip-preview") + '" data-view="' + esc(s.ticker) + '" role="button" tabindex="0" aria-pressed="' + active + '">' +
       '<div class="chip-row"><span class="chip-name">' + esc(s.name) + '</span><span class="chip-ticker">' + esc(s.ticker) + "</span></div>" +
@@ -1028,7 +1023,7 @@
   }, true);
   document.addEventListener("keydown", function (e) {
     var c = e.target.closest && e.target.closest('.chip-dyn[role="button"]');
-    if (c && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); state.view = c.getAttribute("data-view"); SD.saveLayout(); SD.render(); }
+    if (c && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); state.view = c.getAttribute("data-view"); if (state.tab) { state.tab = "stocks"; state.lastStock = state.view; } SD.saveLayout(); SD.render(); }
   });
 
   // 已持有但不在自选中的搜索股票：单独拉取腾讯实时行情（仅美股/港股），供持仓面板计算浮盈亏
@@ -1062,7 +1057,7 @@
     fetchQuotes(need).catch(function () {}).then(function () {
       need.forEach(function (k) { if (quotes[k] === undefined) heldAttempted[k] = true; });
       need.forEach(function (k) { delete heldLoading[k]; });
-      if (state.view === "ALL") SD.render();
+      if (state.view === "ALL" || (state.tab === "stocks" && $("#stock-head-quote"))) SD.render();
     });
   };
 
