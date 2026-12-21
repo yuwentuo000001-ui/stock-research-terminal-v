@@ -27,8 +27,8 @@
  "archiveIndexArchiveUrl": null,
  "currentReleaseVia": null,
  "currentReleaseArchiveUrl": null,
- "stale": false,
- "lastError": null,
+ "stale": true,
+ "lastError": "BLS CPI 发布日程获取失败：无法获取 https://www.bls.gov/schedule/news_release/cpi.htm",
  "dataAsOf": "2026-12-21",
  "fetchNotes": [
   "wayback:https://www.bls.gov/news.release/archives/cpi_12102026.htm",
