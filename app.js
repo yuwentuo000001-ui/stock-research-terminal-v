@@ -4,7 +4,7 @@
 
   // 个股页模块（宏观模块已拆分到「宏观数据」一级 Tab，旧布局中残留的 fomc/nfp/cpi/pce 会被自动忽略）
   var MODULES = ["price", "valuation", "financials", "analysis", "sec", "news"];
-  var TABS = ["overview", "stocks", "macro", "calendar"];
+  var TABS = ["overview", "stocks", "screener", "macro", "calendar"];
   var STOCK_SUBS = { market: ["price", "valuation"], earnings: ["financials", "analysis"], filings: ["sec", "news"] };
   var STOCK_SUB_LABELS = { market: "行情估值", earnings: "财报分析", filings: "公告新闻" };
   var MACRO_SUBS = ["fomc", "nfp", "cpi", "pce"];
@@ -38,7 +38,7 @@
     sortKey: null,
     sortDir: -1,
     dragId: null,
-    tab: "overview",       // overview | stocks | macro | calendar
+    tab: "overview",       // overview | stocks | screener | macro | calendar
     stockSub: "market",    // market | earnings | filings
     macroSub: "fomc",      // fomc | nfp | cpi | pce
     lastStock: null
@@ -974,6 +974,7 @@
   var TAB_META = {
     overview: { label: "总览持仓", short: "总览", icon: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7.5" height="7.5" rx="1.8"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="1.8"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="1.8"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="1.8"/></svg>' },
     stocks: { label: "个股研究", short: "个股", icon: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V5"/><path d="M4 19h16"/><path d="M7 15l4-5 3 3 5-7"/></svg>' },
+    screener: { label: "公司筛选", short: "筛选", icon: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18l-7 8v5l-4 2v-7L3 5z"/></svg>' },
     macro: { label: "宏观数据", short: "宏观", icon: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3c2.6 2.6 3.9 5.6 3.9 9s-1.3 6.4-3.9 9c-2.6-2.6-3.9-5.6-3.9-9S9.4 5.6 12 3z"/></svg>' },
     calendar: { label: "事件日历", short: "日历", icon: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2.2"/><path d="M3 10h18"/><path d="M8 3v4"/><path d="M16 3v4"/><path d="M8 14h2"/><path d="M14 14h2"/><path d="M8 17.5h2"/></svg>' }
   };
@@ -1190,6 +1191,9 @@
     } else if (state.tab === "calendar") {
       if (window.StockDashHooks && window.StockDashHooks.renderMacro) window.StockDashHooks.renderMacro(app);
       else app.innerHTML = '<p class="muted">宏观日历模块加载中…</p>';
+    } else if (state.tab === "screener") {
+      if (window.StockDashHooks && window.StockDashHooks.renderScreener) window.StockDashHooks.renderScreener(app);
+      else app.innerHTML = '<p class="muted">公司筛选模块加载中…</p>';
     } else if (state.tab === "macro") {
       app.innerHTML = renderMacroTab();
     } else {
