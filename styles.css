@@ -540,6 +540,13 @@ html[data-theme="dark"] .fomc-node.cpi-st-high .nd-badge, html[data-theme="dark"
 html[data-theme="dark"] .fomc-node.cpi-st-low .nd-badge, html[data-theme="dark"] .cpi-b-low { color: #4ade80; }
 .cpi-metrics b { white-space: normal; }
 
+/* ---------------- 美国 PCE 通胀数据：复用 CPI / FOMC / NFP 模块样式 ---------------- */
+.pce-pill-rev { background: var(--surface-2); color: var(--text-2); }
+.pce-metrics-multi { display: flex; flex-direction: column; gap: 4px; }
+.pce-metrics-multi .pce-mrow { display: flex; flex-wrap: wrap; gap: 6px; align-items: baseline; }
+.pce-metrics-multi .pce-mrow b { white-space: normal; font-size: 12.5px; }
+.pce-month { margin-top: 10px; }
+
 /* ---- 数据真实性与来源透明度样式 ---- */
 .stale-banner {
   margin: 0 0 12px;

@@ -102,6 +102,18 @@
 - 未公布卡片：清楚写出数据所属月份、美国公布日期与北京时间、倒计时，内容只写「暂时未公布数据」；点击可查看日程详情与 BLS 官方发布日程链接。
 - 数据：`data/cpi.json`，由 `python scripts/update_cpi.py`（仅标准库）从 BLS 公共数据 API（CUSR0000SA0、CUUR0000SA0、CUSR0000SA0L1E、CUUR0000SA0L1E）、BLS 官方发布日程 https://www.bls.gov/schedule/news_release/cpi.htm 与 CPI 新闻稿生成，GitHub Actions 每日自动同步；下载失败时保留旧文件并标记 stale。bls.gov 网页对自动访问返回 403 时，脚本改读 Internet Archive 保存的同一 bls.gov 页面快照，并在页面上注明。
 
+## 美国 PCE 通胀数据
+
+新增第 10 个可拖拽、可折叠的模块「美国 PCE 通胀数据」（模块 id `pce`），版式与交互和「美国 CPI 通胀数据」「美国非农数据（NFP）」「美联储 FOMC 会议」模块一致。之前保存过 5 至 9 个模块布局的浏览器会自动把新模块追加到末尾，原有顺序不变。预置股票和搜索打开的美股/港股页面都会显示该模块。
+
+- 按**公布年份**归类，全部日期来自 BEA 官方发布日程：2026 年 13 期（2026 年 1 月 22 日 10:00 合并公布的 2025 年 10 月和 11 月 PCE … 2026 年 11 月 25 日公布的 2026 年 10 月 PCE，以及 2026 年 12 月 23 日待公布的 2026 年 11 月 PCE），2027 年 12 期（2027 年 1 月 28 日公布的 2026 年 12 月 PCE … 2027 年 12 月 22 日公布的 2027 年 11 月 PCE）。日程日期与 BEA 机器可读发布日期 https://apps.bea.gov/API/signup/release_dates.json 逐一核对一致。
+- 顶部摘要：最新一期核心 PCE 同比与环比（核心 PCE 是美联储关注的通胀指标）、PCE 物价指数同比与环比，以及下次公布的北京时间和倒计时。
+- 全年时间线：每期一个节点，节点上方为公布月份，日期为美国公布日期；已公布节点按核心 PCE 同比水平着色，未公布节点用虚线圆点并标出北京时间。点击节点会滚动并高亮对应卡片。
+- 筛选：年份（全部 / 2026 年 / 2027 年）、状态（全部 / 已公布 / 未公布）、核心 PCE 水平（全部 / 核心同比 <3.0% / 核心同比 3.0–3.1% / 核心同比 ≥3.2%，按 2026 年已公布核心 PCE 同比分布划分）。
+- 已公布卡片：核心 PCE 同比、核心环比、PCE 同比、PCE 环比（BEA 最新修正值）、数据所属月份、美国公布时间与北京时间（夏令时 20:30，冬令时 21:30）、基于 BEA 官方数据自动整理的中文摘要；若 BEA 此后修正过数值，卡片标注「此后有修正」。点击打开详情弹窗，含「中文核心要点」（首次公布值与 BEA 最新修正值并列、指数水平）和「英文原文摘录（附官网原件链接）」（BEA 官方英文新闻稿正文、官方新闻稿 / Historical Comparisons / PDF 链接、「复制英文原文」、「网页全文中译」）。
+- 未公布卡片：清楚写出数据所属月份、美国公布时间与北京时间、倒计时，内容只写「暂时未公布数据」；点击可查看日程详情与 BEA 官方发布日程链接。
+- 数据：`data/pce.json`，由 `python scripts/update_pce.py`（仅标准库）从 BEA 官方发布日程（https://www.bea.gov/news/schedule/full 、https://www.bea.gov/news/schedule/next-year ）、各期 BEA 官方新闻稿 Personal Income and Outlays 与 BEA NIPA 月度数据表（https://apps.bea.gov/national/Release/XLS/Survey/Section2All_xls.xlsx 中的 Table 2.8.4 价格指数、Table 2.8.7 环比、Table 2.8.11 同比）生成，GitHub Actions 每日自动同步；下载失败时保留旧文件并标记 stale。bea.gov 网页若对自动访问返回 403，脚本会改读 Internet Archive 保存的同一 bea.gov 页面快照，并在页面上注明。FRED 转载的 BEA 序列 PCEPI / PCEPILFE 仅用于交叉核对，FRED 获取失败时页面如实说明。
+
 ## 文件说明
 
 | 文件 | 作用 |
@@ -127,6 +139,9 @@
 | `cpi.js` | 「美国 CPI 通胀数据」模块：时间线、筛选、发布卡片与详情弹窗 |
 | `data/cpi.json` | 2026 / 2027 年 CPI 发布日程、CPI 与核心 CPI 同比 / 环比、指数水平与官方新闻稿原文 |
 | `scripts/update_cpi.py` | 从 BLS API 与 bls.gov 生成 `data/cpi.json`（仅标准库） |
+| `pce.js` | 「美国 PCE 通胀数据」模块：时间线、筛选、发布卡片与详情弹窗 |
+| `data/pce.json` | 2026 / 2027 年 PCE 发布日程、PCE 与核心 PCE 同比 / 环比、首次公布值与最新修正值、指数水平与官方新闻稿原文 |
+| `scripts/update_pce.py` | 从 bea.gov 与 BEA NIPA 数据表生成 `data/pce.json`（仅标准库） |
 | `scripts/build_sec.py` / `scripts/sec_xbrl.py` | 生成上述 SEC 数据文件 |
 | `scripts/build_universe.py` | 生成 `data/universe.json`（附繁简转换表 `scripts/t2s_*.txt`） |
 | `scripts/update_data.py` | 每日更新脚本（yfinance + Google News RSS 回退，按字段安全合并） |

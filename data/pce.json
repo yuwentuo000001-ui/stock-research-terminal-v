@@ -1,0 +1,2079 @@
+{
+ "updatedAt": "2026-12-21T08:42:58Z",
+ "sourceUrl": "https://www.bea.gov/news/schedule",
+ "schedule2026Url": "https://www.bea.gov/news/schedule/full",
+ "schedule2027Url": "https://www.bea.gov/news/schedule/next-year",
+ "releaseDatesJsonUrl": "https://apps.bea.gov/API/signup/release_dates.json",
+ "nipaXlsxUrl": "https://apps.bea.gov/national/Release/XLS/Survey/Section2All_xls.xlsx",
+ "nipaPageUrl": "https://apps.bea.gov/iTable/?reqid=19&step=2&isuri=1&categories=survey",
+ "fredUrls": {
+  "headline": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=PCEPI",
+  "core": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=PCEPILFE"
+ },
+ "nipaMeta": {
+  "title": "Table 2.8.4. Price Indexes for Personal Consumption Expenditures by Major Type of Product, Monthly",
+  "range": "Monthly data from 1959M01 to 2026M10",
+  "published": "November 25, 2026"
+ },
+ "scheduleMeta": {
+  "2026": {
+   "url": "https://www.bea.gov/news/schedule/full",
+   "via": "bea.gov",
+   "archiveUrl": null,
+   "count": 13
+  },
+  "2027": {
+   "url": "https://www.bea.gov/news/schedule/next-year",
+   "via": "bea.gov",
+   "archiveUrl": null,
+   "count": 12
+  }
+ },
+ "releaseDatesCheck": {
+  "url": "https://apps.bea.gov/API/signup/release_dates.json",
+  "ok": true,
+  "note": null,
+  "dates": [
+   "2026-01-22",
+   "2026-02-20",
+   "2026-03-13",
+   "2026-04-09",
+   "2026-04-30",
+   "2026-05-28",
+   "2026-06-25",
+   "2026-07-30",
+   "2026-08-26",
+   "2026-09-30",
+   "2026-10-29",
+   "2026-11-25",
+   "2026-12-23",
+   "2027-01-28",
+   "2027-02-25",
+   "2027-03-31",
+   "2027-04-29",
+   "2027-05-27",
+   "2027-06-25",
+   "2027-07-29",
+   "2027-08-25",
+   "2027-09-30",
+   "2027-10-28",
+   "2027-11-24",
+   "2027-12-22"
+  ]
+ },
+ "fredCrossCheck": {
+  "checked": false,
+  "mismatches": [],
+  "note": "本次 FRED CSV 获取失败（FRED 对自动访问偶发返回 403 或超时），未做 FRED 交叉核对；指数水平以 BEA 官方 Table 2.8.4 为准。"
+ },
+ "latestReleasedId": "pce-20261125",
+ "nextReleaseId": "pce-20261223",
+ "years": [
+  2026,
+  2027
+ ],
+ "counts": {
+  "2026": 13,
+  "2027": 12
+ },
+ "releasedCounts": {
+  "2026": 12,
+  "2027": 0
+ },
+ "usedInternetArchive": false,
+ "stale": false,
+ "lastError": null,
+ "dataAsOf": "2026-12-21",
+ "fetchNotes": [],
+ "releases": [
+  {
+   "id": "pce-20260122",
+   "year": 2026,
+   "releaseDate": "2026-01-22",
+   "releaseTimeEt": "10:00",
+   "usDateText": "2026 年 1 月 22 日",
+   "beijing": {
+    "beijingDate": "2026-01-22",
+    "beijingTime": "23:00",
+    "beijingIso": "2026-01-22T23:00:00+08:00",
+    "usTimeZone": "EST",
+    "utcOffsetHours": -5
+   },
+   "scheduleTitle": "Personal Income and Outlays, October and November 2025",
+   "refMonths": [
+    {
+     "year": 2025,
+     "month": 10
+    },
+    {
+     "year": 2025,
+     "month": 11
+    }
+   ],
+   "refLabel": "2025年10月和11月",
+   "title": "2025年10月和11月 PCE",
+   "scheduleUrl": "https://www.bea.gov/news/schedule/full",
+   "status": "released",
+   "releaseUrl": "https://www.bea.gov/news/2026/personal-income-and-outlays-october-and-november-2025",
+   "sourceVia": "bea.gov",
+   "viaInternetArchive": false,
+   "archiveSnapshotUrl": null,
+   "releaseTitleEn": "Personal Income and Outlays, October and November 2025",
+   "embargoEn": "EMBARGOED UNTIL RELEASE AT 10:00 a.m. EST, Thursday, January 22, 2026",
+   "months": [
+    {
+     "refYear": 2025,
+     "refMonth": 10,
+     "refLabel": "2025年10月",
+     "latest": {
+      "headlineMom": 0.1,
+      "headlineYoy": 2.7,
+      "coreMom": 0.2,
+      "coreYoy": 2.7
+     },
+     "beaTablePercents": {
+      "headlineMom": 0.1,
+      "headlineYoy": 2.7,
+      "coreMom": 0.2,
+      "coreYoy": 2.7
+     },
+     "beaTableDiffers": [],
+     "indexLevels": {
+      "headline": 127.79,
+      "headlinePrev": 127.601,
+      "headlineYearAgo": 124.482,
+      "core": 127.165,
+      "corePrev": 126.94,
+      "coreYearAgo": 123.816
+     },
+     "initial": {
+      "headlineMom": 0.2,
+      "headlineYoy": 2.7,
+      "coreMom": 0.2,
+      "coreYoy": 2.7
+     },
+     "revised": true,
+     "revisionNotes": [
+      {
+       "key": "headlineMom",
+       "name": "PCE 物价指数环比",
+       "initial": 0.2,
+       "latest": 0.1
+      }
+     ],
+     "dataAvailable": true
+    },
+    {
+     "refYear": 2025,
+     "refMonth": 11,
+     "refLabel": "2025年11月",
+     "latest": {
+      "headlineMom": 0.2,
+      "headlineYoy": 2.7,
+      "coreMom": 0.2,
+      "coreYoy": 2.7
+     },
+     "beaTablePercents": {
+      "headlineMom": 0.2,
+      "headlineYoy": 2.7,
+      "coreMom": 0.2,
+      "coreYoy": 2.7
+     },
+     "beaTableDiffers": [],
+     "indexLevels": {
+      "headline": 128.045,
+      "headlinePrev": 127.79,
+      "headlineYearAgo": 124.666,
+      "core": 127.363,
+      "corePrev": 127.165,
+      "coreYearAgo": 123.989
+     },
+     "initial": {
+      "headlineMom": 0.2,
+      "headlineYoy": 2.8,
+      "coreMom": 0.2,
+      "coreYoy": 2.8
+     },
+     "revised": true,
+     "revisionNotes": [
+      {
+       "key": "headlineYoy",
+       "name": "PCE 物价指数同比",
+       "initial": 2.8,
+       "latest": 2.7
+      },
+      {
+       "key": "coreYoy",
+       "name": "核心 PCE 同比",
+       "initial": 2.8,
+       "latest": 2.7
+      }
+     ],
+     "dataAvailable": true
+    }
+   ],
+   "headlineMom": 0.2,
+   "headlineYoy": 2.7,
+   "coreMom": 0.2,
+   "coreYoy": 2.7,
+   "revised": true,
+   "summaryZh": "2025年10月 PCE 物价指数同比上涨 2.7%，环比上涨 0.1%；核心 PCE（剔除食品与能源）同比上涨 2.7%，环比上涨 0.2%（与首次公布值不同：PCE 物价指数环比首次公布 +0.2%）。2025年11月 PCE 物价指数同比上涨 2.7%，环比上涨 0.2%；核心 PCE（剔除食品与能源）同比上涨 2.7%，环比上涨 0.2%（与首次公布值不同：PCE 物价指数同比首次公布 +2.8%；核心 PCE 同比首次公布 +2.8%）。",
+   "takeawaysZh": [
+    {
+     "topic": "2025年10月 PCE 物价指数",
+     "text": "2025年10月 PCE 物价指数同比 +2.7%，季调后环比 +0.1%（BEA 最新修正值）。"
+    },
+    {
+     "topic": "2025年10月 核心 PCE",
+     "text": "核心 PCE（剔除食品与能源）同比 +2.7%，季调后环比 +0.2%（BEA 最新修正值）。核心 PCE 是美联储观察的重要通胀指标，美联储 2% 通胀目标以 PCE 物价指数衡量。"
+    },
+    {
+     "topic": "2025年10月 新闻稿首次公布值",
+     "text": "PCE 环比 +0.2%、同比 +2.7%；核心 PCE 环比 +0.2%、同比 +2.7%。BEA 此后对数据进行了修正，最新修正值见上方。"
+    },
+    {
+     "topic": "2025年11月 PCE 物价指数",
+     "text": "2025年11月 PCE 物价指数同比 +2.7%，季调后环比 +0.2%（BEA 最新修正值）。"
+    },
+    {
+     "topic": "2025年11月 核心 PCE",
+     "text": "核心 PCE（剔除食品与能源）同比 +2.7%，季调后环比 +0.2%（BEA 最新修正值）。核心 PCE 是美联储观察的重要通胀指标，美联储 2% 通胀目标以 PCE 物价指数衡量。"
+    },
+    {
+     "topic": "2025年11月 新闻稿首次公布值",
+     "text": "PCE 环比 +0.2%、同比 +2.8%；核心 PCE 环比 +0.2%、同比 +2.8%。BEA 此后对数据进行了修正，最新修正值见上方。"
+    }
+   ],
+   "releaseNotesEn": [
+    "October Prices Due to a lapse in federal appropriations, the Bureau of Labor Statistics (BLS) could not collect October 2025 consumer price index (CPI) data. Refer to 2025 federal government shutdown impact on the Consumer Price Index on the BLS website for more details. To replace the missing CPIs, BEA derived seasonally adjusted price indexes for October using the geometric mean of the September and November CPIs. BEA derived non-seasonally adjusted price indexes by applying seasonal adjustment factors from October 2024 to the imputed seasonally adjusted values for October 2025. Note that in Table 9.1U. Reconciliation of Percent Change in the CPI with Percent Change in the PCE Price Index , the missing CPI values are indicated with dot leaders. Changes in Personal Income for October The October increase in personal income primarily reflected increases in compensation and government soc"
+   ],
+   "histXlsxUrl": "https://www.bea.gov/sites/default/files/2026-01/pi10-1125_0.xlsx",
+   "pdfUrl": "https://www.bea.gov/sites/default/files/2026-01/pi10-1125.pdf",
+   "excerptEn": [
+    "EMBARGOED UNTIL RELEASE AT 10:00 a.m. EST, Thursday, January 22, 2026",
+    "BEA 26—05",
+    "Personal Income and Outlays, October and November 2025",
+    "Personal income increased $30.6 billion (0.1 percent at a monthly rate) in October, followed by an increase of $80.0 billion (0.3 percent) in November, according to estimates released today by the U.S. Bureau of Economic Analysis. Disposable personal income (DPI)—personal income less personal current taxes—increased $12.0 billion (0.1 percent) in October, followed by an increase of $63.7 billion (0.3 percent). Personal consumption expenditures (PCE) increased $98.6 billion (0.5 percent), followed by an increase of $108.7 billion (0.5 percent).",
+    "Due to the recent government shutdown, this report for October and November replaces releases originally scheduled for November 26 and December 19, 2025.",
+    "Personal outlays —the sum of PCE, personal interest payments, and personal current transfer payments—increased $97.8 billion in October, followed by an increase of $107.9 billion in November. Personal saving was $843.9 billion followed by $799.7 billion. The personal saving rate —personal saving as a percentage of disposable personal income—was 3.7 percent followed by 3.5 percent.",
+    "The increase in current-dollar personal income in October primarily reflected increases in compensation and government social benefits that were partly offset by decreases in other current transfer receipts from business, farm proprietors' income, and personal dividend income. In November, the increase primarily reflected increases in compensation and personal dividend income.",
+    "In October, the $98.6 billion increase in current-dollar PCE reflected increases in both services and goods.",
+    "The increase in spending on services was led by financial services and insurance, health care, and housing and utilities.",
+    "The increase in spending on goods was led by recreational goods and vehicles, other nondurable goods, and clothing and footwear.",
+    "In November, the $108.7 billion increase in current-dollar PCE reflected increases in both services and goods.",
+    "The increase in spending on services was led by health care, financial services and insurance, and other services.",
+    "The increase in spending on goods was led by gasoline and other energy goods as well as motor vehicles and parts.",
+    "From the preceding month, the PCE price index increased 0.2 percent in both October and November. Excluding food and energy, the PCE price index also increased 0.2 percent in both months. (Refer to “Technical Notes” below for information on how BEA imputed missing BLS October prices.)",
+    "From the same month one year ago, the PCE price index increased 2.7 percent in October, followed by an increase of 2.8 percent in November. Excluding food and energy, the PCE price index also increased 2.7 percent followed by an increase of 2.8 percent.",
+    "Personal Income and Related Measures",
+    "[Percent Change From Preceding Month]",
+    "October November",
+    "Current-dollar personal income 0.1 0.3",
+    "Current-dollar disposable personal income 0.1 0.3",
+    "Real disposable personal income -0.1 0.1",
+    "Current-dollar personal consumption expenditures (PCE) 0.5 0.5",
+    "Real PCE 0.3 0.3",
+    "PCE price index 0.2 0.2",
+    "PCE price index, excluding food and energy 0.2 0.2",
+    "Refer to “Technical Notes” below for information on how BEA imputed missing BLS prices.",
+    "For definitions, statistical conventions, updates to PIO, and more, visit Additional Information Upcoming improvements to the PIO news release BEA’s ongoing modernization and streamlining of news release packages will include improvements to the PIO news release beginning with the estimate for December 2025 on February 20, 2026. The news release text will be modified to include links to BEA’s online Interactive Data Tables . News release tables in PDF or Excel format will no longer be provided beginning with the February 2026 estimate on April 9, 2026. This change will reduce duplication, increase efficiency, and point users directly to the most complete data. Next release: February 20, 2026, at 8:30 a.m. EST",
+    "Personal Income and Outlays, December 2025"
+   ]
+  },
+  {
+   "id": "pce-20260220",
+   "year": 2026,
+   "releaseDate": "2026-02-20",
+   "releaseTimeEt": "08:30",
+   "usDateText": "2026 年 2 月 20 日",
+   "beijing": {
+    "beijingDate": "2026-02-20",
+    "beijingTime": "21:30",
+    "beijingIso": "2026-02-20T21:30:00+08:00",
+    "usTimeZone": "EST",
+    "utcOffsetHours": -5
+   },
+   "scheduleTitle": "Personal Income and Outlays, December 2025",
+   "refMonths": [
+    {
+     "year": 2025,
+     "month": 12
+    }
+   ],
+   "refLabel": "2025年12月",
+   "title": "2025年12月 PCE",
+   "scheduleUrl": "https://www.bea.gov/news/schedule/full",
+   "status": "released",
+   "releaseUrl": "https://www.bea.gov/news/2026/personal-income-and-outlays-december-2025",
+   "sourceVia": "bea.gov",
+   "viaInternetArchive": false,
+   "archiveSnapshotUrl": null,
+   "releaseTitleEn": "Personal Income and Outlays, December 2025",
+   "embargoEn": "EMBARGOED UNTIL RELEASE AT 8:30 a.m. EST, Friday, February 20, 2026",
+   "months": [
+    {
+     "refYear": 2025,
+     "refMonth": 12,
+     "refLabel": "2025年12月",
+     "latest": {
+      "headlineMom": 0.3,
+      "headlineYoy": 2.8,
+      "coreMom": 0.3,
+      "coreYoy": 2.9
+     },
+     "beaTablePercents": {
+      "headlineMom": 0.3,
+      "headlineYoy": 2.8,
+      "coreMom": 0.3,
+      "coreYoy": 2.9
+     },
+     "beaTableDiffers": [],
+     "indexLevels": {
+      "headline": 128.455,
+      "headlinePrev": 128.045,
+      "headlineYearAgo": 124.984,
+      "core": 127.765,
+      "corePrev": 127.363,
+      "coreYearAgo": 124.198
+     },
+     "initial": {
+      "headlineMom": 0.4,
+      "headlineYoy": 2.9,
+      "coreMom": 0.4,
+      "coreYoy": 3.0
+     },
+     "revised": true,
+     "revisionNotes": [
+      {
+       "key": "headlineMom",
+       "name": "PCE 物价指数环比",
+       "initial": 0.4,
+       "latest": 0.3
+      },
+      {
+       "key": "headlineYoy",
+       "name": "PCE 物价指数同比",
+       "initial": 2.9,
+       "latest": 2.8
+      },
+      {
+       "key": "coreMom",
+       "name": "核心 PCE 环比",
+       "initial": 0.4,
+       "latest": 0.3
+      },
+      {
+       "key": "coreYoy",
+       "name": "核心 PCE 同比",
+       "initial": 3.0,
+       "latest": 2.9
+      }
+     ],
+     "dataAvailable": true
+    }
+   ],
+   "headlineMom": 0.3,
+   "headlineYoy": 2.8,
+   "coreMom": 0.3,
+   "coreYoy": 2.9,
+   "revised": true,
+   "summaryZh": "2025年12月 PCE 物价指数同比上涨 2.8%，环比上涨 0.3%；核心 PCE（剔除食品与能源）同比上涨 2.9%，环比上涨 0.3%（与首次公布值不同：PCE 物价指数环比首次公布 +0.4%；PCE 物价指数同比首次公布 +2.9%；核心 PCE 环比首次公布 +0.4%；核心 PCE 同比首次公布 +3.0%）。",
+   "takeawaysZh": [
+    {
+     "topic": "2025年12月 PCE 物价指数",
+     "text": "2025年12月 PCE 物价指数同比 +2.8%，季调后环比 +0.3%（BEA 最新修正值）。"
+    },
+    {
+     "topic": "2025年12月 核心 PCE",
+     "text": "核心 PCE（剔除食品与能源）同比 +2.9%，季调后环比 +0.3%（BEA 最新修正值）。核心 PCE 是美联储观察的重要通胀指标，美联储 2% 通胀目标以 PCE 物价指数衡量。"
+    },
+    {
+     "topic": "2025年12月 新闻稿首次公布值",
+     "text": "PCE 环比 +0.4%、同比 +2.9%；核心 PCE 环比 +0.4%、同比 +3.0%。BEA 此后对数据进行了修正，最新修正值见上方。"
+    }
+   ],
+   "releaseNotesEn": [],
+   "histXlsxUrl": "https://www.bea.gov/sites/default/files/2026-02/pi1225.xlsx",
+   "pdfUrl": "https://www.bea.gov/sites/default/files/2026-02/pi1225.pdf",
+   "excerptEn": [
+    "EMBARGOED UNTIL RELEASE AT 8:30 a.m. EST, Friday, February 20, 2026",
+    "BEA 26—12",
+    "Personal Income and Outlays, December 2025",
+    "Personal income increased $86.2 billion (0.3 percent at a monthly rate) in December, according to estimates released today by the U.S. Bureau of Economic Analysis. Disposable personal income (DPI) —personal income less personal current taxes—increased $75.7 billion (0.3 percent), and personal consumption expenditures (PCE) increased $91.0 billion (0.4 percent).",
+    "This report for December 2025, originally scheduled for January 29, 2026, was rescheduled due to the October–November 2025 government shutdown.",
+    "Personal outlays —the sum of PCE, personal interest payments, and personal current transfer payments—increased $90.2 billion in December. Personal saving was $830.8 billion in December, and the personal saving rate —personal saving as a percentage of disposable personal income—was 3.6 percent.",
+    "The increase in current-dollar personal income in December primarily reflected increases in personal current transfer receipts and compensation.",
+    "The $91.0 billion increase in current-dollar PCE reflected an increase of $98.5 billion in spending on services and a decrease of $7.5 billion in spending on goods.",
+    "Real PCE increased $11.5 billion ( 0.1 percent at a monthly rate) in December.",
+    "From the preceding month, the PCE price index for December increased 0.4 percent . Excluding food and energy, the PCE price index also increased 0.4 percent.",
+    "From the same month one year ago, the PCE price index for December increased 2.9 percent . Excluding food and energy, the PCE price index increased 3.0 percent from one year ago.",
+    "Personal Income and Related Measures",
+    "[Percent change from preceding month]",
+    "November December",
+    "Current-dollar personal income 0.4 0.3",
+    "Current-dollar DPI 0.3 0.3",
+    "Real DPI 0.1 0.0",
+    "Current-dollar PCE 0.4 0.4",
+    "Real PCE 0.2 0.1",
+    "PCE price index 0.2 0.4",
+    "PCE price index, excluding food and energy 0.2 0.4",
+    "For definitions, statistical conventions, information on updates to personal income and outlays (PIO), links to related tables, and more, visit \" Additional Information \"",
+    "Improvements to the PIO News Release BEA’s ongoing modernization and streamlining of news release packages includes improvements beginning with today's PIO news release. The news release text has been modified to include links to BEA’s online Interactive Data Tables . News release tables in PDF and Excel format will no longer be provided beginning with the February 2026 estimate on April 9, 2026. This change will reduce duplication, increase efficiency, and point users directly to the most complete data.",
+    "Next release: March 13, 2026, at 8:30 a.m. EDT",
+    "Personal Income and Outlays, January 2026"
+   ]
+  },
+  {
+   "id": "pce-20260313",
+   "year": 2026,
+   "releaseDate": "2026-03-13",
+   "releaseTimeEt": "08:30",
+   "usDateText": "2026 年 3 月 13 日",
+   "beijing": {
+    "beijingDate": "2026-03-13",
+    "beijingTime": "20:30",
+    "beijingIso": "2026-03-13T20:30:00+08:00",
+    "usTimeZone": "EDT",
+    "utcOffsetHours": -4
+   },
+   "scheduleTitle": "Personal Income and Outlays, January 2026",
+   "refMonths": [
+    {
+     "year": 2026,
+     "month": 1
+    }
+   ],
+   "refLabel": "2026年1月",
+   "title": "2026年1月 PCE",
+   "scheduleUrl": "https://www.bea.gov/news/schedule/full",
+   "status": "released",
+   "releaseUrl": "https://www.bea.gov/news/2026/personal-income-and-outlays-january-2026",
+   "sourceVia": "bea.gov",
+   "viaInternetArchive": false,
+   "archiveSnapshotUrl": null,
+   "releaseTitleEn": "Personal Income and Outlays, January 2026",
+   "embargoEn": "EMBARGOED UNTIL RELEASE AT 8:30 A.M. EDT, Friday March 13, 2026",
+   "months": [
+    {
+     "refYear": 2026,
+     "refMonth": 1,
+     "refLabel": "2026年1月",
+     "latest": {
+      "headlineMom": 0.3,
+      "headlineYoy": 2.7,
+      "coreMom": 0.4,
+      "coreYoy": 2.9
+     },
+     "beaTablePercents": {
+      "headlineMom": 0.3,
+      "headlineYoy": 2.7,
+      "coreMom": 0.4,
+      "coreYoy": 2.9
+     },
+     "beaTableDiffers": [],
+     "indexLevels": {
+      "headline": 128.845,
+      "headlinePrev": 128.455,
+      "headlineYearAgo": 125.423,
+      "core": 128.27,
+      "corePrev": 127.765,
+      "coreYearAgo": 124.609
+     },
+     "initial": {
+      "headlineMom": 0.3,
+      "headlineYoy": 2.8,
+      "coreMom": 0.4,
+      "coreYoy": 3.1
+     },
+     "revised": true,
+     "revisionNotes": [
+      {
+       "key": "headlineYoy",
+       "name": "PCE 物价指数同比",
+       "initial": 2.8,
+       "latest": 2.7
+      },
+      {
+       "key": "coreYoy",
+       "name": "核心 PCE 同比",
+       "initial": 3.1,
+       "latest": 2.9
+      }
+     ],
+     "dataAvailable": true
+    }
+   ],
+   "headlineMom": 0.3,
+   "headlineYoy": 2.7,
+   "coreMom": 0.4,
+   "coreYoy": 2.9,
+   "revised": true,
+   "summaryZh": "2026年1月 PCE 物价指数同比上涨 2.7%，环比上涨 0.3%；核心 PCE（剔除食品与能源）同比上涨 2.9%，环比上涨 0.4%（与首次公布值不同：PCE 物价指数同比首次公布 +2.8%；核心 PCE 同比首次公布 +3.1%）。",
+   "takeawaysZh": [
+    {
+     "topic": "2026年1月 PCE 物价指数",
+     "text": "2026年1月 PCE 物价指数同比 +2.7%，季调后环比 +0.3%（BEA 最新修正值）。"
+    },
+    {
+     "topic": "2026年1月 核心 PCE",
+     "text": "核心 PCE（剔除食品与能源）同比 +2.9%，季调后环比 +0.4%（BEA 最新修正值）。核心 PCE 是美联储观察的重要通胀指标，美联储 2% 通胀目标以 PCE 物价指数衡量。"
+    },
+    {
+     "topic": "2026年1月 新闻稿首次公布值",
+     "text": "PCE 环比 +0.3%、同比 +2.8%；核心 PCE 环比 +0.4%、同比 +3.1%。BEA 此后对数据进行了修正，最新修正值见上方。"
+    }
+   ],
+   "releaseNotesEn": [],
+   "histXlsxUrl": "https://www.bea.gov/sites/default/files/2026-03/pi0126.xlsx",
+   "pdfUrl": "https://www.bea.gov/sites/default/files/2026-03/pi0126.pdf",
+   "excerptEn": [
+    "EMBARGOED UNTIL RELEASE AT 8:30 A.M. EDT, Friday March 13, 2026",
+    "BEA 26-16",
+    "Personal Income and Outlays, January 2026",
+    "Personal income increased $113.8 billion (0.4 percent at a monthly rate) in January, according to estimates released today by the U.S. Bureau of Economic Analysis. Disposable personal income (DPI) —personal income less personal current taxes—increased $219.9 billion (0.9 percent), and personal consumption expenditures (PCE) increased $81.1 billion (0.4 percent).",
+    "This report for January 2026, originally scheduled for February 26, 2026, was rescheduled due to the October–November 2025 government shutdown.",
+    "Personal outlays —the sum of PCE, personal interest payments, and personal current transfer payments—increased $85.8 billion in January. Personal saving was $1.05 trillion in January, and the personal saving rate —personal saving as a percentage of DPI—was 4.5 percent.",
+    "The increase in current-dollar personal income in January primarily reflected increases in compensation, personal dividend income, and personal current transfer receipts.",
+    "The $81.1 billion increase in current-dollar PCE in January reflected an increase of $105.7 billion in spending on services that was partly offset by a decrease of $24.6 billion in spending on goods.",
+    "Real PCE increased $17.0 billion ( 0.1 percent at a monthly rate) in January.",
+    "From the preceding month, the PCE price index for January increased 0.3 percent . Excluding food and energy, the PCE price index increased 0.4 percent.",
+    "From the same month one year ago, the PCE price index for January increased 2.8 percent . Excluding food and energy, the PCE price index increased 3.1 percent from one year ago.",
+    "Personal Income and Related Measures",
+    "[Percent change From preceding month]",
+    "December January",
+    "Current-dollar personal income 0.3 0.4",
+    "Current-dollar DPI 0.3 0.9",
+    "Real DPI 0.0 0.7",
+    "Current-dollar PCE 0.4 0.4",
+    "Real PCE 0.1 0.1",
+    "PCE price index 0.4 0.3",
+    "PCE price index, excluding food and energy 0.4 0.4",
+    "For definitions, statistical conventions, information on updates to personal income and outlays (PIO), links to related tables, and more, visit Additional Information Improvements to the PIO News Release BEA’s ongoing modernization and streamlining of news release packages includes improvements with today's PIO news release. The news release text has been modified to include links to BEA’s online Interactive Data Tables . News release tables in PDF and Excel format will no longer be provided beginning with the February 2026 estimate on April 9, 2026. This change will reduce duplication, increase efficiency, and point users directly to the most complete data. Next release: April 9, 2026, at 8:30 a.m. EDT",
+    "Personal Income and Outlays, February 2026"
+   ]
+  },
+  {
+   "id": "pce-20260409",
+   "year": 2026,
+   "releaseDate": "2026-04-09",
+   "releaseTimeEt": "08:30",
+   "usDateText": "2026 年 4 月 9 日",
+   "beijing": {
+    "beijingDate": "2026-04-09",
+    "beijingTime": "20:30",
+    "beijingIso": "2026-04-09T20:30:00+08:00",
+    "usTimeZone": "EDT",
+    "utcOffsetHours": -4
+   },
+   "scheduleTitle": "Personal Income and Outlays, February 2026",
+   "refMonths": [
+    {
+     "year": 2026,
+     "month": 2
+    }
+   ],
+   "refLabel": "2026年2月",
+   "title": "2026年2月 PCE",
+   "scheduleUrl": "https://www.bea.gov/news/schedule/full",
+   "status": "released",
+   "releaseUrl": "https://www.bea.gov/news/2026/personal-income-and-outlays-february-2026",
+   "sourceVia": "bea.gov",
+   "viaInternetArchive": false,
+   "archiveSnapshotUrl": null,
+   "releaseTitleEn": "Personal Income and Outlays, February 2026",
+   "embargoEn": "EMBARGOED UNTIL RELEASE AT 8:30 a.m. EDT, Thursday, April 9, 2026",
+   "months": [
+    {
+     "refYear": 2026,
+     "refMonth": 2,
+     "refLabel": "2026年2月",
+     "latest": {
+      "headlineMom": 0.3,
+      "headlineYoy": 2.8,
+      "coreMom": 0.3,
+      "coreYoy": 3.0
+     },
+     "beaTablePercents": {
+      "headlineMom": 0.3,
+      "headlineYoy": 2.8,
+      "coreMom": 0.3,
+      "coreYoy": 3.0
+     },
+     "beaTableDiffers": [],
+     "indexLevels": {
+      "headline": 129.293,
+      "headlinePrev": 128.845,
+      "headlineYearAgo": 125.77,
+      "core": 128.701,
+      "corePrev": 128.27,
+      "coreYearAgo": 125.002
+     },
+     "initial": {
+      "headlineMom": 0.4,
+      "headlineYoy": 2.8,
+      "coreMom": 0.4,
+      "coreYoy": 3.0
+     },
+     "revised": true,
+     "revisionNotes": [
+      {
+       "key": "headlineMom",
+       "name": "PCE 物价指数环比",
+       "initial": 0.4,
+       "latest": 0.3
+      },
+      {
+       "key": "coreMom",
+       "name": "核心 PCE 环比",
+       "initial": 0.4,
+       "latest": 0.3
+      }
+     ],
+     "dataAvailable": true
+    }
+   ],
+   "headlineMom": 0.3,
+   "headlineYoy": 2.8,
+   "coreMom": 0.3,
+   "coreYoy": 3.0,
+   "revised": true,
+   "summaryZh": "2026年2月 PCE 物价指数同比上涨 2.8%，环比上涨 0.3%；核心 PCE（剔除食品与能源）同比上涨 3.0%，环比上涨 0.3%（与首次公布值不同：PCE 物价指数环比首次公布 +0.4%；核心 PCE 环比首次公布 +0.4%）。",
+   "takeawaysZh": [
+    {
+     "topic": "2026年2月 PCE 物价指数",
+     "text": "2026年2月 PCE 物价指数同比 +2.8%，季调后环比 +0.3%（BEA 最新修正值）。"
+    },
+    {
+     "topic": "2026年2月 核心 PCE",
+     "text": "核心 PCE（剔除食品与能源）同比 +3.0%，季调后环比 +0.3%（BEA 最新修正值）。核心 PCE 是美联储观察的重要通胀指标，美联储 2% 通胀目标以 PCE 物价指数衡量。"
+    },
+    {
+     "topic": "2026年2月 新闻稿首次公布值",
+     "text": "PCE 环比 +0.4%、同比 +2.8%；核心 PCE 环比 +0.4%、同比 +3.0%。BEA 此后对数据进行了修正，最新修正值见上方。"
+    }
+   ],
+   "releaseNotesEn": [],
+   "histXlsxUrl": null,
+   "pdfUrl": "https://www.bea.gov/sites/default/files/2026-04/pi0226.pdf",
+   "excerptEn": [
+    "EMBARGOED UNTIL RELEASE AT 8:30 a.m. EDT, Thursday, April 9, 2026",
+    "BEA 26—20",
+    "Personal Income and Outlays, February 2026",
+    "Personal income decreased $18.2 billion (0.1 percent at a monthly rate) in February, according to estimates released today by the U.S. Bureau of Economic Analysis. Disposable personal income (DPI) —personal income less personal current taxes—decreased $18.3 billion (0.1 percent), and personal consumption expenditures (PCE) increased $103.2 billion (0.5 percent).",
+    "This report for February 2026, originally scheduled for March 27, 2026, was rescheduled due to the October–November 2025 government shutdown.",
+    "Personal outlays —the sum of PCE, personal interest payments, and personal current transfer payments—increased $106.5 billion in February. Personal saving was $931.5 billion in February, and the personal saving rate —personal saving as a percentage of DPI—was 4.0 percent.",
+    "The decrease in current-dollar personal income in February primarily reflected decreases in personal dividend income and personal current transfer receipts.",
+    "The $103.2 billion increase in current-dollar PCE in February reflected increases of $58.7 billion in spending on goods and $44.5 billion in spending on services.",
+    "Real PCE increased $17.3 billion ( 0.1 percent at a monthly rate) in February.",
+    "From the preceding month, the PCE price index for February increased 0.4 percent . Excluding food and energy, the PCE price index also increased 0.4 percent.",
+    "From the same month one year ago, the PCE price index for February increased 2.8 percent . Excluding food and energy, the PCE price index increased 3.0 percent from one year ago.",
+    "Personal Income and Related Measures",
+    "[Percent change from preceding month]",
+    "January February",
+    "Current-dollar personal income 0.4 -0.1",
+    "Current-dollar DPI 0.9 -0.1",
+    "Real DPI 0.6 -0.5",
+    "Current-dollar PCE 0.3 0.5",
+    "Real PCE 0.0 0.1",
+    "PCE price index 0.3 0.4",
+    "PCE price index, excluding food and energy 0.4 0.4",
+    "For definitions, statistical conventions, information on updates to personal income and outlays (PIO), links to related tables, and more, visit \" Additional Information .\" Improvements to the PIO News Release Today's personal income and outlays release includes improvements that reflect BEA’s ongoing modernization and streamlining of its news releases. The news release text now includes links to BEA’s online Interactive Data Tables to point users directly to the most complete data. To reduce duplication, news release tables in PDF and Excel format are no longer provided. Next release: April 30, 2026, at 8:30 a.m. EDT",
+    "Personal Income and Outlays, March 2026"
+   ]
+  },
+  {
+   "id": "pce-20260430",
+   "year": 2026,
+   "releaseDate": "2026-04-30",
+   "releaseTimeEt": "08:30",
+   "usDateText": "2026 年 4 月 30 日",
+   "beijing": {
+    "beijingDate": "2026-04-30",
+    "beijingTime": "20:30",
+    "beijingIso": "2026-04-30T20:30:00+08:00",
+    "usTimeZone": "EDT",
+    "utcOffsetHours": -4
+   },
+   "scheduleTitle": "Personal Income and Outlays, March 2026",
+   "refMonths": [
+    {
+     "year": 2026,
+     "month": 3
+    }
+   ],
+   "refLabel": "2026年3月",
+   "title": "2026年3月 PCE",
+   "scheduleUrl": "https://www.bea.gov/news/schedule/full",
+   "status": "released",
+   "releaseUrl": "https://www.bea.gov/news/2026/personal-income-and-outlays-march-2026",
+   "sourceVia": "bea.gov",
+   "viaInternetArchive": false,
+   "archiveSnapshotUrl": null,
+   "releaseTitleEn": "Personal Income and Outlays, March 2026",
+   "embargoEn": "EMBARGOED UNTIL RELEASE AT 8:30 a.m. EDT, Thursday, April 30, 2026",
+   "months": [
+    {
+     "refYear": 2026,
+     "refMonth": 3,
+     "refLabel": "2026年3月",
+     "latest": {
+      "headlineMom": 0.6,
+      "headlineYoy": 3.4,
+      "coreMom": 0.3,
+      "coreYoy": 3.1
+     },
+     "beaTablePercents": {
+      "headlineMom": 0.6,
+      "headlineYoy": 3.4,
+      "coreMom": 0.3,
+      "coreYoy": 3.1
+     },
+     "beaTableDiffers": [],
+     "indexLevels": {
+      "headline": 130.105,
+      "headlinePrev": 129.293,
+      "headlineYearAgo": 125.869,
+      "core": 129.03,
+      "corePrev": 128.701,
+      "coreYearAgo": 125.144
+     },
+     "initial": {
+      "headlineMom": 0.7,
+      "headlineYoy": 3.5,
+      "coreMom": 0.3,
+      "coreYoy": 3.2
+     },
+     "revised": true,
+     "revisionNotes": [
+      {
+       "key": "headlineMom",
+       "name": "PCE 物价指数环比",
+       "initial": 0.7,
+       "latest": 0.6
+      },
+      {
+       "key": "headlineYoy",
+       "name": "PCE 物价指数同比",
+       "initial": 3.5,
+       "latest": 3.4
+      },
+      {
+       "key": "coreYoy",
+       "name": "核心 PCE 同比",
+       "initial": 3.2,
+       "latest": 3.1
+      }
+     ],
+     "dataAvailable": true
+    }
+   ],
+   "headlineMom": 0.6,
+   "headlineYoy": 3.4,
+   "coreMom": 0.3,
+   "coreYoy": 3.1,
+   "revised": true,
+   "summaryZh": "2026年3月 PCE 物价指数同比上涨 3.4%，环比上涨 0.6%；核心 PCE（剔除食品与能源）同比上涨 3.1%，环比上涨 0.3%（与首次公布值不同：PCE 物价指数环比首次公布 +0.7%；PCE 物价指数同比首次公布 +3.5%；核心 PCE 同比首次公布 +3.2%）。",
+   "takeawaysZh": [
+    {
+     "topic": "2026年3月 PCE 物价指数",
+     "text": "2026年3月 PCE 物价指数同比 +3.4%，季调后环比 +0.6%（BEA 最新修正值）。"
+    },
+    {
+     "topic": "2026年3月 核心 PCE",
+     "text": "核心 PCE（剔除食品与能源）同比 +3.1%，季调后环比 +0.3%（BEA 最新修正值）。核心 PCE 是美联储观察的重要通胀指标，美联储 2% 通胀目标以 PCE 物价指数衡量。"
+    },
+    {
+     "topic": "2026年3月 新闻稿首次公布值",
+     "text": "PCE 环比 +0.7%、同比 +3.5%；核心 PCE 环比 +0.3%、同比 +3.2%。BEA 此后对数据进行了修正，最新修正值见上方。"
+    }
+   ],
+   "releaseNotesEn": [],
+   "histXlsxUrl": null,
+   "pdfUrl": "https://www.bea.gov/sites/default/files/2026-04/pi0326.pdf",
+   "excerptEn": [
+    "EMBARGOED UNTIL RELEASE AT 8:30 a.m. EDT, Thursday, April 30, 2026",
+    "BEA 26–22",
+    "Personal Income and Outlays, March 2026",
+    "Personal income increased $149.2 billion (0.6 percent at a monthly rate) in March, according to estimates released today by the U.S. Bureau of Economic Analysis (BEA). Disposable personal income (DPI) —personal income less personal current taxes—increased $142.5 billion (0.6 percent), and personal consumption expenditures (PCE) increased $195.4 billion (0.9 percent).",
+    "Personal outlays the sum of PCE, personal interest payments, and personal current transfer payments—increased $198.6 billion in March. Personal saving was $857.3 billion in March, and the personal saving rate —personal saving as a percentage of DPI—was 3.6 percent.",
+    "The increase in current-dollar personal income in March primarily reflected increases in compensation and farm proprietors’ income that were partly offset by a decrease in other government social benefits.",
+    "The $195.4 billion increase in current-dollar PCE in March reflected increases of $132.6 billion in spending on goods and $62.9 billion in spending on services.",
+    "Real PCE increased $39.6 billion ( 0.2 percent at a monthly rate) in March.",
+    "From the preceding month, the PCE price index for March increased 0.7 percent . Excluding food and energy, the PCE price index increased 0.3 percent.",
+    "From the same month one year ago, the PCE price index for March increased 3.5 percent . Excluding food and energy, the PCE price index increased 3.2 percent from one year ago.",
+    "Personal Income and Related Measures",
+    "[Percent change from preceding month]",
+    "February March",
+    "Current-dollar personal income 0.0 0.6",
+    "Current-dollar DPI 0.0 0.6",
+    "Real DPI -0.4 -0.1",
+    "Current-dollar PCE 0.6 0.9",
+    "Real PCE 0.3 0.2",
+    "PCE price index 0.4 0.7",
+    "PCE price index, excluding food and energy 0.4 0.3",
+    "For definitions, statistical conventions, updates to personal income and outlays, and more information about these statistics, visit \" additional information .\" Next release: May 28, 2026, at 8:30 a.m. EDT",
+    "Personal Income and Outlays, April 2026"
+   ]
+  },
+  {
+   "id": "pce-20260528",
+   "year": 2026,
+   "releaseDate": "2026-05-28",
+   "releaseTimeEt": "08:30",
+   "usDateText": "2026 年 5 月 28 日",
+   "beijing": {
+    "beijingDate": "2026-05-28",
+    "beijingTime": "20:30",
+    "beijingIso": "2026-05-28T20:30:00+08:00",
+    "usTimeZone": "EDT",
+    "utcOffsetHours": -4
+   },
+   "scheduleTitle": "Personal Income and Outlays, April 2026",
+   "refMonths": [
+    {
+     "year": 2026,
+     "month": 4
+    }
+   ],
+   "refLabel": "2026年4月",
+   "title": "2026年4月 PCE",
+   "scheduleUrl": "https://www.bea.gov/news/schedule/full",
+   "status": "released",
+   "releaseUrl": "https://www.bea.gov/news/2026/personal-income-and-outlays-april-2026",
+   "sourceVia": "bea.gov",
+   "viaInternetArchive": false,
+   "archiveSnapshotUrl": null,
+   "releaseTitleEn": "Personal Income and Outlays, April 2026",
+   "embargoEn": "EMBARGOED UNTIL RELEASE AT 8:30 a.m. EDT, Thursday, May 28, 2026",
+   "months": [
+    {
+     "refYear": 2026,
+     "refMonth": 4,
+     "refLabel": "2026年4月",
+     "latest": {
+      "headlineMom": 0.4,
+      "headlineYoy": 3.6,
+      "coreMom": 0.3,
+      "coreYoy": 3.1
+     },
+     "beaTablePercents": {
+      "headlineMom": 0.4,
+      "headlineYoy": 3.6,
+      "coreMom": 0.3,
+      "coreYoy": 3.1
+     },
+     "beaTableDiffers": [],
+     "indexLevels": {
+      "headline": 130.672,
+      "headlinePrev": 130.105,
+      "headlineYearAgo": 126.163,
+      "core": 129.395,
+      "corePrev": 129.03,
+      "coreYearAgo": 125.524
+     },
+     "initial": {
+      "headlineMom": 0.4,
+      "headlineYoy": 3.8,
+      "coreMom": 0.2,
+      "coreYoy": 3.3
+     },
+     "revised": true,
+     "revisionNotes": [
+      {
+       "key": "headlineYoy",
+       "name": "PCE 物价指数同比",
+       "initial": 3.8,
+       "latest": 3.6
+      },
+      {
+       "key": "coreMom",
+       "name": "核心 PCE 环比",
+       "initial": 0.2,
+       "latest": 0.3
+      },
+      {
+       "key": "coreYoy",
+       "name": "核心 PCE 同比",
+       "initial": 3.3,
+       "latest": 3.1
+      }
+     ],
+     "dataAvailable": true
+    }
+   ],
+   "headlineMom": 0.4,
+   "headlineYoy": 3.6,
+   "coreMom": 0.3,
+   "coreYoy": 3.1,
+   "revised": true,
+   "summaryZh": "2026年4月 PCE 物价指数同比上涨 3.6%，环比上涨 0.4%；核心 PCE（剔除食品与能源）同比上涨 3.1%，环比上涨 0.3%（与首次公布值不同：PCE 物价指数同比首次公布 +3.8%；核心 PCE 环比首次公布 +0.2%；核心 PCE 同比首次公布 +3.3%）。",
+   "takeawaysZh": [
+    {
+     "topic": "2026年4月 PCE 物价指数",
+     "text": "2026年4月 PCE 物价指数同比 +3.6%，季调后环比 +0.4%（BEA 最新修正值）。"
+    },
+    {
+     "topic": "2026年4月 核心 PCE",
+     "text": "核心 PCE（剔除食品与能源）同比 +3.1%，季调后环比 +0.3%（BEA 最新修正值）。核心 PCE 是美联储观察的重要通胀指标，美联储 2% 通胀目标以 PCE 物价指数衡量。"
+    },
+    {
+     "topic": "2026年4月 新闻稿首次公布值",
+     "text": "PCE 环比 +0.4%、同比 +3.8%；核心 PCE 环比 +0.2%、同比 +3.3%。BEA 此后对数据进行了修正，最新修正值见上方。"
+    }
+   ],
+   "releaseNotesEn": [],
+   "histXlsxUrl": "https://www.bea.gov/sites/default/files/2026-05/pi0426-hist.xlsx",
+   "pdfUrl": "https://www.bea.gov/sites/default/files/2026-05/pi0426.pdf",
+   "excerptEn": [
+    "EMBARGOED UNTIL RELEASE AT 8:30 a.m. EDT, Thursday, May 28, 2026",
+    "BEA 26—25",
+    "Personal Income and Outlays, April 2026",
+    "Personal income decreased less than $0.1 billion (less than 0.1 percent at a monthly rate) in April, according to estimates released today by the U.S. Bureau of Economic Analysis (BEA). Disposable personal income (DPI) —personal income less personal current taxes—decreased $19.9 billion (0.1 percent), and personal consumption expenditures (PCE) increased $111.1 billion (0.5 percent).",
+    "Personal outlays —the sum of PCE, personal interest payments, and personal current transfer payments—increased $114.0 billion in April. Personal saving was $611.7 billion in April, and the personal saving rate —personal saving as a percentage of DPI—was 2.6 percent.",
+    "The decrease in current-dollar personal income in April primarily reflected a decrease in farm proprietors’ income that was partly offset by an increase in compensation.",
+    "The $111.1 billion increase in current-dollar PCE in April reflected increases of $67.2 billion in spending on services and $44.0 billion in spending on goods.",
+    "Real PCE increased $18.1 billion ( 0.1 percent at a monthly rate) in April.",
+    "From the preceding month, the PCE price index for April increased 0.4 percent . Excluding food and energy, the PCE price index increased 0.2 percent.",
+    "From the same month one year ago, the PCE price index for April increased 3.8 percent . Excluding food and energy, the PCE price index increased 3.3 percent from one year ago.",
+    "Personal Income and Related Measures",
+    "[Percent change from preceding month]",
+    "March April",
+    "Current-dollar personal income 0.5 0.0",
+    "Current-dollar DPI 0.5 -0.1",
+    "Real DPI -0.2 -0.5",
+    "Current-dollar PCE 1.0 0.5",
+    "Real PCE 0.3 0.1",
+    "PCE price index 0.7 0.4",
+    "PCE price index excluding food and energy 0.3 0.2",
+    "For definitions, statistical conventions, updates to personal income and outlays, and more information about these statistics, visit “ Additional Information .\"",
+    "Next release: June 25, 2026, at 8:30 a.m. EDT",
+    "Personal Income and Outlays, May 2026"
+   ]
+  },
+  {
+   "id": "pce-20260625",
+   "year": 2026,
+   "releaseDate": "2026-06-25",
+   "releaseTimeEt": "08:30",
+   "usDateText": "2026 年 6 月 25 日",
+   "beijing": {
+    "beijingDate": "2026-06-25",
+    "beijingTime": "20:30",
+    "beijingIso": "2026-06-25T20:30:00+08:00",
+    "usTimeZone": "EDT",
+    "utcOffsetHours": -4
+   },
+   "scheduleTitle": "Personal Income and Outlays, May 2026",
+   "refMonths": [
+    {
+     "year": 2026,
+     "month": 5
+    }
+   ],
+   "refLabel": "2026年5月",
+   "title": "2026年5月 PCE",
+   "scheduleUrl": "https://www.bea.gov/news/schedule/full",
+   "status": "released",
+   "releaseUrl": "https://www.bea.gov/news/2026/personal-income-and-outlays-may-2026",
+   "sourceVia": "bea.gov",
+   "viaInternetArchive": false,
+   "archiveSnapshotUrl": null,
+   "releaseTitleEn": "Personal Income and Outlays, May 2026",
+   "embargoEn": "EMBARGOED UNTIL RELEASE AT 8:30 a.m. EDT, Thursday, June 25, 2026",
+   "months": [
+    {
+     "refYear": 2026,
+     "refMonth": 5,
+     "refLabel": "2026年5月",
+     "latest": {
+      "headlineMom": 0.4,
+      "headlineYoy": 3.8,
+      "coreMom": 0.3,
+      "coreYoy": 3.2
+     },
+     "beaTablePercents": {
+      "headlineMom": 0.4,
+      "headlineYoy": 3.8,
+      "coreMom": 0.3,
+      "coreYoy": 3.2
+     },
+     "beaTableDiffers": [],
+     "indexLevels": {
+      "headline": 131.241,
+      "headlinePrev": 130.672,
+      "headlineYearAgo": 126.408,
+      "core": 129.796,
+      "corePrev": 129.395,
+      "coreYearAgo": 125.818
+     },
+     "initial": {
+      "headlineMom": 0.4,
+      "headlineYoy": 4.1,
+      "coreMom": 0.3,
+      "coreYoy": 3.4
+     },
+     "revised": true,
+     "revisionNotes": [
+      {
+       "key": "headlineYoy",
+       "name": "PCE 物价指数同比",
+       "initial": 4.1,
+       "latest": 3.8
+      },
+      {
+       "key": "coreYoy",
+       "name": "核心 PCE 同比",
+       "initial": 3.4,
+       "latest": 3.2
+      }
+     ],
+     "dataAvailable": true
+    }
+   ],
+   "headlineMom": 0.4,
+   "headlineYoy": 3.8,
+   "coreMom": 0.3,
+   "coreYoy": 3.2,
+   "revised": true,
+   "summaryZh": "2026年5月 PCE 物价指数同比上涨 3.8%，环比上涨 0.4%；核心 PCE（剔除食品与能源）同比上涨 3.2%，环比上涨 0.3%（与首次公布值不同：PCE 物价指数同比首次公布 +4.1%；核心 PCE 同比首次公布 +3.4%）。",
+   "takeawaysZh": [
+    {
+     "topic": "2026年5月 PCE 物价指数",
+     "text": "2026年5月 PCE 物价指数同比 +3.8%，季调后环比 +0.4%（BEA 最新修正值）。"
+    },
+    {
+     "topic": "2026年5月 核心 PCE",
+     "text": "核心 PCE（剔除食品与能源）同比 +3.2%，季调后环比 +0.3%（BEA 最新修正值）。核心 PCE 是美联储观察的重要通胀指标，美联储 2% 通胀目标以 PCE 物价指数衡量。"
+    },
+    {
+     "topic": "2026年5月 新闻稿首次公布值",
+     "text": "PCE 环比 +0.4%、同比 +4.1%；核心 PCE 环比 +0.3%、同比 +3.4%。BEA 此后对数据进行了修正，最新修正值见上方。"
+    }
+   ],
+   "releaseNotesEn": [],
+   "histXlsxUrl": "https://www.bea.gov/sites/default/files/2026-06/pi0526-hist.xlsx",
+   "pdfUrl": "https://www.bea.gov/sites/default/files/2026-06/pi0526.pdf",
+   "excerptEn": [
+    "EMBARGOED UNTIL RELEASE AT 8:30 a.m. EDT, Thursday, June 25, 2026",
+    "BEA 26—31",
+    "Personal Income and Outlays, May 2026",
+    "Personal income increased $181.6 billion (0.7 percent at a monthly rate) in May, according to estimates released today by the U.S. Bureau of Economic Analysis (BEA). Disposable personal income (DPI) —personal income less personal current taxes—increased $164.9 billion (0.7 percent), and personal consumption expenditures (PCE) increased $156.1 billion (0.7 percent).",
+    "Personal outlays —the sum of PCE, personal interest payments, and personal current transfer payments—increased $159.9 billion in May. Personal saving was $704.2 billion in May, and the personal saving rate —personal saving as a percentage of DPI—was 3.0 percent.",
+    "The increase in current-dollar personal income in May primarily reflected increases in farm proprietors’ income and compensation.",
+    "The $156.1 billion increase in current-dollar PCE in May reflected increases of $94.3 billion in spending on services and $61.8 billion in spending on goods.",
+    "Real PCE increased $43.8 billion ( 0.3 percent at a monthly rate) in May.",
+    "From the preceding month, the PCE price index for May increased 0.4 percent . Excluding food and energy, the PCE price index increased 0.3 percent.",
+    "From the same month one year ago, the PCE price index for May increased 4.1 percent . Excluding food and energy, the PCE price index increased 3.4 percent from one year ago.",
+    "Personal Income and Related Measures",
+    "[Percent change from preceding month]",
+    "April May",
+    "Current-dollar personal income 0.0 0.7",
+    "Current-dollar DPI -0.1 0.7",
+    "Real DPI -0.5 0.3",
+    "Current-dollar PCE 0.4 0.7",
+    "Real PCE 0.0 0.3",
+    "PCE price index 0.4 0.4",
+    "PCE price index excluding food and energy 0.3 0.3",
+    "Annual Update of the National and Regional Economic Accounts With improvements in concurrent production of BEA statistics, the 2026 annual updates of national, industry, and regional data will begin on the same day for the first time: September 30, 2026. The annual update of the National Economic Accounts (NEAs) includes gross domestic product (GDP), gross domestic income, GDP by industry, monthly personal income and outlays, and related statistics in the National Income and Product Accounts (NIPAs) and the Industry Economic Accounts. The update of the Regional Economic Accounts includes GDP by state and by county, personal income by state and by county, and related statistics. Improvements incorporated as part of the annual updates impact all three sets of accounts. For details, refer to \" Information on 2026 Annual Updates to the National, Industry, State, and County Statistics .\" For definitions, statistical conventions, updates to personal income and outlays, and more information about these statistics, visit “ Additional Information .\"",
+    "Next release: July 30, 2026, at 8:30 a.m. EDT",
+    "Personal Income and Outlays, June 2026"
+   ]
+  },
+  {
+   "id": "pce-20260730",
+   "year": 2026,
+   "releaseDate": "2026-07-30",
+   "releaseTimeEt": "08:30",
+   "usDateText": "2026 年 7 月 30 日",
+   "beijing": {
+    "beijingDate": "2026-07-30",
+    "beijingTime": "20:30",
+    "beijingIso": "2026-07-30T20:30:00+08:00",
+    "usTimeZone": "EDT",
+    "utcOffsetHours": -4
+   },
+   "scheduleTitle": "Personal Income and Outlays, June 2026",
+   "refMonths": [
+    {
+     "year": 2026,
+     "month": 6
+    }
+   ],
+   "refLabel": "2026年6月",
+   "title": "2026年6月 PCE",
+   "scheduleUrl": "https://www.bea.gov/news/schedule/full",
+   "status": "released",
+   "releaseUrl": "https://www.bea.gov/news/2026/personal-income-and-outlays-june-2026",
+   "sourceVia": "bea.gov",
+   "viaInternetArchive": false,
+   "archiveSnapshotUrl": null,
+   "releaseTitleEn": "Personal Income and Outlays, June 2026",
+   "embargoEn": "EMBARGOED UNTIL RELEASE AT 8:30 a.m. EDT, Thursday, July 30, 2026",
+   "months": [
+    {
+     "refYear": 2026,
+     "refMonth": 6,
+     "refLabel": "2026年6月",
+     "latest": {
+      "headlineMom": -0.1,
+      "headlineYoy": 3.5,
+      "coreMom": 0.1,
+      "coreYoy": 3.0
+     },
+     "beaTablePercents": {
+      "headlineMom": -0.1,
+      "headlineYoy": 3.5,
+      "coreMom": 0.1,
+      "coreYoy": 3.0
+     },
+     "beaTableDiffers": [],
+     "indexLevels": {
+      "headline": 131.106,
+      "headlinePrev": 131.241,
+      "headlineYearAgo": 126.73,
+      "core": 129.969,
+      "corePrev": 129.796,
+      "coreYearAgo": 126.133
+     },
+     "initial": {
+      "headlineMom": -0.1,
+      "headlineYoy": 3.7,
+      "coreMom": 0.1,
+      "coreYoy": 3.3
+     },
+     "revised": true,
+     "revisionNotes": [
+      {
+       "key": "headlineYoy",
+       "name": "PCE 物价指数同比",
+       "initial": 3.7,
+       "latest": 3.5
+      },
+      {
+       "key": "coreYoy",
+       "name": "核心 PCE 同比",
+       "initial": 3.3,
+       "latest": 3.0
+      }
+     ],
+     "dataAvailable": true
+    }
+   ],
+   "headlineMom": -0.1,
+   "headlineYoy": 3.5,
+   "coreMom": 0.1,
+   "coreYoy": 3.0,
+   "revised": true,
+   "summaryZh": "2026年6月 PCE 物价指数同比上涨 3.5%，环比下降 0.1%；核心 PCE（剔除食品与能源）同比上涨 3.0%，环比上涨 0.1%（与首次公布值不同：PCE 物价指数同比首次公布 +3.7%；核心 PCE 同比首次公布 +3.3%）。",
+   "takeawaysZh": [
+    {
+     "topic": "2026年6月 PCE 物价指数",
+     "text": "2026年6月 PCE 物价指数同比 +3.5%，季调后环比 −0.1%（BEA 最新修正值）。"
+    },
+    {
+     "topic": "2026年6月 核心 PCE",
+     "text": "核心 PCE（剔除食品与能源）同比 +3.0%，季调后环比 +0.1%（BEA 最新修正值）。核心 PCE 是美联储观察的重要通胀指标，美联储 2% 通胀目标以 PCE 物价指数衡量。"
+    },
+    {
+     "topic": "2026年6月 新闻稿首次公布值",
+     "text": "PCE 环比 −0.1%、同比 +3.7%；核心 PCE 环比 +0.1%、同比 +3.3%。BEA 此后对数据进行了修正，最新修正值见上方。"
+    }
+   ],
+   "releaseNotesEn": [],
+   "histXlsxUrl": "https://www.bea.gov/sites/default/files/2026-07/pi0626-hist.xlsx",
+   "pdfUrl": "https://www.bea.gov/sites/default/files/2026-07/pi0626.pdf",
+   "excerptEn": [
+    "EMBARGOED UNTIL RELEASE AT 8:30 a.m. EDT, Thursday, July 30, 2026",
+    "BEA 26—36",
+    "Personal Income and Outlays, June 2026",
+    "Personal income increased $54.9 billion (0.2 percent at a monthly rate) in June, according to estimates released today by the U.S. Bureau of Economic Analysis (BEA). Disposable personal income (DPI) —personal income less personal current taxes—increased $48.3 billion (0.2 percent), and personal consumption expenditures (PCE) increased $65.2 billion (0.3 percent).",
+    "Personal outlays —the sum of PCE, personal interest payments, and personal current transfer payments—increased $70.0 billion in June. Personal saving was $646.1 billion in June, and the personal saving rate —personal saving as a percentage of DPI—was 2.7 percent.",
+    "The increase in current-dollar personal income in June primarily reflected increases in compensation, personal income receipts on assets, and government social benefits that were partly offset by a decrease in farm proprietors’ income.",
+    "The $65.2 billion increase in current-dollar PCE in June reflected increases of $58.2 billion in spending on services and $7.0 billion in spending on goods.",
+    "Real PCE increased $68.0 billion ( 0.4 percent at a monthly rate) in June.",
+    "From the preceding month, the PCE price index for June decreased 0.1 percent . Excluding food and energy, the PCE price index increased 0.1 percent.",
+    "From the same month one year ago, the PCE price index for June increased 3.7 percent . Excluding food and energy, the PCE price index increased 3.3 percent from one year ago.",
+    "Personal Income and Related Measures",
+    "[Percent change from preceding month]",
+    "May June",
+    "Current-dollar personal income 0.7 0.2",
+    "Current-dollar DPI 0.7 0.2",
+    "Real DPI 0.2 0.3",
+    "Current-dollar PCE 0.9 0.3",
+    "Real PCE 0.4 0.4",
+    "PCE price index 0.5 -0.1",
+    "PCE price index excluding food and energy 0.3 0.1",
+    "Annual Update of the National and Regional Economic Accounts With improvements in the concurrent production of BEA statistics, the 2026 annual updates of national, industry,and regional data will begin on the same day for the first time: September 30, 2026. The annual update of the National Economic Accounts includes GDP, gross domestic income, GDP by industry, monthly personal income and outlays, and related statistics in the National Income and Product Accounts and the Industry Economic Accounts. The update of the Regional Economic Accounts includes GDP by state and by county, personal income by state and by county, and related statistics. For details, refer to \" Information on 2026 Annual Updates to the National, Industry, State, and County Statistics .\"",
+    "For definitions, statistical conventions, updates to personal income and outlays, and more information about these statistics, visit “ Additional Information .\"",
+    "Next release: August 26, 2026, at 8:30 a.m. EDT",
+    "Personal Income and Outlays, July 2026"
+   ]
+  },
+  {
+   "id": "pce-20260826",
+   "year": 2026,
+   "releaseDate": "2026-08-26",
+   "releaseTimeEt": "08:30",
+   "usDateText": "2026 年 8 月 26 日",
+   "beijing": {
+    "beijingDate": "2026-08-26",
+    "beijingTime": "20:30",
+    "beijingIso": "2026-08-26T20:30:00+08:00",
+    "usTimeZone": "EDT",
+    "utcOffsetHours": -4
+   },
+   "scheduleTitle": "Personal Income and Outlays, July 2026",
+   "refMonths": [
+    {
+     "year": 2026,
+     "month": 7
+    }
+   ],
+   "refLabel": "2026年7月",
+   "title": "2026年7月 PCE",
+   "scheduleUrl": "https://www.bea.gov/news/schedule/full",
+   "status": "released",
+   "releaseUrl": "https://www.bea.gov/news/2026/personal-income-and-outlays-july-2026",
+   "sourceVia": "bea.gov",
+   "viaInternetArchive": false,
+   "archiveSnapshotUrl": null,
+   "releaseTitleEn": "Personal Income and Outlays, July 2026",
+   "embargoEn": "EMBARGOED UNTIL RELEASE AT 8:30 a.m. EDT, Wednesday, August 26, 2026",
+   "months": [
+    {
+     "refYear": 2026,
+     "refMonth": 7,
+     "refLabel": "2026年7月",
+     "latest": {
+      "headlineMom": 0.1,
+      "headlineYoy": 3.4,
+      "coreMom": 0.1,
+      "coreYoy": 3.0
+     },
+     "beaTablePercents": {
+      "headlineMom": 0.1,
+      "headlineYoy": 3.4,
+      "coreMom": 0.1,
+      "coreYoy": 3.0
+     },
+     "beaTableDiffers": [],
+     "indexLevels": {
+      "headline": 131.185,
+      "headlinePrev": 131.106,
+      "headlineYearAgo": 126.906,
+      "core": 130.148,
+      "corePrev": 129.969,
+      "coreYearAgo": 126.363
+     },
+     "initial": {
+      "headlineMom": 0.2,
+      "headlineYoy": 3.7,
+      "coreMom": 0.2,
+      "coreYoy": 3.3
+     },
+     "revised": true,
+     "revisionNotes": [
+      {
+       "key": "headlineMom",
+       "name": "PCE 物价指数环比",
+       "initial": 0.2,
+       "latest": 0.1
+      },
+      {
+       "key": "headlineYoy",
+       "name": "PCE 物价指数同比",
+       "initial": 3.7,
+       "latest": 3.4
+      },
+      {
+       "key": "coreMom",
+       "name": "核心 PCE 环比",
+       "initial": 0.2,
+       "latest": 0.1
+      },
+      {
+       "key": "coreYoy",
+       "name": "核心 PCE 同比",
+       "initial": 3.3,
+       "latest": 3.0
+      }
+     ],
+     "dataAvailable": true
+    }
+   ],
+   "headlineMom": 0.1,
+   "headlineYoy": 3.4,
+   "coreMom": 0.1,
+   "coreYoy": 3.0,
+   "revised": true,
+   "summaryZh": "2026年7月 PCE 物价指数同比上涨 3.4%，环比上涨 0.1%；核心 PCE（剔除食品与能源）同比上涨 3.0%，环比上涨 0.1%（与首次公布值不同：PCE 物价指数环比首次公布 +0.2%；PCE 物价指数同比首次公布 +3.7%；核心 PCE 环比首次公布 +0.2%；核心 PCE 同比首次公布 +3.3%）。",
+   "takeawaysZh": [
+    {
+     "topic": "2026年7月 PCE 物价指数",
+     "text": "2026年7月 PCE 物价指数同比 +3.4%，季调后环比 +0.1%（BEA 最新修正值）。"
+    },
+    {
+     "topic": "2026年7月 核心 PCE",
+     "text": "核心 PCE（剔除食品与能源）同比 +3.0%，季调后环比 +0.1%（BEA 最新修正值）。核心 PCE 是美联储观察的重要通胀指标，美联储 2% 通胀目标以 PCE 物价指数衡量。"
+    },
+    {
+     "topic": "2026年7月 新闻稿首次公布值",
+     "text": "PCE 环比 +0.2%、同比 +3.7%；核心 PCE 环比 +0.2%、同比 +3.3%。BEA 此后对数据进行了修正，最新修正值见上方。"
+    }
+   ],
+   "releaseNotesEn": [],
+   "histXlsxUrl": "https://www.bea.gov/sites/default/files/2026-08/pi0726-hist.xlsx",
+   "pdfUrl": "https://www.bea.gov/sites/default/files/2026-08/pi0726.pdf",
+   "excerptEn": [
+    "EMBARGOED UNTIL RELEASE AT 8:30 a.m. EDT, Wednesday, August 26, 2026",
+    "BEA 26–39",
+    "Personal Income and Outlays, July 2026",
+    "Personal income increased $115.1 billion (0.4 percent at a monthly rate) in July, according to estimates released today by the U.S. Bureau of Economic Analysis (BEA). Disposable personal income (DPI) —personal income less personal current taxes—increased $125.9 billion (0.5 percent), and personal consumption expenditures (PCE) increased $36.3 billion (0.2 percent).",
+    "Personal outlays —the sum of PCE, personal interest payments, and personal current transfer payments—increased $36.6 billion in July. Personal saving was $712.0 billion in July, and the personal saving rate —personal saving as a percentage of DPI—was 3.0 percent.",
+    "The increase in current-dollar personal income in July primarily reflected increases in compensation, government social benefits, and personal income receipts on assets.",
+    "The $36.3 billion increase in current-dollar PCE in July reflected an increase of $86.2 billion in spending on services that was partly offset by a decrease of $49.9 billion in spending on goods.",
+    "Real PCE increased $1.3 billion (less than 0.1 percent at a monthly rate) in July.",
+    "From the preceding month, the PCE price index for July increased 0.2 percent . Excluding food and energy, the PCE price index also increased 0.2 percent.",
+    "From the same month one year ago, the PCE price index for July increased 3.7 percent . Excluding food and energy, the PCE price index increased 3.3 percent from one year ago.",
+    "Personal Income and Related Measures",
+    "[Percent change from preceding month]",
+    "June July",
+    "Current-dollar personal income 0.2 0.4",
+    "Current-dollar DPI 0.2 0.5",
+    "Real DPI 0.3 0.4",
+    "Current-dollar PCE 0.3 0.2",
+    "Real PCE 0.4 0.0",
+    "PCE price index -0.1 0.2",
+    "PCE price index excluding food and energy 0.1 0.2",
+    "Annual Update of the National and Regional Economic Accounts With improvements in the concurrent production of BEA statistics, the 2026 annual updates of national, industry, and regional data will begin on the same day for the first time: September 30, 2026. The annual update of the National Economic Accounts includes GDP, gross domestic income, GDP by industry, monthly personal income and outlays, and related statistics in the National Income and Product Accounts and the Industry Economic Accounts. The update of the Regional Economic Accounts includes GDP by state and by county, personal income by state and by county, and related statistics. For details, refer to \" Information on 2026 Annual Updates to the National, Industry, State, and County Statistics .\"",
+    "For definitions, statistical conventions, updates to personal income and outlays, and more information about these statistics, visit “ Additional Information .\"",
+    "Next release: September 30, 2026, at 8:30 a.m. EDT",
+    "Personal Income and Outlays, August 2026"
+   ]
+  },
+  {
+   "id": "pce-20260930",
+   "year": 2026,
+   "releaseDate": "2026-09-30",
+   "releaseTimeEt": "08:30",
+   "usDateText": "2026 年 9 月 30 日",
+   "beijing": {
+    "beijingDate": "2026-09-30",
+    "beijingTime": "20:30",
+    "beijingIso": "2026-09-30T20:30:00+08:00",
+    "usTimeZone": "EDT",
+    "utcOffsetHours": -4
+   },
+   "scheduleTitle": "Personal Income and Outlays, August 2026",
+   "refMonths": [
+    {
+     "year": 2026,
+     "month": 8
+    }
+   ],
+   "refLabel": "2026年8月",
+   "title": "2026年8月 PCE",
+   "scheduleUrl": "https://www.bea.gov/news/schedule/full",
+   "status": "released",
+   "releaseUrl": "https://www.bea.gov/news/2026/personal-income-and-outlays-august-2026",
+   "sourceVia": "bea.gov",
+   "viaInternetArchive": false,
+   "archiveSnapshotUrl": null,
+   "releaseTitleEn": "Personal Income and Outlays, August 2026",
+   "embargoEn": "EMBARGOED UNTIL RELEASE AT 8:30 a.m. EDT, Wednesday, September 30, 2026",
+   "months": [
+    {
+     "refYear": 2026,
+     "refMonth": 8,
+     "refLabel": "2026年8月",
+     "latest": {
+      "headlineMom": 0.3,
+      "headlineYoy": 3.5,
+      "coreMom": 0.3,
+      "coreYoy": 3.0
+     },
+     "beaTablePercents": {
+      "headlineMom": 0.3,
+      "headlineYoy": 3.5,
+      "coreMom": 0.3,
+      "coreYoy": 3.0
+     },
+     "beaTableDiffers": [],
+     "indexLevels": {
+      "headline": 131.625,
+      "headlinePrev": 131.185,
+      "headlineYearAgo": 127.229,
+      "core": 130.505,
+      "corePrev": 130.148,
+      "coreYearAgo": 126.646
+     },
+     "initial": {
+      "headlineMom": 0.3,
+      "headlineYoy": 3.4,
+      "coreMom": 0.2,
+      "coreYoy": 3.0
+     },
+     "revised": true,
+     "revisionNotes": [
+      {
+       "key": "headlineYoy",
+       "name": "PCE 物价指数同比",
+       "initial": 3.4,
+       "latest": 3.5
+      },
+      {
+       "key": "coreMom",
+       "name": "核心 PCE 环比",
+       "initial": 0.2,
+       "latest": 0.3
+      }
+     ],
+     "dataAvailable": true
+    }
+   ],
+   "headlineMom": 0.3,
+   "headlineYoy": 3.5,
+   "coreMom": 0.3,
+   "coreYoy": 3.0,
+   "revised": true,
+   "summaryZh": "2026年8月 PCE 物价指数同比上涨 3.5%，环比上涨 0.3%；核心 PCE（剔除食品与能源）同比上涨 3.0%，环比上涨 0.3%（与首次公布值不同：PCE 物价指数同比首次公布 +3.4%；核心 PCE 环比首次公布 +0.2%）。",
+   "takeawaysZh": [
+    {
+     "topic": "2026年8月 PCE 物价指数",
+     "text": "2026年8月 PCE 物价指数同比 +3.5%，季调后环比 +0.3%（BEA 最新修正值）。"
+    },
+    {
+     "topic": "2026年8月 核心 PCE",
+     "text": "核心 PCE（剔除食品与能源）同比 +3.0%，季调后环比 +0.3%（BEA 最新修正值）。核心 PCE 是美联储观察的重要通胀指标，美联储 2% 通胀目标以 PCE 物价指数衡量。"
+    },
+    {
+     "topic": "2026年8月 新闻稿首次公布值",
+     "text": "PCE 环比 +0.3%、同比 +3.4%；核心 PCE 环比 +0.2%、同比 +3.0%。BEA 此后对数据进行了修正，最新修正值见上方。"
+    }
+   ],
+   "releaseNotesEn": [],
+   "histXlsxUrl": "https://www.bea.gov/sites/default/files/2026-09/pi0826-hist.xlsx",
+   "pdfUrl": "https://www.bea.gov/sites/default/files/2026-09/pi0826.pdf",
+   "excerptEn": [
+    "EMBARGOED UNTIL RELEASE AT 8:30 a.m. EDT, Wednesday, September 30, 2026",
+    "BEA 26–43",
+    "Personal Income and Outlays, August 2026",
+    "Personal income increased $66.6 billion (0.2 percent at a monthly rate) in August, according to estimates released today by the U.S. Bureau of Economic Analysis (BEA). Disposable personal income (DPI) —personal income less personal current taxes—increased $68.6 billion (0.3 percent), and personal consumption expenditures (PCE) increased $190.8 billion (0.9 percent).",
+    "Personal outlays —the sum of PCE, personal interest payments, and personal current transfer payments—increased $190.7 billion in August. Personal saving was $990.2 billion, and the personal saving rate —personal saving as a percentage of DPI—was 4.1 percent.",
+    "The increase in current-dollar personal income in August primarily reflected increases in compensation and government social benefits.",
+    "The $190.8 billion increase in current-dollar PCE in August reflected increases of $114.1 billion in spending on goods and $76.7 billion in spending on services.",
+    "Real PCE increased $92.8 billion ( 0.6 percent at a monthly rate) in August.",
+    "From the preceding month, the PCE price index for August increased 0.3 percent . Excluding food and energy, the PCE price index increased 0.2 percent.",
+    "From the same month one year ago, the PCE price index for August increased 3.4 percent . Excluding food and energy, the PCE price index increased 3.0 percent from one year ago.",
+    "Personal Income and Related Measures",
+    "[Percent change from preceding month]",
+    "July August",
+    "Current-dollar personal income 0.3 0.2",
+    "Current-dollar DPI 0.4 0.3",
+    "Real DPI 0.3 0.0",
+    "Current-dollar PCE 0.1 0.9",
+    "Real PCE 0.1 0.6",
+    "PCE price index 0.1 0.3",
+    "PCE price index excluding food and energy 0.1 0.2",
+    "Annual Update of the National Economic Accounts",
+    "Today’s release presents monthly results from the annual update of the National Economic Accounts. The revisions for estimates of personal income and outlays begin with January 2021. Refer to \" Information on 2026 Annual Updates to the National, Industry, State, and County Statistics \" for more information.",
+    "For definitions, statistical conventions, updates to personal income and outlays, and more information about these statistics, visit “ Additional Information .”",
+    "Next release: October 29, 2026, at 8:30 a.m. EDT",
+    "Personal Income and Outlays, September 2026"
+   ]
+  },
+  {
+   "id": "pce-20261029",
+   "year": 2026,
+   "releaseDate": "2026-10-29",
+   "releaseTimeEt": "08:30",
+   "usDateText": "2026 年 10 月 29 日",
+   "beijing": {
+    "beijingDate": "2026-10-29",
+    "beijingTime": "20:30",
+    "beijingIso": "2026-10-29T20:30:00+08:00",
+    "usTimeZone": "EDT",
+    "utcOffsetHours": -4
+   },
+   "scheduleTitle": "Personal Income and Outlays, September 2026",
+   "refMonths": [
+    {
+     "year": 2026,
+     "month": 9
+    }
+   ],
+   "refLabel": "2026年9月",
+   "title": "2026年9月 PCE",
+   "scheduleUrl": "https://www.bea.gov/news/schedule/full",
+   "status": "released",
+   "releaseUrl": "https://www.bea.gov/news/2026/personal-income-and-outlays-september-2026",
+   "sourceVia": "bea.gov",
+   "viaInternetArchive": false,
+   "archiveSnapshotUrl": null,
+   "releaseTitleEn": "Personal Income and Outlays, September 2026",
+   "embargoEn": "EMBARGOED UNTIL RELEASE AT 8:30 a.m. EDT, Thursday, October 29, 2026",
+   "months": [
+    {
+     "refYear": 2026,
+     "refMonth": 9,
+     "refLabel": "2026年9月",
+     "latest": {
+      "headlineMom": 0.5,
+      "headlineYoy": 3.7,
+      "coreMom": 0.3,
+      "coreYoy": 3.1
+     },
+     "beaTablePercents": {
+      "headlineMom": 0.5,
+      "headlineYoy": 3.7,
+      "coreMom": 0.3,
+      "coreYoy": 3.1
+     },
+     "beaTableDiffers": [],
+     "indexLevels": {
+      "headline": 132.283,
+      "headlinePrev": 131.625,
+      "headlineYearAgo": 127.601,
+      "core": 130.929,
+      "corePrev": 130.505,
+      "coreYearAgo": 126.94
+     },
+     "initial": {
+      "headlineMom": 0.5,
+      "headlineYoy": 3.6,
+      "coreMom": 0.3,
+      "coreYoy": 3.1
+     },
+     "revised": true,
+     "revisionNotes": [
+      {
+       "key": "headlineYoy",
+       "name": "PCE 物价指数同比",
+       "initial": 3.6,
+       "latest": 3.7
+      }
+     ],
+     "dataAvailable": true
+    }
+   ],
+   "headlineMom": 0.5,
+   "headlineYoy": 3.7,
+   "coreMom": 0.3,
+   "coreYoy": 3.1,
+   "revised": true,
+   "summaryZh": "2026年9月 PCE 物价指数同比上涨 3.7%，环比上涨 0.5%；核心 PCE（剔除食品与能源）同比上涨 3.1%，环比上涨 0.3%（与首次公布值不同：PCE 物价指数同比首次公布 +3.6%）。",
+   "takeawaysZh": [
+    {
+     "topic": "2026年9月 PCE 物价指数",
+     "text": "2026年9月 PCE 物价指数同比 +3.7%，季调后环比 +0.5%（BEA 最新修正值）。"
+    },
+    {
+     "topic": "2026年9月 核心 PCE",
+     "text": "核心 PCE（剔除食品与能源）同比 +3.1%，季调后环比 +0.3%（BEA 最新修正值）。核心 PCE 是美联储观察的重要通胀指标，美联储 2% 通胀目标以 PCE 物价指数衡量。"
+    },
+    {
+     "topic": "2026年9月 新闻稿首次公布值",
+     "text": "PCE 环比 +0.5%、同比 +3.6%；核心 PCE 环比 +0.3%、同比 +3.1%。BEA 此后对数据进行了修正，最新修正值见上方。"
+    }
+   ],
+   "releaseNotesEn": [],
+   "histXlsxUrl": "https://www.bea.gov/sites/default/files/2026-10/pi0926-hist.xlsx",
+   "pdfUrl": "https://www.bea.gov/sites/default/files/2026-10/pi0926.pdf",
+   "excerptEn": [
+    "EMBARGOED UNTIL RELEASE AT 8:30 a.m. EDT, Thursday, October 29, 2026",
+    "BEA 26–46",
+    "Personal Income and Outlays, September 2026",
+    "Personal income increased $54.5 billion (0.2 percent at a monthly rate) in September, according to estimates released today by the U.S. Bureau of Economic Analysis (BEA). Disposable personal income (DPI) —personal income less personal current taxes—increased $52.7 billion (0.2 percent), and personal consumption expenditures (PCE) increased $113.1 billion (0.5 percent).",
+    "Personal outlays —the sum of PCE, personal interest payments, and personal current transfer payments—increased $113.0 billion in September. Personal saving was $911.1 billion, and the personal saving rate —personal saving as a percentage of DPI—was 3.8 percent.",
+    "The increase in current-dollar personal income in September primarily reflected increases in compensation and government social benefits.",
+    "The $113.1 billion increase in current-dollar PCE in September reflected increases of $35.1 billion in spending on goods and $78.1 billion in spending on services.",
+    "Real PCE increased $2.6 billion ( less than 0.1 percent at a monthly rate) in September.",
+    "From the preceding month, the PCE price index for September increased 0.5 percent . Excluding food and energy, the PCE price index increased 0.3 percent.",
+    "From the same month one year ago, the PCE price index for September increased 3.6 percent . Excluding food and energy, the PCE price index increased 3.1 percent from one year ago.",
+    "Personal Income and Related Measures",
+    "[Percent change from preceding month]",
+    "August September",
+    "Current-dollar personal income 0.3 0.2",
+    "Current-dollar DPI 0.3 0.2",
+    "Real DPI 0.0 -0.3",
+    "Current-dollar PCE 0.9 0.5",
+    "Real PCE 0.5 0.0",
+    "PCE price index 0.3 0.5",
+    "PCE price index excluding food and energy 0.3 0.3",
+    "For definitions, statistical conventions, updates to personal income and outlays, and more information about these statistics, visit “ Additional Information .”",
+    "Next release: November 25, 2026, at 8:30 a.m. EST",
+    "Personal Income and Outlays, October 2026",
+    "The full release schedule for 2027 is available on BEA's website ."
+   ]
+  },
+  {
+   "id": "pce-20261125",
+   "year": 2026,
+   "releaseDate": "2026-11-25",
+   "releaseTimeEt": "08:30",
+   "usDateText": "2026 年 11 月 25 日",
+   "beijing": {
+    "beijingDate": "2026-11-25",
+    "beijingTime": "21:30",
+    "beijingIso": "2026-11-25T21:30:00+08:00",
+    "usTimeZone": "EST",
+    "utcOffsetHours": -5
+   },
+   "scheduleTitle": "Personal Income and Outlays, October 2026",
+   "refMonths": [
+    {
+     "year": 2026,
+     "month": 10
+    }
+   ],
+   "refLabel": "2026年10月",
+   "title": "2026年10月 PCE",
+   "scheduleUrl": "https://www.bea.gov/news/schedule/full",
+   "status": "released",
+   "releaseUrl": "https://www.bea.gov/news/2026/personal-income-and-outlays-october-2026",
+   "sourceVia": "bea.gov",
+   "viaInternetArchive": false,
+   "archiveSnapshotUrl": null,
+   "releaseTitleEn": "Personal Income and Outlays, October 2026",
+   "embargoEn": "EMBARGOED UNTIL RELEASE AT 8:30 a.m. EST, Wednesday, November 25, 2026",
+   "months": [
+    {
+     "refYear": 2026,
+     "refMonth": 10,
+     "refLabel": "2026年10月",
+     "latest": {
+      "headlineMom": 0.3,
+      "headlineYoy": 3.8,
+      "coreMom": 0.3,
+      "coreYoy": 3.3
+     },
+     "beaTablePercents": {
+      "headlineMom": 0.3,
+      "headlineYoy": 3.8,
+      "coreMom": 0.3,
+      "coreYoy": 3.3
+     },
+     "beaTableDiffers": [],
+     "indexLevels": {
+      "headline": 132.703,
+      "headlinePrev": 132.283,
+      "headlineYearAgo": 127.79,
+      "core": 131.312,
+      "corePrev": 130.929,
+      "coreYearAgo": 127.165
+     },
+     "initial": {
+      "headlineMom": 0.3,
+      "headlineYoy": 3.8,
+      "coreMom": 0.3,
+      "coreYoy": 3.3
+     },
+     "revised": false,
+     "revisionNotes": [],
+     "dataAvailable": true
+    }
+   ],
+   "headlineMom": 0.3,
+   "headlineYoy": 3.8,
+   "coreMom": 0.3,
+   "coreYoy": 3.3,
+   "revised": false,
+   "summaryZh": "2026年10月 PCE 物价指数同比上涨 3.8%，环比上涨 0.3%；核心 PCE（剔除食品与能源）同比上涨 3.3%，环比上涨 0.3%。",
+   "takeawaysZh": [
+    {
+     "topic": "2026年10月 PCE 物价指数",
+     "text": "2026年10月 PCE 物价指数同比 +3.8%，季调后环比 +0.3%（BEA 最新修正值）。"
+    },
+    {
+     "topic": "2026年10月 核心 PCE",
+     "text": "核心 PCE（剔除食品与能源）同比 +3.3%，季调后环比 +0.3%（BEA 最新修正值）。核心 PCE 是美联储观察的重要通胀指标，美联储 2% 通胀目标以 PCE 物价指数衡量。"
+    },
+    {
+     "topic": "2026年10月 新闻稿首次公布值",
+     "text": "PCE 环比 +0.3%、同比 +3.8%；核心 PCE 环比 +0.3%、同比 +3.3%。与 BEA 最新修正值一致。"
+    }
+   ],
+   "releaseNotesEn": [],
+   "histXlsxUrl": "https://www.bea.gov/sites/default/files/2026-11/pi1026-hist.xlsx",
+   "pdfUrl": "https://www.bea.gov/sites/default/files/2026-11/pi1026.pdf",
+   "excerptEn": [
+    "EMBARGOED UNTIL RELEASE AT 8:30 a.m. EST, Wednesday, November 25, 2026",
+    "BEA 26–51",
+    "Personal Income and Outlays, October 2026",
+    "Personal income increased $201.8 billion (0.7 percent at a monthly rate) in October, according to estimates released today by the U.S. Bureau of Economic Analysis (BEA). Disposable personal income (DPI) —personal income less personal current taxes—increased $200.5 billion (0.8 percent), and personal consumption expenditures (PCE) increased $63.8 billion (0.3 percent).",
+    "Personal outlays —the sum of PCE, personal interest payments, and personal current transfer payments—increased $69.3 billion in October. Personal saving was $1.00 trillion, and the personal saving rate —personal saving as a percentage of DPI—was 4.1 percent.",
+    "The increase in current-dollar personal income in October primarily reflected increases in compensation, government social benefits, and personal income receipts on assets.",
+    "The $63.8 billion increase in current-dollar PCE in October reflected increases of $11.8 billion in spending on goods and $52.1 billion in spending on services.",
+    "Real PCE decreased $5.8 billion (less than 0.1 percent at a monthly rate) in October.",
+    "From the preceding month, the PCE price index for October increased 0.3 percent . Excluding food and energy, the PCE price index also increased 0.3 percent.",
+    "From the same month one year ago, the PCE price index for October increased 3.8 percent . Excluding food and energy, the PCE price index increased 3.3 percent from one year ago.",
+    "Personal Income and Related Measures",
+    "[Percent change from preceding month]",
+    "September October",
+    "Current-dollar personal income 0.3 0.7",
+    "Current-dollar DPI 0.3 0.8",
+    "Real DPI -0.2 0.5",
+    "Current-dollar PCE 0.6 0.3",
+    "Real PCE 0.1 0.0",
+    "PCE price index 0.5 0.3",
+    "PCE price index excluding food and energy 0.3 0.3",
+    "For definitions, statistical conventions, updates to personal income and outlays, and more information about these statistics, visit “ Additional Information .”",
+    "Next release: December 23, 2026, at 8:30 a.m. EST",
+    "Personal Income and Outlays, November 2026",
+    "The full release schedule for 2027 is available on BEA's website .",
+    "As part of ongoing efforts to modernize and streamline news release packages, BEA will no longer produce identical versions of this news release in both PDF and HTML formats. Starting in January 2027, this news release will be posted to the website in HTML only."
+   ]
+  },
+  {
+   "id": "pce-20261223",
+   "year": 2026,
+   "releaseDate": "2026-12-23",
+   "releaseTimeEt": "08:30",
+   "usDateText": "2026 年 12 月 23 日",
+   "beijing": {
+    "beijingDate": "2026-12-23",
+    "beijingTime": "21:30",
+    "beijingIso": "2026-12-23T21:30:00+08:00",
+    "usTimeZone": "EST",
+    "utcOffsetHours": -5
+   },
+   "scheduleTitle": "Personal Income and Outlays, November 2026",
+   "refMonths": [
+    {
+     "year": 2026,
+     "month": 11
+    }
+   ],
+   "refLabel": "2026年11月",
+   "title": "2026年11月 PCE",
+   "scheduleUrl": "https://www.bea.gov/news/schedule/full",
+   "status": "upcoming",
+   "content": "暂时未公布数据",
+   "releaseUrl": null
+  },
+  {
+   "id": "pce-20270128",
+   "year": 2027,
+   "releaseDate": "2027-01-28",
+   "releaseTimeEt": "08:30",
+   "usDateText": "2027 年 1 月 28 日",
+   "beijing": {
+    "beijingDate": "2027-01-28",
+    "beijingTime": "21:30",
+    "beijingIso": "2027-01-28T21:30:00+08:00",
+    "usTimeZone": "EST",
+    "utcOffsetHours": -5
+   },
+   "scheduleTitle": "Personal Income and Outlays, December 2026",
+   "refMonths": [
+    {
+     "year": 2026,
+     "month": 12
+    }
+   ],
+   "refLabel": "2026年12月",
+   "title": "2026年12月 PCE",
+   "scheduleUrl": "https://www.bea.gov/news/schedule/next-year",
+   "status": "upcoming",
+   "content": "暂时未公布数据",
+   "releaseUrl": null
+  },
+  {
+   "id": "pce-20270225",
+   "year": 2027,
+   "releaseDate": "2027-02-25",
+   "releaseTimeEt": "08:30",
+   "usDateText": "2027 年 2 月 25 日",
+   "beijing": {
+    "beijingDate": "2027-02-25",
+    "beijingTime": "21:30",
+    "beijingIso": "2027-02-25T21:30:00+08:00",
+    "usTimeZone": "EST",
+    "utcOffsetHours": -5
+   },
+   "scheduleTitle": "Personal Income and Outlays, January 2027",
+   "refMonths": [
+    {
+     "year": 2027,
+     "month": 1
+    }
+   ],
+   "refLabel": "2027年1月",
+   "title": "2027年1月 PCE",
+   "scheduleUrl": "https://www.bea.gov/news/schedule/next-year",
+   "status": "upcoming",
+   "content": "暂时未公布数据",
+   "releaseUrl": null
+  },
+  {
+   "id": "pce-20270331",
+   "year": 2027,
+   "releaseDate": "2027-03-31",
+   "releaseTimeEt": "08:30",
+   "usDateText": "2027 年 3 月 31 日",
+   "beijing": {
+    "beijingDate": "2027-03-31",
+    "beijingTime": "20:30",
+    "beijingIso": "2027-03-31T20:30:00+08:00",
+    "usTimeZone": "EDT",
+    "utcOffsetHours": -4
+   },
+   "scheduleTitle": "Personal Income and Outlays, February 2027",
+   "refMonths": [
+    {
+     "year": 2027,
+     "month": 2
+    }
+   ],
+   "refLabel": "2027年2月",
+   "title": "2027年2月 PCE",
+   "scheduleUrl": "https://www.bea.gov/news/schedule/next-year",
+   "status": "upcoming",
+   "content": "暂时未公布数据",
+   "releaseUrl": null
+  },
+  {
+   "id": "pce-20270429",
+   "year": 2027,
+   "releaseDate": "2027-04-29",
+   "releaseTimeEt": "08:30",
+   "usDateText": "2027 年 4 月 29 日",
+   "beijing": {
+    "beijingDate": "2027-04-29",
+    "beijingTime": "20:30",
+    "beijingIso": "2027-04-29T20:30:00+08:00",
+    "usTimeZone": "EDT",
+    "utcOffsetHours": -4
+   },
+   "scheduleTitle": "Personal Income and Outlays, March 2027",
+   "refMonths": [
+    {
+     "year": 2027,
+     "month": 3
+    }
+   ],
+   "refLabel": "2027年3月",
+   "title": "2027年3月 PCE",
+   "scheduleUrl": "https://www.bea.gov/news/schedule/next-year",
+   "status": "upcoming",
+   "content": "暂时未公布数据",
+   "releaseUrl": null
+  },
+  {
+   "id": "pce-20270527",
+   "year": 2027,
+   "releaseDate": "2027-05-27",
+   "releaseTimeEt": "08:30",
+   "usDateText": "2027 年 5 月 27 日",
+   "beijing": {
+    "beijingDate": "2027-05-27",
+    "beijingTime": "20:30",
+    "beijingIso": "2027-05-27T20:30:00+08:00",
+    "usTimeZone": "EDT",
+    "utcOffsetHours": -4
+   },
+   "scheduleTitle": "Personal Income and Outlays, April 2027",
+   "refMonths": [
+    {
+     "year": 2027,
+     "month": 4
+    }
+   ],
+   "refLabel": "2027年4月",
+   "title": "2027年4月 PCE",
+   "scheduleUrl": "https://www.bea.gov/news/schedule/next-year",
+   "status": "upcoming",
+   "content": "暂时未公布数据",
+   "releaseUrl": null
+  },
+  {
+   "id": "pce-20270625",
+   "year": 2027,
+   "releaseDate": "2027-06-25",
+   "releaseTimeEt": "08:30",
+   "usDateText": "2027 年 6 月 25 日",
+   "beijing": {
+    "beijingDate": "2027-06-25",
+    "beijingTime": "20:30",
+    "beijingIso": "2027-06-25T20:30:00+08:00",
+    "usTimeZone": "EDT",
+    "utcOffsetHours": -4
+   },
+   "scheduleTitle": "Personal Income and Outlays, May 2027",
+   "refMonths": [
+    {
+     "year": 2027,
+     "month": 5
+    }
+   ],
+   "refLabel": "2027年5月",
+   "title": "2027年5月 PCE",
+   "scheduleUrl": "https://www.bea.gov/news/schedule/next-year",
+   "status": "upcoming",
+   "content": "暂时未公布数据",
+   "releaseUrl": null
+  },
+  {
+   "id": "pce-20270729",
+   "year": 2027,
+   "releaseDate": "2027-07-29",
+   "releaseTimeEt": "08:30",
+   "usDateText": "2027 年 7 月 29 日",
+   "beijing": {
+    "beijingDate": "2027-07-29",
+    "beijingTime": "20:30",
+    "beijingIso": "2027-07-29T20:30:00+08:00",
+    "usTimeZone": "EDT",
+    "utcOffsetHours": -4
+   },
+   "scheduleTitle": "Personal Income and Outlays, June 2027",
+   "refMonths": [
+    {
+     "year": 2027,
+     "month": 6
+    }
+   ],
+   "refLabel": "2027年6月",
+   "title": "2027年6月 PCE",
+   "scheduleUrl": "https://www.bea.gov/news/schedule/next-year",
+   "status": "upcoming",
+   "content": "暂时未公布数据",
+   "releaseUrl": null
+  },
+  {
+   "id": "pce-20270825",
+   "year": 2027,
+   "releaseDate": "2027-08-25",
+   "releaseTimeEt": "08:30",
+   "usDateText": "2027 年 8 月 25 日",
+   "beijing": {
+    "beijingDate": "2027-08-25",
+    "beijingTime": "20:30",
+    "beijingIso": "2027-08-25T20:30:00+08:00",
+    "usTimeZone": "EDT",
+    "utcOffsetHours": -4
+   },
+   "scheduleTitle": "Personal Income and Outlays, July 2027",
+   "refMonths": [
+    {
+     "year": 2027,
+     "month": 7
+    }
+   ],
+   "refLabel": "2027年7月",
+   "title": "2027年7月 PCE",
+   "scheduleUrl": "https://www.bea.gov/news/schedule/next-year",
+   "status": "upcoming",
+   "content": "暂时未公布数据",
+   "releaseUrl": null
+  },
+  {
+   "id": "pce-20270930",
+   "year": 2027,
+   "releaseDate": "2027-09-30",
+   "releaseTimeEt": "08:30",
+   "usDateText": "2027 年 9 月 30 日",
+   "beijing": {
+    "beijingDate": "2027-09-30",
+    "beijingTime": "20:30",
+    "beijingIso": "2027-09-30T20:30:00+08:00",
+    "usTimeZone": "EDT",
+    "utcOffsetHours": -4
+   },
+   "scheduleTitle": "Personal Income and Outlays, August 2027",
+   "refMonths": [
+    {
+     "year": 2027,
+     "month": 8
+    }
+   ],
+   "refLabel": "2027年8月",
+   "title": "2027年8月 PCE",
+   "scheduleUrl": "https://www.bea.gov/news/schedule/next-year",
+   "status": "upcoming",
+   "content": "暂时未公布数据",
+   "releaseUrl": null
+  },
+  {
+   "id": "pce-20271028",
+   "year": 2027,
+   "releaseDate": "2027-10-28",
+   "releaseTimeEt": "08:30",
+   "usDateText": "2027 年 10 月 28 日",
+   "beijing": {
+    "beijingDate": "2027-10-28",
+    "beijingTime": "20:30",
+    "beijingIso": "2027-10-28T20:30:00+08:00",
+    "usTimeZone": "EDT",
+    "utcOffsetHours": -4
+   },
+   "scheduleTitle": "Personal Income and Outlays, September 2027",
+   "refMonths": [
+    {
+     "year": 2027,
+     "month": 9
+    }
+   ],
+   "refLabel": "2027年9月",
+   "title": "2027年9月 PCE",
+   "scheduleUrl": "https://www.bea.gov/news/schedule/next-year",
+   "status": "upcoming",
+   "content": "暂时未公布数据",
+   "releaseUrl": null
+  },
+  {
+   "id": "pce-20271124",
+   "year": 2027,
+   "releaseDate": "2027-11-24",
+   "releaseTimeEt": "08:30",
+   "usDateText": "2027 年 11 月 24 日",
+   "beijing": {
+    "beijingDate": "2027-11-24",
+    "beijingTime": "21:30",
+    "beijingIso": "2027-11-24T21:30:00+08:00",
+    "usTimeZone": "EST",
+    "utcOffsetHours": -5
+   },
+   "scheduleTitle": "Personal Income and Outlays, October 2027",
+   "refMonths": [
+    {
+     "year": 2027,
+     "month": 10
+    }
+   ],
+   "refLabel": "2027年10月",
+   "title": "2027年10月 PCE",
+   "scheduleUrl": "https://www.bea.gov/news/schedule/next-year",
+   "status": "upcoming",
+   "content": "暂时未公布数据",
+   "releaseUrl": null
+  },
+  {
+   "id": "pce-20271222",
+   "year": 2027,
+   "releaseDate": "2027-12-22",
+   "releaseTimeEt": "08:30",
+   "usDateText": "2027 年 12 月 22 日",
+   "beijing": {
+    "beijingDate": "2027-12-22",
+    "beijingTime": "21:30",
+    "beijingIso": "2027-12-22T21:30:00+08:00",
+    "usTimeZone": "EST",
+    "utcOffsetHours": -5
+   },
+   "scheduleTitle": "Personal Income and Outlays, November 2027",
+   "refMonths": [
+    {
+     "year": 2027,
+     "month": 11
+    }
+   ],
+   "refLabel": "2027年11月",
+   "title": "2027年11月 PCE",
+   "scheduleUrl": "https://www.bea.gov/news/schedule/next-year",
+   "status": "upcoming",
+   "content": "暂时未公布数据",
+   "releaseUrl": null
+  }
+ ]
+}
