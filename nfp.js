@@ -147,12 +147,33 @@
     return true;
   }
 
+  function revPairPct(initVal, revVal, signed) {
+    var f = signed ? signedPct : pct;
+    if (initVal === null || initVal === undefined) return "—";
+    if (revVal !== null && revVal !== undefined && Math.abs(revVal - initVal) >= 0.05) {
+      return "初值 " + f(initVal) + " · BLS 最新修正 " + f(revVal);
+    }
+    return f(initVal);
+  }
+  function revPairUsd(initVal, revVal) {
+    if (initVal === null || initVal === undefined) return "—";
+    if (revVal !== null && revVal !== undefined && Math.abs(revVal - initVal) >= 0.005) {
+      return "初值 $" + initVal.toFixed(2) + " · BLS 最新修正 $" + revVal.toFixed(2);
+    }
+    return "$" + initVal.toFixed(2);
+  }
+  function revSub(initVal, revVal, tol, fmtFn) {
+    if (initVal === null || initVal === undefined || revVal === null || revVal === undefined) return "";
+    if (Math.abs(revVal - initVal) < tol) return "";
+    return '<em class="rev-sub">修正 ' + esc(fmtFn(revVal)) + "</em>";
+  }
   function metricsHtml(m) {
+    var al = m.apiLatest || {};
     return '<div class="nfp-metrics">' +
-      '<span><i>新增非农</i><b>' + esc(fmtK(m.payrollChangeK)) + "</b></span>" +
-      '<span><i>失业率</i><b>' + esc(pct(m.unemploymentRate)) + "</b></span>" +
-      '<span><i>时薪环比</i><b>' + esc(momText(m)) + "</b></span>" +
-      '<span><i>时薪同比</i><b>' + esc(signedPct(m.aheYoyPct)) + "</b></span>" +
+      '<span><i>新增非农</i><b>' + esc(fmtK(m.payrollChangeK)) + revSub(m.payrollChangeK, m.payrollChangeRevisedK, 0.5, fmtK) + "</b></span>" +
+      '<span><i>失业率</i><b>' + esc(pct(m.unemploymentRate)) + revSub(m.unemploymentRate, al.unemploymentRate, 0.05, pct) + "</b></span>" +
+      '<span><i>时薪环比</i><b>' + esc(momText(m)) + revSub(m.aheMomPct, al.aheMomPct, 0.05, signedPct) + "</b></span>" +
+      '<span><i>时薪同比</i><b>' + esc(signedPct(m.aheYoyPct)) + revSub(m.aheYoyPct, al.aheYoyPct, 0.05, signedPct) + "</b></span>" +
       "</div>";
   }
 
@@ -181,9 +202,20 @@
     return h + '<div class="fomc-grid">' + list.map(cardHtml).join("") + "</div>";
   }
 
+  function fmtBjTime(iso) {
+    if (!iso) return "";
+    try { return new Date(iso).toLocaleString("zh-CN", { timeZone: "Asia/Shanghai", hour12: false }) + " UTC+8"; } catch (e) { return iso; }
+  }
   function paint(box) {
-    box.innerHTML = summaryHtml() + timelineHtml() + filtersHtml() + '<div class="fomc-cards nfp-cards">' + cardsHtml() + "</div>" +
-      '<p class="note fomc-foot">公布日期、非农新增、失业率、平均时薪与劳动参与率均来自美国劳工统计局（BLS）官方发布日程与 Employment Situation 新闻稿；“修正后”数值按 BLS 公共数据 API 当前数据计算。中文核心要点为依据官方英文新闻稿整理，英文原件在详情中留存。按公布年份归类，数据由 GitHub Actions 自动同步。</p>';
+    var staleHtml = data.stale ? '<div class="stale-banner">数据截至 ' + esc(data.dataAsOf || (data.updatedAt || "").slice(0, 10) || "—") + '，本次自动更新失败，当前展示为历史缓存' + (data.lastError ? "（" + esc(data.lastError) + "）" : "") + "。</div>" : "";
+    var iaNote = "";
+    if (data.usedInternetArchive) {
+      iaNote = '<div class="ia-disclosure">来源通道说明：因 bls.gov 网页端对自动抓取返回 403，本模块的新闻稿正文与 2027 发布日程通过 <b>Internet Archive 保存的 BLS 官方页面快照</b>解析' +
+        (data.scheduleArchiveUrl ? '（<a href="' + esc(safeUrl(data.scheduleArchiveUrl)) + '" target="_blank" rel="noopener noreferrer">Internet Archive 日程快照 ↗</a>）' : "") +
+        '；“BLS 最新修正”数值直连 <a href="' + esc(safeUrl(data.apiUrl || "https://api.bls.gov/publicAPI/v1/timeseries/data/")) + '" target="_blank" rel="noopener noreferrer">BLS 官方公共数据 API ↗</a> 获取。</div>';
+    }
+    box.innerHTML = staleHtml + summaryHtml() + timelineHtml() + filtersHtml() + '<div class="fomc-cards nfp-cards">' + cardsHtml() + "</div>" + iaNote +
+      '<p class="note fomc-foot">数据来源：<a href="' + esc(safeUrl(SCHED_URL)) + '" target="_blank" rel="noopener noreferrer">美国劳工统计局（BLS）官方发布日程 ↗</a> · <a href="' + esc(safeUrl(ARCH_URL)) + '" target="_blank" rel="noopener noreferrer">Employment Situation 新闻稿存档 ↗</a> · BLS Public Data API（修订值）。' + (data.updatedAt ? "同步于 " + esc(fmtBjTime(data.updatedAt)) + "。" : "") + "</p>";
   }
   function repaintCards(box) {
     var c = box.querySelector(".nfp-cards");
@@ -217,25 +249,32 @@
   }
   function releasedZh(m) {
     var st = strengthOf(m);
-    var h = '<div class="fomc-decision"><div class="fomc-top"><span class="fomc-badge fomc-b-held">已公布</span><span class="fomc-badge nfp-b-' + esc(st) + '">' + esc(changeText(m)) + "</span>" +
+    var al = m.apiLatest || {};
+    var h = (m.stale ? '<div class="stale-banner">本次 BLS 新闻稿抓取失败，当前展示为历史缓存' + (m.lastError ? "（" + esc(m.lastError) + "）" : "") + "。</div>" : "") +
+      '<div class="fomc-decision"><div class="fomc-top"><span class="fomc-badge fomc-b-held">已公布</span><span class="fomc-badge nfp-b-' + esc(st) + '">' + esc(changeText(m)) + "</span>" +
       '<span class="fomc-pill nfp-pill-ur">失业率 ' + esc(pct(m.unemploymentRate)) + '</span><span class="muted small">就业表现：' + esc(strengthLabel(st)) + "</span></div>" +
       '<div class="fomc-dec-grid nfp-dec-grid">' +
       '<div><span class="k">新增非农（首次公布）</span><b>' + esc(changeText(m)) + "</b></div>" +
-      '<div><span class="k">新增非农（当前修正后）</span><b>' + (m.payrollChangeRevisedK !== null && m.payrollChangeRevisedK !== undefined ? esc(fmtWan(m.payrollChangeRevisedK) + "（" + fmtK(m.payrollChangeRevisedK) + "）") : "—") + "</b></div>" +
-      '<div><span class="k">失业率</span><b>' + esc(pct(m.unemploymentRate)) + "</b></div>" +
-      '<div><span class="k">平均时薪</span><b>' + (m.aheLevel !== null && m.aheLevel !== undefined ? "$" + m.aheLevel.toFixed(2) : "—") + "</b></div>" +
-      '<div><span class="k">平均时薪环比</span><b>' + esc(momText(m)) + "</b></div>" +
-      '<div><span class="k">平均时薪同比</span><b>' + esc(signedPct(m.aheYoyPct)) + "</b></div>" +
-      '<div><span class="k">劳动参与率</span><b>' + esc(pct(m.lfpr)) + "</b></div>" +
+      '<div><span class="k">新增非农（BLS 最新修正）</span><b>' + (m.payrollChangeRevisedK !== null && m.payrollChangeRevisedK !== undefined ? esc(fmtWan(m.payrollChangeRevisedK) + "（" + fmtK(m.payrollChangeRevisedK) + "）") : "—") + "</b></div>" +
+      '<div><span class="k">失业率</span><b>' + esc(revPairPct(m.unemploymentRate, al.unemploymentRate, false)) + "</b></div>" +
+      '<div><span class="k">平均时薪</span><b>' + esc(revPairUsd(m.aheLevel, al.aheLevel)) + "</b></div>" +
+      '<div><span class="k">平均时薪环比</span><b>' + esc(m.aheMomLittleChanged && (al.aheMomPct === null || al.aheMomPct === undefined || Math.abs(al.aheMomPct) < 0.05) ? "基本持平" : revPairPct(m.aheMomPct, al.aheMomPct, true)) + "</b></div>" +
+      '<div><span class="k">平均时薪同比</span><b>' + esc(revPairPct(m.aheYoyPct, al.aheYoyPct, true)) + "</b></div>" +
+      '<div><span class="k">劳动参与率</span><b>' + esc(revPairPct(m.lfpr, al.lfpr, false)) + "</b></div>" +
       '<div><span class="k">公布时间</span><b>' + esc(bjText(m)) + "</b></div>" +
       "</div>" +
       '<div class="em-summary">' + esc(m.summaryZh || "") + "</div></div>";
-    h += '<section class="em-sec"><h4>中文核心要点<span class="muted small">（依据 BLS 官方英文新闻稿整理）</span></h4><dl class="fomc-takeaways">' +
+    h += '<section class="em-sec"><h4>中文核心要点<span class="muted small">（依据 BLS 官方英文新闻稿自动整理）</span></h4><dl class="fomc-takeaways">' +
       (m.takeawaysZh || []).map(function (t) { return "<dt>" + esc(t.topic) + "</dt><dd>" + esc(t.text) + "</dd>"; }).join("") +
-      (m.revisionsEn ? "<dt>前值修正（英文原文）</dt><dd lang=\"en\">" + esc(m.revisionsEn) + "</dd>" : "") +
+      (m.revisionsEn ? '<dt>前值修正（英文原文）</dt><dd lang="en">' + esc(m.revisionsEn) + '</dd>' : '') +
       "</dl></section>";
-    if (revisedDiffers(m)) h += '<p class="muted small">说明：BLS 会在随后两期报告中修正前值；“首次公布”为当期新闻稿数字，“修正后”为 BLS 当前数据。</p>';
-    h += '<div class="em-actions">' + linkBtn("BLS 官方新闻稿", m.releaseUrl, true) + linkBtn("BLS 发布日程", SCHED_URL) + linkBtn("BLS 就业报告存档", ARCH_URL) + "</div>";
+    if (m.archiveSnapshotUrl) {
+      h += '<div class="ia-disclosure">来源说明：本期英文新闻稿因 bls.gov 网页端返回 403，经由 <b>Internet Archive 保存的 BLS 官方页面快照</b>解析；修正值直连 BLS 官方公共数据 API。</div>';
+    }
+    if (revisedDiffers(m)) h += '<p class="muted small">说明：BLS 会在随后报告及年度基准修订中修正前值；“初值”为当期新闻稿数字，“BLS 最新修正”为 BLS API 当前数据。</p>';
+    h += '<div class="em-actions">' + linkBtn("BLS 官方新闻稿", m.releaseUrl, true) +
+      (m.archiveSnapshotUrl ? linkBtn("Internet Archive 官方快照", m.archiveSnapshotUrl) : "") +
+      linkBtn("BLS 发布日程", SCHED_URL) + linkBtn("BLS 就业报告存档", ARCH_URL) + "</div>";
     return h;
   }
   function englishText(m) { return (m.excerptEn || []).join("\n\n"); }
@@ -249,7 +288,7 @@
       '<tr><td>官方新闻稿</td><td class="em-url" lang="en">' + esc(m.releaseUrl || "—") + "</td></tr>" +
       '<tr><td>发布日程</td><td class="em-url" lang="en">' + esc(SCHED_URL) + "</td></tr>" +
       "</tbody></table></div>";
-    h += '<div class="em-actions">' + linkBtn("打开 BLS 官方英文新闻稿", m.releaseUrl, true) + linkBtn("BLS 发布日程", SCHED_URL) +
+    h += '<div class="em-actions">' + linkBtn("打开 BLS 官方英文新闻稿", m.releaseUrl, true) + (m.archiveSnapshotUrl ? linkBtn("Internet Archive 官方快照", m.archiveSnapshotUrl) : "") + linkBtn("BLS 发布日程", SCHED_URL) +
       '<button type="button" class="btn" data-nfp-copy>复制英文原文</button>' +
       (m.releaseUrl ? '<a class="btn" href="' + esc(translateUrl(m.releaseUrl)) + '" target="_blank" rel="noopener noreferrer">网页全文中译 ↗</a>' : "") +
       '<span class="em-copy-status muted small" aria-live="polite"></span></div>';
@@ -265,7 +304,7 @@
       '<div><span class="k">倒计时</span><b>' + esc(isPending(m) ? "数据待发布" : d <= 0 ? "今天" : d + " 天") + "</b></div>" +
       "</div>" +
       '<div class="fomc-pending fomc-pending-lg">' + (isPending(m) ? "已到公布时间，官方数据待同步" : "暂时未公布数据") + "</div></div>" +
-      '<div class="em-actions">' + linkBtn("BLS 官方发布日程", SCHED_URL, true) + "</div>";
+      '<div class="em-actions">' + linkBtn("BLS 官方发布日程", SCHED_URL, true) + (data.scheduleArchiveUrl ? linkBtn("Internet Archive 日程快照", data.scheduleArchiveUrl) : "") + "</div>";
   }
   function renderModal() {
     if (!modalState) return;

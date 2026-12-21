@@ -115,10 +115,15 @@ def pct_s(p):
     return ("+" if p > 0 else "−" if p < 0 else "") + "%.1f%%" % abs(p)
 
 
+FETCH_ERRORS = []
+
+
 def main():
     stocks = {s["ticker"]: s for s in load("stocks.json")["stocks"]}
-    filings = load("sec_filings.json")["ciks"]
-    xbrl = load("sec_xbrl.json")["ciks"]
+    sec_filings_doc = load("sec_filings.json")
+    sec_xbrl_doc = load("sec_xbrl.json")
+    filings = sec_filings_doc["ciks"]
+    xbrl = sec_xbrl_doc["ciks"]
     online = "--offline" not in sys.argv
 
     companies = []
@@ -129,9 +134,18 @@ def main():
         else:
             companies.append(build_us(sym, s, filings, xbrl, online))
 
+    now_utc = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     out = {
-        "updatedAt": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-        "note": "按公司分类的财报档案。数字取自 data/stocks.json（看板逐季财报）、SEC EDGAR 公告与 SEC 官方 XBRL；中文内容为对英文原件的翻译/整理，英文原件通过 originalEn.originalUrl 留存。",
+        "updatedAt": now_utc,
+        "dataAsOf": now_utc[:10],
+        "stale": bool(FETCH_ERRORS),
+        "lastError": ("部分 SEC 附件索引抓取失败：" + "；".join(FETCH_ERRORS[:3])) if FETCH_ERRORS else None,
+        "sources": {
+            "usXbrl": {"name": "SEC EDGAR XBRL", "url": "https://www.sec.gov/edgar/searchedgar/companysearch", "updatedAt": sec_xbrl_doc.get("updatedAt") or now_utc},
+            "usFilings": {"name": "SEC EDGAR 公告", "url": "https://www.sec.gov/edgar/searchedgar/companysearch", "updatedAt": sec_filings_doc.get("updatedAt") or now_utc},
+            "krNewsroom": {"name": "SK hynix Newsroom", "url": "https://news.skhynix.com/en/", "updatedAt": now_utc},
+        },
+        "note": "按公司分类的财报档案。美股季度与全年核心财务数字直接取自 SEC EDGAR 官方 XBRL（data/sec_xbrl.json）与 SEC 公告；SK 海力士数字取自公司官方英文新闻中心（news.skhynix.com）。英文原文摘录附官网原件链接。",
         "companies": companies,
     }
     with open(OUT, "w", encoding="utf-8") as f:
@@ -164,6 +178,38 @@ def xbrl_row(x, end, kind):
         if r[0] == end:
             return r
     return None
+
+
+def xbrl_quarter_or_derived(x, end, is_q4=False):
+    """优先取 SEC XBRL 离散季度；若为 Q4 且 XBRL 仅披露全年 10-K，则尝试用全年减前三季推算。"""
+    xr = xbrl_row(x, end, "q")
+    if xr:
+        return xr, False
+    if not is_q4:
+        return None, False
+    ann = xbrl_row(x, end, "a")
+    if not ann:
+        return None, False
+    from datetime import date as _date
+    try:
+        end_d = _date.fromisoformat(end)
+    except Exception:
+        return None, False
+    prev_qs = []
+    for r in x.get("q", []):
+        try:
+            qd = _date.fromisoformat(r[0])
+        except Exception:
+            continue
+        diff = (end_d - qd).days
+        if 50 <= diff <= 300:
+            prev_qs.append(r)
+    if len(prev_qs) == 3 and all(r[2] is not None for r in prev_qs) and ann[2] is not None:
+        q4_rev = ann[2] - sum(r[2] for r in prev_qs)
+        q4_ni = (ann[3] - sum(r[3] for r in prev_qs)) if (ann[3] is not None and all(r[3] is not None for r in prev_qs)) else None
+        q4_ocf = (ann[5] - sum(r[5] for r in prev_qs)) if (ann[5] is not None and all(r[5] is not None for r in prev_qs)) else None
+        return [end, "", q4_rev, q4_ni, None, q4_ocf, ann[6], "10-K", ann[8], 1], True
+    return None, False
 
 
 def xbrl_prev_year(x, end, kind):
@@ -204,6 +250,23 @@ def q_num_usd(q):
 
 
 # ------------------------------------------------------------------ US companies
+def auto_quarter_text(en, label, end, xr, prev):
+    rev_s = usd_yi(xr[2]) if xr and xr[2] is not None else "—"
+    ni_s = usd_yi(xr[3]) if xr and xr[3] is not None else "—"
+    yoy = pct(xr[2], prev[2]) if (xr and prev and xr[2] is not None and prev[2]) else None
+    yoy_s = ("，同比 " + pct_s(yoy)) if yoy is not None else ""
+    eps_s = ("，稀释 EPS $%.2f" % xr[4]) if (xr and xr[4] is not None) else ""
+    return {
+        "headline": "%s 营收 %s%s，净利润 %s。" % (label, rev_s, yoy_s, ni_s),
+        "summary": "基于 SEC EDGAR 官方 XBRL 自动整理（报告期截至 %s）：营收 %s%s，净利润 %s%s。" % (end, rev_s, yoy_s, ni_s, eps_s),
+        "highlights": ["SEC XBRL 营收：%s%s。" % (rev_s, yoy_s), "SEC XBRL 净利润：%s%s。" % (ni_s, eps_s)],
+        "en": ["%s quarterly figures from SEC EDGAR XBRL (period ended %s): Revenue %s, Net income %s." % (en, end, usd_b(xr[2]) if xr else "—", usd_b(xr[3]) if xr else "—")],
+        "enRelease": ["%s Form 8-K earnings release (period ended %s)." % (en, end)],
+        "releaseTitle": "%s Form 8-K Earnings Release (%s)" % (en, label),
+        "_auto": True,
+    }
+
+
 def build_us(sym, s, filings, xbrl, online):
     cik = s["secFilings"]["cik"]
     rows = filing_rows(filings, cik)
@@ -213,23 +276,20 @@ def build_us(sym, s, filings, xbrl, online):
     profit_col = s.get("profitCol") or "净利润"
     margin_col = s.get("marginCol") or "毛利率"
     quarters = s["quarters"]
-    latest_label = quarters[-1]["label"]
-    analysis = s.get("analysis") or {}
 
-    # 报告期截止（SEC）映射：按季度标签手工对应（SEC 财季截止日与看板“月末”标注不同）
     end_map = PERIOD_END[sym]
     reports = []
 
-    # ---- 季报：最近 4 个季度
+    # ---- 季报：最近 4 个季度（核心财务数字直接取自 SEC XBRL）
     for q in quarters:
         label = q["label"]
-        end = end_map[label]
+        end = end_map.get(label) or q.get("end")
         is_q4 = label in Q4_LABELS[sym]
         tenq = find_filing(rows, "10-Q", period_end=end)
         eightk = earnings_8k(rows, sym, label)
-        xr = xbrl_row(x, end, "q")
+        xr, q4_derived = xbrl_quarter_or_derived(x, end, is_q4)
         prev = xbrl_prev_year(x, end, "q")
-        reports.append(quarter_card(sym, zh, en, cik, s, q, label, end, is_q4, tenq, eightk, xr, prev, label == latest_label, analysis, online))
+        reports.append(quarter_card(sym, zh, en, cik, s, q, label, end, is_q4, tenq, eightk, xr, prev, q4_derived, online))
 
     # ---- 年报：最新 10-K
     annual = build_annual(sym, zh, en, cik, s, rows, x)
@@ -239,11 +299,14 @@ def build_us(sym, s, filings, xbrl, online):
     # ---- 业绩快报：最近 4 次 8-K（Item 2.02）业绩公告
     for q in quarters:
         label = q["label"]
+        end = end_map.get(label) or q.get("end")
         eightk = earnings_8k(rows, sym, label)
         if not eightk:
             continue
-        reports.append(release_card(sym, zh, en, cik, s, q, label, end_map[label], eightk, xbrl_row(x, end_map[label], "q"),
-                                    label == latest_label, analysis, online))
+        is_q4 = label in Q4_LABELS[sym]
+        xr, q4_derived = xbrl_quarter_or_derived(x, end, is_q4)
+        prev = xbrl_prev_year(x, end, "q")
+        reports.append(release_card(sym, zh, en, cik, s, q, label, end, eightk, xr, prev, q4_derived, online))
 
     reports.sort(key=lambda r: (r["sortDate"], {"quarterly": 1, "annual": 2, "earnings_release": 0}[r["category"]]), reverse=True)
     for r in reports:
@@ -311,40 +374,69 @@ def items_zh(items):
     return out
 
 
-def q_metrics_table(s, q, xr, prev, end):
-    unit = s.get("unit") or ""
+def q_metrics_table(s, q, xr, prev, end, q4_derived=False):
     profit_col = s.get("profitCol") or "净利润"
     margin_col = s.get("marginCol") or "毛利率"
+    q4_tag = "（10-K 全年减前三季推算）" if q4_derived else ""
     rows = [fin_row("报告期", q["label"] + "（截至 " + end + "）", "Period", q["label"] + " (ended " + end + ")")]
-    rows.append(fin_row("营收", (fmt_yi(q["revenue"] * 10) + " 亿美元") if unit == "十亿美元" else ("%.3f" % q["revenue"]).rstrip("0").rstrip(".") + " " + unit, "Revenue", "$%s billion" % (("%.3f" % q["revenue"]).rstrip("0").rstrip("."))))
-    rows.append(fin_row("营收同比", money_zh(q.get("yoy") or "—"), "Revenue YoY", q.get("yoy") or "—"))
-    rows.append(fin_row(profit_col, (money_zh(q["profitLabel"]) + "美元") if q.get("profitLabel") else "—", "Net income" if profit_col == "净利润" else "Operating income", usd_b(xr[3]) if xr and profit_col == "净利润" else (q.get("profitLabel") or "—")))
-    eps = q.get("eps") or "—"
-    rows.append(fin_row("稀释每股收益（GAAP）", (money_zh(eps) + " 美元") if eps not in ("—", "") and not eps.startswith("净利") else eps, "Diluted EPS (GAAP)", "$" + eps if eps not in ("—", "") else "—"))
-    rows.append(fin_row(margin_col, fmt_margin(q.get("margin")), "GAAP gross margin" if margin_col == "毛利率" else "Operating margin", fmt_margin(q.get("margin"))))
+    # 营收与同比直接优先取自 SEC 官方 XBRL
+    if xr and xr[2] is not None:
+        rows.append(fin_row("营收（SEC XBRL）" + q4_tag, usd_yi(xr[2]), "Revenue (SEC XBRL)", usd_b(xr[2])))
+        yoy = pct(xr[2], prev[2]) if (prev and prev[2]) else None
+        yoy_s = pct_s(yoy) if yoy is not None else money_zh(q.get("yoy") or "—")
+        rows.append(fin_row("营收同比", yoy_s, "Revenue YoY", yoy_s))
+    else:
+        rows.append(fin_row("营收（Yahoo Finance）", fmt_yi(q["revenue"] * 10) + " 亿美元", "Revenue (Yahoo Finance)", "$%s billion" % (("%.3f" % q["revenue"]).rstrip("0").rstrip("."))))
+        rows.append(fin_row("营收同比", money_zh(q.get("yoy") or "—"), "Revenue YoY", q.get("yoy") or "—"))
+    # 净利润（SEC XBRL）
+    if xr and xr[3] is not None:
+        rows.append(fin_row("净利润（SEC XBRL）" + q4_tag, usd_yi(xr[3]), "Net income (SEC XBRL)", usd_b(xr[3])))
+    elif q.get("profitLabel"):
+        rows.append(fin_row(profit_col + "（Yahoo Finance）", money_zh(q["profitLabel"]) + "美元", "Net income", q.get("profitLabel")))
+    # 稀释 EPS（SEC XBRL 优先）
+    if xr and xr[4] is not None:
+        eps_zh = ("−" if xr[4] < 0 else "") + "%.2f 美元" % abs(xr[4])
+        eps_en = ("-$%.2f" % abs(xr[4])) if xr[4] < 0 else ("$%.2f" % xr[4])
+        rows.append(fin_row("稀释每股收益（SEC XBRL）", eps_zh, "Diluted EPS (SEC XBRL)", eps_en))
+    else:
+        eps = q.get("eps") or "—"
+        rows.append(fin_row("稀释每股收益（GAAP）", (money_zh(eps) + " 美元") if eps not in ("—", "") and not eps.startswith("净利") else eps, "Diluted EPS (GAAP)", "$" + eps if eps not in ("—", "") else "—"))
+    if q.get("margin"):
+        rows.append(fin_row(margin_col + "（Yahoo Finance）", fmt_margin(q.get("margin")), "GAAP gross margin (Yahoo Finance)" if margin_col == "毛利率" else "Operating margin (Yahoo Finance)", fmt_margin(q.get("margin"))))
     if xr:
-        if profit_col != "净利润":
-            rows.append(fin_row("净利润（SEC XBRL）", usd_yi(xr[3]), "Net income (SEC XBRL)", usd_b(xr[3])))
-        rows.append(fin_row("经营现金流（SEC XBRL）", usd_yi(xr[5]) + ("（由累计值推算）" if (len(xr) > 9 and xr[9]) else ""), "Operating cash flow (SEC XBRL)", usd_b(xr[5]) + (" (derived from YTD)" if (len(xr) > 9 and xr[9]) else "")))
-        rows.append(fin_row("现金及等价物（SEC XBRL，期末）", usd_yi(xr[6]), "Cash & equivalents (SEC XBRL, period end)", usd_b(xr[6])))
+        if xr[5] is not None:
+            rows.append(fin_row("经营现金流（SEC XBRL）", usd_yi(xr[5]) + ("（由累计值推算）" if (len(xr) > 9 and xr[9]) else ""), "Operating cash flow (SEC XBRL)", usd_b(xr[5]) + (" (derived from YTD)" if (len(xr) > 9 and xr[9]) else "")))
+        if xr[6] is not None:
+            rows.append(fin_row("现金及等价物（SEC XBRL，期末）", usd_yi(xr[6]), "Cash & equivalents (SEC XBRL, period end)", usd_b(xr[6])))
     if prev:
         rows.append(fin_row("上年同期营收（SEC XBRL）", usd_yi(prev[2]), "Revenue, prior-year quarter (SEC XBRL)", usd_b(prev[2])))
         rows.append(fin_row("上年同期净利润（SEC XBRL）", usd_yi(prev[3]), "Net income, prior-year quarter (SEC XBRL)", usd_b(prev[3])))
     return rows
 
 
-def core_from_q(s, q):
-    unit = "亿" if s.get("unit") == "十亿美元" else ""
-    rev = fmt_yi(q["revenue"] * 10) if unit else str(q["revenue"])
-    chips = [metric("营收", rev + " 亿美元", "同比 " + (q.get("yoy") or "—"))]
-    chips.append(metric(s.get("profitCol") or "净利润", money_zh(q.get("profitLabel") or "—") + "美元"))
-    if s.get("marginCol"):
+def core_from_q(s, q, xr=None, prev=None):
+    chips = []
+    if xr and xr[2] is not None:
+        yoy = pct(xr[2], prev[2]) if (prev and prev[2]) else None
+        sub = ("同比 " + pct_s(yoy)) if yoy is not None else ("同比 " + (q.get("yoy") or "—"))
+        chips.append(metric("营收", usd_yi(xr[2]), sub))
+    else:
+        rev = fmt_yi(q["revenue"] * 10)
+        chips.append(metric("营收", rev + " 亿美元", "同比 " + (q.get("yoy") or "—")))
+    if xr and xr[3] is not None:
+        chips.append(metric("净利润", usd_yi(xr[3])))
+    else:
+        chips.append(metric(s.get("profitCol") or "净利润", money_zh(q.get("profitLabel") or "—") + "美元"))
+    if xr and xr[4] is not None:
+        chips.append(metric("稀释 EPS", ("−" if xr[4] < 0 else "") + "$%.2f" % abs(xr[4])))
+    elif s.get("marginCol"):
         chips.append(metric(s["marginCol"], fmt_margin(q.get("margin"))))
     return chips
 
 
-def quarter_card(sym, zh, en, cik, s, q, label, end, is_q4, tenq, eightk, xr, prev, is_latest, analysis, online):
-    txt = TEXT[sym][label]
+def quarter_card(sym, zh, en, cik, s, q, label, end, is_q4, tenq, eightk, xr, prev, q4_derived, online):
+    txt = TEXT.get(sym, {}).get(label) or auto_quarter_text(en, label, end, xr, prev)
+    summary_mode = "auto_xbrl" if txt.get("_auto") else "curated_zh"
     if is_q4:
         form = "10-K"
         src = find_filing_by_acc(s, ANNUAL[sym]["acc"])
@@ -352,18 +444,18 @@ def quarter_card(sym, zh, en, cik, s, q, label, end, is_q4, tenq, eightk, xr, pr
         doc_url = sec_url(cik, src[3], src[4]) if src else None
         acc = src[3] if src else None
         title_en = "%s Form 10-K for the fiscal year ended %s (includes fourth-quarter results)" % (en, end)
-        form_badge_note = "第四季度业绩包含在年报 10-K 中（公司不单独提交第四季度 10-Q）"
+        form_badge_note = "第四季度业绩包含在年报 10-K 中（公司不单独提交第四季度 10-Q）；财务数字取自 SEC EDGAR 官方 XBRL。"
     else:
         form = "10-Q"
         filing_date = tenq[1] if tenq else None
         doc_url = sec_url(cik, tenq[3], tenq[4]) if tenq else None
         acc = tenq[3] if tenq else None
         title_en = "%s Form 10-Q for the quarterly period ended %s" % (en, end)
-        form_badge_note = None
+        form_badge_note = "财务数字取自 SEC EDGAR 官方 XBRL（data/sec_xbrl.json）。"
     rel_url = None
     if eightk:
         rel_url = sec_url(cik, eightk[3], exhibit_doc(cik, eightk, online))
-    detail = detail_zh(sym, s, q, txt, is_latest, analysis, end, xr, prev)
+    detail = detail_zh(sym, s, q, txt, end, xr, prev, q4_derived)
     if form_badge_note:
         detail["note"] = form_badge_note
     key_en = list(txt["en"])
@@ -378,7 +470,8 @@ def quarter_card(sym, zh, en, cik, s, q, label, end, is_q4, tenq, eightk, xr, pr
         "period": label,
         "filingDate": filing_date,
         "periodEnd": end,
-        "coreMetrics": core_from_q(s, q),
+        "summaryMode": summary_mode,
+        "coreMetrics": core_from_q(s, q, xr, prev),
         "headlineZh": txt["headline"],
         "detailZh": detail,
         "originalEn": {
@@ -410,12 +503,14 @@ def find_filing_by_acc(s, acc):
     return None
 
 
-def release_card(sym, zh, en, cik, s, q, label, end, eightk, xr, is_latest, analysis, online):
-    txt = TEXT[sym][label]
+def release_card(sym, zh, en, cik, s, q, label, end, eightk, xr, prev, q4_derived, online):
+    txt = TEXT.get(sym, {}).get(label) or auto_quarter_text(en, label, end, xr, prev)
+    summary_mode = "auto_xbrl" if txt.get("_auto") else "curated_zh"
     doc = exhibit_doc(cik, eightk, online)
     url = sec_url(cik, eightk[3], doc)
-    detail = detail_zh(sym, s, q, txt, is_latest, analysis, end, xr, None)
+    detail = detail_zh(sym, s, q, txt, end, xr, prev, q4_derived)
     detail["summary"] = "业绩快报（8-K 附件 99.1，%s 提交）：" % eightk[1] + detail["summary"]
+    detail["note"] = "财务数字取自 SEC EDGAR 官方 XBRL（data/sec_xbrl.json）；原文见 8-K 附件 99.1。"
     key_en = list(txt["enRelease"])
     key_en.append("Form 8-K filed %s; " % eightk[1] + "; ".join(items_en(eightk[5])) + ".")
     key_en.append("8-K cover document: " + sec_url(cik, eightk[3], eightk[4]))
@@ -428,7 +523,8 @@ def release_card(sym, zh, en, cik, s, q, label, end, eightk, xr, is_latest, anal
         "period": label,
         "filingDate": eightk[1],
         "periodEnd": end,
-        "coreMetrics": core_from_q(s, q),
+        "summaryMode": summary_mode,
+        "coreMetrics": core_from_q(s, q, xr, prev),
         "headlineZh": txt["headline"],
         "detailZh": detail,
         "originalEn": {
@@ -451,26 +547,17 @@ def release_card(sym, zh, en, cik, s, q, label, end, eightk, xr, is_latest, anal
     }
 
 
-def detail_zh(sym, s, q, txt, is_latest, analysis, end, xr, prev):
-    if is_latest and analysis:
-        d = {
-            "summary": txt["summary"],
-            "highlights": analysis.get("highlights") or txt["highlights"],
-            "segments": analysis.get("drivers") or txt.get("drivers", []),
-            "segmentsTitle": "增长引擎与业务分部",
-            "guidanceOrOutlook": analysis.get("guide") or txt.get("outlook", []),
-            "risks": analysis.get("risks") or [],
-        }
-    else:
-        d = {
-            "summary": txt["summary"],
-            "highlights": txt["highlights"],
-            "segments": txt.get("drivers", []),
-            "segmentsTitle": "业务要点",
-            "guidanceOrOutlook": txt.get("outlook", []),
-            "risks": [],
-        }
-    d["financialTable"] = q_metrics_table(s, q, xr, prev, end)
+def detail_zh(sym, s, q, txt, end, xr, prev, q4_derived=False):
+    # 严禁混入 stocks.json 无来源静态点评，仅使用官方公告与 SEC XBRL 事实
+    d = {
+        "summary": txt["summary"],
+        "highlights": txt["highlights"],
+        "segments": txt.get("drivers", []),
+        "segmentsTitle": "业务要点",
+        "guidanceOrOutlook": txt.get("outlook", []),
+        "risks": [],
+    }
+    d["financialTable"] = q_metrics_table(s, q, xr, prev, end, q4_derived)
     return d
 
 
@@ -516,6 +603,7 @@ def build_annual(sym, zh, en, cik, s, rows, x):
         "period": a["period"],
         "filingDate": f[1],
         "periodEnd": a["end"],
+        "summaryMode": "curated_zh",
         "coreMetrics": chips,
         "headlineZh": t["headline"],
         "detailZh": {"summary": t["summary"], "highlights": t["highlights"], "segments": t.get("drivers", []),
@@ -540,8 +628,7 @@ def build_sk(s):
     en = COMPANY_EN[sym]
     reports = []
     qs = s["quarters"]
-    latest = qs[-1]["label"]
-    a = s.get("analysis") or {}
+    # 每份 SK hynix Newsroom 官方业绩新闻稿仅生成 1 张卡片，避免同一份新闻稿重复列出
     for q in qs:
         label = q["label"]
         t = SK_TEXT[label]
@@ -554,39 +641,56 @@ def build_sk(s):
                  fin_row("营业利润", q["profitLabel"] + "韩元", "Operating profit", t["opEn"]),
                  fin_row("营业利润率", fmt_margin(q["margin"]), "Operating margin", fmt_margin(q["margin"])),
                  fin_row("净利润", q["eps"].replace("净利 ", "") + "韩元", "Net profit", t["npEn"])]
-        if label == latest:
-            detail = {"summary": t["summary"], "highlights": a.get("highlights") or t["highlights"], "segments": a.get("drivers") or [],
-                      "segmentsTitle": "增长引擎与业务分部", "guidanceOrOutlook": a.get("guide") or [], "risks": a.get("risks") or [], "financialTable": table}
-        else:
-            detail = {"summary": t["summary"], "highlights": t["highlights"], "segments": t.get("drivers", []), "segmentsTitle": "业务要点",
-                      "guidanceOrOutlook": t.get("outlook", []), "risks": [], "financialTable": table}
-        base = {
-            "symbol": sym, "companyZh": zh, "companyEn": en, "form": "季报", "period": label,
-            "filingDate": SK_DATES[label], "periodEnd": q["end"], "coreMetrics": chips, "headlineZh": t["headline"], "detailZh": detail,
-            "originalEn": {"title": SK_TITLES[label], "form": "Earnings press release", "filingDate": SK_DATES[label], "periodEnd": q["end"],
-                           "sourceLabel": "SK hynix Newsroom（公司官方英文新闻稿）", "keyFactsEn": t["en"], "originalUrl": SK_URLS[label], "originalLanguage": "en"},
+        detail = {
+            "summary": t["summary"], "highlights": t["highlights"], "segments": t.get("drivers", []),
+            "segmentsTitle": "业务要点", "guidanceOrOutlook": t.get("outlook", []), "risks": [],
+            "financialTable": table,
+            "note": "数据与原文摘录来自 SK hynix Newsroom 官方英文新闻稿（发布日期 %s）。" % SK_DATES[label],
         }
-        r1 = dict(base, id="000660KS-%s-quarterly" % label.replace(" ", ""), category="quarterly", formLabel="季报")
-        r2 = dict(base, id="000660KS-%s-release" % label.replace(" ", ""), category="earnings_release", form="业绩新闻稿", formLabel="业绩快报")
-        r2["detailZh"] = dict(detail, summary="业绩新闻稿（%s 发布）：" % SK_DATES[label] + detail["summary"])
-        reports += [r1, r2]
-    # 年报 FY25
+        reports.append({
+            "id": "000660KS-%s-quarterly" % label.replace(" ", ""),
+            "symbol": sym, "companyZh": zh, "companyEn": en,
+            "category": "quarterly", "form": "季报新闻稿", "formLabel": "季报 · 官方业绩新闻稿",
+            "period": label, "filingDate": SK_DATES[label], "periodEnd": q["end"],
+            "summaryMode": "curated_zh",
+            "sourceName": "SK hynix Newsroom", "sourceUrl": SK_URLS[label],
+            "coreMetrics": chips, "headlineZh": t["headline"], "detailZh": detail,
+            "originalEn": {
+                "title": SK_TITLES[label], "form": "Earnings press release",
+                "filingDate": SK_DATES[label], "periodEnd": q["end"],
+                "sourceLabel": "SK hynix Newsroom（公司官方英文新闻稿）",
+                "keyFactsEn": t["en"], "originalUrl": SK_URLS[label], "originalLanguage": "en",
+            },
+        })
+    # 年报 FY25（独立全年业绩卡片，附官方新闻稿原链与发布日期）
     t = SK_TEXT["FY25"]
     reports.append({
-        "id": "000660KS-FY25-annual", "symbol": sym, "companyZh": zh, "companyEn": en, "category": "annual", "form": "年报", "formLabel": "年报（全年业绩）",
+        "id": "000660KS-FY25-annual", "symbol": sym, "companyZh": zh, "companyEn": en,
+        "category": "annual", "form": "年报新闻稿", "formLabel": "年报 · 全年业绩新闻稿",
         "period": "2025 全年", "filingDate": SK_DATES["FY25"], "periodEnd": "2025-12-31",
+        "summaryMode": "curated_zh",
+        "sourceName": "SK hynix Newsroom", "sourceUrl": SK_URLS["FY25"],
         "coreMetrics": [metric("全年营收", "97.15 万亿韩元", "同比 +47%"), metric("营业利润", "47.21 万亿韩元"), metric("营业利润率", "49%")],
         "headlineZh": t["headline"],
-        "detailZh": {"summary": t["summary"], "highlights": t["highlights"], "segments": t.get("drivers", []), "segmentsTitle": "业务要点",
-                     "guidanceOrOutlook": t.get("outlook", []), "risks": [],
-                     "financialTable": [fin_row("报告期", "2025 全年（截至 2025-12-31）", "Period", "FY2025 (ended 2025-12-31)"),
-                                        fin_row("营收", "97.1467 万亿韩元", "Revenue", "97.1467 trillion won"),
-                                        fin_row("营收同比", "+47%（FY2024 为 66.1930 万亿韩元）", "Revenue YoY", "+47% (FY2024: 66.1930 trillion won)"),
-                                        fin_row("营业利润", "47.2063 万亿韩元", "Operating profit", "47.2063 trillion won"),
-                                        fin_row("营业利润率", "49%", "Operating margin", "49%"),
-                                        fin_row("净利润", "42.9479 万亿韩元", "Net profit", "42.9479 trillion won")]},
-        "originalEn": {"title": SK_TITLES["FY25"], "form": "Annual results press release", "filingDate": SK_DATES["FY25"], "periodEnd": "2025-12-31",
-                       "sourceLabel": "SK hynix Newsroom（公司官方英文新闻稿）", "keyFactsEn": t["en"], "originalUrl": SK_URLS["FY25"], "originalLanguage": "en"},
+        "detailZh": {
+            "summary": t["summary"], "highlights": t["highlights"], "segments": t.get("drivers", []),
+            "segmentsTitle": "业务要点", "guidanceOrOutlook": t.get("outlook", []), "risks": [],
+            "note": "全年业绩数字与原文摘录来自 SK hynix Newsroom 官方英文新闻稿（发布日期 %s）。" % SK_DATES["FY25"],
+            "financialTable": [
+                fin_row("报告期", "2025 全年（截至 2025-12-31）", "Period", "FY2025 (ended 2025-12-31)"),
+                fin_row("营收", "97.1467 万亿韩元", "Revenue", "97.1467 trillion won"),
+                fin_row("营收同比", "+47%（FY2024 为 66.1930 万亿韩元）", "Revenue YoY", "+47% (FY2024: 66.1930 trillion won)"),
+                fin_row("营业利润", "47.2063 万亿韩元", "Operating profit", "47.2063 trillion won"),
+                fin_row("营业利润率", "49%", "Operating margin", "49%"),
+                fin_row("净利润", "42.9479 万亿韩元", "Net profit", "42.9479 trillion won"),
+            ],
+        },
+        "originalEn": {
+            "title": SK_TITLES["FY25"], "form": "Annual results press release",
+            "filingDate": SK_DATES["FY25"], "periodEnd": "2025-12-31",
+            "sourceLabel": "SK hynix Newsroom（公司官方英文新闻稿）",
+            "keyFactsEn": t["en"], "originalUrl": SK_URLS["FY25"], "originalLanguage": "en",
+        },
     })
     reports.sort(key=lambda r: (r["filingDate"], {"quarterly": 1, "annual": 2, "earnings_release": 0}[r["category"]]), reverse=True)
     return {"symbol": sym, "companyZh": zh, "companyEn": en, "market": "KR", "profitCol": "营业利润", "marginCol": "营业利润率", "unit": s.get("unit"), "reports": reports}

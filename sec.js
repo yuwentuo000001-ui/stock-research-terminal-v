@@ -100,11 +100,11 @@
   }
   function fetchSub(cik, force) {
     var cur = subs[cik];
-    if (!force && cur && cur.status === "live" && Date.now() - cur.at < TTL) return Promise.resolve(cur);
+    if (!force && cur && (cur.status === "live" || cur.status === "session_cache") && Date.now() - cur.at < TTL) return Promise.resolve(cur);
     if (!force && cur && cur.status === "loading") return cur.promise;
     if (!force) {
       var c = cacheGet(cik);
-      if (c) { subs[cik] = { status: "live", data: c, at: c.at }; return Promise.resolve(subs[cik]); }
+      if (c) { subs[cik] = { status: "session_cache", data: c, at: c.at }; return Promise.resolve(subs[cik]); }
     }
     var entry = { status: "loading" };
     entry.promise = fetch("https://data.sec.gov/submissions/CIK" + cik + ".json", { cache: force ? "reload" : "default" }).then(function (r) {
@@ -301,12 +301,17 @@
     if (filter === "xbrl") { badge = "SEC 官方 XBRL 数据"; badgeCls = "sec-b-cache"; }
     else if (!st || st.status === "loading") { badge = "正在直连 SEC EDGAR…"; badgeCls = ""; }
     else if (st.status === "live") { badge = "实时直连 SEC EDGAR"; badgeCls = "sec-b-live"; }
-    else { badge = "缓存数据"; badgeCls = "sec-b-cache"; }
+    else if (st.status === "session_cache") {
+      var hhmm = st.data && st.data.at ? new Date(st.data.at).toLocaleTimeString("zh-CN", { timeZone: "Asia/Shanghai", hour12: false, hour: "2-digit", minute: "2-digit" }) : "";
+      badge = "SEC EDGAR 会话缓存" + (hhmm ? "（读取于 " + hhmm + "）" : "");
+      badgeCls = "sec-b-cache";
+    }
+    else { badge = "静态快照缓存"; badgeCls = "sec-b-cache"; }
     h += '<div class="sec-head"><div class="sec-head-main"><b>' + esc(name) + '</b> <span class="muted small">CIK: ' + esc(cik) + "</span> " +
       '<span class="sec-badge ' + badgeCls + '">' + esc(badge) + "</span></div>" +
       '<div class="sec-head-actions"><button type="button" class="btn" data-sec-refresh="' + esc(cik) + '">刷新</button>' +
       '<a class="btn" href="' + esc(companyUrl(cik)) + '" target="_blank" rel="noopener noreferrer">SEC EDGAR 公司页 ↗</a></div></div>';
-    if (st && st.status === "live" && st.data.at) {
+    if (st && (st.status === "live" || st.status === "session_cache") && st.data.at) {
       h += '<div class="muted small">公告列表读取于 ' + esc(new Date(st.data.at).toLocaleString("zh-CN", { timeZone: "Asia/Shanghai", hour12: false })) + "（北京时间）；SEC 在收到申报后通常几分钟内更新。</div>";
     }
     h += pills();
@@ -314,7 +319,7 @@
       h += xbrlHtml(cik);
     } else if (!st || st.status === "loading") {
       h += '<p class="muted small" style="margin:0">正在从 SEC EDGAR 读取最新公告…</p>';
-    } else if (st.status === "live") {
+    } else if (st.status === "live" || st.status === "session_cache") {
       h += filingsHtml(cik, st.data.rows, filter);
     } else {
       var sn = snap && snap.ciks[cik];

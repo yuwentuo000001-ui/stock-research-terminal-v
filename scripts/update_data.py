@@ -1,18 +1,21 @@
 #!/usr/bin/env python3
 """每日更新 data/stocks.json（GitHub Actions 调用）。
 
-数据源：Yahoo Finance（通过免费、无需 API Key 的 yfinance），新闻在 Yahoo 不可用时回退到 Google News RSS。
-原则：
-  * 按字段 / 按股票安全合并：任何一次抓取失败或返回空值，都保留 stocks.json 里已有的数据。
-  * 人工整理的中文内容（analysis 财报分析、valuation 里的催化因素与备注、已有季度的中文标签）永远不被覆盖。
-  * 单只股票出错不影响其他股票；整体异常时不写文件并以非零状态退出。
+数据源（全部公开可溯源）：
+  * 行情、日 K 线、估值、分析师预期与新闻：Yahoo Finance（通过 yfinance）；新闻在 Yahoo 不可用时回退至 Google News RSS。
+  * 美股财季真实截止日：对齐 data/sec_xbrl.json（SEC EDGAR 官方 XBRL）。
+  * 韩股财报历史明细：SK hynix Newsroom 官方英文新闻稿（由季度更新安全保留）。
+
+真实性与透明度原则：
+  * 不保留无逐条来源链接的静态点评（analysis / catalysts / balanceNote / 估计财报日）。
+  * 只采用已收盘的常规交易日日线，确保 price、lastCloseDate 与 ohlcv 最后一根完全一致；绝不把盘中价标为收盘价。
+  * 任何抓取失败回退到旧缓存时，明确写入 stale=True、lastError 与 dataAsOf 供前端提示。
 """
 from __future__ import annotations
 
 import datetime as dt
 import json
 import math
-import os
 import re
 import sys
 import urllib.parse
@@ -20,10 +23,12 @@ import urllib.request
 import xml.etree.ElementTree as ET
 from email.utils import parsedate_to_datetime
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 ROOT = Path(__file__).resolve().parent.parent
 CONFIG_PATH = ROOT / "data" / "config.json"
 STOCKS_PATH = ROOT / "data" / "stocks.json"
+SEC_XBRL_PATH = ROOT / "data" / "sec_xbrl.json"
 
 CN_TZ = dt.timezone(dt.timedelta(hours=8))
 MAX_NEWS = 12
@@ -104,19 +109,46 @@ def pct_change(a, b):
 
 
 # ---------------------------------------------------------------- prices
-def fetch_daily(tk):
+def exchange_tz_for(ticker: str, info: dict | None = None) -> ZoneInfo:
+    tz_name = (info or {}).get("exchangeTimezoneName")
+    if tz_name:
+        try:
+            return ZoneInfo(str(tz_name))
+        except Exception:
+            pass
+    if ticker.upper().endswith((".KS", ".KQ")):
+        return ZoneInfo("Asia/Seoul")
+    if ticker.upper().endswith(".HK"):
+        return ZoneInfo("Asia/Hong_Kong")
+    return ZoneInfo("America/New_York")
+
+
+def fetch_daily(tk, ticker: str, info: dict | None = None):
+    """获取最近 2 年已收盘的常规交易日日线。
+    若当前正处于该交易所常规盘中（marketState == REGULAR），自动剔除当日尚未收盘的盘中 K 线，
+    避免把盘中价误标为收盘价。"""
     h = tk.history(period="2y", interval="1d", auto_adjust=False)
     if h is None or len(h) == 0:
-        return []
+        return [], "closed"
     rows = []
     for idx, row in h.iterrows():
         c = num(row.get("Close"))
         if c is None:
             continue
         d = idx.date() if hasattr(idx, "date") else idx
-        rows.append({"d": d, "c": c, "o": num(row.get("Open")), "h": num(row.get("High")), "l": num(row.get("Low")), "v": num(row.get("Volume"))})
+        rows.append({
+            "d": d, "c": c,
+            "o": num(row.get("Open")), "h": num(row.get("High")),
+            "l": num(row.get("Low")), "v": num(row.get("Volume")),
+        })
     rows.sort(key=lambda r: r["d"])
-    return rows
+
+    market_state = str((info or {}).get("marketState") or "").upper()
+    ex_today = dt.datetime.now(exchange_tz_for(ticker, info)).date()
+    if market_state == "REGULAR" and len(rows) >= 2 and rows[-1]["d"] == ex_today:
+        log(f"    [info] {ticker} 当前处于常规盘中（marketState=REGULAR），剔除未收盘的 {ex_today} 盘中 K 线，使用上一已收盘交易日")
+        rows.pop()
+    return rows, "closed"
 
 
 def weekly_from_daily(daily, n=55):
@@ -136,37 +168,32 @@ def ohlcv_from_daily(daily, n=280):
         o = r.get("o") if r.get("o") is not None else r["c"]
         h = r.get("h") if r.get("h") is not None else max(o, r["c"])
         l = r.get("l") if r.get("l") is not None else min(o, r["c"])
-        out.append([r["d"].isoformat(), round(o, 2), round(max(h, o, r["c"]), 2), round(min(l, o, r["c"]), 2), round(r["c"], 2), int(r.get("v") or 0)])
+        out.append([
+            r["d"].isoformat(), round(o, 2),
+            round(max(h, o, r["c"]), 2), round(min(l, o, r["c"]), 2),
+            round(r["c"], 2), int(r.get("v") or 0),
+        ])
     return out
 
 
-def price_fields(daily, info=None):
-    """收盘价与日涨跌优先取 Yahoo 报价字段（regularMarketPrice / previousClose），
-    避免盘中或个别市场日线收盘价尚未落定的情况；缺失时退回日线。"""
+def price_fields(daily, price_status="closed"):
+    """严格基于已收盘的 daily 日线计算收盘价、涨跌幅与 52 周区间，
+    确保 price、lastCloseDate、weekly[-1] 与 ohlcv[-1] 100% 一致。"""
     out = {}
     if len(daily) < 2:
         return out
-    info = info or {}
     last, prev = daily[-1], daily[-2]
-    q_last = num(info.get("regularMarketPrice")) or num(info.get("currentPrice"))
-    q_prev = num(info.get("regularMarketPreviousClose")) or num(info.get("previousClose"))
-    if q_last:
-        last = dict(last, c=q_last)
-    if q_prev:
-        prev = dict(prev, c=q_prev)
     out["price"] = round(last["c"], 2)
     out["lastCloseDate"] = last["d"].isoformat()
+    out["priceStatus"] = price_status
     out["dayPct"] = r2(pct_change(last["c"], prev["c"]))
-    # 近 1 月：约 21 个交易日前
     if len(daily) > 21:
         out["m1Pct"] = r2(pct_change(last["c"], daily[-22]["c"]))
     if len(daily) > 63:
         out["m3Pct"] = r2(pct_change(last["c"], daily[-64]["c"]))
-    # 年初至今：上一年度最后一个交易日
     base = [r for r in daily if r["d"].year < last["d"].year]
     if base:
         out["ytdPct"] = r2(pct_change(last["c"], base[-1]["c"]))
-    # 52 周区间（按日线高低价）
     start = last["d"] - dt.timedelta(days=365)
     win = [r for r in daily if r["d"] > start]
     highs = [(r["h"] if r["h"] is not None else r["c"], r["d"]) for r in win]
@@ -223,117 +250,170 @@ def quarter_label_from_date(d: dt.date) -> str:
     return f"{d.year} Q{q}"
 
 
-def update_quarters(stock, tk):
-    inc = df_rows(getattr(tk, "quarterly_income_stmt", None))
-    if not inc:
+def align_sec_quarter_ends(stock, sec_xbrl_ciks):
+    """用 data/sec_xbrl.json 中的真实 SEC 财季截止日（如 NVDA 2026-10-25、INTC 2026-09-26）
+    对齐美股 quarters[].end 与 latestQuarter，消除 Yahoo Finance 月末近似日期偏差。"""
+    cik = (stock.get("secFilings") or {}).get("cik")
+    if not cik or not sec_xbrl_ciks:
         return False
-    existing = stock.get("quarters") or []
-    unit = stock.get("unit") or "十亿美元"
-    div = unit_divisor(unit)
-    profit_is_operating = "营业利润" == (stock.get("profitCol") or "")
-    margin_is_operating = "营业利润率" == (stock.get("marginCol") or "")
-
-    # 给已有季度补上期末日期：以已有最新季度对应 Yahoo 中营收最接近的一期为锚
-    if existing and not existing[-1].get("end"):
-        last_rev = num(existing[-1].get("revenue"))
-        best = None
-        for d, vals in inc:
-            rev = pick(vals, "Total Revenue", "Operating Revenue")
-            if rev is None or last_rev in (None, 0):
-                continue
-            diff = abs(rev / div - last_rev) / abs(last_rev)
-            if best is None or diff < best[0]:
-                best = (diff, d)
-        if best and best[0] < 0.03:
-            anchor_idx = [d for d, _ in inc].index(best[1])
-            for k in range(len(existing)):
-                j = anchor_idx - (len(existing) - 1 - k)
-                if 0 <= j < len(inc):
-                    existing[k]["end"] = inc[j][0].isoformat()
-    known_ends = {q.get("end") for q in existing if q.get("end")}
-    latest_known = max(known_ends) if known_ends else None
-
-    rev_by_end = {d.isoformat(): pick(v, "Total Revenue", "Operating Revenue") for d, v in inc}
-    ends_sorted = [d.isoformat() for d, _ in inc]
-
+    entry = sec_xbrl_ciks.get(cik)
+    if not entry:
+        return False
+    sec_dates = []
+    for kind in ("q", "a"):
+        for r in entry.get(kind) or []:
+            if r and r[0]:
+                try:
+                    sec_dates.append(dt.date.fromisoformat(r[0]))
+                except Exception:
+                    pass
+    if not sec_dates:
+        return False
+    sec_dates = sorted(set(sec_dates))
     changed = False
-    for d, vals in inc:
-        iso = d.isoformat()
-        rev = pick(vals, "Total Revenue", "Operating Revenue")
-        if rev is None:
+    for q in stock.get("quarters") or []:
+        end_s = q.get("end")
+        if not end_s:
             continue
-        profit = pick(vals, "Operating Income") if profit_is_operating else pick(vals, "Net Income", "Net Income Common Stockholders")
-        gp = pick(vals, "Gross Profit")
-        op = pick(vals, "Operating Income")
-        eps = pick(vals, "Diluted EPS", "Basic EPS")
-        base = gp if not margin_is_operating else op
-        margin = r2(base / rev * 100, 1) if base is not None and rev else None
+        try:
+            qd = dt.date.fromisoformat(end_s)
+        except Exception:
+            continue
+        best = min(sec_dates, key=lambda sd: abs((sd - qd).days))
+        if abs((best - qd).days) <= 10 and best.isoformat() != end_s:
+            q["end"] = best.isoformat()
+            changed = True
+    qs = stock.get("quarters") or []
+    if qs and qs[-1].get("end"):
+        expected = f"{qs[-1]['label']}（截至 {qs[-1]['end']}）"
+        if stock.get("latestQuarter") != expected:
+            stock["latestQuarter"] = expected
+            changed = True
+    return changed
 
-        target = None
+
+def update_quarters(stock, tk, sec_xbrl_ciks=None):
+    inc = df_rows(getattr(tk, "quarterly_income_stmt", None))
+    changed = False
+    if inc:
+        existing = stock.get("quarters") or []
+        unit = stock.get("unit") or "十亿美元"
+        div = unit_divisor(unit)
+        profit_is_operating = "营业利润" == (stock.get("profitCol") or "")
+        margin_is_operating = "营业利润率" == (stock.get("marginCol") or "")
+
+        if existing and not existing[-1].get("end"):
+            last_rev = num(existing[-1].get("revenue"))
+            best = None
+            for d, vals in inc:
+                rev = pick(vals, "Total Revenue", "Operating Revenue")
+                if rev is None or last_rev in (None, 0):
+                    continue
+                diff = abs(rev / div - last_rev) / abs(last_rev)
+                if best is None or diff < best[0]:
+                    best = (diff, d)
+            if best and best[0] < 0.03:
+                anchor_idx = [d for d, _ in inc].index(best[1])
+                for k in range(len(existing)):
+                    j = anchor_idx - (len(existing) - 1 - k)
+                    if 0 <= j < len(inc):
+                        existing[k]["end"] = inc[j][0].isoformat()
+        known_dates = []
         for q in existing:
-            if q.get("end") == iso:
-                target = q
-                break
-        if target is not None:
-            # 只补缺失的数值，不改动已整理的标签与展示文本
-            if target.get("profit") is None and profit is not None:
-                target["profit"] = round(profit / div, 3)
-                target["profitLabel"] = fmt_profit_label(target["profit"], unit)
-                changed = True
-            if target.get("margin") in (None, 0) and margin is not None:
-                target["margin"] = margin
-                changed = True
-            continue
-        if existing and (latest_known is None or iso <= latest_known):
-            continue  # 不是新季度（或已有季度无法对应日期，保守跳过）
-        # 新季度：必须有利润数据才加入，避免 Yahoo 尚未收录完整报表时出现空行
-        if profit is None:
-            continue
-        # 同比：找约一年前的季度
-        yoy = "—"
-        for e2 in ends_sorted:
-            dd = dt.date.fromisoformat(e2)
-            if 350 <= (d - dd).days <= 380 and rev_by_end.get(e2):
-                p = (rev / rev_by_end[e2] - 1) * 100
-                yoy = ("+" if p >= 0 else "-") + f"{abs(p):.0f}%"
-                break
-        newq = {
-            "label": quarter_label_from_date(d),
-            "end": iso,
-            "revenue": round(rev / div, 3),
-            "yoy": yoy,
-            "profit": round(profit / div, 3),
-            "profitLabel": fmt_profit_label(round(profit / div, 3), unit),
-            "eps": (f"{eps:.2f}" if eps is not None else "—"),
-            "margin": margin if margin is not None else 0,
-        }
-        existing.append(newq)
-        latest_known = iso
-        changed = True
-        stock["latestQuarter"] = f"{newq['label']}（截至 {iso}）"
-        log(f"    新增季度 {newq['label']}")
-    if existing and all(q.get("end") for q in existing):
-        existing.sort(key=lambda q: q["end"])
-    stock["quarters"] = existing[-4:] if len(existing) > 4 else existing
+            if q.get("end"):
+                try:
+                    known_dates.append(dt.date.fromisoformat(q["end"]))
+                except Exception:
+                    pass
+        latest_known_d = max(known_dates) if known_dates else None
+
+        rev_by_end = {d.isoformat(): pick(v, "Total Revenue", "Operating Revenue") for d, v in inc}
+        ends_sorted = [d.isoformat() for d, _ in inc]
+
+        for d, vals in inc:
+            iso = d.isoformat()
+            rev = pick(vals, "Total Revenue", "Operating Revenue")
+            if rev is None:
+                continue
+            profit = pick(vals, "Operating Income") if profit_is_operating else pick(vals, "Net Income", "Net Income Common Stockholders")
+            gp = pick(vals, "Gross Profit")
+            op = pick(vals, "Operating Income")
+            eps = pick(vals, "Diluted EPS", "Basic EPS")
+            base = gp if not margin_is_operating else op
+            margin = r2(base / rev * 100, 1) if base is not None and rev else None
+
+            # 匹配已有季度（允许 ±10 天，兼容 SEC 真实财季截止日与 Yahoo 月末日期）
+            target = None
+            for q in existing:
+                if q.get("end"):
+                    try:
+                        if abs((dt.date.fromisoformat(q["end"]) - d).days) <= 10:
+                            target = q
+                            break
+                    except Exception:
+                        pass
+            if target is not None:
+                if target.get("profit") is None and profit is not None:
+                    target["profit"] = round(profit / div, 3)
+                    target["profitLabel"] = fmt_profit_label(target["profit"], unit)
+                    changed = True
+                if target.get("margin") in (None, 0) and margin is not None:
+                    target["margin"] = margin
+                    changed = True
+                continue
+            if existing and (latest_known_d is None or d <= latest_known_d + dt.timedelta(days=10)):
+                continue
+            if profit is None:
+                continue
+            yoy = "—"
+            for e2 in ends_sorted:
+                dd = dt.date.fromisoformat(e2)
+                if 350 <= (d - dd).days <= 380 and rev_by_end.get(e2):
+                    p = (rev / rev_by_end[e2] - 1) * 100
+                    yoy = ("+" if p >= 0 else "-") + f"{abs(p):.0f}%"
+                    break
+            newq = {
+                "label": quarter_label_from_date(d),
+                "end": iso,
+                "revenue": round(rev / div, 3),
+                "yoy": yoy,
+                "profit": round(profit / div, 3),
+                "profitLabel": fmt_profit_label(round(profit / div, 3), unit),
+                "eps": (f"{eps:.2f}" if eps is not None else "—"),
+                "margin": margin if margin is not None else 0,
+            }
+            existing.append(newq)
+            latest_known_d = d
+            changed = True
+            stock["latestQuarter"] = f"{newq['label']}（截至 {iso}）"
+            log(f"    新增季度 {newq['label']}")
+        if existing and all(q.get("end") for q in existing):
+            existing.sort(key=lambda q: q["end"])
+        stock["quarters"] = existing[-4:] if len(existing) > 4 else existing
+
+    if sec_xbrl_ciks:
+        changed |= align_sec_quarter_ends(stock, sec_xbrl_ciks)
     return changed
 
 
 def fcf_ttm_if_complete(tk):
+    """返回 (fcf_ttm, latest_cf_date_iso)。仅当最近 4 季现金流完整且与最新利润表同期时返回有效数值。"""
     cf = df_rows(getattr(tk, "quarterly_cashflow", None))
     inc = df_rows(getattr(tk, "quarterly_income_stmt", None))
+    latest_cf_iso = cf[-1][0].isoformat() if cf else None
     if len(cf) < 4 or not inc:
-        return None
+        return None, latest_cf_iso
     if abs((cf[-1][0] - inc[-1][0]).days) > 10:
-        return None  # 最新季度现金流尚未收录
+        return None, latest_cf_iso  # 最新季度现金流尚未收录
     last4 = cf[-4:]
     f = [pick(v, "Free Cash Flow") for _, v in last4]
     if all(x is not None for x in f):
-        return sum(f)
+        return sum(f), latest_cf_iso
     o = [pick(v, "Operating Cash Flow", "Cash Flow From Continuing Operating Activities") for _, v in last4]
     capex = [pick(v, "Capital Expenditure") for _, v in last4]
     if all(x is not None for x in o) and all(x is not None for x in capex):
-        return sum(o) + sum(capex)
-    return None
+        return sum(o) + sum(capex), latest_cf_iso
+    return None, latest_cf_iso
 
 
 # ---------------------------------------------------------------- news
@@ -341,23 +421,42 @@ ALIASES = {
     "NVDA": ["nvidia", "nvda", "英伟达"],
     "INTC": ["intel", "intc", "英特尔"],
     "ORCL": ["oracle", "orcl", "甲骨文"],
-    "000660.KS": ["hynix", "sk하이닉스", "하이닉스", "海力士", "000660"],
-    "TSLA": ["tesla", "tsla", "musk", "特斯拉"],
+    "000660.KS": ["sk hynix", "hynix", "sk하이닉스", "하이닉스", "海力士", "000660"],
+    "TSLA": ["tesla", "tsla", "特斯拉"],
 }
 
 
+def _kw_in_text(kw: str, text: str) -> bool:
+    if not kw or not text:
+        return False
+    # ASCII 关键词使用词边界，避免短代码误匹配其他单词
+    if all(ord(ch) < 128 for ch in kw):
+        return bool(re.search(r"(?<![a-z0-9])" + re.escape(kw) + r"(?![a-z0-9])", text, re.I))
+    return kw in text
+
+
 def relevant(item, cfg, info):
-    """只保留标题或摘要中提到该公司的新闻，过滤 Yahoo/Google 推送的泛市场文章。"""
+    """严格相关性过滤：标题中必须明确提及该公司名称或代码，
+    防止 Yahoo 推送的泛市场文章或无关标的（如 Sunrun）混入个股资讯。"""
     keys = list(ALIASES.get(cfg["ticker"], []))
-    keys.append(cfg["ticker"].split(".")[0].lower())
-    if cfg.get("name"):
+    base_tk = cfg["ticker"].split(".")[0].lower()
+    if base_tk and base_tk not in keys:
+        keys.append(base_tk)
+    if cfg.get("name") and cfg["name"].lower() not in keys:
         keys.append(cfg["name"].lower())
     for k in ("shortName", "longName"):
         v = (info or {}).get(k)
         if v:
-            keys.append(str(v).split()[0].lower().strip(",."))
-    text = ((item.get("title") or "") + " " + (item.get("summary") or "")).lower()
-    return any(k and len(k) >= 2 and k in text for k in keys)
+            first = str(v).split()[0].lower().strip(",.")
+            if len(first) >= 4 and first not in keys:
+                keys.append(first)
+    title = (item.get("title") or "").strip()
+    return any(_kw_in_text(k, title) for k in keys if len(k) >= 2)
+
+
+def valid_url(u: str) -> bool:
+    u = str(u or "").strip()
+    return u.startswith("https://") or u.startswith("http://")
 
 
 EARN_KW = ["earnings", "revenue", "quarter", "profit", "guidance", "results", "eps", "forecast", "outlook", "财报", "营收", "业绩"]
@@ -383,13 +482,18 @@ def yahoo_news(tk):
             continue
         url = ((c.get("canonicalUrl") or {}).get("url") or (c.get("clickThroughUrl") or {}).get("url")
                or it.get("link") or "")
+        if not valid_url(url):
+            continue
         date = (c.get("pubDate") or "")[:10]
         if not date and it.get("providerPublishTime"):
             date = dt.datetime.fromtimestamp(it["providerPublishTime"], dt.timezone.utc).date().isoformat()
         src = ((c.get("provider") or {}).get("displayName")) or it.get("publisher") or "Yahoo Finance"
         summ = c.get("summary") or c.get("description") or ""
-        items.append({"date": date, "cat": categorize(title), "title": title.strip(),
-                      "summary": re.sub(r"\s+", " ", summ).strip()[:180], "source": src, "url": url, "auto": True})
+        items.append({
+            "date": date, "cat": categorize(title), "title": title.strip(),
+            "summary": re.sub(r"\s+", " ", summ).strip()[:180],
+            "source": src, "url": url.strip(), "auto": True,
+        })
     return items
 
 
@@ -403,6 +507,9 @@ def google_news(query, lang_kr=False):
     items = []
     for it in root.iter("item"):
         title = (it.findtext("title") or "").strip()
+        link = (it.findtext("link") or "").strip()
+        if not title or not valid_url(link):
+            continue
         src_el = it.find("source")
         src = (src_el.text or "").strip() if src_el is not None else "Google News"
         if src and title.endswith(" - " + src):
@@ -411,13 +518,31 @@ def google_news(query, lang_kr=False):
             date = parsedate_to_datetime(it.findtext("pubDate")).date().isoformat()
         except Exception:
             date = ""
-        items.append({"date": date, "cat": categorize(title), "title": title, "summary": "",
-                      "source": src, "url": (it.findtext("link") or "").strip(), "auto": True})
+        items.append({
+            "date": date, "cat": categorize(title), "title": title, "summary": "",
+            "source": src, "url": link, "auto": True,
+        })
     return items
 
 
 def norm_title(t):
     return re.sub(r"\W+", "", (t or "").lower())
+
+
+def sanitize_existing_news(stock, cfg, info):
+    """清理缺少来源名或原链的新闻，并重新对自动抓取条目做严格相关性过滤。"""
+    old = stock.get("news") or []
+    cleaned = []
+    for n in old:
+        if not (n.get("source") and valid_url(n.get("url")) and n.get("title")):
+            continue
+        if n.get("auto") and not relevant(n, cfg, info):
+            continue
+        cleaned.append(n)
+    if cleaned != old:
+        stock["news"] = cleaned
+        return True
+    return False
 
 
 def merge_news(stock, fetched):
@@ -426,7 +551,7 @@ def merge_news(stock, fetched):
     seen_u = {n.get("url") for n in old if n.get("url")}
     added = []
     for n in sorted(fetched, key=lambda x: x.get("date") or "", reverse=True):
-        if not n.get("title") or not n.get("url"):
+        if not n.get("title") or not n.get("source") or not valid_url(n.get("url")):
             continue
         if norm_title(n["title"]) in seen_t or n["url"] in seen_u:
             continue
@@ -439,7 +564,6 @@ def merge_news(stock, fetched):
         return False
     merged = added + old
     merged.sort(key=lambda n: n.get("date") or "", reverse=True)
-    # 超出上限时优先丢弃最旧的自动抓取条目，保留人工整理的中文情报
     while len(merged) > MAX_NEWS:
         idx = next((i for i in range(len(merged) - 1, -1, -1) if merged[i].get("auto")), len(merged) - 1)
         merged.pop(idx)
@@ -455,9 +579,6 @@ SUFFIX_EXCHANGE = {
 
 
 def tv_symbol(cfg):
-    """TradingView 代码：优先使用 config.json 中的 tvSymbol；缺失时按 Yahoo 后缀推断。
-    例：000660.KS -> KRX:000660；0700.HK -> HKEX:700；无后缀（美股）-> 原代码。
-    仅供前端实时行情组件使用，不影响 Yahoo 数据抓取。"""
     v = str(cfg.get("tvSymbol") or "").strip()
     if v:
         return v
@@ -475,15 +596,20 @@ def tv_symbol(cfg):
 def blank_stock(cfg):
     return {
         "ticker": cfg["ticker"], "name": cfg.get("name") or cfg["ticker"], "currency": cfg.get("currency") or "USD",
-        "price": None, "dayPct": None, "ytdPct": None, "m1Pct": None, "m3Pct": None,
+        "price": None, "priceStatus": "closed", "dayPct": None, "ytdPct": None, "m1Pct": None, "m3Pct": None,
         "hi52": None, "hi52Date": None, "lo52": None, "lo52Date": None, "marketCap": None, "marketCapUsdB": None,
-        "lastCloseDate": None, "weekly": [], "latestQuarter": "", "reportDate": "", "unit": "十亿美元" if (cfg.get("currency") or "USD") == "USD" else "万亿韩元",
+        "lastCloseDate": None, "weekly": [], "latestQuarter": "", "reportDate": "",
+        "unit": "十亿美元" if (cfg.get("currency") or "USD") == "USD" else "万亿韩元",
         "profitCol": "净利润", "marginCol": "毛利率", "quarters": [],
-        "analysis": {"highlights": [], "drivers": [], "guide": [], "risks": []},
-        "valuation": {"peTtm": None, "peFwd": None, "ocfTtm": "—", "fcfTtm": "—", "cash": "—", "debt": "—",
-                      "netCash": "—", "balanceNote": "", "target": "—", "consensus": "—", "nextEarnings": "—",
-                      "catalysts": [], "asOf": ""},
-        "news": [], "source": "Yahoo Finance（自动更新）",
+        "valuation": {
+            "peTtm": None, "peFwd": None, "ocfTtm": "—", "fcfTtm": "—",
+            "fcfStale": False, "fcfAsOf": None,
+            "cash": "—", "debt": "—", "netCash": "—",
+            "target": "—", "consensus": "—",
+            "nextEarnings": "官方未公布 / 暂无权威日程", "nextEarningsSource": None,
+            "asOf": "",
+        },
+        "news": [], "source": "", "sources": [], "stale": False, "lastError": None, "dataAsOf": None,
     }
 
 
@@ -496,30 +622,59 @@ def set_if(obj, key, value):
     return True
 
 
-def update_one(cfg, stock, fx_usdkrw, yf):
+def build_stock_sources(ticker: str, cik: str | None, now_iso: str) -> tuple[str, list[dict]]:
+    yf_url = f"https://finance.yahoo.com/quote/{urllib.parse.quote(ticker)}"
+    is_kr = ticker.upper().endswith((".KS", ".KQ"))
+    items = [
+        {"type": "行情与日K线", "name": "Yahoo Finance", "url": yf_url, "updatedAt": now_iso},
+        {"type": "估值与一致预期", "name": "Yahoo Finance", "url": yf_url, "updatedAt": now_iso},
+    ]
+    if is_kr:
+        items.append({"type": "季度财报", "name": "SK hynix Newsroom", "url": "https://news.skhynix.com/en/", "updatedAt": now_iso})
+    else:
+        sec_url = f"https://www.sec.gov/edgar/browse/?CIK={cik}" if cik else "https://www.sec.gov/edgar/searchedgar/companysearch"
+        items.append({"type": "财报与财季截止日", "name": "SEC EDGAR XBRL / Yahoo Finance", "url": sec_url, "updatedAt": now_iso})
+    items.append({"type": "资讯", "name": "Yahoo Finance", "url": yf_url, "updatedAt": now_iso})
+    summary = "行情、估值与资讯：Yahoo Finance；财报：" + ("SK hynix Newsroom" if is_kr else "SEC EDGAR XBRL / Yahoo Finance")
+    return summary, items
+
+
+def update_one(cfg, stock, fx_usdkrw, yf, sec_xbrl_ciks, now_iso):
     ticker = cfg["ticker"]
     tk = yf.Ticker(ticker)
     changed = False
+    errors = []
     cur = stock.get("currency") or cfg.get("currency") or "USD"
+
+    # 彻底清理无逐条来源的静态人工点评字段
+    if "analysis" in stock:
+        stock.pop("analysis", None)
+        changed = True
+    val = stock.setdefault("valuation", {})
+    for dead_k in ("catalysts", "balanceNote"):
+        if dead_k in val:
+            val.pop(dead_k, None)
+            changed = True
 
     info = {}
     try:
         info = tk.info or {}
     except Exception as e:
+        errors.append(f"Yahoo info 抓取失败: {e}")
         log(f"    [warn] info 抓取失败: {e}")
 
-    # 价格与历史
+    # 价格与历史（严格取已收盘常规交易日，确保 price == ohlcv[-1][4]）
+    daily = []
+    price_status = "closed"
     try:
-        daily = fetch_daily(tk)
+        daily, price_status = fetch_daily(tk, ticker, info)
     except Exception as e:
-        daily = []
+        errors.append(f"Yahoo 行情抓取失败: {e}")
         log(f"    [warn] 行情抓取失败: {e}")
     if daily:
-        for k, v in price_fields(daily, info).items():
+        for k, v in price_fields(daily, price_status).items():
             changed |= set_if(stock, k, v)
         wk = weekly_from_daily(daily)
-        if wk and stock.get("price") is not None:
-            wk[-1]["c"] = round(stock["price"], 2)
         if len(wk) >= 10 and wk != stock.get("weekly"):
             stock["weekly"] = wk
             changed = True
@@ -528,6 +683,7 @@ def update_one(cfg, stock, fx_usdkrw, yf):
             stock["ohlcv"] = oh
             changed = True
     else:
+        errors.append("未获取到行情日线，保留历史缓存")
         log("    [warn] 无行情数据，保留原价格")
 
     # 基本面
@@ -541,7 +697,6 @@ def update_one(cfg, stock, fx_usdkrw, yf):
         if usd:
             changed |= set_if(stock, "marketCapUsdB", round(usd / 1e9, 2))
 
-    val = stock.setdefault("valuation", {})
     pe = num(info.get("trailingPE"))
     if pe is not None and pe > 0:
         changed |= set_if(val, "peTtm", round(pe, 2))
@@ -559,56 +714,71 @@ def update_one(cfg, stock, fx_usdkrw, yf):
         s = fmt_money(abs(net), fcur)
         changed |= set_if(val, "netCash", ("净现金 " if net >= 0 else "净负债 ") + s)
 
-    # 经营现金流：Yahoo 的 operatingCashflow 为 TTM 口径
     ocf = num(info.get("operatingCashflow"))
     if ocf is not None:
         changed |= set_if(val, "ocfTtm", fmt_money(ocf, fcur))
-    # 自由现金流：仅当最近 4 个季度现金流都已收录（最新一期与最新季报同期）时才用季度合计覆盖，
-    # 否则保留已有数据（Yahoo 的 freeCashflow 字段口径不稳定）
+
+    # 自由现金流（TTM）：不完整时透明标记 fcfStale 与 fcfAsOf
     try:
-        fcf = fcf_ttm_if_complete(tk)
+        fcf, latest_cf_iso = fcf_ttm_if_complete(tk)
     except Exception as e:
-        fcf = None
+        fcf, latest_cf_iso = None, None
         log(f"    [warn] 现金流抓取失败: {e}")
     if fcf is not None:
         changed |= set_if(val, "fcfTtm", fmt_money(fcf, fcur))
+        val["fcfStale"] = False
+        val["fcfAsOf"] = latest_cf_iso
+    else:
+        if val.get("fcfTtm") and val.get("fcfTtm") != "—":
+            val["fcfStale"] = True
+            if latest_cf_iso and not val.get("fcfAsOf"):
+                val["fcfAsOf"] = latest_cf_iso
+        else:
+            val["fcfStale"] = False
+            val["fcfAsOf"] = None
 
     tgt = num(info.get("targetMeanPrice"))
-    if tgt:
-        if fcur and cur and tgt > 0:
-            s = f"{tgt / 1e4:,.1f} 万韩元" if cur == "KRW" else f"{tgt:,.2f} 美元"
-            changed |= set_if(val, "target", s)
+    if tgt and tgt > 0:
+        s = f"{tgt / 1e4:,.1f} 万韩元" if cur == "KRW" else f"{tgt:,.2f} 美元"
+        changed |= set_if(val, "target", s)
     rec = REC_CN.get(str(info.get("recommendationKey") or "").lower())
     n_an = info.get("numberOfAnalystOpinions")
     if rec:
         changed |= set_if(val, "consensus", f"{rec}（{n_an} 位分析师）" if n_an else rec)
 
-    # 下次财报（仅当 Yahoo 给出的日期在未来时更新）
+    # 下次财报：只使用 Yahoo Finance 实时抓取的未来日程，绝不保留无来源估计文本
+    next_earn_val = None
     try:
         cal = tk.calendar or {}
         eds = cal.get("Earnings Date") or []
         future = [d for d in eds if isinstance(d, dt.date) and d >= dt.date.today() - dt.timedelta(days=1)]
         if future:
             d0 = future[0]
-            old = str(val.get("nextEarnings") or "")
-            same = (d0.isoformat() in old) or (f"{d0.month} 月 {d0.day} 日" in old) or (f"{d0.month}月{d0.day}日" in old)
-            if not same:
-                est = "（预计）" if cal.get("Is Earnings Date Estimate") else ""
-                changed |= set_if(val, "nextEarnings", f"{d0.isoformat()}{est}，来源 Yahoo Finance，以公司公告为准")
+            est = "（预计）" if cal.get("Is Earnings Date Estimate") else ""
+            next_earn_val = f"{d0.isoformat()}{est}"
     except Exception as e:
         log(f"    [warn] 财报日历抓取失败: {e}")
+    if next_earn_val:
+        changed |= set_if(val, "nextEarnings", next_earn_val)
+        val["nextEarningsSource"] = "Yahoo Finance"
+    else:
+        if val.get("nextEarnings") != "官方未公布 / 暂无权威日程" or val.get("nextEarningsSource") is not None:
+            val["nextEarnings"] = "官方未公布 / 暂无权威日程"
+            val["nextEarningsSource"] = None
+            changed = True
 
     if info:
-        today = dt.datetime.now(CN_TZ).date().isoformat()
-        val["asOf"] = f"Yahoo Finance 自动更新于 {today}"
+        today_cn = dt.datetime.now(CN_TZ).strftime("%Y-%m-%d %H:%M UTC+8")
+        val["asOf"] = f"Yahoo Finance 自动更新于 {today_cn}"
 
-    # 季度财报
+    # 季度财报 + SEC 真实财季截止日对齐
     try:
-        changed |= update_quarters(stock, tk)
+        changed |= update_quarters(stock, tk, sec_xbrl_ciks)
     except Exception as e:
         log(f"    [warn] 季度财报更新失败: {e}")
 
-    # 新闻
+    # 新闻清理 + 增量抓取
+    changed |= sanitize_existing_news(stock, cfg, info)
     fetched = []
     try:
         fetched = yahoo_news(tk)
@@ -624,7 +794,21 @@ def update_one(cfg, stock, fx_usdkrw, yf):
     if fetched:
         fetched = [n for n in fetched if relevant(n, cfg, info)]
         changed |= merge_news(stock, fetched)
-    return changed
+
+    # 统一更新真实来源元数据与 stale 状态
+    cik = (stock.get("secFilings") or {}).get("cik")
+    src_summary, src_items = build_stock_sources(ticker, cik, now_iso)
+    stock["source"] = src_summary
+    stock["sources"] = src_items
+    if errors:
+        stock["stale"] = True
+        stock["lastError"] = "；".join(errors)
+        stock["dataAsOf"] = stock.get("lastCloseDate") or dt.datetime.now(CN_TZ).date().isoformat()
+    else:
+        stock["stale"] = False
+        stock["lastError"] = None
+        stock["dataAsOf"] = stock.get("lastCloseDate") or dt.datetime.now(CN_TZ).date().isoformat()
+    return changed or not errors
 
 
 def fetch_fx():
@@ -665,6 +849,9 @@ def main():
         return 1
     data = load_json(STOCKS_PATH, {"schemaVersion": 1, "stocks": []})
     by_ticker = {s.get("ticker"): s for s in data.get("stocks", [])}
+    sec_xbrl = load_json(SEC_XBRL_PATH, {})
+    sec_xbrl_ciks = sec_xbrl.get("ciks") or {}
+    now_iso = dt.datetime.now(CN_TZ).replace(microsecond=0).isoformat()
 
     fx = fetch_fx()
     fxr = data.setdefault("fxRates", {})
@@ -675,6 +862,7 @@ def main():
 
     any_ok = False
     fetched_ok = 0
+    stale_tickers = []
     last_dates = []
     new_list = []
     for cfg in watch:
@@ -682,33 +870,45 @@ def main():
         if not t:
             continue
         stock = by_ticker.get(t) or blank_stock(cfg)
-        # 配置文件是名称/货币的唯一来源
         for k in ("name", "currency"):
             if cfg.get(k):
                 stock[k] = cfg[k]
         stock["tvSymbol"] = tv_symbol(cfg)
         log(f"[{t}] 更新中…")
         try:
-            if update_one(cfg, stock, fx_usdkrw, yf):
+            if update_one(cfg, stock, fx_usdkrw, yf, sec_xbrl_ciks, now_iso):
                 fetched_ok += 1
             any_ok = True
         except Exception as e:
             log(f"    [error] {t} 更新失败，保留原数据: {e!r}")
+            stock["stale"] = True
+            stock["lastError"] = f"更新异常: {e}"
+            stock["dataAsOf"] = stock.get("lastCloseDate") or dt.datetime.now(CN_TZ).date().isoformat()
+        if stock.get("stale"):
+            stale_tickers.append(t)
         if stock.get("lastCloseDate"):
             last_dates.append(stock["lastCloseDate"])
         new_list.append(stock)
 
-    # 不在 watchlist 中的旧股票从输出中移除（用户通过 config.json 删除即可）
     data["stocks"] = new_list
     if not any_ok:
         log("所有股票都更新失败，不写入文件")
         return 1
     if fetched_ok:
-        data["updatedAt"] = dt.datetime.now(CN_TZ).replace(microsecond=0).isoformat()
+        data["updatedAt"] = now_iso
     else:
         log("没有任何数据被成功刷新，保留原更新时间")
     if last_dates:
         data["asOfClose"] = max(last_dates)
+    data["stale"] = bool(stale_tickers)
+    data["lastError"] = ("部分标的本次自动更新失败：" + "、".join(stale_tickers)) if stale_tickers else None
+    data["dataAsOf"] = max(last_dates) if last_dates else dt.datetime.now(CN_TZ).date().isoformat()
+    data["sources"] = {
+        "quotes": {"name": "Yahoo Finance", "url": "https://finance.yahoo.com/", "updatedAt": now_iso},
+        "usFinancials": {"name": "SEC EDGAR XBRL", "url": "https://www.sec.gov/edgar/searchedgar/companysearch", "updatedAt": sec_xbrl.get("updatedAt") or now_iso},
+        "krFinancials": {"name": "SK hynix Newsroom", "url": "https://news.skhynix.com/en/", "updatedAt": now_iso},
+        "news": {"name": "Yahoo Finance", "url": "https://finance.yahoo.com/", "updatedAt": now_iso},
+    }
     STOCKS_PATH.write_text(dump_stocks(data), encoding="utf-8")
     log(f"已写入 {STOCKS_PATH.relative_to(ROOT)}（{len(new_list)} 只股票）")
     return 0

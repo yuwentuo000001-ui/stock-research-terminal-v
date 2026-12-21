@@ -1,6 +1,9 @@
 {
- "updatedAt": "2026-12-21T06:44:29Z",
+ "updatedAt": "2026-12-21T07:44:31Z",
  "sourceUrl": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm",
+ "stale": false,
+ "lastError": null,
+ "dataAsOf": "2026-12-21",
  "currentTargetRange": "4.00%–4.25%",
  "currentTargetLow": 4.0,
  "currentTargetHigh": 4.25,

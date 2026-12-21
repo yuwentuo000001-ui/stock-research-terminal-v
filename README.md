@@ -128,3 +128,11 @@
 - 数据来自 Yahoo Finance，可能有延迟或个别字段缺失；抓取失败时会保留上一次的数据。
 - GitHub 对长期无活动的仓库可能会暂停定时任务，届时在 Actions 页面重新启用即可。
 - 本项目仅供信息参考，不构成投资建议。
+
+## 数据真实性与来源透明度规范
+
+- **零无来源静态点评**：已彻底清除 `stocks.json` 中的静态 `analysis`、`catalysts`、`balanceNote` 及无链接估计财报日；所有新闻条目均附来源名称与可验证原链，并区分「Yahoo Finance 自动抓取」与「已核验原链」。
+- **收盘价与日期口径一致**：`scripts/update_data.py` 依据交易所 `marketState` 自动剔除未收盘盘中 K 线，确保 `price`、`lastCloseDate` 与 `ohlcv` 最后一根 100% 一致；总览页按各市场分别标明每只股票的真实已收盘日；美股财季截止日对齐 `data/sec_xbrl.json`（SEC EDGAR 官方 XBRL）。
+- **财报档案自动更新**：`scripts/build_earnings_archive.py` 已接入 GitHub Actions 每日工作流，美股季度与全年核心数字直接取自 SEC 官方 XBRL，SK 海力士按单份官方新闻稿去重并附 `news.skhynix.com` 原链与发布日，详情弹窗明确区分「中文摘要（人工翻译自官方文件）」与「基于 SEC XBRL 官方数据自动整理」，并将英文标签页命名为「英文原文摘录（附官网原件链接）」。
+- **宏观模块来源透明**：美联储 FOMC 明确标注「中文核心要点（人工翻译自美联储官方声明）」与「自动提取摘要（未人工校对）」；美国非农（NFP）在页面底部与详情弹窗如实披露经由 Internet Archive 保存的 BLS 官方页面快照通道（附可点击快照链接），并对失业率、平均时薪及其环比/同比并列展示初值与 BLS Public API 最新修正值。
+- **缓存与更新失败提示**：各数据更新脚本在网络抓取失败回退缓存时写入 `stale`、`lastError` 与 `dataAsOf`，前端对应模块顶部以醒目提示条告知；SEC EDGAR 5 分钟会话缓存如实标为「SEC EDGAR 会话缓存（读取于 HH:MM）」。

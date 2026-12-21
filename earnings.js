@@ -193,7 +193,7 @@
     var name = box.getAttribute("data-earn-name");
     var s = { ticker: ticker, name: name, market: mk };
     var tracked = companyOf(ticker);
-    var h = scopeBar(s, !!tracked);
+    var h = (archive && archive.stale ? '<div class="stale-banner">数据截至 ' + esc(archive.dataAsOf || (archive.updatedAt || "").slice(0, 10) || "—") + '，本次自动更新失败，当前展示为历史缓存' + (archive.lastError ? "（" + esc(archive.lastError) + "）" : "") + "。</div>" : "") + scopeBar(s, !!tracked);
     if (ui.scope === "all") {
       h += companyPills();
       if (dyn && mk === "US") {
@@ -203,7 +203,7 @@
       }
       if (!archive || archive.failed) h += '<p class="muted">财报档案 data/earnings_archive.json 加载失败。</p>';
       else archive.companies.forEach(function (c) { if (!ui.company || ui.company === c.symbol) h += groupHtml(c, c.reports); });
-      h += '<p class="note">追踪公司的财报卡片数字取自看板逐季财报、SEC EDGAR 公告与 SEC 官方 XBRL；点击卡片查看中文明细与英文原件。</p>';
+      h += '<p class="note">美股财报数字直接取自 <a href="https://www.sec.gov/edgar/searchedgar/companysearch" target="_blank" rel="noopener noreferrer">SEC EDGAR 官方 XBRL ↗</a> 与申报公告；SK 海力士数字取自 <a href="https://news.skhynix.com/en/" target="_blank" rel="noopener noreferrer">SK hynix Newsroom ↗</a>；点击卡片查看中文摘要与英文原文摘录（附官网原件链接）。</p>';
       box.innerHTML = h;
       if (dyn && mk === "US" && !dynReports[ticker]) ensureDynamic(ticker, name, box);
       return;
@@ -211,7 +211,7 @@
     if (tracked) {
       var list = filterType(tracked.reports);
       h += list.length ? '<div class="earn-grid">' + list.map(function (r) { return cardHtml(r, false); }).join("") + "</div>" : '<p class="muted">该类型下暂无财报。</p>';
-      h += '<p class="note">卡片只展示核心指标；点击卡片查看完整中文明细、财务表格、业绩原文链接与英文原件。' +
+      h += '<p class="note">卡片只展示核心指标；点击卡片查看中文摘要、财务表格与英文原文摘录（附官网原件链接）。' +
         (tracked.market === "KR" ? "SK 海力士在韩国上市，英文原件为公司官方英文新闻中心发布的业绩新闻稿。" : "英文原件为 SEC EDGAR 上的 10-Q / 10-K / 8-K 附件原文。") + "</p>";
       box.innerHTML = h;
       return;
@@ -457,7 +457,10 @@
   function zhTab(r) {
     var d = r.detailZh || {};
     var o = r.originalEn || {};
-    var h = '<div class="em-summary">' + esc(d.summary || r.headlineZh || "") + "</div>";
+    var modeBadge = r.summaryMode === "curated_zh"
+      ? '<div style="margin-bottom:8px"><span class="src-badge src-curated">中文摘要（人工翻译自官方文件）</span></div>'
+      : '<div style="margin-bottom:8px"><span class="src-badge src-auto">基于 SEC XBRL 官方数据自动整理</span></div>';
+    var h = modeBadge + '<div class="em-summary">' + esc(d.summary || r.headlineZh || "") + "</div>";
     h += listHtml("核心亮点", d.highlights);
     h += listHtml(d.segmentsTitle || "业务要点", d.segments);
     if (d.financialTable && d.financialTable.length) {
@@ -519,7 +522,7 @@
       '<div class="em-dialog" role="dialog" aria-modal="true" aria-labelledby="em-title">' +
       '<div class="em-head"><div class="em-titles"><div class="em-company" id="em-title"></div><div class="em-sub"></div></div>' +
       '<button type="button" class="em-close" data-earn-close aria-label="关闭">×</button></div>' +
-      '<div class="em-tabs" role="tablist"><button type="button" role="tab" data-earn-tab="zh">中文翻译与完整明细</button><button type="button" role="tab" data-earn-tab="en">英文原件留存</button></div>' +
+      '<div class="em-tabs" role="tablist"><button type="button" role="tab" data-earn-tab="zh">中文翻译与完整明细</button><button type="button" role="tab" data-earn-tab="en">英文原文摘录（附官网原件链接）</button></div>' +
       '<div class="em-body"></div></div>';
     document.body.appendChild(modal);
     return modal;

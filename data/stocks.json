@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-21T11:34:03+08:00",
+  "updatedAt": "2026-12-21T15:44:24+08:00",
   "asOfClose": "2026-12-21",
   "fxRates": {
-    "USDKRW": 1336.96,
+    "USDKRW": 1334.15,
     "note": "美元兑韩元（Yahoo Finance KRW=X），用于市值统一折算为美元排序"
   },
   "stocks": [
@@ -259,7 +259,7 @@
           "profitLabel": "429.6 亿",
           "eps": "1.76",
           "margin": 75,
-          "end": "2026-01-31"
+          "end": "2026-01-25"
         },
         {
           "label": "FY27 Q1",
@@ -269,7 +269,7 @@
           "profitLabel": "583.2 亿",
           "eps": "2.39",
           "margin": 74.9,
-          "end": "2026-04-30"
+          "end": "2026-04-26"
         },
         {
           "label": "FY27 Q2",
@@ -279,7 +279,7 @@
           "profitLabel": "596.9 亿",
           "eps": "2.46",
           "margin": 75,
-          "end": "2026-07-31"
+          "end": "2026-07-26"
         },
         {
           "label": "FY27 Q3",
@@ -289,31 +289,9 @@
           "profitLabel": "653.0 亿",
           "eps": "2.70",
           "margin": 74.8,
-          "end": "2026-10-31"
+          "end": "2026-10-25"
         }
       ],
-      "analysis": {
-        "highlights": [
-          "营收 1,158 亿美元，同比 +103%、环比 +20%，高于 LSEG 一致预期的 1,091 亿美元。",
-          "调整后每股收益 2.68 美元，高于预期的 2.48 美元；GAAP 每股收益 2.70 美元。",
-          "数据中心营收 1,076 亿美元，同比 +110%；GAAP 毛利率 74.8%。"
-        ],
-        "drivers": [
-          "Vera Rubin NVL72 已开始出货，管理层称其为“爆发式起步”。",
-          "云厂商与 AI 原生客户持续扩建 Vera Rubin 集群，边缘计算营收同比 +42%。",
-          "9 月董事会追加 1,500 亿美元回购授权；本季向股东返还 281 亿美元。"
-        ],
-        "guide": [
-          "FY27 Q4 营收指引约 1,300 亿美元（±3%），高于约 1,251 亿美元的一致预期；不计入中国数据中心算力收入。",
-          "Q4 毛利率指引 71%–72%，较本季回落约 3 个百分点。",
-          "下一财年（FY28）增长预期由此前的 70% 上调至 75%。"
-        ],
-        "risks": [
-          "CEO 变动风波：黄仁勋辞职后又于 11 月复任，治理与“关键人物”风险受关注，标普 11 月将信用评级列入负面观察。",
-          "中国出口限制与国会审查；10-Q 披露延迟也压制了情绪。",
-          "股价较 10 月高点回落约 40%，市场对 AI 资本开支可持续性存疑。"
-        ]
-      },
       "valuation": {
         "peTtm": 14.8,
         "peFwd": 8.5,
@@ -322,18 +300,60 @@
         "cash": "767 亿美元",
         "debt": "387 亿美元",
         "netCash": "净现金 380 亿美元",
-        "balanceNote": "流动比率 4.08，负债权益比 0.15；9 月追加 1,500 亿美元回购授权。",
         "target": "231.21 美元",
         "consensus": "买入（58 位分析师）",
-        "nextEarnings": "FY27 Q4，预计 2027 年 2 月下旬（MarketBeat 估计 2 月 24 日，公司尚未确认）",
-        "catalysts": [
-          "FY27 Q4 营收指引约 1,300 亿美元，毛利率指引 71%–72%。",
-          "季度股息每股 0.25 美元，12 月 23 日支付。",
-          "Vera Rubin 放量进度，以及中国出口限制与国会审查的后续。"
-        ],
-        "asOf": "Yahoo Finance 自动更新于 2026-12-21"
+        "nextEarnings": "2027-02-24（预计）",
+        "asOf": "Yahoo Finance 自动更新于 2026-12-21 15:44 UTC+8",
+        "fcfStale": true,
+        "fcfAsOf": "2026-07-31",
+        "nextEarningsSource": "Yahoo Finance"
       },
       "news": [
+        {
+          "date": "2026-12-21",
+          "cat": "市场",
+          "title": "Paul Isaac Warns Of AI Valuation Excesses, Flags Nvidia Risks While Eyeing Opportunities In Amazon, Alphabet, Energy And Gold Stocks",
+          "summary": "Founder of investment firm Arbiter Partners and hedge fund veteran Paul Isaac said that the markets now felt reminiscent of 1999’s dotcom bubble.",
+          "source": "Stocktwits",
+          "url": "https://stocktwits.com/news-articles/markets/equity/paul-isaac-warns-of-ai-valuation-excesses-flags-nvidia-risks-while-eyeing-opportunities-in-amazon-alphabet-energy-and-gold-stocks/cNdfzUtRa3I",
+          "auto": true
+        },
+        {
+          "date": "2026-12-21",
+          "cat": "业务",
+          "title": "Beth Kindig Flags NVDA, AVGO In 2027 AI Race — Here’s Why She Sees AI Networking As A Trickier Bet Than Memory",
+          "summary": "Beth Kindig sees 2027 as a pivotal year for AI networking, with major deployments expected within four to 12 months.",
+          "source": "Stocktwits",
+          "url": "https://stocktwits.com/news-articles/markets/equity/beth-kindig-nvda-avgo-2027-ai-race-ai-networking-trickier-bet-than-memory/cNdfzBrRa3T",
+          "auto": true
+        },
+        {
+          "date": "2026-12-21",
+          "cat": "业务",
+          "title": "'Trying to Restrict Research Confuses Us': Nvidia Slams Anthropic's Decision to Restrict AI Research Using Claude, Wins Elon Musk's Backing",
+          "summary": "Nvidia Corp. (NASDAQ:NVDA) has backed the growing backlash against Anthropic PBC’s (NASDAQ:ANT) decision to restrict external research access to future Claude models, joining Elon ",
+          "source": "Benzinga",
+          "url": "https://finance.yahoo.com/technology/ai/articles/trying-restrict-research-confuses-us-053455166.html",
+          "auto": true
+        },
+        {
+          "date": "2026-12-21",
+          "cat": "业务",
+          "title": "Morning Bid: Nvidia aims for sleeper hit of the holidays",
+          "summary": "A look at the day ahead in European and global markets from Wayne Cole.",
+          "source": "Reuters",
+          "url": "https://finance.yahoo.com/markets/articles/morning-bid-nvidia-aims-sleeper-053348712.html",
+          "auto": true
+        },
+        {
+          "date": "2026-12-21",
+          "cat": "市场",
+          "title": "Shares climb in Asia, traders wary on Nvidia, inflation",
+          "summary": "By Wayne Cole SYDNEY, Dec 21 (Reuters) - Asian share markets crept higher on Monday, tracking gains on Wall Street, though a key US inflation report this week is likely to underlin",
+          "source": "Reuters",
+          "url": "https://finance.yahoo.com/markets/world-indices/articles/shares-rise-asia-inflation-nvidia-005107009.html",
+          "auto": true
+        },
         {
           "date": "2026-12-21",
           "cat": "市场",
@@ -350,24 +370,6 @@
           "summary": "SpaceX called off Starship's major test, Nvidia got pulled deeper into Washington's chip fight, and Micron and Oracle served up record numbers with caveats.",
           "source": "Stocktwits",
           "url": "https://stocktwits.com/news-articles/markets/equity/spcx-nvda-tsla-mu-orcl-why-retail-traders-couldnt-take-their-eyes-off-these-stocks-last-week/cNdfsuBRadF",
-          "auto": true
-        },
-        {
-          "date": "2026-12-21",
-          "cat": "市场",
-          "title": "Nvidia Stock Is on Track to Do Something It Has Never Done in Its 27-Year History.",
-          "summary": "Nvidia has bounced back from some nasty years in the stock market. This one, however, is unlike any other.",
-          "source": "Motley Fool",
-          "url": "https://www.fool.com/investing/2026/12/20/nvidia-stock-is-on-track-to-do-something-it-has-never-done-in-its-27-year-history/",
-          "auto": true
-        },
-        {
-          "date": "2026-12-20",
-          "cat": "市场",
-          "title": "'Holiday lights after all': Wall Street eyes odds of a Santa Claus rally amid recent AI trade shakiness",
-          "summary": "Wall Street strategists are optimistic about a year-end stock market rally as investors look past Nvidia's drama and Micron's forecast, which failed to impress investors.",
-          "source": "Yahoo Finance",
-          "url": "https://finance.yahoo.com/markets/article/holiday-lights-after-all-wall-street-eyes-odds-of-santa-claus-rally-amid-recent-ai-trade-shakiness-182942624.html",
           "auto": true
         },
         {
@@ -411,7 +413,7 @@
           "url": "https://nvidianews.nvidia.com/news/nvidia-announces-financial-results-for-third-quarter-fiscal-2027"
         }
       ],
-      "source": "价格：Exa 行情库日线；市值：StockAnalysis；财报：NVIDIA FY27 Q3/Q2/Q1 业绩公告",
+      "source": "行情、估值与资讯：Yahoo Finance；财报：SEC EDGAR XBRL / Yahoo Finance",
       "tvSymbol": "NASDAQ:NVDA",
       "secFilings": {
         "cik": "0001045810",
@@ -809,7 +811,37 @@
         ["2026-12-16", 121.57, 124.44, 118.25, 123.28, 312834900],
         ["2026-12-17", 130.41, 138.46, 130.35, 137.77, 390900900],
         ["2026-12-18", 137.69, 141.72, 134.57, 141.22, 377201600]
-      ]
+      ],
+      "priceStatus": "closed",
+      "sources": [
+        {
+          "type": "行情与日K线",
+          "name": "Yahoo Finance",
+          "url": "https://finance.yahoo.com/quote/NVDA",
+          "updatedAt": "2026-12-21T15:44:24+08:00"
+        },
+        {
+          "type": "估值与一致预期",
+          "name": "Yahoo Finance",
+          "url": "https://finance.yahoo.com/quote/NVDA",
+          "updatedAt": "2026-12-21T15:44:24+08:00"
+        },
+        {
+          "type": "财报与财季截止日",
+          "name": "SEC EDGAR XBRL / Yahoo Finance",
+          "url": "https://www.sec.gov/edgar/browse/?CIK=0001045810",
+          "updatedAt": "2026-12-21T15:44:24+08:00"
+        },
+        {
+          "type": "资讯",
+          "name": "Yahoo Finance",
+          "url": "https://finance.yahoo.com/quote/NVDA",
+          "updatedAt": "2026-12-21T15:44:24+08:00"
+        }
+      ],
+      "stale": false,
+      "lastError": null,
+      "dataAsOf": "2026-12-18"
     },
     {
       "ticker": "INTC",
@@ -1049,7 +1081,7 @@
           "c": 58.8
         }
       ],
-      "latestQuarter": "2026 Q3",
+      "latestQuarter": "2026 Q3（截至 2026-09-26）",
       "reportDate": "2026-10-29",
       "unit": "十亿美元",
       "profitCol": "净利润",
@@ -1063,7 +1095,7 @@
           "profitLabel": "-6 亿",
           "eps": "-0.12",
           "margin": 36.1,
-          "end": "2025-12-31"
+          "end": "2025-12-27"
         },
         {
           "label": "2026 Q1",
@@ -1073,7 +1105,7 @@
           "profitLabel": "-37 亿",
           "eps": "-0.73",
           "margin": 39.4,
-          "end": "2026-03-31"
+          "end": "2026-03-28"
         },
         {
           "label": "2026 Q2",
@@ -1083,7 +1115,7 @@
           "profitLabel": "-110 亿",
           "eps": "-2.16",
           "margin": 40.4,
-          "end": "2026-06-30"
+          "end": "2026-06-27"
         },
         {
           "label": "2026 Q3",
@@ -1093,31 +1125,9 @@
           "profitLabel": "33 亿",
           "eps": "0.60",
           "margin": 43,
-          "end": "2026-09-30"
+          "end": "2026-09-26"
         }
       ],
-      "analysis": {
-        "highlights": [
-          "营收 165 亿美元，同比 +21%；GAAP 每股收益 0.60 美元，调整后 0.52 美元。",
-          "营收、毛利率与每股收益均超指引；数据中心业务录得 15 年来最强增长。",
-          "GAAP 毛利率 43.0%，同比提升 4.8 个百分点；GAAP 净利润 33 亿美元，上年同期为 41 亿美元。"
-        ],
-        "drivers": [
-          "数据中心与 AI（DCAI）营收 73 亿美元，同比 +78%，Xeon 需求旺盛但供给受限。",
-          "英特尔代工营收 67 亿美元，同比 +58%，但其中大部分来自内部。",
-          "客户端与物理 AI 业务营收 81 亿美元，同比 -5%，PC 行业承压。"
-        ],
-        "guide": [
-          "Q4 营收指引 150–160 亿美元，环比下降；GAAP 每股收益指引 0.10 美元，调整后 0.25 美元。",
-          "CFO 预计 PC 放缓至少持续到明年上半年。",
-          "股价较 6 月 22 日纪录收盘价 140.94 美元低约 58%。"
-        ],
-        "risks": [
-          "Q4 指引偏弱，且按公司预测毛利率将回吐年内部分改善。",
-          "外部代工客户仅贡献 Q3 营收约 2.5%，代工业务尚未形成规模。",
-          "12 月多家机构下调目标价（美银、富国、Cantor 均降至 60 美元或以下），估值偏高的质疑仍在。"
-        ]
-      },
       "valuation": {
         "peTtm": null,
         "peFwd": 32.78,
@@ -1126,27 +1136,15 @@
         "cash": "540 亿美元",
         "debt": "501 亿美元",
         "netCash": "净现金 39 亿美元",
-        "balanceNote": "流动比率 2.21，负债权益比 0.38；过去 12 个月 GAAP 净亏损 120 亿美元，故市盈率（TTM）无意义。",
         "target": "86.81 美元",
         "consensus": "买入（42 位分析师）",
-        "nextEarnings": "2027-01-28（预计），来源 Yahoo Finance，以公司公告为准",
-        "catalysts": [
-          "Q4 营收指引 150–160 亿美元，调整后每股收益指引 0.25 美元。",
-          "Xeon 供给扩充进度，以及 PC 放缓是否延续到明年上半年。",
-          "先进封装合作（日经报道与东丽工程合作）及代工外部客户进展。"
-        ],
-        "asOf": "Yahoo Finance 自动更新于 2026-12-21"
+        "nextEarnings": "2027-01-28（预计）",
+        "asOf": "Yahoo Finance 自动更新于 2026-12-21 15:44 UTC+8",
+        "fcfStale": false,
+        "fcfAsOf": "2026-09-30",
+        "nextEarningsSource": "Yahoo Finance"
       },
       "news": [
-        {
-          "date": "2026-12-19",
-          "cat": "财报",
-          "title": "A $1.2 Billion Fund Bought These 3 Stocks Last Quarter",
-          "summary": "Key TakeawaysA $1. 2 billion fund added to its Intel stake and opened new positions in Astera Labs and Sandisk in the third quarter.",
-          "source": "TIKR",
-          "url": "https://www.tikr.com/blog/a-1-2-billion-fund-bought-these-3-stocks-last-quarter-2?ref=yahoofinance&tlnk=yf-261219-h3hj3965",
-          "auto": true
-        },
         {
           "date": "2026-12-19",
           "cat": "市场",
@@ -1197,7 +1195,7 @@
           "url": "https://www.intc.com/news-events/press-releases/detail/1786/intel-reports-third-quarter-2026-financial-results"
         }
       ],
-      "source": "价格：Exa 行情库日线；市值：StockAnalysis；财报：Intel 2025 Q4 至 2026 Q3 业绩公告",
+      "source": "行情、估值与资讯：Yahoo Finance；财报：SEC EDGAR XBRL / Yahoo Finance",
       "tvSymbol": "NASDAQ:INTC",
       "secFilings": {
         "cik": "0000050863",
@@ -1595,7 +1593,37 @@
         ["2026-12-16", 54.05, 54.51, 51.57, 53.65, 104868200],
         ["2026-12-17", 54.93, 58.83, 54.87, 58.59, 119001500],
         ["2026-12-18", 57.2, 58.88, 55.8, 58.8, 153115100]
-      ]
+      ],
+      "priceStatus": "closed",
+      "sources": [
+        {
+          "type": "行情与日K线",
+          "name": "Yahoo Finance",
+          "url": "https://finance.yahoo.com/quote/INTC",
+          "updatedAt": "2026-12-21T15:44:24+08:00"
+        },
+        {
+          "type": "估值与一致预期",
+          "name": "Yahoo Finance",
+          "url": "https://finance.yahoo.com/quote/INTC",
+          "updatedAt": "2026-12-21T15:44:24+08:00"
+        },
+        {
+          "type": "财报与财季截止日",
+          "name": "SEC EDGAR XBRL / Yahoo Finance",
+          "url": "https://www.sec.gov/edgar/browse/?CIK=0000050863",
+          "updatedAt": "2026-12-21T15:44:24+08:00"
+        },
+        {
+          "type": "资讯",
+          "name": "Yahoo Finance",
+          "url": "https://finance.yahoo.com/quote/INTC",
+          "updatedAt": "2026-12-21T15:44:24+08:00"
+        }
+      ],
+      "stale": false,
+      "lastError": null,
+      "dataAsOf": "2026-12-18"
     },
     {
       "ticker": "ORCL",
@@ -1882,28 +1910,6 @@
           "end": "2026-11-30"
         }
       ],
-      "analysis": {
-        "highlights": [
-          "营收 221 亿美元，同比 +38%，高于预期的 213.2 亿美元，并比自身指引高出近 10 亿美元。",
-          "调整后每股收益 2.04 美元，高于预期的 1.89 美元；GAAP 每股收益 1.58 美元。",
-          "云营收同比 +80% 至 143 亿美元，其中云基础设施（IaaS）同比 +146% 至 100 亿美元。"
-        ],
-        "drivers": [
-          "提前向客户交付云容量，包括提前完工的得州 Abilene 吉瓦级 AI 数据中心。",
-          "本季与 Google、Meta 等客户新签 420 亿美元云基础设施合同。",
-          "剩余履约义务（RPO）6,380 亿美元，同比增加 1,150 亿美元，但低于华尔街预期。"
-        ],
-        "guide": [
-          "FY27 Q3 营收指引同比 +36%–40%（美元口径），调整后每股收益 2.03–2.11 美元。",
-          "FY27 全年营收预计超过 900 亿美元，调整后每股收益超过 8.10 美元。",
-          "FY27 资本开支指引维持 900–950 亿美元；预计 FY28 下半年恢复正向自由现金流。"
-        ],
-        "risks": [
-          "本季自由现金流为 -244 亿美元；Q2 完成约 200 亿美元股票与债券融资。",
-          "市场担忧云增长与债务融资的数据中心建设过度依赖 OpenAI。",
-          "财报后多家券商下调目标价；股价年内仍大幅下跌。"
-        ]
-      },
       "valuation": {
         "peTtm": 20.49,
         "peFwd": 11.1,
@@ -1912,16 +1918,13 @@
         "cash": "347 亿美元",
         "debt": "1,879 亿美元",
         "netCash": "净负债 1,531 亿美元",
-        "balanceNote": "负债权益比 2.30；FY27 Q2 完成约 200 亿美元股票与债券融资，公司称 FY27–FY30 投资周期资金已落实。",
         "target": "204.36 美元",
         "consensus": "强烈买入（40 位分析师）",
-        "nextEarnings": "FY27 Q3，预计 2027 年 3 月（多家来源估计 3 月 11 日，公司尚未确认）",
-        "catalysts": [
-          "FY27 Q3 营收增速指引 36%–40%，调整后每股收益 2.03–2.11 美元。",
-          "季度股息每股 0.50 美元，1 月 25 日支付（1 月 8 日登记）。",
-          "自由现金流何时转正：公司预计 FY28 下半年。"
-        ],
-        "asOf": "Yahoo Finance 自动更新于 2026-12-21"
+        "nextEarnings": "2027-03-11（预计）",
+        "asOf": "Yahoo Finance 自动更新于 2026-12-21 15:44 UTC+8",
+        "fcfStale": true,
+        "fcfAsOf": "2026-08-31",
+        "nextEarningsSource": "Yahoo Finance"
       },
       "news": [
         {
@@ -1979,6 +1982,15 @@
           "auto": true
         },
         {
+          "date": "2026-12-19",
+          "cat": "市场",
+          "title": "Cramer’s OpenAI warning sends a signal to Oracle stock investors",
+          "summary": "Cramer’s offhand line on CNBC lands on the companies that sold OpenAI its computing power. One of them has far less room for error.",
+          "source": "TheStreet",
+          "url": "https://www.thestreet.com/investing/stocks/cramers-openai-warning-sends-a-signal-to-oracle-stock-investors",
+          "auto": true
+        },
+        {
           "date": "2026-12-18",
           "cat": "市场",
           "title": "财报后一周股价上涨约 23%",
@@ -2011,7 +2023,7 @@
           "url": "https://www.oracle.com/news/announcement/q2fy27-earnings-release-2026-12-14/"
         }
       ],
-      "source": "价格：Exa 行情库日线；市值：StockAnalysis；财报：Oracle FY26 Q3 至 FY27 Q2 业绩公告",
+      "source": "行情、估值与资讯：Yahoo Finance；财报：SEC EDGAR XBRL / Yahoo Finance",
       "tvSymbol": "NYSE:ORCL",
       "secFilings": {
         "cik": "0001341439",
@@ -2409,23 +2421,53 @@
         ["2026-12-16", 112.59, 115.58, 106.61, 112.42, 57358600],
         ["2026-12-17", 116.85, 121.06, 116.49, 120.01, 46983500],
         ["2026-12-18", 119.06, 121.47, 118.64, 120.46, 44912400]
-      ]
+      ],
+      "priceStatus": "closed",
+      "sources": [
+        {
+          "type": "行情与日K线",
+          "name": "Yahoo Finance",
+          "url": "https://finance.yahoo.com/quote/ORCL",
+          "updatedAt": "2026-12-21T15:44:24+08:00"
+        },
+        {
+          "type": "估值与一致预期",
+          "name": "Yahoo Finance",
+          "url": "https://finance.yahoo.com/quote/ORCL",
+          "updatedAt": "2026-12-21T15:44:24+08:00"
+        },
+        {
+          "type": "财报与财季截止日",
+          "name": "SEC EDGAR XBRL / Yahoo Finance",
+          "url": "https://www.sec.gov/edgar/browse/?CIK=0001341439",
+          "updatedAt": "2026-12-21T15:44:24+08:00"
+        },
+        {
+          "type": "资讯",
+          "name": "Yahoo Finance",
+          "url": "https://finance.yahoo.com/quote/ORCL",
+          "updatedAt": "2026-12-21T15:44:24+08:00"
+        }
+      ],
+      "stale": false,
+      "lastError": null,
+      "dataAsOf": "2026-12-18"
     },
     {
       "ticker": "000660.KS",
       "name": "SK 海力士",
       "currency": "KRW",
-      "price": 1243000.0,
-      "dayPct": 1.47,
-      "ytdPct": 90.94,
-      "m1Pct": 11.68,
-      "m3Pct": -28.77,
+      "price": 1247000.0,
+      "dayPct": 1.8,
+      "ytdPct": 91.55,
+      "m1Pct": 12.04,
+      "m3Pct": -28.54,
       "hi52": 2987000,
       "hi52Date": "2026-06-25",
       "lo52": 567000.0,
       "lo52Date": "2025-12-22",
-      "marketCap": "876.53 万亿韩元",
-      "marketCapUsdB": 655.61,
+      "marketCap": "879.35 万亿韩元",
+      "marketCapUsdB": 659.11,
       "lastCloseDate": "2026-12-21",
       "weekly": [
         {
@@ -2646,7 +2688,7 @@
         },
         {
           "d": "2026-12-21",
-          "c": 1243000.0
+          "c": 1247000.0
         }
       ],
       "latestQuarter": "2026 Q3",
@@ -2696,55 +2738,30 @@
           "end": "2026-09-30"
         }
       ],
-      "analysis": {
-        "highlights": [
-          "营收 104.62 万亿韩元，首次单季突破 100 万亿，同比 +328%、环比 +32%。",
-          "营业利润 83.33 万亿韩元，同比 +632%；营业利润率 80%，环比提升 3 个百分点。",
-          "净利润 39.78 万亿韩元，环比 -58%（Q2 净利润 93.92 万亿，高于当季营业利润）。"
-        ],
-        "drivers": [
-          "AI 存储需求推高主要产品价格，服务器 DDR5 销量显著增长，HBM4 开始大规模出货。",
-          "NAND 方面 321 层 TLC 企业级 SSD 销售扩大。",
-          "季末现金及等价物 114.5 万亿韩元，净现金 98.7 万亿韩元。"
-        ],
-        "guide": [
-          "公司预计 HBM4 在 Q4 的出货量与营收将超过 HBM3E，成为主力产品。",
-          "已与 14 家主要客户签订长期协议，覆盖 2027–2028 年一半以上产能。",
-          "公司判断存储供需紧张将持续至 2030 年；计划年内执行约 100 万亿韩元股东回报，包括 Kioxia 投资收益带来的特别股息。"
-        ],
-        "risks": [
-          "20 万亿韩元回购于 12 月 16 日完成，承接外资抛售的买盘退出。",
-          "12 月多家券商下调目标价，市场担忧存储周期见顶与 2028 年供给过剩。",
-          "美光财报后，市场对 NAND 近期需求的担忧升温。"
-        ]
-      },
       "valuation": {
         "peTtm": 4.61,
-        "peFwd": 2.33,
+        "peFwd": 2.34,
         "ocfTtm": "166 万亿韩元",
         "fcfTtm": "122 万亿韩元",
         "cash": "114 万亿韩元",
         "debt": "18.1 万亿韩元",
         "netCash": "净现金 96.3 万亿韩元",
-        "balanceNote": "流动比率 3.11，负债权益比 0.06；20 万亿韩元回购已于 12 月 16 日完成。",
         "target": "272.0 万韩元",
         "consensus": "强烈买入（39 位分析师）",
-        "nextEarnings": "2027-01-27（预计），来源 Yahoo Finance，以公司公告为准",
-        "catalysts": [
-          "HBM4 在 Q4 成为主力产品。",
-          "Kioxia 投资收益相关的特别股息与股东回报计划（公司称年内约 100 万亿韩元）。",
-          "是否推出新一轮回购；存储价格与 2028 年供给预期。"
-        ],
-        "asOf": "Yahoo Finance 自动更新于 2026-12-21"
+        "nextEarnings": "2027-01-27（预计）",
+        "asOf": "Yahoo Finance 自动更新于 2026-12-21 15:44 UTC+8",
+        "fcfStale": false,
+        "fcfAsOf": "2026-09-30",
+        "nextEarningsSource": "Yahoo Finance"
       },
       "news": [
         {
-          "date": "2026-12-20",
-          "cat": "业务",
-          "title": "Trump-Xi Chip Talk Likely Means “Memory Chips for Washing Machines,” per Nicholas Burns. AI-Grade Memory Still Needs a US License",
-          "summary": "Key TakeawaysSK hynix jumped 9% after Donald Trump and Xi Jinping agreed to cooperate in the chip sector, but no one has said what the agreement covers. Former US ambassador to Chi",
-          "source": "TIKR",
-          "url": "https://www.tikr.com/blog/trump-xi-chip-talk-likely-means-memory-chips-for-washing-machines-per-nicholas-burns-ai-grade-memory-still-needs-a-us-license?ref=yahoofinance&tlnk=yf-261220-pg2hpc3q",
+          "date": "2026-12-21",
+          "cat": "财报",
+          "title": "Is SK Hynix (KOSE:A000660) Cheap Enough To Justify Its Earnings?",
+          "summary": "SK hynix has delivered one of the strongest long term share price runs in the memory chip sector, and the question now is whether the current valuation can still be explained by it",
+          "source": "Simply Wall St.",
+          "url": "https://finance.yahoo.com/markets/stocks/articles/sk-hynix-kose-a000660-cheap-070801253.html",
           "auto": true
         },
         {
@@ -2816,7 +2833,7 @@
           "url": "https://news.skhynix.com/en/q3-2026-business-results/"
         }
       ],
-      "source": "价格：Exa 行情库日线（KRX）；市值：StockAnalysis；财报：SK 海力士 2025 Q4 至 2026 Q3 业绩公告",
+      "source": "行情、估值与资讯：Yahoo Finance；财报：SK hynix Newsroom",
       "tvSymbol": "KRX:000660",
       "ohlcv": [
         ["2025-10-31", 557000.0, 566000.0, 552000.0, 559000.0, 3351809],
@@ -3098,8 +3115,38 @@
         ["2026-12-16", 1110000.0, 1199000.0, 1101000.0, 1176000.0, 3627056],
         ["2026-12-17", 1240000.0, 1244000.0, 1208000.0, 1224000.0, 2481166],
         ["2026-12-18", 1229000.0, 1267000.0, 1194000.0, 1225000.0, 3786235],
-        ["2026-12-21", 1236000.0, 1260000.0, 1202000.0, 1257000.0, 1779676]
-      ]
+        ["2026-12-21", 1236000.0, 1260000.0, 1202000.0, 1247000.0, 2394285]
+      ],
+      "priceStatus": "closed",
+      "sources": [
+        {
+          "type": "行情与日K线",
+          "name": "Yahoo Finance",
+          "url": "https://finance.yahoo.com/quote/000660.KS",
+          "updatedAt": "2026-12-21T15:44:24+08:00"
+        },
+        {
+          "type": "估值与一致预期",
+          "name": "Yahoo Finance",
+          "url": "https://finance.yahoo.com/quote/000660.KS",
+          "updatedAt": "2026-12-21T15:44:24+08:00"
+        },
+        {
+          "type": "季度财报",
+          "name": "SK hynix Newsroom",
+          "url": "https://news.skhynix.com/en/",
+          "updatedAt": "2026-12-21T15:44:24+08:00"
+        },
+        {
+          "type": "资讯",
+          "name": "Yahoo Finance",
+          "url": "https://finance.yahoo.com/quote/000660.KS",
+          "updatedAt": "2026-12-21T15:44:24+08:00"
+        }
+      ],
+      "stale": false,
+      "lastError": null,
+      "dataAsOf": "2026-12-21"
     },
     {
       "ticker": "TSLA",
@@ -3339,7 +3386,7 @@
           "c": 393.33
         }
       ],
-      "latestQuarter": "2026 Q3",
+      "latestQuarter": "2026 Q3（截至 2026-09-30）",
       "reportDate": "2026-10-21",
       "unit": "十亿美元",
       "profitCol": "净利润",
@@ -3386,46 +3433,21 @@
           "end": "2026-09-30"
         }
       ],
-      "analysis": {
-        "highlights": [
-          "营收 280.5 亿美元，同比基本持平（-0.2%），高于预期的 279 亿美元。",
-          "调整后每股收益 0.48 美元，高于预期的 0.43 美元；GAAP 每股收益 0.22 美元。",
-          "GAAP 净利润 7.87 亿美元，同比下降；总毛利率 19.6%，同比提升 1.6 个百分点。"
-        ],
-        "drivers": [
-          "交付 486,532 辆，同比 -2%；FSD 活跃订阅 174 万，高于 Q2 的 148 万。",
-          "服务及其他收入 46.1 亿美元，高于上年同期的 34.8 亿美元。",
-          "Cybercab 在奥斯汀加入 Robotaxi 车队；储能订单与在手订单创历史新高，得州 Megafactory 投产。"
-        ],
-        "guide": [
-          "汽车收入 205.6 亿美元，同比 -3%；储能收入 28.8 亿美元，同比 -16%。",
-          "营业利润率 2.6%，同比下降约 3.2 个百分点；营业费用 47.8 亿美元。",
-          "自由现金流 15.3 亿美元；现金及短期投资 454 亿美元。"
-        ],
-        "risks": [
-          "汽车主业收入下滑，营业利润率处于低位。",
-          "研发与资本开支持续投向 AI、机器人与储能。",
-          "市场关注马斯克提出的特斯拉与 SpaceX 合并讨论；Q4 交付量一致预期约 47.7 万辆。"
-        ]
-      },
       "valuation": {
-        "peTtm": 437.03,
-        "peFwd": 181.68,
+        "peTtm": 414.03,
+        "peFwd": 182.58,
         "ocfTtm": "187 亿美元",
         "fcfTtm": "33 亿美元",
         "cash": "454 亿美元",
         "debt": "164 亿美元",
         "netCash": "净现金 290 亿美元",
-        "balanceNote": "流动比率 1.74，负债权益比 0.18；现金一项含短期投资（Q3 末）。",
         "target": "406.91 美元",
         "consensus": "买入（43 位分析师）",
-        "nextEarnings": "2026 Q4，StockAnalysis 估计 2027-01-27（盘后），公司尚未确认",
-        "catalysts": [
-          "Q4 交付量，预计 2027 年 1 月初公布；一致预期约 47.7 万辆。",
-          "欧盟辅助驾驶软件的正式批准与推送（预计 1 月底前）。",
-          "Robotaxi / Cybercab 扩张，以及与 SpaceX 合并讨论的进展。"
-        ],
-        "asOf": "Yahoo Finance 自动更新于 2026-12-21"
+        "nextEarnings": "2027-01-27（预计）",
+        "asOf": "Yahoo Finance 自动更新于 2026-12-21 15:44 UTC+8",
+        "fcfStale": false,
+        "fcfAsOf": "2026-09-30",
+        "nextEarningsSource": "Yahoo Finance"
       },
       "news": [
         {
@@ -3474,15 +3496,6 @@
           "auto": true
         },
         {
-          "date": "2026-12-20",
-          "cat": "财报",
-          "title": "Why Sunrun (RUN) Fell 58% Even As Profit Rose",
-          "summary": "Sunrun’s announcement of a massive clean power alliance with Tesla and Renew Home, promising more than 16 gigawatts of flexible residential capacity for data centers and utilities,",
-          "source": "Simply Wall St.",
-          "url": "https://finance.yahoo.com/markets/stocks/articles/why-sunrun-run-fell-58-150841752.html",
-          "auto": true
-        },
-        {
           "date": "2026-12-18",
           "cat": "市场",
           "title": "Seaport 将目标价从 475 美元上调至 483 美元，股价涨 4.6%",
@@ -3515,7 +3528,7 @@
           "url": "https://www.cnbc.com/2026/10/21/tesla-tsla-q3-2026-earnings-report.html"
         }
       ],
-      "source": "价格：Exa 行情库日线；市值：StockAnalysis；财报：特斯拉 2026 Q3 股东信（SEC 8-K 附件）",
+      "source": "行情、估值与资讯：Yahoo Finance；财报：SEC EDGAR XBRL / Yahoo Finance",
       "tvSymbol": "NASDAQ:TSLA",
       "secFilings": {
         "cik": "0001318605",
@@ -3913,7 +3926,62 @@
         ["2026-12-16", 371.49, 371.63, 358.93, 363.56, 27310700],
         ["2026-12-17", 373.05, 381.13, 371.08, 376.03, 26664600],
         ["2026-12-18", 375.5, 393.82, 374.59, 393.33, 57212900]
-      ]
+      ],
+      "priceStatus": "closed",
+      "sources": [
+        {
+          "type": "行情与日K线",
+          "name": "Yahoo Finance",
+          "url": "https://finance.yahoo.com/quote/TSLA",
+          "updatedAt": "2026-12-21T15:44:24+08:00"
+        },
+        {
+          "type": "估值与一致预期",
+          "name": "Yahoo Finance",
+          "url": "https://finance.yahoo.com/quote/TSLA",
+          "updatedAt": "2026-12-21T15:44:24+08:00"
+        },
+        {
+          "type": "财报与财季截止日",
+          "name": "SEC EDGAR XBRL / Yahoo Finance",
+          "url": "https://www.sec.gov/edgar/browse/?CIK=0001318605",
+          "updatedAt": "2026-12-21T15:44:24+08:00"
+        },
+        {
+          "type": "资讯",
+          "name": "Yahoo Finance",
+          "url": "https://finance.yahoo.com/quote/TSLA",
+          "updatedAt": "2026-12-21T15:44:24+08:00"
+        }
+      ],
+      "stale": false,
+      "lastError": null,
+      "dataAsOf": "2026-12-18"
     }
-  ]
+  ],
+  "stale": false,
+  "lastError": null,
+  "dataAsOf": "2026-12-21",
+  "sources": {
+    "quotes": {
+      "name": "Yahoo Finance",
+      "url": "https://finance.yahoo.com/",
+      "updatedAt": "2026-12-21T15:44:24+08:00"
+    },
+    "usFinancials": {
+      "name": "SEC EDGAR XBRL",
+      "url": "https://www.sec.gov/edgar/searchedgar/companysearch",
+      "updatedAt": "2026-12-21T05:22:55Z"
+    },
+    "krFinancials": {
+      "name": "SK hynix Newsroom",
+      "url": "https://news.skhynix.com/en/",
+      "updatedAt": "2026-12-21T15:44:24+08:00"
+    },
+    "news": {
+      "name": "Yahoo Finance",
+      "url": "https://finance.yahoo.com/",
+      "updatedAt": "2026-12-21T15:44:24+08:00"
+    }
+  }
 }

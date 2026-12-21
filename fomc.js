@@ -158,9 +158,14 @@
     return h + '<div class="fomc-grid">' + list.map(cardHtml).join("") + "</div>";
   }
 
+  function fmtBjTime(iso) {
+    if (!iso) return "";
+    try { return new Date(iso).toLocaleString("zh-CN", { timeZone: "Asia/Shanghai", hour12: false }) + " UTC+8"; } catch (e) { return iso; }
+  }
   function paint(box) {
-    box.innerHTML = summaryHtml() + timelineHtml() + filtersHtml() + '<div class="fomc-cards">' + cardsHtml() + "</div>" +
-      '<p class="note fomc-foot">会议日期、利率目标区间、调整幅度与投票结果均来自美联储官网 federalreserve.gov 官方日程与 FOMC 声明；中文核心要点为依据官方英文声明翻译整理，英文原件在详情中留存。数据由 GitHub Actions 自动同步。</p>';
+    var staleHtml = data.stale ? '<div class="stale-banner">数据截至 ' + esc(data.dataAsOf || (data.updatedAt || "").slice(0, 10) || "—") + '，本次自动更新失败，当前展示为历史缓存' + (data.lastError ? "（" + esc(data.lastError) + "）" : "") + "。</div>" : "";
+    box.innerHTML = staleHtml + summaryHtml() + timelineHtml() + filtersHtml() + '<div class="fomc-cards">' + cardsHtml() + "</div>" +
+      '<p class="note fomc-foot">数据来源：<a href="' + esc(safeUrl(data.sourceUrl || "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm")) + '" target="_blank" rel="noopener noreferrer">美联储官网 federalreserve.gov ↗</a>（FOMC 官方日程与声明）；2026 年中文要点为人工翻译自美联储官方声明，未来新增会议自动生成摘要并明确标注；英文原件在详情中完整留存。' + (data.updatedAt ? "同步于 " + esc(fmtBjTime(data.updatedAt)) + "。" : "") + "</p>";
   }
   function repaintCards(box) {
     var c = box.querySelector(".fomc-cards");
@@ -199,7 +204,8 @@
       '<div><span class="k">决议公布时间</span><b>' + esc(bjText(m)) + "</b></div>" +
       "</div>" +
       '<div class="em-summary">' + esc(m.summaryZh || "") + "</div></div>";
-    h += '<section class="em-sec"><h4>中文核心要点' + (m.zhAuto ? '<span class="muted small">（自动摘要，详见英文原件）</span>' : "（译自美联储官方声明）") + '</h4><dl class="fomc-takeaways">' +
+    if (m.stale) h = '<div class="stale-banner">本次官方声明抓取失败，当前展示为历史缓存' + (m.lastError ? "（" + esc(m.lastError) + "）" : "") + "。</div>" + h;
+    h += '<section class="em-sec"><h4>' + (m.zhAuto ? '自动提取摘要（未人工校对）' : '中文核心要点（人工翻译自美联储官方声明）') + '</h4><dl class="fomc-takeaways">' +
       (m.takeawaysZh || []).map(function (t) { return "<dt>" + esc(t.topic) + "</dt><dd" + (/英文/.test(t.topic) ? ' lang="en"' : "") + ">" + esc(t.text) + "</dd>"; }).join("") + "</dl></section>";
     if (m.minutesReleased) h += '<p class="muted small">会议纪要（Minutes）发布日期：' + esc(m.minutesReleased) + "</p>";
     h += '<div class="em-actions">' + linkBtn("官方声明 Statement", m.statementUrl, true) + linkBtn("新闻发布会", m.pressConferenceUrl) +

@@ -1,6 +1,26 @@
 {
- "updatedAt": "2026-12-21T06:27:04Z",
- "note": "按公司分类的财报档案。数字取自 data/stocks.json（看板逐季财报）、SEC EDGAR 公告与 SEC 官方 XBRL；中文内容为对英文原件的翻译/整理，英文原件通过 originalEn.originalUrl 留存。",
+ "updatedAt": "2026-12-21T07:44:30Z",
+ "dataAsOf": "2026-12-21",
+ "stale": false,
+ "lastError": null,
+ "sources": {
+  "usXbrl": {
+   "name": "SEC EDGAR XBRL",
+   "url": "https://www.sec.gov/edgar/searchedgar/companysearch",
+   "updatedAt": "2026-12-21T05:22:55Z"
+  },
+  "usFilings": {
+   "name": "SEC EDGAR 公告",
+   "url": "https://www.sec.gov/edgar/searchedgar/companysearch",
+   "updatedAt": "2026-12-21T05:23:16Z"
+  },
+  "krNewsroom": {
+   "name": "SK hynix Newsroom",
+   "url": "https://news.skhynix.com/en/",
+   "updatedAt": "2026-12-21T07:44:30Z"
+  }
+ },
+ "note": "按公司分类的财报档案。美股季度与全年核心财务数字直接取自 SEC EDGAR 官方 XBRL（data/sec_xbrl.json）与 SEC 公告；SK 海力士数字取自公司官方英文新闻中心（news.skhynix.com）。英文原文摘录附官网原件链接。",
  "companies": [
   {
    "symbol": "NVDA",
@@ -23,45 +43,37 @@
      "period": "FY27 Q3",
      "filingDate": "2026-12-09",
      "periodEnd": "2026-10-25",
+     "summaryMode": "curated_zh",
      "coreMetrics": [
       {
        "label": "营收",
-       "value": "1,158.0 亿美元",
-       "sub": "同比 +103%"
+       "value": "1158 亿美元",
+       "sub": "同比 +103.2%"
       },
       {
        "label": "净利润",
-       "value": "653.0 亿美元"
+       "value": "653 亿美元"
       },
       {
-       "label": "毛利率",
-       "value": "74.8%"
+       "label": "稀释 EPS",
+       "value": "$2.70"
       }
      ],
      "headlineZh": "FY27 Q3 营收 1,158 亿美元，同比 +103%；数据中心营收 1,076 亿美元，同比 +110%；Vera Rubin NVL72 已出货。",
      "detailZh": {
       "summary": "英伟达公布截至 2026 年 10 月 25 日的 2027 财年第三季度业绩：营收 1,158 亿美元，环比 +20%、同比 +103%。",
       "highlights": [
-       "营收 1,158 亿美元，同比 +103%、环比 +20%，高于 LSEG 一致预期的 1,091 亿美元。",
-       "调整后每股收益 2.68 美元，高于预期的 2.48 美元；GAAP 每股收益 2.70 美元。",
-       "数据中心营收 1,076 亿美元，同比 +110%；GAAP 毛利率 74.8%。"
+       "营收 1,158 亿美元，同比 +103%。",
+       "数据中心营收 1,076 亿美元，同比 +110%。",
+       "GAAP 与非 GAAP 毛利率分别为 74.8% 和 74.9%。",
+       "稀释每股收益 GAAP 2.70 美元、非 GAAP 2.68 美元。"
       ],
-      "segments": [
-       "Vera Rubin NVL72 已开始出货，管理层称其为“爆发式起步”。",
-       "云厂商与 AI 原生客户持续扩建 Vera Rubin 集群，边缘计算营收同比 +42%。",
-       "9 月董事会追加 1,500 亿美元回购授权；本季向股东返还 281 亿美元。"
-      ],
-      "segmentsTitle": "增长引擎与业务分部",
+      "segments": [],
+      "segmentsTitle": "业务要点",
       "guidanceOrOutlook": [
-       "FY27 Q4 营收指引约 1,300 亿美元（±3%），高于约 1,251 亿美元的一致预期；不计入中国数据中心算力收入。",
-       "Q4 毛利率指引 71%–72%，较本季回落约 3 个百分点。",
-       "下一财年（FY28）增长预期由此前的 70% 上调至 75%。"
+       "FY27 Q4 营收指引约 1,300 亿美元（±3%）。"
       ],
-      "risks": [
-       "CEO 变动风波：黄仁勋辞职后又于 11 月复任，治理与“关键人物”风险受关注，标普 11 月将信用评级列入负面观察。",
-       "中国出口限制与国会审查；10-Q 披露延迟也压制了情绪。",
-       "股价较 10 月高点回落约 40%，市场对 AI 资本开支可持续性存疑。"
-      ],
+      "risks": [],
       "financialTable": [
        {
         "label": "报告期",
@@ -70,33 +82,33 @@
         "valueEn": "FY27 Q3 (ended 2026-10-25)"
        },
        {
-        "label": "营收",
-        "value": "1,158.0 亿美元",
-        "labelEn": "Revenue",
-        "valueEn": "$115.8 billion"
+        "label": "营收（SEC XBRL）",
+        "value": "1158 亿美元",
+        "labelEn": "Revenue (SEC XBRL)",
+        "valueEn": "$115.8B"
        },
        {
         "label": "营收同比",
-        "value": "+103%",
+        "value": "+103.2%",
         "labelEn": "Revenue YoY",
-        "valueEn": "+103%"
+        "valueEn": "+103.2%"
        },
        {
-        "label": "净利润",
-        "value": "653.0 亿美元",
-        "labelEn": "Net income",
+        "label": "净利润（SEC XBRL）",
+        "value": "653 亿美元",
+        "labelEn": "Net income (SEC XBRL)",
         "valueEn": "$65.3B"
        },
        {
-        "label": "稀释每股收益（GAAP）",
+        "label": "稀释每股收益（SEC XBRL）",
         "value": "2.70 美元",
-        "labelEn": "Diluted EPS (GAAP)",
+        "labelEn": "Diluted EPS (SEC XBRL)",
         "valueEn": "$2.70"
        },
        {
-        "label": "毛利率",
+        "label": "毛利率（Yahoo Finance）",
         "value": "74.8%",
-        "labelEn": "GAAP gross margin",
+        "labelEn": "GAAP gross margin (Yahoo Finance)",
         "valueEn": "74.8%"
        },
        {
@@ -123,7 +135,8 @@
         "labelEn": "Net income, prior-year quarter (SEC XBRL)",
         "valueEn": "$31.9B"
        }
-      ]
+      ],
+      "note": "财务数字取自 SEC EDGAR 官方 XBRL（data/sec_xbrl.json）。"
      },
      "originalEn": {
       "title": "NVIDIA Corporation Form 10-Q for the quarterly period ended 2026-10-25",
@@ -158,45 +171,37 @@
      "period": "FY27 Q3",
      "filingDate": "2026-11-17",
      "periodEnd": "2026-10-25",
+     "summaryMode": "curated_zh",
      "coreMetrics": [
       {
        "label": "营收",
-       "value": "1,158.0 亿美元",
-       "sub": "同比 +103%"
+       "value": "1158 亿美元",
+       "sub": "同比 +103.2%"
       },
       {
        "label": "净利润",
-       "value": "653.0 亿美元"
+       "value": "653 亿美元"
       },
       {
-       "label": "毛利率",
-       "value": "74.8%"
+       "label": "稀释 EPS",
+       "value": "$2.70"
       }
      ],
      "headlineZh": "FY27 Q3 营收 1,158 亿美元，同比 +103%；数据中心营收 1,076 亿美元，同比 +110%；Vera Rubin NVL72 已出货。",
      "detailZh": {
       "summary": "业绩快报（8-K 附件 99.1，2026-11-17 提交）：英伟达公布截至 2026 年 10 月 25 日的 2027 财年第三季度业绩：营收 1,158 亿美元，环比 +20%、同比 +103%。",
       "highlights": [
-       "营收 1,158 亿美元，同比 +103%、环比 +20%，高于 LSEG 一致预期的 1,091 亿美元。",
-       "调整后每股收益 2.68 美元，高于预期的 2.48 美元；GAAP 每股收益 2.70 美元。",
-       "数据中心营收 1,076 亿美元，同比 +110%；GAAP 毛利率 74.8%。"
+       "营收 1,158 亿美元，同比 +103%。",
+       "数据中心营收 1,076 亿美元，同比 +110%。",
+       "GAAP 与非 GAAP 毛利率分别为 74.8% 和 74.9%。",
+       "稀释每股收益 GAAP 2.70 美元、非 GAAP 2.68 美元。"
       ],
-      "segments": [
-       "Vera Rubin NVL72 已开始出货，管理层称其为“爆发式起步”。",
-       "云厂商与 AI 原生客户持续扩建 Vera Rubin 集群，边缘计算营收同比 +42%。",
-       "9 月董事会追加 1,500 亿美元回购授权；本季向股东返还 281 亿美元。"
-      ],
-      "segmentsTitle": "增长引擎与业务分部",
+      "segments": [],
+      "segmentsTitle": "业务要点",
       "guidanceOrOutlook": [
-       "FY27 Q4 营收指引约 1,300 亿美元（±3%），高于约 1,251 亿美元的一致预期；不计入中国数据中心算力收入。",
-       "Q4 毛利率指引 71%–72%，较本季回落约 3 个百分点。",
-       "下一财年（FY28）增长预期由此前的 70% 上调至 75%。"
+       "FY27 Q4 营收指引约 1,300 亿美元（±3%）。"
       ],
-      "risks": [
-       "CEO 变动风波：黄仁勋辞职后又于 11 月复任，治理与“关键人物”风险受关注，标普 11 月将信用评级列入负面观察。",
-       "中国出口限制与国会审查；10-Q 披露延迟也压制了情绪。",
-       "股价较 10 月高点回落约 40%，市场对 AI 资本开支可持续性存疑。"
-      ],
+      "risks": [],
       "financialTable": [
        {
         "label": "报告期",
@@ -205,33 +210,33 @@
         "valueEn": "FY27 Q3 (ended 2026-10-25)"
        },
        {
-        "label": "营收",
-        "value": "1,158.0 亿美元",
-        "labelEn": "Revenue",
-        "valueEn": "$115.8 billion"
+        "label": "营收（SEC XBRL）",
+        "value": "1158 亿美元",
+        "labelEn": "Revenue (SEC XBRL)",
+        "valueEn": "$115.8B"
        },
        {
         "label": "营收同比",
-        "value": "+103%",
+        "value": "+103.2%",
         "labelEn": "Revenue YoY",
-        "valueEn": "+103%"
+        "valueEn": "+103.2%"
        },
        {
-        "label": "净利润",
-        "value": "653.0 亿美元",
-        "labelEn": "Net income",
+        "label": "净利润（SEC XBRL）",
+        "value": "653 亿美元",
+        "labelEn": "Net income (SEC XBRL)",
         "valueEn": "$65.3B"
        },
        {
-        "label": "稀释每股收益（GAAP）",
+        "label": "稀释每股收益（SEC XBRL）",
         "value": "2.70 美元",
-        "labelEn": "Diluted EPS (GAAP)",
+        "labelEn": "Diluted EPS (SEC XBRL)",
         "valueEn": "$2.70"
        },
        {
-        "label": "毛利率",
+        "label": "毛利率（Yahoo Finance）",
         "value": "74.8%",
-        "labelEn": "GAAP gross margin",
+        "labelEn": "GAAP gross margin (Yahoo Finance)",
         "valueEn": "74.8%"
        },
        {
@@ -245,8 +250,21 @@
         "value": "291 亿美元",
         "labelEn": "Cash & equivalents (SEC XBRL, period end)",
         "valueEn": "$29.1B"
+       },
+       {
+        "label": "上年同期营收（SEC XBRL）",
+        "value": "570 亿美元",
+        "labelEn": "Revenue, prior-year quarter (SEC XBRL)",
+        "valueEn": "$57.0B"
+       },
+       {
+        "label": "上年同期净利润（SEC XBRL）",
+        "value": "319 亿美元",
+        "labelEn": "Net income, prior-year quarter (SEC XBRL)",
+        "valueEn": "$31.9B"
        }
-      ]
+      ],
+      "note": "财务数字取自 SEC EDGAR 官方 XBRL（data/sec_xbrl.json）；原文见 8-K 附件 99.1。"
      },
      "originalEn": {
       "title": "NVIDIA Announces Financial Results for Third Quarter Fiscal 2027 (Exhibit 99.1)",
@@ -286,19 +304,20 @@
      "period": "FY27 Q2",
      "filingDate": "2026-08-26",
      "periodEnd": "2026-07-26",
+     "summaryMode": "curated_zh",
      "coreMetrics": [
       {
        "label": "营收",
-       "value": "962.2 亿美元",
-       "sub": "同比 +106%"
+       "value": "962 亿美元",
+       "sub": "同比 +105.9%"
       },
       {
        "label": "净利润",
-       "value": "596.9 亿美元"
+       "value": "597 亿美元"
       },
       {
-       "label": "毛利率",
-       "value": "75.0%"
+       "label": "稀释 EPS",
+       "value": "$2.46"
       }
      ],
      "headlineZh": "FY27 Q2 营收 962 亿美元，同比 +106%；数据中心营收 890 亿美元，同比 +117%。",
@@ -326,33 +345,33 @@
         "valueEn": "FY27 Q2 (ended 2026-07-26)"
        },
        {
-        "label": "营收",
-        "value": "962.2 亿美元",
-        "labelEn": "Revenue",
-        "valueEn": "$96.221 billion"
+        "label": "营收（SEC XBRL）",
+        "value": "962 亿美元",
+        "labelEn": "Revenue (SEC XBRL)",
+        "valueEn": "$96.2B"
        },
        {
         "label": "营收同比",
-        "value": "+106%",
+        "value": "+105.9%",
         "labelEn": "Revenue YoY",
-        "valueEn": "+106%"
+        "valueEn": "+105.9%"
        },
        {
-        "label": "净利润",
-        "value": "596.9 亿美元",
-        "labelEn": "Net income",
+        "label": "净利润（SEC XBRL）",
+        "value": "597 亿美元",
+        "labelEn": "Net income (SEC XBRL)",
         "valueEn": "$59.7B"
        },
        {
-        "label": "稀释每股收益（GAAP）",
+        "label": "稀释每股收益（SEC XBRL）",
         "value": "2.46 美元",
-        "labelEn": "Diluted EPS (GAAP)",
+        "labelEn": "Diluted EPS (SEC XBRL)",
         "valueEn": "$2.46"
        },
        {
-        "label": "毛利率",
+        "label": "毛利率（Yahoo Finance）",
         "value": "75.0%",
-        "labelEn": "GAAP gross margin",
+        "labelEn": "GAAP gross margin (Yahoo Finance)",
         "valueEn": "75.0%"
        },
        {
@@ -379,7 +398,8 @@
         "labelEn": "Net income, prior-year quarter (SEC XBRL)",
         "valueEn": "$26.4B"
        }
-      ]
+      ],
+      "note": "财务数字取自 SEC EDGAR 官方 XBRL（data/sec_xbrl.json）。"
      },
      "originalEn": {
       "title": "NVIDIA Corporation Form 10-Q for the quarterly period ended 2026-07-26",
@@ -414,19 +434,20 @@
      "period": "FY27 Q2",
      "filingDate": "2026-08-26",
      "periodEnd": "2026-07-26",
+     "summaryMode": "curated_zh",
      "coreMetrics": [
       {
        "label": "营收",
-       "value": "962.2 亿美元",
-       "sub": "同比 +106%"
+       "value": "962 亿美元",
+       "sub": "同比 +105.9%"
       },
       {
        "label": "净利润",
-       "value": "596.9 亿美元"
+       "value": "597 亿美元"
       },
       {
-       "label": "毛利率",
-       "value": "75.0%"
+       "label": "稀释 EPS",
+       "value": "$2.46"
       }
      ],
      "headlineZh": "FY27 Q2 营收 962 亿美元，同比 +106%；数据中心营收 890 亿美元，同比 +117%。",
@@ -454,33 +475,33 @@
         "valueEn": "FY27 Q2 (ended 2026-07-26)"
        },
        {
-        "label": "营收",
-        "value": "962.2 亿美元",
-        "labelEn": "Revenue",
-        "valueEn": "$96.221 billion"
+        "label": "营收（SEC XBRL）",
+        "value": "962 亿美元",
+        "labelEn": "Revenue (SEC XBRL)",
+        "valueEn": "$96.2B"
        },
        {
         "label": "营收同比",
-        "value": "+106%",
+        "value": "+105.9%",
         "labelEn": "Revenue YoY",
-        "valueEn": "+106%"
+        "valueEn": "+105.9%"
        },
        {
-        "label": "净利润",
-        "value": "596.9 亿美元",
-        "labelEn": "Net income",
+        "label": "净利润（SEC XBRL）",
+        "value": "597 亿美元",
+        "labelEn": "Net income (SEC XBRL)",
         "valueEn": "$59.7B"
        },
        {
-        "label": "稀释每股收益（GAAP）",
+        "label": "稀释每股收益（SEC XBRL）",
         "value": "2.46 美元",
-        "labelEn": "Diluted EPS (GAAP)",
+        "labelEn": "Diluted EPS (SEC XBRL)",
         "valueEn": "$2.46"
        },
        {
-        "label": "毛利率",
+        "label": "毛利率（Yahoo Finance）",
         "value": "75.0%",
-        "labelEn": "GAAP gross margin",
+        "labelEn": "GAAP gross margin (Yahoo Finance)",
         "valueEn": "75.0%"
        },
        {
@@ -494,8 +515,21 @@
         "value": "224 亿美元",
         "labelEn": "Cash & equivalents (SEC XBRL, period end)",
         "valueEn": "$22.4B"
+       },
+       {
+        "label": "上年同期营收（SEC XBRL）",
+        "value": "467 亿美元",
+        "labelEn": "Revenue, prior-year quarter (SEC XBRL)",
+        "valueEn": "$46.7B"
+       },
+       {
+        "label": "上年同期净利润（SEC XBRL）",
+        "value": "264 亿美元",
+        "labelEn": "Net income, prior-year quarter (SEC XBRL)",
+        "valueEn": "$26.4B"
        }
-      ]
+      ],
+      "note": "财务数字取自 SEC EDGAR 官方 XBRL（data/sec_xbrl.json）；原文见 8-K 附件 99.1。"
      },
      "originalEn": {
       "title": "NVIDIA Announces Financial Results for Second Quarter Fiscal 2027 (Exhibit 99.1)",
@@ -535,19 +569,20 @@
      "period": "FY27 Q1",
      "filingDate": "2026-05-20",
      "periodEnd": "2026-04-26",
+     "summaryMode": "curated_zh",
      "coreMetrics": [
       {
        "label": "营收",
-       "value": "816.1 亿美元",
-       "sub": "同比 +85%"
+       "value": "816 亿美元",
+       "sub": "同比 +85.2%"
       },
       {
        "label": "净利润",
-       "value": "583.2 亿美元"
+       "value": "583 亿美元"
       },
       {
-       "label": "毛利率",
-       "value": "74.9%"
+       "label": "稀释 EPS",
+       "value": "$2.39"
       }
      ],
      "headlineZh": "FY27 Q1 营收 816 亿美元，同比 +85%；宣布追加 800 亿美元回购授权并将季度股息提高至每股 0.25 美元。",
@@ -575,33 +610,33 @@
         "valueEn": "FY27 Q1 (ended 2026-04-26)"
        },
        {
-        "label": "营收",
-        "value": "816.1 亿美元",
-        "labelEn": "Revenue",
-        "valueEn": "$81.615 billion"
+        "label": "营收（SEC XBRL）",
+        "value": "816 亿美元",
+        "labelEn": "Revenue (SEC XBRL)",
+        "valueEn": "$81.6B"
        },
        {
         "label": "营收同比",
-        "value": "+85%",
+        "value": "+85.2%",
         "labelEn": "Revenue YoY",
-        "valueEn": "+85%"
+        "valueEn": "+85.2%"
        },
        {
-        "label": "净利润",
-        "value": "583.2 亿美元",
-        "labelEn": "Net income",
+        "label": "净利润（SEC XBRL）",
+        "value": "583 亿美元",
+        "labelEn": "Net income (SEC XBRL)",
         "valueEn": "$58.3B"
        },
        {
-        "label": "稀释每股收益（GAAP）",
+        "label": "稀释每股收益（SEC XBRL）",
         "value": "2.39 美元",
-        "labelEn": "Diluted EPS (GAAP)",
+        "labelEn": "Diluted EPS (SEC XBRL)",
         "valueEn": "$2.39"
        },
        {
-        "label": "毛利率",
+        "label": "毛利率（Yahoo Finance）",
         "value": "74.9%",
-        "labelEn": "GAAP gross margin",
+        "labelEn": "GAAP gross margin (Yahoo Finance)",
         "valueEn": "74.9%"
        },
        {
@@ -628,7 +663,8 @@
         "labelEn": "Net income, prior-year quarter (SEC XBRL)",
         "valueEn": "$18.8B"
        }
-      ]
+      ],
+      "note": "财务数字取自 SEC EDGAR 官方 XBRL（data/sec_xbrl.json）。"
      },
      "originalEn": {
       "title": "NVIDIA Corporation Form 10-Q for the quarterly period ended 2026-04-26",
@@ -663,19 +699,20 @@
      "period": "FY27 Q1",
      "filingDate": "2026-05-20",
      "periodEnd": "2026-04-26",
+     "summaryMode": "curated_zh",
      "coreMetrics": [
       {
        "label": "营收",
-       "value": "816.1 亿美元",
-       "sub": "同比 +85%"
+       "value": "816 亿美元",
+       "sub": "同比 +85.2%"
       },
       {
        "label": "净利润",
-       "value": "583.2 亿美元"
+       "value": "583 亿美元"
       },
       {
-       "label": "毛利率",
-       "value": "74.9%"
+       "label": "稀释 EPS",
+       "value": "$2.39"
       }
      ],
      "headlineZh": "FY27 Q1 营收 816 亿美元，同比 +85%；宣布追加 800 亿美元回购授权并将季度股息提高至每股 0.25 美元。",
@@ -703,33 +740,33 @@
         "valueEn": "FY27 Q1 (ended 2026-04-26)"
        },
        {
-        "label": "营收",
-        "value": "816.1 亿美元",
-        "labelEn": "Revenue",
-        "valueEn": "$81.615 billion"
+        "label": "营收（SEC XBRL）",
+        "value": "816 亿美元",
+        "labelEn": "Revenue (SEC XBRL)",
+        "valueEn": "$81.6B"
        },
        {
         "label": "营收同比",
-        "value": "+85%",
+        "value": "+85.2%",
         "labelEn": "Revenue YoY",
-        "valueEn": "+85%"
+        "valueEn": "+85.2%"
        },
        {
-        "label": "净利润",
-        "value": "583.2 亿美元",
-        "labelEn": "Net income",
+        "label": "净利润（SEC XBRL）",
+        "value": "583 亿美元",
+        "labelEn": "Net income (SEC XBRL)",
         "valueEn": "$58.3B"
        },
        {
-        "label": "稀释每股收益（GAAP）",
+        "label": "稀释每股收益（SEC XBRL）",
         "value": "2.39 美元",
-        "labelEn": "Diluted EPS (GAAP)",
+        "labelEn": "Diluted EPS (SEC XBRL)",
         "valueEn": "$2.39"
        },
        {
-        "label": "毛利率",
+        "label": "毛利率（Yahoo Finance）",
         "value": "74.9%",
-        "labelEn": "GAAP gross margin",
+        "labelEn": "GAAP gross margin (Yahoo Finance)",
         "valueEn": "74.9%"
        },
        {
@@ -743,8 +780,21 @@
         "value": "132 亿美元",
         "labelEn": "Cash & equivalents (SEC XBRL, period end)",
         "valueEn": "$13.2B"
+       },
+       {
+        "label": "上年同期营收（SEC XBRL）",
+        "value": "441 亿美元",
+        "labelEn": "Revenue, prior-year quarter (SEC XBRL)",
+        "valueEn": "$44.1B"
+       },
+       {
+        "label": "上年同期净利润（SEC XBRL）",
+        "value": "188 亿美元",
+        "labelEn": "Net income, prior-year quarter (SEC XBRL)",
+        "valueEn": "$18.8B"
        }
-      ]
+      ],
+      "note": "财务数字取自 SEC EDGAR 官方 XBRL（data/sec_xbrl.json）；原文见 8-K 附件 99.1。"
      },
      "originalEn": {
       "title": "NVIDIA Announces Financial Results for First Quarter Fiscal 2027 (Exhibit 99.1)",
@@ -784,6 +834,7 @@
      "period": "FY26 全年",
      "filingDate": "2026-02-25",
      "periodEnd": "2026-01-25",
+     "summaryMode": "curated_zh",
      "coreMetrics": [
       {
        "label": "全年营收",
@@ -898,15 +949,16 @@
      "period": "FY26 Q4",
      "filingDate": "2026-02-25",
      "periodEnd": "2026-01-25",
+     "summaryMode": "curated_zh",
      "coreMetrics": [
       {
        "label": "营收",
-       "value": "681.3 亿美元",
+       "value": "681 亿美元",
        "sub": "同比 +73%"
       },
       {
        "label": "净利润",
-       "value": "429.6 亿美元"
+       "value": "430 亿美元"
       },
       {
        "label": "毛利率",
@@ -938,10 +990,10 @@
         "valueEn": "FY26 Q4 (ended 2026-01-25)"
        },
        {
-        "label": "营收",
-        "value": "681.3 亿美元",
-        "labelEn": "Revenue",
-        "valueEn": "$68.127 billion"
+        "label": "营收（SEC XBRL）（10-K 全年减前三季推算）",
+        "value": "681 亿美元",
+        "labelEn": "Revenue (SEC XBRL)",
+        "valueEn": "$68.1B"
        },
        {
         "label": "营收同比",
@@ -950,10 +1002,10 @@
         "valueEn": "+73%"
        },
        {
-        "label": "净利润",
-        "value": "429.6 亿美元",
-        "labelEn": "Net income",
-        "valueEn": "429.6 亿"
+        "label": "净利润（SEC XBRL）（10-K 全年减前三季推算）",
+        "value": "430 亿美元",
+        "labelEn": "Net income (SEC XBRL)",
+        "valueEn": "$43.0B"
        },
        {
         "label": "稀释每股收益（GAAP）",
@@ -962,13 +1014,25 @@
         "valueEn": "$1.76"
        },
        {
-        "label": "毛利率",
+        "label": "毛利率（Yahoo Finance）",
         "value": "75.0%",
-        "labelEn": "GAAP gross margin",
+        "labelEn": "GAAP gross margin (Yahoo Finance)",
         "valueEn": "75.0%"
+       },
+       {
+        "label": "经营现金流（SEC XBRL）",
+        "value": "362 亿美元（由累计值推算）",
+        "labelEn": "Operating cash flow (SEC XBRL)",
+        "valueEn": "$36.2B (derived from YTD)"
+       },
+       {
+        "label": "现金及等价物（SEC XBRL，期末）",
+        "value": "106 亿美元",
+        "labelEn": "Cash & equivalents (SEC XBRL, period end)",
+        "valueEn": "$10.6B"
        }
       ],
-      "note": "第四季度业绩包含在年报 10-K 中（公司不单独提交第四季度 10-Q）"
+      "note": "第四季度业绩包含在年报 10-K 中（公司不单独提交第四季度 10-Q）；财务数字取自 SEC EDGAR 官方 XBRL。"
      },
      "originalEn": {
       "title": "NVIDIA Corporation Form 10-K for the fiscal year ended 2026-01-25 (includes fourth-quarter results)",
@@ -1003,15 +1067,16 @@
      "period": "FY26 Q4",
      "filingDate": "2026-02-25",
      "periodEnd": "2026-01-25",
+     "summaryMode": "curated_zh",
      "coreMetrics": [
       {
        "label": "营收",
-       "value": "681.3 亿美元",
+       "value": "681 亿美元",
        "sub": "同比 +73%"
       },
       {
        "label": "净利润",
-       "value": "429.6 亿美元"
+       "value": "430 亿美元"
       },
       {
        "label": "毛利率",
@@ -1043,10 +1108,10 @@
         "valueEn": "FY26 Q4 (ended 2026-01-25)"
        },
        {
-        "label": "营收",
-        "value": "681.3 亿美元",
-        "labelEn": "Revenue",
-        "valueEn": "$68.127 billion"
+        "label": "营收（SEC XBRL）（10-K 全年减前三季推算）",
+        "value": "681 亿美元",
+        "labelEn": "Revenue (SEC XBRL)",
+        "valueEn": "$68.1B"
        },
        {
         "label": "营收同比",
@@ -1055,10 +1120,10 @@
         "valueEn": "+73%"
        },
        {
-        "label": "净利润",
-        "value": "429.6 亿美元",
-        "labelEn": "Net income",
-        "valueEn": "429.6 亿"
+        "label": "净利润（SEC XBRL）（10-K 全年减前三季推算）",
+        "value": "430 亿美元",
+        "labelEn": "Net income (SEC XBRL)",
+        "valueEn": "$43.0B"
        },
        {
         "label": "稀释每股收益（GAAP）",
@@ -1067,12 +1132,25 @@
         "valueEn": "$1.76"
        },
        {
-        "label": "毛利率",
+        "label": "毛利率（Yahoo Finance）",
         "value": "75.0%",
-        "labelEn": "GAAP gross margin",
+        "labelEn": "GAAP gross margin (Yahoo Finance)",
         "valueEn": "75.0%"
+       },
+       {
+        "label": "经营现金流（SEC XBRL）",
+        "value": "362 亿美元（由累计值推算）",
+        "labelEn": "Operating cash flow (SEC XBRL)",
+        "valueEn": "$36.2B (derived from YTD)"
+       },
+       {
+        "label": "现金及等价物（SEC XBRL，期末）",
+        "value": "106 亿美元",
+        "labelEn": "Cash & equivalents (SEC XBRL, period end)",
+        "valueEn": "$10.6B"
        }
-      ]
+      ],
+      "note": "财务数字取自 SEC EDGAR 官方 XBRL（data/sec_xbrl.json）；原文见 8-K 附件 99.1。"
      },
      "originalEn": {
       "title": "NVIDIA Announces Financial Results for Fourth Quarter and Fiscal 2026 (Exhibit 99.1)",
@@ -1124,45 +1202,35 @@
      "period": "2026 Q3",
      "filingDate": "2026-10-30",
      "periodEnd": "2026-09-26",
+     "summaryMode": "curated_zh",
      "coreMetrics": [
       {
        "label": "营收",
-       "value": "165.0 亿美元",
-       "sub": "同比 +21%"
+       "value": "165 亿美元",
+       "sub": "同比 +20.9%"
       },
       {
        "label": "净利润",
-       "value": "33 亿美元"
+       "value": "33.2 亿美元"
       },
       {
-       "label": "毛利率",
-       "value": "43.0%"
+       "label": "稀释 EPS",
+       "value": "$0.60"
       }
      ],
      "headlineZh": "2026 Q3 营收 165 亿美元，同比 +21%；GAAP 每股收益 0.60 美元，重回盈利。",
      "detailZh": {
       "summary": "英特尔公布 2026 年第三季度业绩：营收 165 亿美元，同比 +21%。",
       "highlights": [
-       "营收 165 亿美元，同比 +21%；GAAP 每股收益 0.60 美元，调整后 0.52 美元。",
-       "营收、毛利率与每股收益均超指引；数据中心业务录得 15 年来最强增长。",
-       "GAAP 毛利率 43.0%，同比提升 4.8 个百分点；GAAP 净利润 33 亿美元，上年同期为 41 亿美元。"
+       "Q3 营收 165 亿美元，同比 +21%。",
+       "归属于英特尔的每股收益 0.60 美元，非 GAAP 0.52 美元。"
       ],
-      "segments": [
-       "数据中心与 AI（DCAI）营收 73 亿美元，同比 +78%，Xeon 需求旺盛但供给受限。",
-       "英特尔代工营收 67 亿美元，同比 +58%，但其中大部分来自内部。",
-       "客户端与物理 AI 业务营收 81 亿美元，同比 -5%，PC 行业承压。"
-      ],
-      "segmentsTitle": "增长引擎与业务分部",
+      "segments": [],
+      "segmentsTitle": "业务要点",
       "guidanceOrOutlook": [
-       "Q4 营收指引 150–160 亿美元，环比下降；GAAP 每股收益指引 0.10 美元，调整后 0.25 美元。",
-       "CFO 预计 PC 放缓至少持续到明年上半年。",
-       "股价较 6 月 22 日纪录收盘价 140.94 美元低约 58%。"
+       "Q4 营收指引 150 亿至 160 亿美元。"
       ],
-      "risks": [
-       "Q4 指引偏弱，且按公司预测毛利率将回吐年内部分改善。",
-       "外部代工客户仅贡献 Q3 营收约 2.5%，代工业务尚未形成规模。",
-       "12 月多家机构下调目标价（美银、富国、Cantor 均降至 60 美元或以下），估值偏高的质疑仍在。"
-      ],
+      "risks": [],
       "financialTable": [
        {
         "label": "报告期",
@@ -1171,33 +1239,33 @@
         "valueEn": "2026 Q3 (ended 2026-09-26)"
        },
        {
-        "label": "营收",
-        "value": "165.0 亿美元",
-        "labelEn": "Revenue",
-        "valueEn": "$16.5 billion"
+        "label": "营收（SEC XBRL）",
+        "value": "165 亿美元",
+        "labelEn": "Revenue (SEC XBRL)",
+        "valueEn": "$16.5B"
        },
        {
         "label": "营收同比",
-        "value": "+21%",
+        "value": "+20.9%",
         "labelEn": "Revenue YoY",
-        "valueEn": "+21%"
+        "valueEn": "+20.9%"
        },
        {
-        "label": "净利润",
-        "value": "33 亿美元",
-        "labelEn": "Net income",
+        "label": "净利润（SEC XBRL）",
+        "value": "33.2 亿美元",
+        "labelEn": "Net income (SEC XBRL)",
         "valueEn": "$3.3B"
        },
        {
-        "label": "稀释每股收益（GAAP）",
+        "label": "稀释每股收益（SEC XBRL）",
         "value": "0.60 美元",
-        "labelEn": "Diluted EPS (GAAP)",
+        "labelEn": "Diluted EPS (SEC XBRL)",
         "valueEn": "$0.60"
        },
        {
-        "label": "毛利率",
+        "label": "毛利率（Yahoo Finance）",
         "value": "43.0%",
-        "labelEn": "GAAP gross margin",
+        "labelEn": "GAAP gross margin (Yahoo Finance)",
         "valueEn": "43.0%"
        },
        {
@@ -1224,7 +1292,8 @@
         "labelEn": "Net income, prior-year quarter (SEC XBRL)",
         "valueEn": "$4.1B"
        }
-      ]
+      ],
+      "note": "财务数字取自 SEC EDGAR 官方 XBRL（data/sec_xbrl.json）。"
      },
      "originalEn": {
       "title": "Intel Corporation Form 10-Q for the quarterly period ended 2026-09-26",
@@ -1256,45 +1325,35 @@
      "period": "2026 Q3",
      "filingDate": "2026-10-29",
      "periodEnd": "2026-09-26",
+     "summaryMode": "curated_zh",
      "coreMetrics": [
       {
        "label": "营收",
-       "value": "165.0 亿美元",
-       "sub": "同比 +21%"
+       "value": "165 亿美元",
+       "sub": "同比 +20.9%"
       },
       {
        "label": "净利润",
-       "value": "33 亿美元"
+       "value": "33.2 亿美元"
       },
       {
-       "label": "毛利率",
-       "value": "43.0%"
+       "label": "稀释 EPS",
+       "value": "$0.60"
       }
      ],
      "headlineZh": "2026 Q3 营收 165 亿美元，同比 +21%；GAAP 每股收益 0.60 美元，重回盈利。",
      "detailZh": {
       "summary": "业绩快报（8-K 附件 99.1，2026-10-29 提交）：英特尔公布 2026 年第三季度业绩：营收 165 亿美元，同比 +21%。",
       "highlights": [
-       "营收 165 亿美元，同比 +21%；GAAP 每股收益 0.60 美元，调整后 0.52 美元。",
-       "营收、毛利率与每股收益均超指引；数据中心业务录得 15 年来最强增长。",
-       "GAAP 毛利率 43.0%，同比提升 4.8 个百分点；GAAP 净利润 33 亿美元，上年同期为 41 亿美元。"
+       "Q3 营收 165 亿美元，同比 +21%。",
+       "归属于英特尔的每股收益 0.60 美元，非 GAAP 0.52 美元。"
       ],
-      "segments": [
-       "数据中心与 AI（DCAI）营收 73 亿美元，同比 +78%，Xeon 需求旺盛但供给受限。",
-       "英特尔代工营收 67 亿美元，同比 +58%，但其中大部分来自内部。",
-       "客户端与物理 AI 业务营收 81 亿美元，同比 -5%，PC 行业承压。"
-      ],
-      "segmentsTitle": "增长引擎与业务分部",
+      "segments": [],
+      "segmentsTitle": "业务要点",
       "guidanceOrOutlook": [
-       "Q4 营收指引 150–160 亿美元，环比下降；GAAP 每股收益指引 0.10 美元，调整后 0.25 美元。",
-       "CFO 预计 PC 放缓至少持续到明年上半年。",
-       "股价较 6 月 22 日纪录收盘价 140.94 美元低约 58%。"
+       "Q4 营收指引 150 亿至 160 亿美元。"
       ],
-      "risks": [
-       "Q4 指引偏弱，且按公司预测毛利率将回吐年内部分改善。",
-       "外部代工客户仅贡献 Q3 营收约 2.5%，代工业务尚未形成规模。",
-       "12 月多家机构下调目标价（美银、富国、Cantor 均降至 60 美元或以下），估值偏高的质疑仍在。"
-      ],
+      "risks": [],
       "financialTable": [
        {
         "label": "报告期",
@@ -1303,33 +1362,33 @@
         "valueEn": "2026 Q3 (ended 2026-09-26)"
        },
        {
-        "label": "营收",
-        "value": "165.0 亿美元",
-        "labelEn": "Revenue",
-        "valueEn": "$16.5 billion"
+        "label": "营收（SEC XBRL）",
+        "value": "165 亿美元",
+        "labelEn": "Revenue (SEC XBRL)",
+        "valueEn": "$16.5B"
        },
        {
         "label": "营收同比",
-        "value": "+21%",
+        "value": "+20.9%",
         "labelEn": "Revenue YoY",
-        "valueEn": "+21%"
+        "valueEn": "+20.9%"
        },
        {
-        "label": "净利润",
-        "value": "33 亿美元",
-        "labelEn": "Net income",
+        "label": "净利润（SEC XBRL）",
+        "value": "33.2 亿美元",
+        "labelEn": "Net income (SEC XBRL)",
         "valueEn": "$3.3B"
        },
        {
-        "label": "稀释每股收益（GAAP）",
+        "label": "稀释每股收益（SEC XBRL）",
         "value": "0.60 美元",
-        "labelEn": "Diluted EPS (GAAP)",
+        "labelEn": "Diluted EPS (SEC XBRL)",
         "valueEn": "$0.60"
        },
        {
-        "label": "毛利率",
+        "label": "毛利率（Yahoo Finance）",
         "value": "43.0%",
-        "labelEn": "GAAP gross margin",
+        "labelEn": "GAAP gross margin (Yahoo Finance)",
         "valueEn": "43.0%"
        },
        {
@@ -1343,8 +1402,21 @@
         "value": "218 亿美元",
         "labelEn": "Cash & equivalents (SEC XBRL, period end)",
         "valueEn": "$21.8B"
+       },
+       {
+        "label": "上年同期营收（SEC XBRL）",
+        "value": "137 亿美元",
+        "labelEn": "Revenue, prior-year quarter (SEC XBRL)",
+        "valueEn": "$13.7B"
+       },
+       {
+        "label": "上年同期净利润（SEC XBRL）",
+        "value": "40.6 亿美元",
+        "labelEn": "Net income, prior-year quarter (SEC XBRL)",
+        "valueEn": "$4.1B"
        }
-      ]
+      ],
+      "note": "财务数字取自 SEC EDGAR 官方 XBRL（data/sec_xbrl.json）；原文见 8-K 附件 99.1。"
      },
      "originalEn": {
       "title": "Intel Reports Third-Quarter 2026 Financial Results (Exhibit 99.1)",
@@ -1383,19 +1455,20 @@
      "period": "2026 Q2",
      "filingDate": "2026-07-24",
      "periodEnd": "2026-06-27",
+     "summaryMode": "curated_zh",
      "coreMetrics": [
       {
        "label": "营收",
-       "value": "161.0 亿美元",
-       "sub": "同比 +25%"
+       "value": "161 亿美元",
+       "sub": "同比 +25.4%"
       },
       {
        "label": "净利润",
        "value": "−110 亿美元"
       },
       {
-       "label": "毛利率",
-       "value": "40.4%"
+       "label": "稀释 EPS",
+       "value": "−$2.16"
       }
      ],
      "headlineZh": "2026 Q2 营收 161 亿美元，同比 +25%；GAAP 每股亏损 2.16 美元，非 GAAP 每股收益 0.42 美元。",
@@ -1420,33 +1493,33 @@
         "valueEn": "2026 Q2 (ended 2026-06-27)"
        },
        {
-        "label": "营收",
-        "value": "161.0 亿美元",
-        "labelEn": "Revenue",
-        "valueEn": "$16.1 billion"
+        "label": "营收（SEC XBRL）",
+        "value": "161 亿美元",
+        "labelEn": "Revenue (SEC XBRL)",
+        "valueEn": "$16.1B"
        },
        {
         "label": "营收同比",
-        "value": "+25%",
+        "value": "+25.4%",
         "labelEn": "Revenue YoY",
-        "valueEn": "+25%"
+        "valueEn": "+25.4%"
        },
        {
-        "label": "净利润",
+        "label": "净利润（SEC XBRL）",
         "value": "−110 亿美元",
-        "labelEn": "Net income",
+        "labelEn": "Net income (SEC XBRL)",
         "valueEn": "−$11.0B"
        },
        {
-        "label": "稀释每股收益（GAAP）",
+        "label": "稀释每股收益（SEC XBRL）",
         "value": "−2.16 美元",
-        "labelEn": "Diluted EPS (GAAP)",
-        "valueEn": "$-2.16"
+        "labelEn": "Diluted EPS (SEC XBRL)",
+        "valueEn": "-$2.16"
        },
        {
-        "label": "毛利率",
+        "label": "毛利率（Yahoo Finance）",
         "value": "40.4%",
-        "labelEn": "GAAP gross margin",
+        "labelEn": "GAAP gross margin (Yahoo Finance)",
         "valueEn": "40.4%"
        },
        {
@@ -1473,7 +1546,8 @@
         "labelEn": "Net income, prior-year quarter (SEC XBRL)",
         "valueEn": "−$2.9B"
        }
-      ]
+      ],
+      "note": "财务数字取自 SEC EDGAR 官方 XBRL（data/sec_xbrl.json）。"
      },
      "originalEn": {
       "title": "Intel Corporation Form 10-Q for the quarterly period ended 2026-06-27",
@@ -1505,19 +1579,20 @@
      "period": "2026 Q2",
      "filingDate": "2026-07-23",
      "periodEnd": "2026-06-27",
+     "summaryMode": "curated_zh",
      "coreMetrics": [
       {
        "label": "营收",
-       "value": "161.0 亿美元",
-       "sub": "同比 +25%"
+       "value": "161 亿美元",
+       "sub": "同比 +25.4%"
       },
       {
        "label": "净利润",
        "value": "−110 亿美元"
       },
       {
-       "label": "毛利率",
-       "value": "40.4%"
+       "label": "稀释 EPS",
+       "value": "−$2.16"
       }
      ],
      "headlineZh": "2026 Q2 营收 161 亿美元，同比 +25%；GAAP 每股亏损 2.16 美元，非 GAAP 每股收益 0.42 美元。",
@@ -1542,33 +1617,33 @@
         "valueEn": "2026 Q2 (ended 2026-06-27)"
        },
        {
-        "label": "营收",
-        "value": "161.0 亿美元",
-        "labelEn": "Revenue",
-        "valueEn": "$16.1 billion"
+        "label": "营收（SEC XBRL）",
+        "value": "161 亿美元",
+        "labelEn": "Revenue (SEC XBRL)",
+        "valueEn": "$16.1B"
        },
        {
         "label": "营收同比",
-        "value": "+25%",
+        "value": "+25.4%",
         "labelEn": "Revenue YoY",
-        "valueEn": "+25%"
+        "valueEn": "+25.4%"
        },
        {
-        "label": "净利润",
+        "label": "净利润（SEC XBRL）",
         "value": "−110 亿美元",
-        "labelEn": "Net income",
+        "labelEn": "Net income (SEC XBRL)",
         "valueEn": "−$11.0B"
        },
        {
-        "label": "稀释每股收益（GAAP）",
+        "label": "稀释每股收益（SEC XBRL）",
         "value": "−2.16 美元",
-        "labelEn": "Diluted EPS (GAAP)",
-        "valueEn": "$-2.16"
+        "labelEn": "Diluted EPS (SEC XBRL)",
+        "valueEn": "-$2.16"
        },
        {
-        "label": "毛利率",
+        "label": "毛利率（Yahoo Finance）",
         "value": "40.4%",
-        "labelEn": "GAAP gross margin",
+        "labelEn": "GAAP gross margin (Yahoo Finance)",
         "valueEn": "40.4%"
        },
        {
@@ -1582,8 +1657,21 @@
         "value": "129 亿美元",
         "labelEn": "Cash & equivalents (SEC XBRL, period end)",
         "valueEn": "$12.9B"
+       },
+       {
+        "label": "上年同期营收（SEC XBRL）",
+        "value": "129 亿美元",
+        "labelEn": "Revenue, prior-year quarter (SEC XBRL)",
+        "valueEn": "$12.9B"
+       },
+       {
+        "label": "上年同期净利润（SEC XBRL）",
+        "value": "−29.2 亿美元",
+        "labelEn": "Net income, prior-year quarter (SEC XBRL)",
+        "valueEn": "−$2.9B"
        }
-      ]
+      ],
+      "note": "财务数字取自 SEC EDGAR 官方 XBRL（data/sec_xbrl.json）；原文见 8-K 附件 99.1。"
      },
      "originalEn": {
       "title": "Intel Reports Second-Quarter 2026 Financial Results (Exhibit 99.1)",
@@ -1622,19 +1710,20 @@
      "period": "2026 Q1",
      "filingDate": "2026-04-24",
      "periodEnd": "2026-03-28",
+     "summaryMode": "curated_zh",
      "coreMetrics": [
       {
        "label": "营收",
-       "value": "136.0 亿美元",
-       "sub": "同比 +7%"
+       "value": "136 亿美元",
+       "sub": "同比 +7.2%"
       },
       {
        "label": "净利润",
-       "value": "−37 亿美元"
+       "value": "−37.3 亿美元"
       },
       {
-       "label": "毛利率",
-       "value": "39.4%"
+       "label": "稀释 EPS",
+       "value": "−$0.73"
       }
      ],
      "headlineZh": "2026 Q1 营收 136 亿美元，同比 +7%；GAAP 每股亏损 0.73 美元，非 GAAP 每股收益 0.29 美元。",
@@ -1659,33 +1748,33 @@
         "valueEn": "2026 Q1 (ended 2026-03-28)"
        },
        {
-        "label": "营收",
-        "value": "136.0 亿美元",
-        "labelEn": "Revenue",
-        "valueEn": "$13.6 billion"
+        "label": "营收（SEC XBRL）",
+        "value": "136 亿美元",
+        "labelEn": "Revenue (SEC XBRL)",
+        "valueEn": "$13.6B"
        },
        {
         "label": "营收同比",
-        "value": "+7%",
+        "value": "+7.2%",
         "labelEn": "Revenue YoY",
-        "valueEn": "+7%"
+        "valueEn": "+7.2%"
        },
        {
-        "label": "净利润",
-        "value": "−37 亿美元",
-        "labelEn": "Net income",
+        "label": "净利润（SEC XBRL）",
+        "value": "−37.3 亿美元",
+        "labelEn": "Net income (SEC XBRL)",
         "valueEn": "−$3.7B"
        },
        {
-        "label": "稀释每股收益（GAAP）",
+        "label": "稀释每股收益（SEC XBRL）",
         "value": "−0.73 美元",
-        "labelEn": "Diluted EPS (GAAP)",
-        "valueEn": "$-0.73"
+        "labelEn": "Diluted EPS (SEC XBRL)",
+        "valueEn": "-$0.73"
        },
        {
-        "label": "毛利率",
+        "label": "毛利率（Yahoo Finance）",
         "value": "39.4%",
-        "labelEn": "GAAP gross margin",
+        "labelEn": "GAAP gross margin (Yahoo Finance)",
         "valueEn": "39.4%"
        },
        {
@@ -1712,7 +1801,8 @@
         "labelEn": "Net income, prior-year quarter (SEC XBRL)",
         "valueEn": "−$821M"
        }
-      ]
+      ],
+      "note": "财务数字取自 SEC EDGAR 官方 XBRL（data/sec_xbrl.json）。"
      },
      "originalEn": {
       "title": "Intel Corporation Form 10-Q for the quarterly period ended 2026-03-28",
@@ -1744,19 +1834,20 @@
      "period": "2026 Q1",
      "filingDate": "2026-04-23",
      "periodEnd": "2026-03-28",
+     "summaryMode": "curated_zh",
      "coreMetrics": [
       {
        "label": "营收",
-       "value": "136.0 亿美元",
-       "sub": "同比 +7%"
+       "value": "136 亿美元",
+       "sub": "同比 +7.2%"
       },
       {
        "label": "净利润",
-       "value": "−37 亿美元"
+       "value": "−37.3 亿美元"
       },
       {
-       "label": "毛利率",
-       "value": "39.4%"
+       "label": "稀释 EPS",
+       "value": "−$0.73"
       }
      ],
      "headlineZh": "2026 Q1 营收 136 亿美元，同比 +7%；GAAP 每股亏损 0.73 美元，非 GAAP 每股收益 0.29 美元。",
@@ -1781,33 +1872,33 @@
         "valueEn": "2026 Q1 (ended 2026-03-28)"
        },
        {
-        "label": "营收",
-        "value": "136.0 亿美元",
-        "labelEn": "Revenue",
-        "valueEn": "$13.6 billion"
+        "label": "营收（SEC XBRL）",
+        "value": "136 亿美元",
+        "labelEn": "Revenue (SEC XBRL)",
+        "valueEn": "$13.6B"
        },
        {
         "label": "营收同比",
-        "value": "+7%",
+        "value": "+7.2%",
         "labelEn": "Revenue YoY",
-        "valueEn": "+7%"
+        "valueEn": "+7.2%"
        },
        {
-        "label": "净利润",
-        "value": "−37 亿美元",
-        "labelEn": "Net income",
+        "label": "净利润（SEC XBRL）",
+        "value": "−37.3 亿美元",
+        "labelEn": "Net income (SEC XBRL)",
         "valueEn": "−$3.7B"
        },
        {
-        "label": "稀释每股收益（GAAP）",
+        "label": "稀释每股收益（SEC XBRL）",
         "value": "−0.73 美元",
-        "labelEn": "Diluted EPS (GAAP)",
-        "valueEn": "$-0.73"
+        "labelEn": "Diluted EPS (SEC XBRL)",
+        "valueEn": "-$0.73"
        },
        {
-        "label": "毛利率",
+        "label": "毛利率（Yahoo Finance）",
         "value": "39.4%",
-        "labelEn": "GAAP gross margin",
+        "labelEn": "GAAP gross margin (Yahoo Finance)",
         "valueEn": "39.4%"
        },
        {
@@ -1821,8 +1912,21 @@
         "value": "172 亿美元",
         "labelEn": "Cash & equivalents (SEC XBRL, period end)",
         "valueEn": "$17.2B"
+       },
+       {
+        "label": "上年同期营收（SEC XBRL）",
+        "value": "127 亿美元",
+        "labelEn": "Revenue, prior-year quarter (SEC XBRL)",
+        "valueEn": "$12.7B"
+       },
+       {
+        "label": "上年同期净利润（SEC XBRL）",
+        "value": "−8.2 亿美元",
+        "labelEn": "Net income, prior-year quarter (SEC XBRL)",
+        "valueEn": "−$821M"
        }
-      ]
+      ],
+      "note": "财务数字取自 SEC EDGAR 官方 XBRL（data/sec_xbrl.json）；原文见 8-K 附件 99.1。"
      },
      "originalEn": {
       "title": "Intel Reports First-Quarter 2026 Financial Results (Exhibit 99.1)",
@@ -1861,6 +1965,7 @@
      "period": "2025 全年",
      "filingDate": "2026-01-23",
      "periodEnd": "2025-12-27",
+     "summaryMode": "curated_zh",
      "coreMetrics": [
       {
        "label": "全年营收",
@@ -1974,15 +2079,16 @@
      "period": "2025 Q4",
      "filingDate": "2026-01-23",
      "periodEnd": "2025-12-27",
+     "summaryMode": "curated_zh",
      "coreMetrics": [
       {
        "label": "营收",
-       "value": "137.0 亿美元",
+       "value": "137 亿美元",
        "sub": "同比 -4%"
       },
       {
        "label": "净利润",
-       "value": "−6 亿美元"
+       "value": "−5.9 亿美元"
       },
       {
        "label": "毛利率",
@@ -2012,22 +2118,22 @@
         "valueEn": "2025 Q4 (ended 2025-12-27)"
        },
        {
-        "label": "营收",
-        "value": "137.0 亿美元",
-        "labelEn": "Revenue",
-        "valueEn": "$13.7 billion"
+        "label": "营收（SEC XBRL）（10-K 全年减前三季推算）",
+        "value": "137 亿美元",
+        "labelEn": "Revenue (SEC XBRL)",
+        "valueEn": "$13.7B"
        },
        {
         "label": "营收同比",
         "value": "−4%",
         "labelEn": "Revenue YoY",
-        "valueEn": "-4%"
+        "valueEn": "−4%"
        },
        {
-        "label": "净利润",
-        "value": "−6 亿美元",
-        "labelEn": "Net income",
-        "valueEn": "-6 亿"
+        "label": "净利润（SEC XBRL）（10-K 全年减前三季推算）",
+        "value": "−5.9 亿美元",
+        "labelEn": "Net income (SEC XBRL)",
+        "valueEn": "−$591M"
        },
        {
         "label": "稀释每股收益（GAAP）",
@@ -2036,13 +2142,25 @@
         "valueEn": "$-0.12"
        },
        {
-        "label": "毛利率",
+        "label": "毛利率（Yahoo Finance）",
         "value": "36.1%",
-        "labelEn": "GAAP gross margin",
+        "labelEn": "GAAP gross margin (Yahoo Finance)",
         "valueEn": "36.1%"
+       },
+       {
+        "label": "经营现金流（SEC XBRL）",
+        "value": "42.9 亿美元（由累计值推算）",
+        "labelEn": "Operating cash flow (SEC XBRL)",
+        "valueEn": "$4.3B (derived from YTD)"
+       },
+       {
+        "label": "现金及等价物（SEC XBRL，期末）",
+        "value": "143 亿美元",
+        "labelEn": "Cash & equivalents (SEC XBRL, period end)",
+        "valueEn": "$14.3B"
        }
       ],
-      "note": "第四季度业绩包含在年报 10-K 中（公司不单独提交第四季度 10-Q）"
+      "note": "第四季度业绩包含在年报 10-K 中（公司不单独提交第四季度 10-Q）；财务数字取自 SEC EDGAR 官方 XBRL。"
      },
      "originalEn": {
       "title": "Intel Corporation Form 10-K for the fiscal year ended 2025-12-27 (includes fourth-quarter results)",
@@ -2075,15 +2193,16 @@
      "period": "2025 Q4",
      "filingDate": "2026-01-22",
      "periodEnd": "2025-12-27",
+     "summaryMode": "curated_zh",
      "coreMetrics": [
       {
        "label": "营收",
-       "value": "137.0 亿美元",
+       "value": "137 亿美元",
        "sub": "同比 -4%"
       },
       {
        "label": "净利润",
-       "value": "−6 亿美元"
+       "value": "−5.9 亿美元"
       },
       {
        "label": "毛利率",
@@ -2113,22 +2232,22 @@
         "valueEn": "2025 Q4 (ended 2025-12-27)"
        },
        {
-        "label": "营收",
-        "value": "137.0 亿美元",
-        "labelEn": "Revenue",
-        "valueEn": "$13.7 billion"
+        "label": "营收（SEC XBRL）（10-K 全年减前三季推算）",
+        "value": "137 亿美元",
+        "labelEn": "Revenue (SEC XBRL)",
+        "valueEn": "$13.7B"
        },
        {
         "label": "营收同比",
         "value": "−4%",
         "labelEn": "Revenue YoY",
-        "valueEn": "-4%"
+        "valueEn": "−4%"
        },
        {
-        "label": "净利润",
-        "value": "−6 亿美元",
-        "labelEn": "Net income",
-        "valueEn": "-6 亿"
+        "label": "净利润（SEC XBRL）（10-K 全年减前三季推算）",
+        "value": "−5.9 亿美元",
+        "labelEn": "Net income (SEC XBRL)",
+        "valueEn": "−$591M"
        },
        {
         "label": "稀释每股收益（GAAP）",
@@ -2137,12 +2256,25 @@
         "valueEn": "$-0.12"
        },
        {
-        "label": "毛利率",
+        "label": "毛利率（Yahoo Finance）",
         "value": "36.1%",
-        "labelEn": "GAAP gross margin",
+        "labelEn": "GAAP gross margin (Yahoo Finance)",
         "valueEn": "36.1%"
+       },
+       {
+        "label": "经营现金流（SEC XBRL）",
+        "value": "42.9 亿美元（由累计值推算）",
+        "labelEn": "Operating cash flow (SEC XBRL)",
+        "valueEn": "$4.3B (derived from YTD)"
+       },
+       {
+        "label": "现金及等价物（SEC XBRL，期末）",
+        "value": "143 亿美元",
+        "labelEn": "Cash & equivalents (SEC XBRL, period end)",
+        "valueEn": "$14.3B"
        }
-      ]
+      ],
+      "note": "财务数字取自 SEC EDGAR 官方 XBRL（data/sec_xbrl.json）；原文见 8-K 附件 99.1。"
      },
      "originalEn": {
       "title": "Intel Reports Fourth-Quarter and Full-Year 2025 Financial Results (Exhibit 99.1)",
@@ -2193,45 +2325,35 @@
      "period": "FY27 Q2",
      "filingDate": "2026-12-15",
      "periodEnd": "2026-11-30",
+     "summaryMode": "curated_zh",
      "coreMetrics": [
       {
        "label": "营收",
-       "value": "221.0 亿美元",
-       "sub": "同比 +38%"
+       "value": "221 亿美元",
+       "sub": "同比 +37.6%"
       },
       {
        "label": "净利润",
        "value": "49.6 亿美元"
       },
       {
-       "label": "营业利润率",
-       "value": "33.5%"
+       "label": "稀释 EPS",
+       "value": "$1.58"
       }
      ],
      "headlineZh": "FY27 Q2 营收 221 亿美元，同比 +38%，超出营收指引近 10 亿美元；云营收同比 +80%。",
      "detailZh": {
       "summary": "甲骨文公布 2027 财年第二季度业绩：总营收 221 亿美元，同比 +38%，超出营收指引近 10 亿美元。",
       "highlights": [
-       "营收 221 亿美元，同比 +38%，高于预期的 213.2 亿美元，并比自身指引高出近 10 亿美元。",
-       "调整后每股收益 2.04 美元，高于预期的 1.89 美元；GAAP 每股收益 1.58 美元。",
-       "云营收同比 +80% 至 143 亿美元，其中云基础设施（IaaS）同比 +146% 至 100 亿美元。"
+       "Q2 总营收 221 亿美元，同比 +38%。",
+       "云营收 143 亿美元，同比 +80%。"
       ],
-      "segments": [
-       "提前向客户交付云容量，包括提前完工的得州 Abilene 吉瓦级 AI 数据中心。",
-       "本季与 Google、Meta 等客户新签 420 亿美元云基础设施合同。",
-       "剩余履约义务（RPO）6,380 亿美元，同比增加 1,150 亿美元，但低于华尔街预期。"
-      ],
-      "segmentsTitle": "增长引擎与业务分部",
+      "segments": [],
+      "segmentsTitle": "业务要点",
       "guidanceOrOutlook": [
-       "FY27 Q3 营收指引同比 +36%–40%（美元口径），调整后每股收益 2.03–2.11 美元。",
-       "FY27 全年营收预计超过 900 亿美元，调整后每股收益超过 8.10 美元。",
-       "FY27 资本开支指引维持 900–950 亿美元；预计 FY28 下半年恢复正向自由现金流。"
+       "FY27 Q3 营收指引同比 +36%–40%（美元口径）。"
       ],
-      "risks": [
-       "本季自由现金流为 -244 亿美元；Q2 完成约 200 亿美元股票与债券融资。",
-       "市场担忧云增长与债务融资的数据中心建设过度依赖 OpenAI。",
-       "财报后多家券商下调目标价；股价年内仍大幅下跌。"
-      ],
+      "risks": [],
       "financialTable": [
        {
         "label": "报告期",
@@ -2240,33 +2362,33 @@
         "valueEn": "FY27 Q2 (ended 2026-11-30)"
        },
        {
-        "label": "营收",
-        "value": "221.0 亿美元",
-        "labelEn": "Revenue",
-        "valueEn": "$22.1 billion"
+        "label": "营收（SEC XBRL）",
+        "value": "221 亿美元",
+        "labelEn": "Revenue (SEC XBRL)",
+        "valueEn": "$22.1B"
        },
        {
         "label": "营收同比",
-        "value": "+38%",
+        "value": "+37.6%",
         "labelEn": "Revenue YoY",
-        "valueEn": "+38%"
+        "valueEn": "+37.6%"
        },
        {
-        "label": "净利润",
+        "label": "净利润（SEC XBRL）",
         "value": "49.6 亿美元",
-        "labelEn": "Net income",
+        "labelEn": "Net income (SEC XBRL)",
         "valueEn": "$5.0B"
        },
        {
-        "label": "稀释每股收益（GAAP）",
+        "label": "稀释每股收益（SEC XBRL）",
         "value": "1.58 美元",
-        "labelEn": "Diluted EPS (GAAP)",
+        "labelEn": "Diluted EPS (SEC XBRL)",
         "valueEn": "$1.58"
        },
        {
-        "label": "营业利润率",
+        "label": "营业利润率（Yahoo Finance）",
         "value": "33.5%",
-        "labelEn": "Operating margin",
+        "labelEn": "Operating margin (Yahoo Finance)",
         "valueEn": "33.5%"
        },
        {
@@ -2293,7 +2415,8 @@
         "labelEn": "Net income, prior-year quarter (SEC XBRL)",
         "valueEn": "$6.1B"
        }
-      ]
+      ],
+      "note": "财务数字取自 SEC EDGAR 官方 XBRL（data/sec_xbrl.json）。"
      },
      "originalEn": {
       "title": "Oracle Corporation Form 10-Q for the quarterly period ended 2026-11-30",
@@ -2328,45 +2451,35 @@
      "period": "FY27 Q2",
      "filingDate": "2026-12-14",
      "periodEnd": "2026-11-30",
+     "summaryMode": "curated_zh",
      "coreMetrics": [
       {
        "label": "营收",
-       "value": "221.0 亿美元",
-       "sub": "同比 +38%"
+       "value": "221 亿美元",
+       "sub": "同比 +37.6%"
       },
       {
        "label": "净利润",
        "value": "49.6 亿美元"
       },
       {
-       "label": "营业利润率",
-       "value": "33.5%"
+       "label": "稀释 EPS",
+       "value": "$1.58"
       }
      ],
      "headlineZh": "FY27 Q2 营收 221 亿美元，同比 +38%，超出营收指引近 10 亿美元；云营收同比 +80%。",
      "detailZh": {
       "summary": "业绩快报（8-K 附件 99.1，2026-12-14 提交）：甲骨文公布 2027 财年第二季度业绩：总营收 221 亿美元，同比 +38%，超出营收指引近 10 亿美元。",
       "highlights": [
-       "营收 221 亿美元，同比 +38%，高于预期的 213.2 亿美元，并比自身指引高出近 10 亿美元。",
-       "调整后每股收益 2.04 美元，高于预期的 1.89 美元；GAAP 每股收益 1.58 美元。",
-       "云营收同比 +80% 至 143 亿美元，其中云基础设施（IaaS）同比 +146% 至 100 亿美元。"
+       "Q2 总营收 221 亿美元，同比 +38%。",
+       "云营收 143 亿美元，同比 +80%。"
       ],
-      "segments": [
-       "提前向客户交付云容量，包括提前完工的得州 Abilene 吉瓦级 AI 数据中心。",
-       "本季与 Google、Meta 等客户新签 420 亿美元云基础设施合同。",
-       "剩余履约义务（RPO）6,380 亿美元，同比增加 1,150 亿美元，但低于华尔街预期。"
-      ],
-      "segmentsTitle": "增长引擎与业务分部",
+      "segments": [],
+      "segmentsTitle": "业务要点",
       "guidanceOrOutlook": [
-       "FY27 Q3 营收指引同比 +36%–40%（美元口径），调整后每股收益 2.03–2.11 美元。",
-       "FY27 全年营收预计超过 900 亿美元，调整后每股收益超过 8.10 美元。",
-       "FY27 资本开支指引维持 900–950 亿美元；预计 FY28 下半年恢复正向自由现金流。"
+       "FY27 Q3 营收指引同比 +36%–40%（美元口径）。"
       ],
-      "risks": [
-       "本季自由现金流为 -244 亿美元；Q2 完成约 200 亿美元股票与债券融资。",
-       "市场担忧云增长与债务融资的数据中心建设过度依赖 OpenAI。",
-       "财报后多家券商下调目标价；股价年内仍大幅下跌。"
-      ],
+      "risks": [],
       "financialTable": [
        {
         "label": "报告期",
@@ -2375,33 +2488,33 @@
         "valueEn": "FY27 Q2 (ended 2026-11-30)"
        },
        {
-        "label": "营收",
-        "value": "221.0 亿美元",
-        "labelEn": "Revenue",
-        "valueEn": "$22.1 billion"
+        "label": "营收（SEC XBRL）",
+        "value": "221 亿美元",
+        "labelEn": "Revenue (SEC XBRL)",
+        "valueEn": "$22.1B"
        },
        {
         "label": "营收同比",
-        "value": "+38%",
+        "value": "+37.6%",
         "labelEn": "Revenue YoY",
-        "valueEn": "+38%"
+        "valueEn": "+37.6%"
        },
        {
-        "label": "净利润",
+        "label": "净利润（SEC XBRL）",
         "value": "49.6 亿美元",
-        "labelEn": "Net income",
+        "labelEn": "Net income (SEC XBRL)",
         "valueEn": "$5.0B"
        },
        {
-        "label": "稀释每股收益（GAAP）",
+        "label": "稀释每股收益（SEC XBRL）",
         "value": "1.58 美元",
-        "labelEn": "Diluted EPS (GAAP)",
+        "labelEn": "Diluted EPS (SEC XBRL)",
         "valueEn": "$1.58"
        },
        {
-        "label": "营业利润率",
+        "label": "营业利润率（Yahoo Finance）",
         "value": "33.5%",
-        "labelEn": "Operating margin",
+        "labelEn": "Operating margin (Yahoo Finance)",
         "valueEn": "33.5%"
        },
        {
@@ -2415,8 +2528,21 @@
         "value": "339 亿美元",
         "labelEn": "Cash & equivalents (SEC XBRL, period end)",
         "valueEn": "$33.9B"
+       },
+       {
+        "label": "上年同期营收（SEC XBRL）",
+        "value": "161 亿美元",
+        "labelEn": "Revenue, prior-year quarter (SEC XBRL)",
+        "valueEn": "$16.1B"
+       },
+       {
+        "label": "上年同期净利润（SEC XBRL）",
+        "value": "61.4 亿美元",
+        "labelEn": "Net income, prior-year quarter (SEC XBRL)",
+        "valueEn": "$6.1B"
        }
-      ]
+      ],
+      "note": "财务数字取自 SEC EDGAR 官方 XBRL（data/sec_xbrl.json）；原文见 8-K 附件 99.1。"
      },
      "originalEn": {
       "title": "Oracle Announces Fiscal 2027 Second Quarter Financial Results (Exhibit 99.1)",
@@ -2456,19 +2582,20 @@
      "period": "FY27 Q1",
      "filingDate": "2026-09-11",
      "periodEnd": "2026-08-31",
+     "summaryMode": "curated_zh",
      "coreMetrics": [
       {
        "label": "营收",
-       "value": "193.0 亿美元",
-       "sub": "同比 +30%"
+       "value": "193 亿美元",
+       "sub": "同比 +29.6%"
       },
       {
        "label": "净利润",
-       "value": "47 亿美元"
+       "value": "47.6 亿美元"
       },
       {
-       "label": "营业利润率",
-       "value": "34.7%"
+       "label": "稀释 EPS",
+       "value": "$1.56"
       }
      ],
      "headlineZh": "FY27 Q1 营收 193 亿美元，同比 +30%；云营收 116 亿美元，同比 +62%；RPO 6,640 亿美元。",
@@ -2494,33 +2621,33 @@
         "valueEn": "FY27 Q1 (ended 2026-08-31)"
        },
        {
-        "label": "营收",
-        "value": "193.0 亿美元",
-        "labelEn": "Revenue",
-        "valueEn": "$19.3 billion"
+        "label": "营收（SEC XBRL）",
+        "value": "193 亿美元",
+        "labelEn": "Revenue (SEC XBRL)",
+        "valueEn": "$19.3B"
        },
        {
         "label": "营收同比",
-        "value": "+30%",
+        "value": "+29.6%",
         "labelEn": "Revenue YoY",
-        "valueEn": "+30%"
+        "valueEn": "+29.6%"
        },
        {
-        "label": "净利润",
-        "value": "47 亿美元",
-        "labelEn": "Net income",
+        "label": "净利润（SEC XBRL）",
+        "value": "47.6 亿美元",
+        "labelEn": "Net income (SEC XBRL)",
         "valueEn": "$4.8B"
        },
        {
-        "label": "稀释每股收益（GAAP）",
+        "label": "稀释每股收益（SEC XBRL）",
         "value": "1.56 美元",
-        "labelEn": "Diluted EPS (GAAP)",
+        "labelEn": "Diluted EPS (SEC XBRL)",
         "valueEn": "$1.56"
        },
        {
-        "label": "营业利润率",
+        "label": "营业利润率（Yahoo Finance）",
         "value": "34.7%",
-        "labelEn": "Operating margin",
+        "labelEn": "Operating margin (Yahoo Finance)",
         "valueEn": "34.7%"
        },
        {
@@ -2547,7 +2674,8 @@
         "labelEn": "Net income, prior-year quarter (SEC XBRL)",
         "valueEn": "$2.9B"
        }
-      ]
+      ],
+      "note": "财务数字取自 SEC EDGAR 官方 XBRL（data/sec_xbrl.json）。"
      },
      "originalEn": {
       "title": "Oracle Corporation Form 10-Q for the quarterly period ended 2026-08-31",
@@ -2580,19 +2708,20 @@
      "period": "FY27 Q1",
      "filingDate": "2026-09-10",
      "periodEnd": "2026-08-31",
+     "summaryMode": "curated_zh",
      "coreMetrics": [
       {
        "label": "营收",
-       "value": "193.0 亿美元",
-       "sub": "同比 +30%"
+       "value": "193 亿美元",
+       "sub": "同比 +29.6%"
       },
       {
        "label": "净利润",
-       "value": "47 亿美元"
+       "value": "47.6 亿美元"
       },
       {
-       "label": "营业利润率",
-       "value": "34.7%"
+       "label": "稀释 EPS",
+       "value": "$1.56"
       }
      ],
      "headlineZh": "FY27 Q1 营收 193 亿美元，同比 +30%；云营收 116 亿美元，同比 +62%；RPO 6,640 亿美元。",
@@ -2618,33 +2747,33 @@
         "valueEn": "FY27 Q1 (ended 2026-08-31)"
        },
        {
-        "label": "营收",
-        "value": "193.0 亿美元",
-        "labelEn": "Revenue",
-        "valueEn": "$19.3 billion"
+        "label": "营收（SEC XBRL）",
+        "value": "193 亿美元",
+        "labelEn": "Revenue (SEC XBRL)",
+        "valueEn": "$19.3B"
        },
        {
         "label": "营收同比",
-        "value": "+30%",
+        "value": "+29.6%",
         "labelEn": "Revenue YoY",
-        "valueEn": "+30%"
+        "valueEn": "+29.6%"
        },
        {
-        "label": "净利润",
-        "value": "47 亿美元",
-        "labelEn": "Net income",
+        "label": "净利润（SEC XBRL）",
+        "value": "47.6 亿美元",
+        "labelEn": "Net income (SEC XBRL)",
         "valueEn": "$4.8B"
        },
        {
-        "label": "稀释每股收益（GAAP）",
+        "label": "稀释每股收益（SEC XBRL）",
         "value": "1.56 美元",
-        "labelEn": "Diluted EPS (GAAP)",
+        "labelEn": "Diluted EPS (SEC XBRL)",
         "valueEn": "$1.56"
        },
        {
-        "label": "营业利润率",
+        "label": "营业利润率（Yahoo Finance）",
         "value": "34.7%",
-        "labelEn": "Operating margin",
+        "labelEn": "Operating margin (Yahoo Finance)",
         "valueEn": "34.7%"
        },
        {
@@ -2658,8 +2787,21 @@
         "value": "364 亿美元",
         "labelEn": "Cash & equivalents (SEC XBRL, period end)",
         "valueEn": "$36.4B"
+       },
+       {
+        "label": "上年同期营收（SEC XBRL）",
+        "value": "149 亿美元",
+        "labelEn": "Revenue, prior-year quarter (SEC XBRL)",
+        "valueEn": "$14.9B"
+       },
+       {
+        "label": "上年同期净利润（SEC XBRL）",
+        "value": "29.3 亿美元",
+        "labelEn": "Net income, prior-year quarter (SEC XBRL)",
+        "valueEn": "$2.9B"
        }
-      ]
+      ],
+      "note": "财务数字取自 SEC EDGAR 官方 XBRL（data/sec_xbrl.json）；原文见 8-K 附件 99.1。"
      },
      "originalEn": {
       "title": "Oracle Announces Fiscal 2027 First Quarter Financial Results (Exhibit 99.1)",
@@ -2699,6 +2841,7 @@
      "period": "FY26 全年",
      "filingDate": "2026-06-22",
      "periodEnd": "2026-05-31",
+     "summaryMode": "curated_zh",
      "coreMetrics": [
       {
        "label": "全年营收",
@@ -2813,10 +2956,11 @@
      "period": "FY26 Q4",
      "filingDate": "2026-06-22",
      "periodEnd": "2026-05-31",
+     "summaryMode": "curated_zh",
      "coreMetrics": [
       {
        "label": "营收",
-       "value": "191.8 亿美元",
+       "value": "192 亿美元",
        "sub": "同比 +21%"
       },
       {
@@ -2852,10 +2996,10 @@
         "valueEn": "FY26 Q4 (ended 2026-05-31)"
        },
        {
-        "label": "营收",
-        "value": "191.8 亿美元",
-        "labelEn": "Revenue",
-        "valueEn": "$19.184 billion"
+        "label": "营收（SEC XBRL）（10-K 全年减前三季推算）",
+        "value": "192 亿美元",
+        "labelEn": "Revenue (SEC XBRL)",
+        "valueEn": "$19.2B"
        },
        {
         "label": "营收同比",
@@ -2864,10 +3008,10 @@
         "valueEn": "+21%"
        },
        {
-        "label": "净利润",
+        "label": "净利润（SEC XBRL）（10-K 全年减前三季推算）",
         "value": "43.0 亿美元",
-        "labelEn": "Net income",
-        "valueEn": "43.0 亿"
+        "labelEn": "Net income (SEC XBRL)",
+        "valueEn": "$4.3B"
        },
        {
         "label": "稀释每股收益（GAAP）",
@@ -2876,13 +3020,25 @@
         "valueEn": "$1.45"
        },
        {
-        "label": "营业利润率",
+        "label": "营业利润率（Yahoo Finance）",
         "value": "32.0%",
-        "labelEn": "Operating margin",
+        "labelEn": "Operating margin (Yahoo Finance)",
         "valueEn": "32.0%"
+       },
+       {
+        "label": "经营现金流（SEC XBRL）",
+        "value": "146 亿美元（由累计值推算）",
+        "labelEn": "Operating cash flow (SEC XBRL)",
+        "valueEn": "$14.6B (derived from YTD)"
+       },
+       {
+        "label": "现金及等价物（SEC XBRL，期末）",
+        "value": "313 亿美元",
+        "labelEn": "Cash & equivalents (SEC XBRL, period end)",
+        "valueEn": "$31.3B"
        }
       ],
-      "note": "第四季度业绩包含在年报 10-K 中（公司不单独提交第四季度 10-Q）"
+      "note": "第四季度业绩包含在年报 10-K 中（公司不单独提交第四季度 10-Q）；财务数字取自 SEC EDGAR 官方 XBRL。"
      },
      "originalEn": {
       "title": "Oracle Corporation Form 10-K for the fiscal year ended 2026-05-31 (includes fourth-quarter results)",
@@ -2916,10 +3072,11 @@
      "period": "FY26 Q4",
      "filingDate": "2026-06-10",
      "periodEnd": "2026-05-31",
+     "summaryMode": "curated_zh",
      "coreMetrics": [
       {
        "label": "营收",
-       "value": "191.8 亿美元",
+       "value": "192 亿美元",
        "sub": "同比 +21%"
       },
       {
@@ -2955,10 +3112,10 @@
         "valueEn": "FY26 Q4 (ended 2026-05-31)"
        },
        {
-        "label": "营收",
-        "value": "191.8 亿美元",
-        "labelEn": "Revenue",
-        "valueEn": "$19.184 billion"
+        "label": "营收（SEC XBRL）（10-K 全年减前三季推算）",
+        "value": "192 亿美元",
+        "labelEn": "Revenue (SEC XBRL)",
+        "valueEn": "$19.2B"
        },
        {
         "label": "营收同比",
@@ -2967,10 +3124,10 @@
         "valueEn": "+21%"
        },
        {
-        "label": "净利润",
+        "label": "净利润（SEC XBRL）（10-K 全年减前三季推算）",
         "value": "43.0 亿美元",
-        "labelEn": "Net income",
-        "valueEn": "43.0 亿"
+        "labelEn": "Net income (SEC XBRL)",
+        "valueEn": "$4.3B"
        },
        {
         "label": "稀释每股收益（GAAP）",
@@ -2979,12 +3136,25 @@
         "valueEn": "$1.45"
        },
        {
-        "label": "营业利润率",
+        "label": "营业利润率（Yahoo Finance）",
         "value": "32.0%",
-        "labelEn": "Operating margin",
+        "labelEn": "Operating margin (Yahoo Finance)",
         "valueEn": "32.0%"
+       },
+       {
+        "label": "经营现金流（SEC XBRL）",
+        "value": "146 亿美元（由累计值推算）",
+        "labelEn": "Operating cash flow (SEC XBRL)",
+        "valueEn": "$14.6B (derived from YTD)"
+       },
+       {
+        "label": "现金及等价物（SEC XBRL，期末）",
+        "value": "313 亿美元",
+        "labelEn": "Cash & equivalents (SEC XBRL, period end)",
+        "valueEn": "$31.3B"
        }
-      ]
+      ],
+      "note": "财务数字取自 SEC EDGAR 官方 XBRL（data/sec_xbrl.json）；原文见 8-K 附件 99.1。"
      },
      "originalEn": {
       "title": "Oracle Announces Fiscal Q4 and Full Year 2026 Financial Results (Exhibit 99.1)",
@@ -3024,19 +3194,20 @@
      "period": "FY26 Q3",
      "filingDate": "2026-03-11",
      "periodEnd": "2026-02-28",
+     "summaryMode": "curated_zh",
      "coreMetrics": [
       {
        "label": "营收",
-       "value": "171.9 亿美元",
-       "sub": "同比 +22%"
+       "value": "172 亿美元",
+       "sub": "同比 +21.7%"
       },
       {
        "label": "净利润",
        "value": "37.2 亿美元"
       },
       {
-       "label": "营业利润率",
-       "value": "31.8%"
+       "label": "稀释 EPS",
+       "value": "$1.27"
       }
      ],
      "headlineZh": "FY26 Q3 营收 172 亿美元，同比 +22%；RPO 5,530 亿美元，同比 +325%。",
@@ -3063,33 +3234,33 @@
         "valueEn": "FY26 Q3 (ended 2026-02-28)"
        },
        {
-        "label": "营收",
-        "value": "171.9 亿美元",
-        "labelEn": "Revenue",
-        "valueEn": "$17.19 billion"
+        "label": "营收（SEC XBRL）",
+        "value": "172 亿美元",
+        "labelEn": "Revenue (SEC XBRL)",
+        "valueEn": "$17.2B"
        },
        {
         "label": "营收同比",
-        "value": "+22%",
+        "value": "+21.7%",
         "labelEn": "Revenue YoY",
-        "valueEn": "+22%"
+        "valueEn": "+21.7%"
        },
        {
-        "label": "净利润",
+        "label": "净利润（SEC XBRL）",
         "value": "37.2 亿美元",
-        "labelEn": "Net income",
+        "labelEn": "Net income (SEC XBRL)",
         "valueEn": "$3.7B"
        },
        {
-        "label": "稀释每股收益（GAAP）",
+        "label": "稀释每股收益（SEC XBRL）",
         "value": "1.27 美元",
-        "labelEn": "Diluted EPS (GAAP)",
+        "labelEn": "Diluted EPS (SEC XBRL)",
         "valueEn": "$1.27"
        },
        {
-        "label": "营业利润率",
+        "label": "营业利润率（Yahoo Finance）",
         "value": "31.8%",
-        "labelEn": "Operating margin",
+        "labelEn": "Operating margin (Yahoo Finance)",
         "valueEn": "31.8%"
        },
        {
@@ -3116,7 +3287,8 @@
         "labelEn": "Net income, prior-year quarter (SEC XBRL)",
         "valueEn": "$2.9B"
        }
-      ]
+      ],
+      "note": "财务数字取自 SEC EDGAR 官方 XBRL（data/sec_xbrl.json）。"
      },
      "originalEn": {
       "title": "Oracle Corporation Form 10-Q for the quarterly period ended 2026-02-28",
@@ -3150,19 +3322,20 @@
      "period": "FY26 Q3",
      "filingDate": "2026-03-10",
      "periodEnd": "2026-02-28",
+     "summaryMode": "curated_zh",
      "coreMetrics": [
       {
        "label": "营收",
-       "value": "171.9 亿美元",
-       "sub": "同比 +22%"
+       "value": "172 亿美元",
+       "sub": "同比 +21.7%"
       },
       {
        "label": "净利润",
        "value": "37.2 亿美元"
       },
       {
-       "label": "营业利润率",
-       "value": "31.8%"
+       "label": "稀释 EPS",
+       "value": "$1.27"
       }
      ],
      "headlineZh": "FY26 Q3 营收 172 亿美元，同比 +22%；RPO 5,530 亿美元，同比 +325%。",
@@ -3189,33 +3362,33 @@
         "valueEn": "FY26 Q3 (ended 2026-02-28)"
        },
        {
-        "label": "营收",
-        "value": "171.9 亿美元",
-        "labelEn": "Revenue",
-        "valueEn": "$17.19 billion"
+        "label": "营收（SEC XBRL）",
+        "value": "172 亿美元",
+        "labelEn": "Revenue (SEC XBRL)",
+        "valueEn": "$17.2B"
        },
        {
         "label": "营收同比",
-        "value": "+22%",
+        "value": "+21.7%",
         "labelEn": "Revenue YoY",
-        "valueEn": "+22%"
+        "valueEn": "+21.7%"
        },
        {
-        "label": "净利润",
+        "label": "净利润（SEC XBRL）",
         "value": "37.2 亿美元",
-        "labelEn": "Net income",
+        "labelEn": "Net income (SEC XBRL)",
         "valueEn": "$3.7B"
        },
        {
-        "label": "稀释每股收益（GAAP）",
+        "label": "稀释每股收益（SEC XBRL）",
         "value": "1.27 美元",
-        "labelEn": "Diluted EPS (GAAP)",
+        "labelEn": "Diluted EPS (SEC XBRL)",
         "valueEn": "$1.27"
        },
        {
-        "label": "营业利润率",
+        "label": "营业利润率（Yahoo Finance）",
         "value": "31.8%",
-        "labelEn": "Operating margin",
+        "labelEn": "Operating margin (Yahoo Finance)",
         "valueEn": "31.8%"
        },
        {
@@ -3229,8 +3402,21 @@
         "value": "385 亿美元",
         "labelEn": "Cash & equivalents (SEC XBRL, period end)",
         "valueEn": "$38.5B"
+       },
+       {
+        "label": "上年同期营收（SEC XBRL）",
+        "value": "141 亿美元",
+        "labelEn": "Revenue, prior-year quarter (SEC XBRL)",
+        "valueEn": "$14.1B"
+       },
+       {
+        "label": "上年同期净利润（SEC XBRL）",
+        "value": "29.4 亿美元",
+        "labelEn": "Net income, prior-year quarter (SEC XBRL)",
+        "valueEn": "$2.9B"
        }
-      ]
+      ],
+      "note": "财务数字取自 SEC EDGAR 官方 XBRL（data/sec_xbrl.json）；原文见 8-K 附件 99.1。"
      },
      "originalEn": {
       "title": "Oracle Announces Fiscal 2026 Third Quarter Financial Results (Exhibit 99.1)",
@@ -3271,13 +3457,19 @@
    "unit": "万亿韩元",
    "reports": [
     {
+     "id": "000660KS-2026Q3-quarterly",
      "symbol": "000660.KS",
      "companyZh": "SK 海力士",
      "companyEn": "SK hynix Inc.",
-     "form": "季报",
+     "category": "quarterly",
+     "form": "季报新闻稿",
+     "formLabel": "季报 · 官方业绩新闻稿",
      "period": "2026 Q3",
      "filingDate": "2026-10-28",
      "periodEnd": "2026-09-30",
+     "summaryMode": "curated_zh",
+     "sourceName": "SK hynix Newsroom",
+     "sourceUrl": "https://news.skhynix.com/en/q3-2026-business-results/",
      "coreMetrics": [
       {
        "label": "营收",
@@ -3297,26 +3489,13 @@
      "detailZh": {
       "summary": "SK 海力士公布 2026 年第三季度业绩：营收 104.6155 万亿韩元，营业利润 83.3338 万亿韩元（营业利润率 80%），净利润 39.7756 万亿韩元。",
       "highlights": [
-       "营收 104.62 万亿韩元，首次单季突破 100 万亿，同比 +328%、环比 +32%。",
-       "营业利润 83.33 万亿韩元，同比 +632%；营业利润率 80%，环比提升 3 个百分点。",
-       "净利润 39.78 万亿韩元，环比 -58%（Q2 净利润 93.92 万亿，高于当季营业利润）。"
+       "营收 104.6155 万亿韩元，首次单季突破 100 万亿韩元。",
+       "营业利润 83.3338 万亿韩元，营业利润率 80%。"
       ],
-      "segments": [
-       "AI 存储需求推高主要产品价格，服务器 DDR5 销量显著增长，HBM4 开始大规模出货。",
-       "NAND 方面 321 层 TLC 企业级 SSD 销售扩大。",
-       "季末现金及等价物 114.5 万亿韩元，净现金 98.7 万亿韩元。"
-      ],
-      "segmentsTitle": "增长引擎与业务分部",
-      "guidanceOrOutlook": [
-       "公司预计 HBM4 在 Q4 的出货量与营收将超过 HBM3E，成为主力产品。",
-       "已与 14 家主要客户签订长期协议，覆盖 2027–2028 年一半以上产能。",
-       "公司判断存储供需紧张将持续至 2030 年；计划年内执行约 100 万亿韩元股东回报，包括 Kioxia 投资收益带来的特别股息。"
-      ],
-      "risks": [
-       "20 万亿韩元回购于 12 月 16 日完成，承接外资抛售的买盘退出。",
-       "12 月多家券商下调目标价，市场担忧存储周期见顶与 2028 年供给过剩。",
-       "美光财报后，市场对 NAND 近期需求的担忧升温。"
-      ],
+      "segments": [],
+      "segmentsTitle": "业务要点",
+      "guidanceOrOutlook": [],
+      "risks": [],
       "financialTable": [
        {
         "label": "报告期",
@@ -3354,7 +3533,8 @@
         "labelEn": "Net profit",
         "valueEn": "39.7756 trillion won"
        }
-      ]
+      ],
+      "note": "数据与原文摘录来自 SK hynix Newsroom 官方英文新闻稿（发布日期 2026-10-28）。"
      },
      "originalEn": {
       "title": "SK hynix Announces 3Q26 Financial Results",
@@ -3369,123 +3549,22 @@
       ],
       "originalUrl": "https://news.skhynix.com/en/q3-2026-business-results/",
       "originalLanguage": "en"
-     },
-     "id": "000660KS-2026Q3-quarterly",
+     }
+    },
+    {
+     "id": "000660KS-2026Q2-quarterly",
+     "symbol": "000660.KS",
+     "companyZh": "SK 海力士",
+     "companyEn": "SK hynix Inc.",
      "category": "quarterly",
-     "formLabel": "季报"
-    },
-    {
-     "symbol": "000660.KS",
-     "companyZh": "SK 海力士",
-     "companyEn": "SK hynix Inc.",
-     "form": "业绩新闻稿",
-     "period": "2026 Q3",
-     "filingDate": "2026-10-28",
-     "periodEnd": "2026-09-30",
-     "coreMetrics": [
-      {
-       "label": "营收",
-       "value": "104.62 万亿韩元",
-       "sub": "同比 +328%"
-      },
-      {
-       "label": "营业利润",
-       "value": "83.33 万亿韩元"
-      },
-      {
-       "label": "营业利润率",
-       "value": "80.0%"
-      }
-     ],
-     "headlineZh": "2026 Q3 营收 104.62 万亿韩元，首次单季突破 100 万亿，同比 +328%；营业利润率 80%。",
-     "detailZh": {
-      "summary": "业绩新闻稿（2026-10-28 发布）：SK 海力士公布 2026 年第三季度业绩：营收 104.6155 万亿韩元，营业利润 83.3338 万亿韩元（营业利润率 80%），净利润 39.7756 万亿韩元。",
-      "highlights": [
-       "营收 104.62 万亿韩元，首次单季突破 100 万亿，同比 +328%、环比 +32%。",
-       "营业利润 83.33 万亿韩元，同比 +632%；营业利润率 80%，环比提升 3 个百分点。",
-       "净利润 39.78 万亿韩元，环比 -58%（Q2 净利润 93.92 万亿，高于当季营业利润）。"
-      ],
-      "segments": [
-       "AI 存储需求推高主要产品价格，服务器 DDR5 销量显著增长，HBM4 开始大规模出货。",
-       "NAND 方面 321 层 TLC 企业级 SSD 销售扩大。",
-       "季末现金及等价物 114.5 万亿韩元，净现金 98.7 万亿韩元。"
-      ],
-      "segmentsTitle": "增长引擎与业务分部",
-      "guidanceOrOutlook": [
-       "公司预计 HBM4 在 Q4 的出货量与营收将超过 HBM3E，成为主力产品。",
-       "已与 14 家主要客户签订长期协议，覆盖 2027–2028 年一半以上产能。",
-       "公司判断存储供需紧张将持续至 2030 年；计划年内执行约 100 万亿韩元股东回报，包括 Kioxia 投资收益带来的特别股息。"
-      ],
-      "risks": [
-       "20 万亿韩元回购于 12 月 16 日完成，承接外资抛售的买盘退出。",
-       "12 月多家券商下调目标价，市场担忧存储周期见顶与 2028 年供给过剩。",
-       "美光财报后，市场对 NAND 近期需求的担忧升温。"
-      ],
-      "financialTable": [
-       {
-        "label": "报告期",
-        "value": "2026 Q3（截至 2026-09-30）",
-        "labelEn": "Period",
-        "valueEn": "2026 Q3 (ended 2026-09-30)"
-       },
-       {
-        "label": "营收",
-        "value": "104.6160 万亿韩元",
-        "labelEn": "Revenue",
-        "valueEn": "104.6155 trillion won"
-       },
-       {
-        "label": "营收同比",
-        "value": "+328%",
-        "labelEn": "Revenue YoY",
-        "valueEn": "+328%"
-       },
-       {
-        "label": "营业利润",
-        "value": "83.33 万亿韩元",
-        "labelEn": "Operating profit",
-        "valueEn": "83.3338 trillion won"
-       },
-       {
-        "label": "营业利润率",
-        "value": "80.0%",
-        "labelEn": "Operating margin",
-        "valueEn": "80.0%"
-       },
-       {
-        "label": "净利润",
-        "value": "39.78 万亿韩元",
-        "labelEn": "Net profit",
-        "valueEn": "39.7756 trillion won"
-       }
-      ]
-     },
-     "originalEn": {
-      "title": "SK hynix Announces 3Q26 Financial Results",
-      "form": "Earnings press release",
-      "filingDate": "2026-10-28",
-      "periodEnd": "2026-09-30",
-      "sourceLabel": "SK hynix Newsroom（公司官方英文新闻稿）",
-      "keyFactsEn": [
-       "SK hynix Announces 3Q26 Financial Results (Seoul, October 28, 2026).",
-       "Recorded 104.6155 trillion won in revenues, 83.3338 trillion won in operating profit (with an operating margin of 80%), and 39.7756 trillion won in net profit (with a net margin of 38%) in the third quarter.",
-       "Revenue exceeded 100 trillion won for the first time in the company's history."
-      ],
-      "originalUrl": "https://news.skhynix.com/en/q3-2026-business-results/",
-      "originalLanguage": "en"
-     },
-     "id": "000660KS-2026Q3-release",
-     "category": "earnings_release",
-     "formLabel": "业绩快报"
-    },
-    {
-     "symbol": "000660.KS",
-     "companyZh": "SK 海力士",
-     "companyEn": "SK hynix Inc.",
-     "form": "季报",
+     "form": "季报新闻稿",
+     "formLabel": "季报 · 官方业绩新闻稿",
      "period": "2026 Q2",
      "filingDate": "2026-07-29",
      "periodEnd": "2026-06-30",
+     "summaryMode": "curated_zh",
+     "sourceName": "SK hynix Newsroom",
+     "sourceUrl": "https://news.skhynix.com/en/q2-2026-business-results/",
      "coreMetrics": [
       {
        "label": "营收",
@@ -3550,7 +3629,8 @@
         "labelEn": "Net profit",
         "valueEn": "93.9226 trillion won"
        }
-      ]
+      ],
+      "note": "数据与原文摘录来自 SK hynix Newsroom 官方英文新闻稿（发布日期 2026-07-29）。"
      },
      "originalEn": {
       "title": "SK hynix Announces 2Q26 Financial Results",
@@ -3565,111 +3645,22 @@
       ],
       "originalUrl": "https://news.skhynix.com/en/q2-2026-business-results/",
       "originalLanguage": "en"
-     },
-     "id": "000660KS-2026Q2-quarterly",
+     }
+    },
+    {
+     "id": "000660KS-2026Q1-quarterly",
+     "symbol": "000660.KS",
+     "companyZh": "SK 海力士",
+     "companyEn": "SK hynix Inc.",
      "category": "quarterly",
-     "formLabel": "季报"
-    },
-    {
-     "symbol": "000660.KS",
-     "companyZh": "SK 海力士",
-     "companyEn": "SK hynix Inc.",
-     "form": "业绩新闻稿",
-     "period": "2026 Q2",
-     "filingDate": "2026-07-29",
-     "periodEnd": "2026-06-30",
-     "coreMetrics": [
-      {
-       "label": "营收",
-       "value": "79.32 万亿韩元",
-       "sub": "同比 +257%"
-      },
-      {
-       "label": "营业利润",
-       "value": "60.54 万亿韩元"
-      },
-      {
-       "label": "营业利润率",
-       "value": "76.0%"
-      }
-     ],
-     "headlineZh": "2026 Q2 营收 79.32 万亿韩元，同比 +257%；营业利润率 76%，创单季历史新高。",
-     "detailZh": {
-      "summary": "业绩新闻稿（2026-07-29 发布）：SK 海力士公布 2026 年第二季度业绩：营收 79.3187 万亿韩元，营业利润 60.5426 万亿韩元（营业利润率 76%），净利润 93.9226 万亿韩元，创单季历史新高。",
-      "highlights": [
-       "营收与营业利润同比分别增长 257% 和 557%。",
-       "上半年累计营收首次突破 100 万亿韩元。",
-       "季末现金及等价物 88 万亿韩元，净现金 69.4 万亿韩元。"
-      ],
-      "segments": [],
-      "segmentsTitle": "业务要点",
-      "guidanceOrOutlook": [],
-      "risks": [],
-      "financialTable": [
-       {
-        "label": "报告期",
-        "value": "2026 Q2（截至 2026-06-30）",
-        "labelEn": "Period",
-        "valueEn": "2026 Q2 (ended 2026-06-30)"
-       },
-       {
-        "label": "营收",
-        "value": "79.3190 万亿韩元",
-        "labelEn": "Revenue",
-        "valueEn": "79.3187 trillion won"
-       },
-       {
-        "label": "营收同比",
-        "value": "+257%",
-        "labelEn": "Revenue YoY",
-        "valueEn": "+257%"
-       },
-       {
-        "label": "营业利润",
-        "value": "60.54 万亿韩元",
-        "labelEn": "Operating profit",
-        "valueEn": "60.5426 trillion won"
-       },
-       {
-        "label": "营业利润率",
-        "value": "76.0%",
-        "labelEn": "Operating margin",
-        "valueEn": "76.0%"
-       },
-       {
-        "label": "净利润",
-        "value": "93.92 万亿韩元",
-        "labelEn": "Net profit",
-        "valueEn": "93.9226 trillion won"
-       }
-      ]
-     },
-     "originalEn": {
-      "title": "SK hynix Announces 2Q26 Financial Results",
-      "form": "Earnings press release",
-      "filingDate": "2026-07-29",
-      "periodEnd": "2026-06-30",
-      "sourceLabel": "SK hynix Newsroom（公司官方英文新闻稿）",
-      "keyFactsEn": [
-       "SK hynix Announces 2Q26 Financial Results (Seoul, July 29, 2026).",
-       "Recorded 79.3187 trillion won in revenues, 60.5426 trillion won in operating profit (with an operating margin of 76%), and 93.9226 trillion won in net profit (with a net margin of 118%), marking an all-time high quarterly performance.",
-       "Revenue and operating profit increased by 257% and 557% year-over-year, respectively."
-      ],
-      "originalUrl": "https://news.skhynix.com/en/q2-2026-business-results/",
-      "originalLanguage": "en"
-     },
-     "id": "000660KS-2026Q2-release",
-     "category": "earnings_release",
-     "formLabel": "业绩快报"
-    },
-    {
-     "symbol": "000660.KS",
-     "companyZh": "SK 海力士",
-     "companyEn": "SK hynix Inc.",
-     "form": "季报",
+     "form": "季报新闻稿",
+     "formLabel": "季报 · 官方业绩新闻稿",
      "period": "2026 Q1",
      "filingDate": "2026-04-23",
      "periodEnd": "2026-03-31",
+     "summaryMode": "curated_zh",
+     "sourceName": "SK hynix Newsroom",
+     "sourceUrl": "https://news.skhynix.com/en/q1-2026-business-results/",
      "coreMetrics": [
       {
        "label": "营收",
@@ -3737,7 +3728,8 @@
         "labelEn": "Net profit",
         "valueEn": "40.3459 trillion won"
        }
-      ]
+      ],
+      "note": "数据与原文摘录来自 SK hynix Newsroom 官方英文新闻稿（发布日期 2026-04-23）。"
      },
      "originalEn": {
       "title": "SK hynix Announces 1Q26 Financial Results",
@@ -3752,105 +3744,7 @@
       ],
       "originalUrl": "https://news.skhynix.com/en/q1-2026-business-results/",
       "originalLanguage": "en"
-     },
-     "id": "000660KS-2026Q1-quarterly",
-     "category": "quarterly",
-     "formLabel": "季报"
-    },
-    {
-     "symbol": "000660.KS",
-     "companyZh": "SK 海力士",
-     "companyEn": "SK hynix Inc.",
-     "form": "业绩新闻稿",
-     "period": "2026 Q1",
-     "filingDate": "2026-04-23",
-     "periodEnd": "2026-03-31",
-     "coreMetrics": [
-      {
-       "label": "营收",
-       "value": "52.58 万亿韩元",
-       "sub": "同比 +198%"
-      },
-      {
-       "label": "营业利润",
-       "value": "37.61 万亿韩元"
-      },
-      {
-       "label": "营业利润率",
-       "value": "72.0%"
-      }
-     ],
-     "headlineZh": "2026 Q1 营收 52.58 万亿韩元，首次单季突破 50 万亿；营业利润率 72%。",
-     "detailZh": {
-      "summary": "业绩新闻稿（2026-04-23 发布）：SK 海力士公布 2026 年第一季度业绩：营收 52.5763 万亿韩元，营业利润 37.6103 万亿韩元（营业利润率 72%），净利润 40.3459 万亿韩元。",
-      "highlights": [
-       "营收 52.5763 万亿韩元，首次单季突破 50 万亿韩元。",
-       "营业利润 37.6103 万亿韩元，营业利润率 72%，均创历史新高。",
-       "净利润 40.3459 万亿韩元，净利率 77%。",
-       "季末现金及等价物 54.3 万亿韩元，净现金 35 万亿韩元。"
-      ],
-      "segments": [],
-      "segmentsTitle": "业务要点",
-      "guidanceOrOutlook": [
-       "公司预计 DRAM 与 NAND 闪存的有利价格环境将持续。"
-      ],
-      "risks": [],
-      "financialTable": [
-       {
-        "label": "报告期",
-        "value": "2026 Q1（截至 2026-03-31）",
-        "labelEn": "Period",
-        "valueEn": "2026 Q1 (ended 2026-03-31)"
-       },
-       {
-        "label": "营收",
-        "value": "52.5760 万亿韩元",
-        "labelEn": "Revenue",
-        "valueEn": "52.5763 trillion won"
-       },
-       {
-        "label": "营收同比",
-        "value": "+198%",
-        "labelEn": "Revenue YoY",
-        "valueEn": "+198%"
-       },
-       {
-        "label": "营业利润",
-        "value": "37.61 万亿韩元",
-        "labelEn": "Operating profit",
-        "valueEn": "37.6103 trillion won"
-       },
-       {
-        "label": "营业利润率",
-        "value": "72.0%",
-        "labelEn": "Operating margin",
-        "valueEn": "72.0%"
-       },
-       {
-        "label": "净利润",
-        "value": "40.35 万亿韩元",
-        "labelEn": "Net profit",
-        "valueEn": "40.3459 trillion won"
-       }
-      ]
-     },
-     "originalEn": {
-      "title": "SK hynix Announces 1Q26 Financial Results",
-      "form": "Earnings press release",
-      "filingDate": "2026-04-23",
-      "periodEnd": "2026-03-31",
-      "sourceLabel": "SK hynix Newsroom（公司官方英文新闻稿）",
-      "keyFactsEn": [
-       "SK hynix Announces 1Q26 Financial Results (Seoul, April 23, 2026).",
-       "Recorded 52.5763 trillion won in revenue, 37.6103 trillion won in operating profit (with an operating margin of 72%), and 40.3459 trillion won in net profit (with a net margin of 77%) in the first quarter.",
-       "Revenue surpassed 50 trillion won for the first time on a quarterly basis."
-      ],
-      "originalUrl": "https://news.skhynix.com/en/q1-2026-business-results/",
-      "originalLanguage": "en"
-     },
-     "id": "000660KS-2026Q1-release",
-     "category": "earnings_release",
-     "formLabel": "业绩快报"
+     }
     },
     {
      "id": "000660KS-FY25-annual",
@@ -3858,11 +3752,14 @@
      "companyZh": "SK 海力士",
      "companyEn": "SK hynix Inc.",
      "category": "annual",
-     "form": "年报",
-     "formLabel": "年报（全年业绩）",
+     "form": "年报新闻稿",
+     "formLabel": "年报 · 全年业绩新闻稿",
      "period": "2025 全年",
      "filingDate": "2026-01-28",
      "periodEnd": "2025-12-31",
+     "summaryMode": "curated_zh",
+     "sourceName": "SK hynix Newsroom",
+     "sourceUrl": "https://news.skhynix.com/en/sk-hynix-announces-fy25-financial-results/",
      "coreMetrics": [
       {
        "label": "全年营收",
@@ -3891,6 +3788,7 @@
       "segmentsTitle": "业务要点",
       "guidanceOrOutlook": [],
       "risks": [],
+      "note": "全年业绩数字与原文摘录来自 SK hynix Newsroom 官方英文新闻稿（发布日期 2026-01-28）。",
       "financialTable": [
        {
         "label": "报告期",
@@ -3946,13 +3844,19 @@
      }
     },
     {
+     "id": "000660KS-2025Q4-quarterly",
      "symbol": "000660.KS",
      "companyZh": "SK 海力士",
      "companyEn": "SK hynix Inc.",
-     "form": "季报",
+     "category": "quarterly",
+     "form": "季报新闻稿",
+     "formLabel": "季报 · 官方业绩新闻稿",
      "period": "2025 Q4",
      "filingDate": "2026-01-28",
      "periodEnd": "2025-12-31",
+     "summaryMode": "curated_zh",
+     "sourceName": "SK hynix Newsroom",
+     "sourceUrl": "https://news.skhynix.com/en/sk-hynix-announces-fy25-financial-results/",
      "coreMetrics": [
       {
        "label": "营收",
@@ -4017,7 +3921,8 @@
         "labelEn": "Net profit",
         "valueEn": "15.2460 trillion won"
        }
-      ]
+      ],
+      "note": "数据与原文摘录来自 SK hynix Newsroom 官方英文新闻稿（发布日期 2026-01-28）。"
      },
      "originalEn": {
       "title": "SK hynix Announces FY25 Financial Results",
@@ -4032,102 +3937,7 @@
       ],
       "originalUrl": "https://news.skhynix.com/en/sk-hynix-announces-fy25-financial-results/",
       "originalLanguage": "en"
-     },
-     "id": "000660KS-2025Q4-quarterly",
-     "category": "quarterly",
-     "formLabel": "季报"
-    },
-    {
-     "symbol": "000660.KS",
-     "companyZh": "SK 海力士",
-     "companyEn": "SK hynix Inc.",
-     "form": "业绩新闻稿",
-     "period": "2025 Q4",
-     "filingDate": "2026-01-28",
-     "periodEnd": "2025-12-31",
-     "coreMetrics": [
-      {
-       "label": "营收",
-       "value": "32.83 万亿韩元",
-       "sub": "同比 +66%"
-      },
-      {
-       "label": "营业利润",
-       "value": "19.17 万亿韩元"
-      },
-      {
-       "label": "营业利润率",
-       "value": "58.0%"
-      }
-     ],
-     "headlineZh": "2025 Q4 营收 32.83 万亿韩元，同比 +66%；营业利润 19.17 万亿韩元，营业利润率 58%。",
-     "detailZh": {
-      "summary": "业绩新闻稿（2026-01-28 发布）：SK 海力士公布 2025 年第四季度及全年业绩：Q4 营收环比 +34% 至 32.8267 万亿韩元，营业利润环比 +68% 至 19.1696 万亿韩元，营业利润率 58%，三项指标均创单季新高。",
-      "highlights": [
-       "Q4 营收 32.8267 万亿韩元，环比 +34%。",
-       "Q4 营业利润 19.1696 万亿韩元，环比 +68%；营业利润率 58%。",
-       "服务器对 HBM 及通用存储的需求大幅增加。"
-      ],
-      "segments": [],
-      "segmentsTitle": "业务要点",
-      "guidanceOrOutlook": [],
-      "risks": [],
-      "financialTable": [
-       {
-        "label": "报告期",
-        "value": "2025 Q4（截至 2025-12-31）",
-        "labelEn": "Period",
-        "valueEn": "2025 Q4 (ended 2025-12-31)"
-       },
-       {
-        "label": "营收",
-        "value": "32.8270 万亿韩元",
-        "labelEn": "Revenue",
-        "valueEn": "32.8267 trillion won"
-       },
-       {
-        "label": "营收同比",
-        "value": "+66%",
-        "labelEn": "Revenue YoY",
-        "valueEn": "+66%"
-       },
-       {
-        "label": "营业利润",
-        "value": "19.17 万亿韩元",
-        "labelEn": "Operating profit",
-        "valueEn": "19.1696 trillion won"
-       },
-       {
-        "label": "营业利润率",
-        "value": "58.0%",
-        "labelEn": "Operating margin",
-        "valueEn": "58.0%"
-       },
-       {
-        "label": "净利润",
-        "value": "15.25 万亿韩元",
-        "labelEn": "Net profit",
-        "valueEn": "15.2460 trillion won"
-       }
-      ]
-     },
-     "originalEn": {
-      "title": "SK hynix Announces FY25 Financial Results",
-      "form": "Earnings press release",
-      "filingDate": "2026-01-28",
-      "periodEnd": "2025-12-31",
-      "sourceLabel": "SK hynix Newsroom（公司官方英文新闻稿）",
-      "keyFactsEn": [
-       "SK hynix Announces FY25 Financial Results (Seoul, January 28, 2026).",
-       "Growth momentum accelerated further in the fourth quarter.",
-       "The company achieved record-high quarterly performance across all three indicators, with revenue rising 34% to 32.8267 trillion won, operating profit surging 68% to 19.1696 trillion won, and operating margin reaching 58% quarter-on-quarter."
-      ],
-      "originalUrl": "https://news.skhynix.com/en/sk-hynix-announces-fy25-financial-results/",
-      "originalLanguage": "en"
-     },
-     "id": "000660KS-2025Q4-release",
-     "category": "earnings_release",
-     "formLabel": "业绩快报"
+     }
     }
    ]
   },
@@ -4152,45 +3962,36 @@
      "period": "2026 Q3",
      "filingDate": "2026-10-22",
      "periodEnd": "2026-09-30",
+     "summaryMode": "curated_zh",
      "coreMetrics": [
       {
        "label": "营收",
-       "value": "280.5 亿美元",
-       "sub": "同比 -0.2%"
+       "value": "280 亿美元",
+       "sub": "同比 −0.2%"
       },
       {
        "label": "净利润",
-       "value": "7.87 亿美元"
+       "value": "7.9 亿美元"
       },
       {
-       "label": "毛利率",
-       "value": "19.6%"
+       "label": "稀释 EPS",
+       "value": "$0.22"
       }
      ],
      "headlineZh": "2026 Q3 营收 280 亿美元，同比基本持平；GAAP 净利润 7.87 亿美元；Cybercab 加入奥斯汀 Robotaxi 车队。",
      "detailZh": {
       "summary": "特斯拉发布 2026 年第三季度股东信：总营收 280.46 亿美元，同比基本持平；GAAP 净利润 7.87 亿美元。",
       "highlights": [
-       "营收 280.5 亿美元，同比基本持平（-0.2%），高于预期的 279 亿美元。",
-       "调整后每股收益 0.48 美元，高于预期的 0.43 美元；GAAP 每股收益 0.22 美元。",
-       "GAAP 净利润 7.87 亿美元，同比下降；总毛利率 19.6%，同比提升 1.6 个百分点。"
+       "Q3 总营收 280.46 亿美元。",
+       "连续第二个季度过去十二个月营收超过 1,000 亿美元。",
+       "生产和交付了第 1,000 万辆汽车；Cybercab 在奥斯汀加入 Robotaxi 车队。"
       ],
-      "segments": [
-       "交付 486,532 辆，同比 -2%；FSD 活跃订阅 174 万，高于 Q2 的 148 万。",
-       "服务及其他收入 46.1 亿美元，高于上年同期的 34.8 亿美元。",
-       "Cybercab 在奥斯汀加入 Robotaxi 车队；储能订单与在手订单创历史新高，得州 Megafactory 投产。"
-      ],
-      "segmentsTitle": "增长引擎与业务分部",
+      "segments": [],
+      "segmentsTitle": "业务要点",
       "guidanceOrOutlook": [
-       "汽车收入 205.6 亿美元，同比 -3%；储能收入 28.8 亿美元，同比 -16%。",
-       "营业利润率 2.6%，同比下降约 3.2 个百分点；营业费用 47.8 亿美元。",
-       "自由现金流 15.3 亿美元；现金及短期投资 454 亿美元。"
+       "公司表示将专注于工厂产能的最大化利用。"
       ],
-      "risks": [
-       "汽车主业收入下滑，营业利润率处于低位。",
-       "研发与资本开支持续投向 AI、机器人与储能。",
-       "市场关注马斯克提出的特斯拉与 SpaceX 合并讨论；Q4 交付量一致预期约 47.7 万辆。"
-      ],
+      "risks": [],
       "financialTable": [
        {
         "label": "报告期",
@@ -4199,33 +4000,33 @@
         "valueEn": "2026 Q3 (ended 2026-09-30)"
        },
        {
-        "label": "营收",
-        "value": "280.5 亿美元",
-        "labelEn": "Revenue",
-        "valueEn": "$28.046 billion"
+        "label": "营收（SEC XBRL）",
+        "value": "280 亿美元",
+        "labelEn": "Revenue (SEC XBRL)",
+        "valueEn": "$28.0B"
        },
        {
         "label": "营收同比",
         "value": "−0.2%",
         "labelEn": "Revenue YoY",
-        "valueEn": "-0.2%"
+        "valueEn": "−0.2%"
        },
        {
-        "label": "净利润",
-        "value": "7.87 亿美元",
-        "labelEn": "Net income",
+        "label": "净利润（SEC XBRL）",
+        "value": "7.9 亿美元",
+        "labelEn": "Net income (SEC XBRL)",
         "valueEn": "$787M"
        },
        {
-        "label": "稀释每股收益（GAAP）",
+        "label": "稀释每股收益（SEC XBRL）",
         "value": "0.22 美元",
-        "labelEn": "Diluted EPS (GAAP)",
+        "labelEn": "Diluted EPS (SEC XBRL)",
         "valueEn": "$0.22"
        },
        {
-        "label": "毛利率",
+        "label": "毛利率（Yahoo Finance）",
         "value": "19.6%",
-        "labelEn": "GAAP gross margin",
+        "labelEn": "GAAP gross margin (Yahoo Finance)",
         "valueEn": "19.6%"
        },
        {
@@ -4252,7 +4053,8 @@
         "labelEn": "Net income, prior-year quarter (SEC XBRL)",
         "valueEn": "$1.4B"
        }
-      ]
+      ],
+      "note": "财务数字取自 SEC EDGAR 官方 XBRL（data/sec_xbrl.json）。"
      },
      "originalEn": {
       "title": "Tesla, Inc. Form 10-Q for the quarterly period ended 2026-09-30",
@@ -4285,45 +4087,36 @@
      "period": "2026 Q3",
      "filingDate": "2026-10-21",
      "periodEnd": "2026-09-30",
+     "summaryMode": "curated_zh",
      "coreMetrics": [
       {
        "label": "营收",
-       "value": "280.5 亿美元",
-       "sub": "同比 -0.2%"
+       "value": "280 亿美元",
+       "sub": "同比 −0.2%"
       },
       {
        "label": "净利润",
-       "value": "7.87 亿美元"
+       "value": "7.9 亿美元"
       },
       {
-       "label": "毛利率",
-       "value": "19.6%"
+       "label": "稀释 EPS",
+       "value": "$0.22"
       }
      ],
      "headlineZh": "2026 Q3 营收 280 亿美元，同比基本持平；GAAP 净利润 7.87 亿美元；Cybercab 加入奥斯汀 Robotaxi 车队。",
      "detailZh": {
       "summary": "业绩快报（8-K 附件 99.1，2026-10-21 提交）：特斯拉发布 2026 年第三季度股东信：总营收 280.46 亿美元，同比基本持平；GAAP 净利润 7.87 亿美元。",
       "highlights": [
-       "营收 280.5 亿美元，同比基本持平（-0.2%），高于预期的 279 亿美元。",
-       "调整后每股收益 0.48 美元，高于预期的 0.43 美元；GAAP 每股收益 0.22 美元。",
-       "GAAP 净利润 7.87 亿美元，同比下降；总毛利率 19.6%，同比提升 1.6 个百分点。"
+       "Q3 总营收 280.46 亿美元。",
+       "连续第二个季度过去十二个月营收超过 1,000 亿美元。",
+       "生产和交付了第 1,000 万辆汽车；Cybercab 在奥斯汀加入 Robotaxi 车队。"
       ],
-      "segments": [
-       "交付 486,532 辆，同比 -2%；FSD 活跃订阅 174 万，高于 Q2 的 148 万。",
-       "服务及其他收入 46.1 亿美元，高于上年同期的 34.8 亿美元。",
-       "Cybercab 在奥斯汀加入 Robotaxi 车队；储能订单与在手订单创历史新高，得州 Megafactory 投产。"
-      ],
-      "segmentsTitle": "增长引擎与业务分部",
+      "segments": [],
+      "segmentsTitle": "业务要点",
       "guidanceOrOutlook": [
-       "汽车收入 205.6 亿美元，同比 -3%；储能收入 28.8 亿美元，同比 -16%。",
-       "营业利润率 2.6%，同比下降约 3.2 个百分点；营业费用 47.8 亿美元。",
-       "自由现金流 15.3 亿美元；现金及短期投资 454 亿美元。"
+       "公司表示将专注于工厂产能的最大化利用。"
       ],
-      "risks": [
-       "汽车主业收入下滑，营业利润率处于低位。",
-       "研发与资本开支持续投向 AI、机器人与储能。",
-       "市场关注马斯克提出的特斯拉与 SpaceX 合并讨论；Q4 交付量一致预期约 47.7 万辆。"
-      ],
+      "risks": [],
       "financialTable": [
        {
         "label": "报告期",
@@ -4332,33 +4125,33 @@
         "valueEn": "2026 Q3 (ended 2026-09-30)"
        },
        {
-        "label": "营收",
-        "value": "280.5 亿美元",
-        "labelEn": "Revenue",
-        "valueEn": "$28.046 billion"
+        "label": "营收（SEC XBRL）",
+        "value": "280 亿美元",
+        "labelEn": "Revenue (SEC XBRL)",
+        "valueEn": "$28.0B"
        },
        {
         "label": "营收同比",
         "value": "−0.2%",
         "labelEn": "Revenue YoY",
-        "valueEn": "-0.2%"
+        "valueEn": "−0.2%"
        },
        {
-        "label": "净利润",
-        "value": "7.87 亿美元",
-        "labelEn": "Net income",
+        "label": "净利润（SEC XBRL）",
+        "value": "7.9 亿美元",
+        "labelEn": "Net income (SEC XBRL)",
         "valueEn": "$787M"
        },
        {
-        "label": "稀释每股收益（GAAP）",
+        "label": "稀释每股收益（SEC XBRL）",
         "value": "0.22 美元",
-        "labelEn": "Diluted EPS (GAAP)",
+        "labelEn": "Diluted EPS (SEC XBRL)",
         "valueEn": "$0.22"
        },
        {
-        "label": "毛利率",
+        "label": "毛利率（Yahoo Finance）",
         "value": "19.6%",
-        "labelEn": "GAAP gross margin",
+        "labelEn": "GAAP gross margin (Yahoo Finance)",
         "valueEn": "19.6%"
        },
        {
@@ -4372,8 +4165,21 @@
         "value": "179 亿美元",
         "labelEn": "Cash & equivalents (SEC XBRL, period end)",
         "valueEn": "$17.9B"
+       },
+       {
+        "label": "上年同期营收（SEC XBRL）",
+        "value": "281 亿美元",
+        "labelEn": "Revenue, prior-year quarter (SEC XBRL)",
+        "valueEn": "$28.1B"
+       },
+       {
+        "label": "上年同期净利润（SEC XBRL）",
+        "value": "13.7 亿美元",
+        "labelEn": "Net income, prior-year quarter (SEC XBRL)",
+        "valueEn": "$1.4B"
        }
-      ]
+      ],
+      "note": "财务数字取自 SEC EDGAR 官方 XBRL（data/sec_xbrl.json）；原文见 8-K 附件 99.1。"
      },
      "originalEn": {
       "title": "Tesla Q3 2026 Update (Exhibit 99.1)",
@@ -4412,19 +4218,20 @@
      "period": "2026 Q2",
      "filingDate": "2026-07-23",
      "periodEnd": "2026-06-30",
+     "summaryMode": "curated_zh",
      "coreMetrics": [
       {
        "label": "营收",
-       "value": "282.4 亿美元",
-       "sub": "同比 +26%"
+       "value": "282 亿美元",
+       "sub": "同比 +25.5%"
       },
       {
        "label": "净利润",
-       "value": "11.14 亿美元"
+       "value": "11.1 亿美元"
       },
       {
-       "label": "毛利率",
-       "value": "16.8%"
+       "label": "稀释 EPS",
+       "value": "$0.32"
       }
      ],
      "headlineZh": "2026 Q2 营收 282 亿美元，同比 +26%；过去十二个月营收首次超过 1,000 亿美元。",
@@ -4452,33 +4259,33 @@
         "valueEn": "2026 Q2 (ended 2026-06-30)"
        },
        {
-        "label": "营收",
-        "value": "282.4 亿美元",
-        "labelEn": "Revenue",
-        "valueEn": "$28.236 billion"
+        "label": "营收（SEC XBRL）",
+        "value": "282 亿美元",
+        "labelEn": "Revenue (SEC XBRL)",
+        "valueEn": "$28.2B"
        },
        {
         "label": "营收同比",
-        "value": "+26%",
+        "value": "+25.5%",
         "labelEn": "Revenue YoY",
-        "valueEn": "+26%"
+        "valueEn": "+25.5%"
        },
        {
-        "label": "净利润",
-        "value": "11.14 亿美元",
-        "labelEn": "Net income",
+        "label": "净利润（SEC XBRL）",
+        "value": "11.1 亿美元",
+        "labelEn": "Net income (SEC XBRL)",
         "valueEn": "$1.1B"
        },
        {
-        "label": "稀释每股收益（GAAP）",
+        "label": "稀释每股收益（SEC XBRL）",
         "value": "0.32 美元",
-        "labelEn": "Diluted EPS (GAAP)",
+        "labelEn": "Diluted EPS (SEC XBRL)",
         "valueEn": "$0.32"
        },
        {
-        "label": "毛利率",
+        "label": "毛利率（Yahoo Finance）",
         "value": "16.8%",
-        "labelEn": "GAAP gross margin",
+        "labelEn": "GAAP gross margin (Yahoo Finance)",
         "valueEn": "16.8%"
        },
        {
@@ -4505,7 +4312,8 @@
         "labelEn": "Net income, prior-year quarter (SEC XBRL)",
         "valueEn": "$1.2B"
        }
-      ]
+      ],
+      "note": "财务数字取自 SEC EDGAR 官方 XBRL（data/sec_xbrl.json）。"
      },
      "originalEn": {
       "title": "Tesla, Inc. Form 10-Q for the quarterly period ended 2026-06-30",
@@ -4538,19 +4346,20 @@
      "period": "2026 Q2",
      "filingDate": "2026-07-22",
      "periodEnd": "2026-06-30",
+     "summaryMode": "curated_zh",
      "coreMetrics": [
       {
        "label": "营收",
-       "value": "282.4 亿美元",
-       "sub": "同比 +26%"
+       "value": "282 亿美元",
+       "sub": "同比 +25.5%"
       },
       {
        "label": "净利润",
-       "value": "11.14 亿美元"
+       "value": "11.1 亿美元"
       },
       {
-       "label": "毛利率",
-       "value": "16.8%"
+       "label": "稀释 EPS",
+       "value": "$0.32"
       }
      ],
      "headlineZh": "2026 Q2 营收 282 亿美元，同比 +26%；过去十二个月营收首次超过 1,000 亿美元。",
@@ -4578,33 +4387,33 @@
         "valueEn": "2026 Q2 (ended 2026-06-30)"
        },
        {
-        "label": "营收",
-        "value": "282.4 亿美元",
-        "labelEn": "Revenue",
-        "valueEn": "$28.236 billion"
+        "label": "营收（SEC XBRL）",
+        "value": "282 亿美元",
+        "labelEn": "Revenue (SEC XBRL)",
+        "valueEn": "$28.2B"
        },
        {
         "label": "营收同比",
-        "value": "+26%",
+        "value": "+25.5%",
         "labelEn": "Revenue YoY",
-        "valueEn": "+26%"
+        "valueEn": "+25.5%"
        },
        {
-        "label": "净利润",
-        "value": "11.14 亿美元",
-        "labelEn": "Net income",
+        "label": "净利润（SEC XBRL）",
+        "value": "11.1 亿美元",
+        "labelEn": "Net income (SEC XBRL)",
         "valueEn": "$1.1B"
        },
        {
-        "label": "稀释每股收益（GAAP）",
+        "label": "稀释每股收益（SEC XBRL）",
         "value": "0.32 美元",
-        "labelEn": "Diluted EPS (GAAP)",
+        "labelEn": "Diluted EPS (SEC XBRL)",
         "valueEn": "$0.32"
        },
        {
-        "label": "毛利率",
+        "label": "毛利率（Yahoo Finance）",
         "value": "16.8%",
-        "labelEn": "GAAP gross margin",
+        "labelEn": "GAAP gross margin (Yahoo Finance)",
         "valueEn": "16.8%"
        },
        {
@@ -4618,8 +4427,21 @@
         "value": "152 亿美元",
         "labelEn": "Cash & equivalents (SEC XBRL, period end)",
         "valueEn": "$15.2B"
+       },
+       {
+        "label": "上年同期营收（SEC XBRL）",
+        "value": "225 亿美元",
+        "labelEn": "Revenue, prior-year quarter (SEC XBRL)",
+        "valueEn": "$22.5B"
+       },
+       {
+        "label": "上年同期净利润（SEC XBRL）",
+        "value": "11.7 亿美元",
+        "labelEn": "Net income, prior-year quarter (SEC XBRL)",
+        "valueEn": "$1.2B"
        }
-      ]
+      ],
+      "note": "财务数字取自 SEC EDGAR 官方 XBRL（data/sec_xbrl.json）；原文见 8-K 附件 99.1。"
      },
      "originalEn": {
       "title": "Tesla Q2 2026 Update (Exhibit 99.1)",
@@ -4658,19 +4480,20 @@
      "period": "2026 Q1",
      "filingDate": "2026-04-23",
      "periodEnd": "2026-03-31",
+     "summaryMode": "curated_zh",
      "coreMetrics": [
       {
        "label": "营收",
-       "value": "223.9 亿美元",
-       "sub": "同比 +16%"
+       "value": "224 亿美元",
+       "sub": "同比 +15.8%"
       },
       {
        "label": "净利润",
-       "value": "4.77 亿美元"
+       "value": "4.8 亿美元"
       },
       {
-       "label": "毛利率",
-       "value": "21.1%"
+       "label": "稀释 EPS",
+       "value": "$0.13"
       }
      ],
      "headlineZh": "2026 Q1 营收 224 亿美元，同比 +16%；GAAP 毛利率 21.1%；GAAP 净利润 4.77 亿美元。",
@@ -4697,33 +4520,33 @@
         "valueEn": "2026 Q1 (ended 2026-03-31)"
        },
        {
-        "label": "营收",
-        "value": "223.9 亿美元",
-        "labelEn": "Revenue",
-        "valueEn": "$22.387 billion"
+        "label": "营收（SEC XBRL）",
+        "value": "224 亿美元",
+        "labelEn": "Revenue (SEC XBRL)",
+        "valueEn": "$22.4B"
        },
        {
         "label": "营收同比",
-        "value": "+16%",
+        "value": "+15.8%",
         "labelEn": "Revenue YoY",
-        "valueEn": "+16%"
+        "valueEn": "+15.8%"
        },
        {
-        "label": "净利润",
-        "value": "4.77 亿美元",
-        "labelEn": "Net income",
+        "label": "净利润（SEC XBRL）",
+        "value": "4.8 亿美元",
+        "labelEn": "Net income (SEC XBRL)",
         "valueEn": "$477M"
        },
        {
-        "label": "稀释每股收益（GAAP）",
+        "label": "稀释每股收益（SEC XBRL）",
         "value": "0.13 美元",
-        "labelEn": "Diluted EPS (GAAP)",
+        "labelEn": "Diluted EPS (SEC XBRL)",
         "valueEn": "$0.13"
        },
        {
-        "label": "毛利率",
+        "label": "毛利率（Yahoo Finance）",
         "value": "21.1%",
-        "labelEn": "GAAP gross margin",
+        "labelEn": "GAAP gross margin (Yahoo Finance)",
         "valueEn": "21.1%"
        },
        {
@@ -4750,7 +4573,8 @@
         "labelEn": "Net income, prior-year quarter (SEC XBRL)",
         "valueEn": "$409M"
        }
-      ]
+      ],
+      "note": "财务数字取自 SEC EDGAR 官方 XBRL（data/sec_xbrl.json）。"
      },
      "originalEn": {
       "title": "Tesla, Inc. Form 10-Q for the quarterly period ended 2026-03-31",
@@ -4783,19 +4607,20 @@
      "period": "2026 Q1",
      "filingDate": "2026-04-22",
      "periodEnd": "2026-03-31",
+     "summaryMode": "curated_zh",
      "coreMetrics": [
       {
        "label": "营收",
-       "value": "223.9 亿美元",
-       "sub": "同比 +16%"
+       "value": "224 亿美元",
+       "sub": "同比 +15.8%"
       },
       {
        "label": "净利润",
-       "value": "4.77 亿美元"
+       "value": "4.8 亿美元"
       },
       {
-       "label": "毛利率",
-       "value": "21.1%"
+       "label": "稀释 EPS",
+       "value": "$0.13"
       }
      ],
      "headlineZh": "2026 Q1 营收 224 亿美元，同比 +16%；GAAP 毛利率 21.1%；GAAP 净利润 4.77 亿美元。",
@@ -4822,33 +4647,33 @@
         "valueEn": "2026 Q1 (ended 2026-03-31)"
        },
        {
-        "label": "营收",
-        "value": "223.9 亿美元",
-        "labelEn": "Revenue",
-        "valueEn": "$22.387 billion"
+        "label": "营收（SEC XBRL）",
+        "value": "224 亿美元",
+        "labelEn": "Revenue (SEC XBRL)",
+        "valueEn": "$22.4B"
        },
        {
         "label": "营收同比",
-        "value": "+16%",
+        "value": "+15.8%",
         "labelEn": "Revenue YoY",
-        "valueEn": "+16%"
+        "valueEn": "+15.8%"
        },
        {
-        "label": "净利润",
-        "value": "4.77 亿美元",
-        "labelEn": "Net income",
+        "label": "净利润（SEC XBRL）",
+        "value": "4.8 亿美元",
+        "labelEn": "Net income (SEC XBRL)",
         "valueEn": "$477M"
        },
        {
-        "label": "稀释每股收益（GAAP）",
+        "label": "稀释每股收益（SEC XBRL）",
         "value": "0.13 美元",
-        "labelEn": "Diluted EPS (GAAP)",
+        "labelEn": "Diluted EPS (SEC XBRL)",
         "valueEn": "$0.13"
        },
        {
-        "label": "毛利率",
+        "label": "毛利率（Yahoo Finance）",
         "value": "21.1%",
-        "labelEn": "GAAP gross margin",
+        "labelEn": "GAAP gross margin (Yahoo Finance)",
         "valueEn": "21.1%"
        },
        {
@@ -4862,8 +4687,21 @@
         "value": "166 亿美元",
         "labelEn": "Cash & equivalents (SEC XBRL, period end)",
         "valueEn": "$16.6B"
+       },
+       {
+        "label": "上年同期营收（SEC XBRL）",
+        "value": "193 亿美元",
+        "labelEn": "Revenue, prior-year quarter (SEC XBRL)",
+        "valueEn": "$19.3B"
+       },
+       {
+        "label": "上年同期净利润（SEC XBRL）",
+        "value": "4.1 亿美元",
+        "labelEn": "Net income, prior-year quarter (SEC XBRL)",
+        "valueEn": "$409M"
        }
-      ]
+      ],
+      "note": "财务数字取自 SEC EDGAR 官方 XBRL（data/sec_xbrl.json）；原文见 8-K 附件 99.1。"
      },
      "originalEn": {
       "title": "Tesla Q1 2026 Update (Exhibit 99.1)",
@@ -4902,6 +4740,7 @@
      "period": "2025 全年",
      "filingDate": "2026-01-29",
      "periodEnd": "2025-12-31",
+     "summaryMode": "curated_zh",
      "coreMetrics": [
       {
        "label": "全年营收",
@@ -5015,15 +4854,16 @@
      "period": "2025 Q4",
      "filingDate": "2026-01-29",
      "periodEnd": "2025-12-31",
+     "summaryMode": "curated_zh",
      "coreMetrics": [
       {
        "label": "营收",
-       "value": "249.0 亿美元",
+       "value": "249 亿美元",
        "sub": "同比 -3%"
       },
       {
        "label": "净利润",
-       "value": "8.40 亿美元"
+       "value": "8.4 亿美元"
       },
       {
        "label": "毛利率",
@@ -5055,22 +4895,22 @@
         "valueEn": "2025 Q4 (ended 2025-12-31)"
        },
        {
-        "label": "营收",
-        "value": "249.0 亿美元",
-        "labelEn": "Revenue",
-        "valueEn": "$24.901 billion"
+        "label": "营收（SEC XBRL）（10-K 全年减前三季推算）",
+        "value": "249 亿美元",
+        "labelEn": "Revenue (SEC XBRL)",
+        "valueEn": "$24.9B"
        },
        {
         "label": "营收同比",
         "value": "−3%",
         "labelEn": "Revenue YoY",
-        "valueEn": "-3%"
+        "valueEn": "−3%"
        },
        {
-        "label": "净利润",
-        "value": "8.40 亿美元",
-        "labelEn": "Net income",
-        "valueEn": "8.40 亿"
+        "label": "净利润（SEC XBRL）（10-K 全年减前三季推算）",
+        "value": "8.4 亿美元",
+        "labelEn": "Net income (SEC XBRL)",
+        "valueEn": "$840M"
        },
        {
         "label": "稀释每股收益（GAAP）",
@@ -5079,13 +4919,25 @@
         "valueEn": "$0.24"
        },
        {
-        "label": "毛利率",
+        "label": "毛利率（Yahoo Finance）",
         "value": "20.1%",
-        "labelEn": "GAAP gross margin",
+        "labelEn": "GAAP gross margin (Yahoo Finance)",
         "valueEn": "20.1%"
+       },
+       {
+        "label": "经营现金流（SEC XBRL）",
+        "value": "38.1 亿美元（由累计值推算）",
+        "labelEn": "Operating cash flow (SEC XBRL)",
+        "valueEn": "$3.8B (derived from YTD)"
+       },
+       {
+        "label": "现金及等价物（SEC XBRL，期末）",
+        "value": "165 亿美元",
+        "labelEn": "Cash & equivalents (SEC XBRL, period end)",
+        "valueEn": "$16.5B"
        }
       ],
-      "note": "第四季度业绩包含在年报 10-K 中（公司不单独提交第四季度 10-Q）"
+      "note": "第四季度业绩包含在年报 10-K 中（公司不单独提交第四季度 10-Q）；财务数字取自 SEC EDGAR 官方 XBRL。"
      },
      "originalEn": {
       "title": "Tesla, Inc. Form 10-K for the fiscal year ended 2025-12-31 (includes fourth-quarter results)",
@@ -5118,15 +4970,16 @@
      "period": "2025 Q4",
      "filingDate": "2026-01-28",
      "periodEnd": "2025-12-31",
+     "summaryMode": "curated_zh",
      "coreMetrics": [
       {
        "label": "营收",
-       "value": "249.0 亿美元",
+       "value": "249 亿美元",
        "sub": "同比 -3%"
       },
       {
        "label": "净利润",
-       "value": "8.40 亿美元"
+       "value": "8.4 亿美元"
       },
       {
        "label": "毛利率",
@@ -5158,22 +5011,22 @@
         "valueEn": "2025 Q4 (ended 2025-12-31)"
        },
        {
-        "label": "营收",
-        "value": "249.0 亿美元",
-        "labelEn": "Revenue",
-        "valueEn": "$24.901 billion"
+        "label": "营收（SEC XBRL）（10-K 全年减前三季推算）",
+        "value": "249 亿美元",
+        "labelEn": "Revenue (SEC XBRL)",
+        "valueEn": "$24.9B"
        },
        {
         "label": "营收同比",
         "value": "−3%",
         "labelEn": "Revenue YoY",
-        "valueEn": "-3%"
+        "valueEn": "−3%"
        },
        {
-        "label": "净利润",
-        "value": "8.40 亿美元",
-        "labelEn": "Net income",
-        "valueEn": "8.40 亿"
+        "label": "净利润（SEC XBRL）（10-K 全年减前三季推算）",
+        "value": "8.4 亿美元",
+        "labelEn": "Net income (SEC XBRL)",
+        "valueEn": "$840M"
        },
        {
         "label": "稀释每股收益（GAAP）",
@@ -5182,12 +5035,25 @@
         "valueEn": "$0.24"
        },
        {
-        "label": "毛利率",
+        "label": "毛利率（Yahoo Finance）",
         "value": "20.1%",
-        "labelEn": "GAAP gross margin",
+        "labelEn": "GAAP gross margin (Yahoo Finance)",
         "valueEn": "20.1%"
+       },
+       {
+        "label": "经营现金流（SEC XBRL）",
+        "value": "38.1 亿美元（由累计值推算）",
+        "labelEn": "Operating cash flow (SEC XBRL)",
+        "valueEn": "$3.8B (derived from YTD)"
+       },
+       {
+        "label": "现金及等价物（SEC XBRL，期末）",
+        "value": "165 亿美元",
+        "labelEn": "Cash & equivalents (SEC XBRL, period end)",
+        "valueEn": "$16.5B"
        }
-      ]
+      ],
+      "note": "财务数字取自 SEC EDGAR 官方 XBRL（data/sec_xbrl.json）；原文见 8-K 附件 99.1。"
      },
      "originalEn": {
       "title": "Tesla Q4 and FY 2025 Update (Exhibit 99.1)",

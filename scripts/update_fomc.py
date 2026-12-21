@@ -334,6 +334,22 @@ def auto_zh(p):
     return {"summary": s, "takeaways": tk, "auto": True}
 
 
+def mark_stale_file(err_msg):
+    if not os.path.exists(OUT):
+        return
+    try:
+        old_data = json.load(open(OUT, encoding="utf-8"))
+        old_data["stale"] = True
+        old_data["lastError"] = str(err_msg)
+        old_data["dataAsOf"] = (old_data.get("dataAsOf") or (old_data.get("updatedAt") or "")[:10] or dt.datetime.now(BJ).date().isoformat())
+        tmp = OUT + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(old_data, f, ensure_ascii=False, indent=1)
+        os.replace(tmp, OUT)
+    except Exception:
+        pass
+
+
 def main():
     today = dt.datetime.now(BJ).date()
     try:
@@ -341,7 +357,8 @@ def main():
     except Exception as e:  # noqa
         print("下载或解析 FOMC 日历失败：%s" % e)
         if os.path.exists(OUT):
-            print("保留已有 data/fomc.json")
+            mark_stale_file("FOMC 日历抓取失败：%s" % e)
+            print("保留已有 data/fomc.json（已标记 stale）")
             return 0
         return 1
     for y in YEARS:
@@ -355,6 +372,7 @@ def main():
             old = {}
 
     meetings = []
+    stale_stmts = []
     for y in YEARS:
         for c in cal.get(y, []):
             start, end = meeting_dates(y, c["monthText"], c["dateText"])
@@ -403,7 +421,10 @@ def main():
                     "statementEn": parsed["paragraphs"],
                 })
             elif stmt_url and end <= today and old.get(mid, {}).get("status") == "held":
-                item = old[mid]  # 本次声明下载失败，沿用上次结果
+                item = dict(old[mid])  # 本次声明下载失败，沿用上次结果
+                item["stale"] = True
+                item["lastError"] = "本次美联储官方声明下载失败，沿用历史缓存"
+                stale_stmts.append(mid)
             else:
                 item.update({"status": "upcoming", "content": "暂时未开启会议", "statementUrl": None})
             meetings.append(item)
@@ -416,6 +437,9 @@ def main():
     data = {
         "updatedAt": now.isoformat().replace("+00:00", "Z"),
         "sourceUrl": CAL_URL,
+        "stale": bool(stale_stmts),
+        "lastError": ("部分会议声明本次抓取失败，已沿用缓存：" + ", ".join(stale_stmts)) if stale_stmts else None,
+        "dataAsOf": dt.datetime.now(BJ).date().isoformat(),
         "currentTargetRange": held[-1]["targetRange"] if held else None,
         "currentTargetLow": held[-1]["targetLow"] if held else None,
         "currentTargetHigh": held[-1]["targetHigh"] if held else None,

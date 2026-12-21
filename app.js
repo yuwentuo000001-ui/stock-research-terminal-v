@@ -524,8 +524,8 @@
         return (va - vb) * dir;
       });
     }
-    var asOf = state.data.asOfClose ? fmtDate(state.data.asOfClose) + " 收盘" : "";
-    var h = '<div class="section-head"><h2 class="stock-title">总览对比 <span class="n">' + esc(asOf) + "</span></h2></div>" +
+    var h = '<div class="section-head"><h2 class="stock-title">总览对比 <span class="n">各市场最新已收盘日</span></h2></div>' +
+      (state.data.stale ? '<div class="stale-banner">数据截至 ' + esc(state.data.dataAsOf || state.data.asOfClose || "—") + '，本次自动更新部分失败（' + esc(state.data.lastError || "") + '），受影响标的当前展示为历史缓存。</div>' : "") +
       '<div id="tv-tape-wrap" class="tv-tape-wrap"><div class="muted small" style="margin-bottom:4px">实时报价 · TradingView</div><div id="tv-tape" class="tradingview-widget-container tv-tape"></div></div>';
     h += '<div class="card"><div class="table-wrap"><table><thead><tr>' + SORT_COLS.map(function (c) {
       var arrow = state.sortKey === c.key ? (state.sortDir === 1 ? " ▲" : " ▼") : "";
@@ -536,7 +536,7 @@
       var pe = s.valuation ? s.valuation.peTtm : null;
       h += '<tr class="clickable" data-view="' + esc(s.ticker) + '">' +
         "<td>" + esc(s.name || s.ticker) + ' <span class="muted small">' + esc(s.ticker) + "</span></td>" +
-        "<td>" + fmtPrice(s.price, s.currency) + "</td>" +
+        "<td>" + fmtPrice(s.price, s.currency) + (s.lastCloseDate ? '<div class="muted small">' + esc(fmtDate(s.lastCloseDate)) + (s.priceStatus === "intraday" ? " 盘中" : " 收盘") + "</div>" : "") + "</td>" +
         '<td class="' + pctClass(s.dayPct) + '">' + fmtPct(s.dayPct) + "</td>" +
         '<td class="' + pctClass(s.m1Pct) + '">' + fmtPct(s.m1Pct) + "</td>" +
         '<td class="' + pctClass(s.ytdPct) + '">' + fmtPct(s.ytdPct) + "</td>" +
@@ -576,7 +576,7 @@
         '<span class="muted small">' + (tv ? "TradingView K 线（" + esc(tvSymbolOf(s)) + "），已隐藏图内图例" : "原生交互 K 线：读数栏位于图表上方，不遮挡 K 线；拖动可逐根查看") + "</span></div>";
     }
     h += '<div class="stats">' +
-      stat("最新收盘价", fmtPrice(s.price, s.currency), fmtDate(s.lastCloseDate)) +
+      stat(s.priceStatus === "intraday" ? "盘中参考价（未收盘）" : "最新收盘价", fmtPrice(s.price, s.currency), fmtDate(s.lastCloseDate)) +
       stat("当日涨跌", fmtPct(s.dayPct), "", pctClass(s.dayPct)) +
       stat("年初至今", fmtPct(s.ytdPct), "", pctClass(s.ytdPct)) +
       stat("近 1 个月", fmtPct(s.m1Pct), "", pctClass(s.m1Pct)) +
@@ -646,12 +646,12 @@
       var epsHead = isKr ? "净利润" : "每股收益";
       h += '<div class="table-wrap"><table><thead><tr><th>季度</th><th>营收</th><th>同比</th><th>' + esc(s.profitCol || "净利润") + "</th><th>" + epsHead + "</th><th>" + esc(s.marginCol || "利润率") + "</th></tr></thead><tbody>";
       qs.forEach(function (q, i) {
-        h += '<tr class="' + (i === qs.length - 1 ? "latest" : "") + '"><td>' + esc(q.label) + "</td><td>" + (isNum(q.revenue) ? q.revenue.toFixed(isKr ? 2 : 1) : "—") + "</td><td>" + esc(q.yoy || "—") +
+        h += '<tr class="' + (i === qs.length - 1 ? "latest" : "") + '"><td>' + esc(q.label) + (q.end ? '<div class="muted small">' + esc(q.end) + "</div>" : "") + "</td><td>" + (isNum(q.revenue) ? q.revenue.toFixed(isKr ? 2 : 1) : "—") + "</td><td>" + esc(q.yoy || "—") +
           "</td><td>" + esc(q.profitLabel || "—") + "</td><td>" + esc(q.eps || "—") + "</td><td>" + (isNum(q.margin) && q.margin !== 0 ? q.margin.toFixed(1) + "%" : "—") + "</td></tr>";
       });
       h += "</tbody></table></div>";
     }
-    h += '<p class="note">营收单位：' + esc(s.unit || "") + "；金额均为 GAAP（韩股为 K-IFRS）口径。</p>";
+    h += '<p class="note">营收单位：' + esc(s.unit || "") + "；金额均为 GAAP（韩股为 K-IFRS）口径。" + (isKr ? "季度数据来源：SK hynix Newsroom。" : "财季截止日已对齐 SEC EDGAR 官方 XBRL 报告期。") + "</p>";
     return h;
   }
 
@@ -660,33 +660,31 @@
       var eh = window.StockDashHooks.analysisHtml(s);
       if (eh) return eh;
     }
-    var a = s.analysis || {};
-    var any = ["highlights", "drivers", "guide", "risks"].some(function (k) { return (a[k] || []).length; });
-    if (!any) return '<p class="muted">暂无人工整理的财报分析。可在 data/stocks.json 中为该股票填写 analysis 字段，自动更新不会覆盖它。</p>';
-    return '<div class="analysis">' + block("核心亮点", a.highlights) + block("增长引擎", a.drivers) + block("指引与估值", a.guide) + block("主要风险", a.risks) + "</div>";
+    return '<p class="muted">正在加载官方财报档案（SEC EDGAR / 公司官方业绩新闻稿）…</p>';
   }
 
   function moduleValuation(s) {
     var v = s.valuation || {};
+    var fcfSub = v.fcfStale ? ("历史口径（截至 " + (v.fcfAsOf || "前期") + "，最新季现金流未齐）") : (v.fcfAsOf ? "截至 " + v.fcfAsOf : "");
     var h = '<div class="stats">' +
       stat("市盈率（TTM）", isNum(v.peTtm) ? v.peTtm.toFixed(2) + " 倍" : "不适用", isNum(v.peTtm) ? "" : "亏损或暂无数据") +
       stat("预期市盈率", isNum(v.peFwd) ? v.peFwd.toFixed(2) + " 倍" : "—") +
       stat("经营现金流（TTM）", v.ocfTtm || "—") +
-      stat("自由现金流（TTM）", v.fcfTtm || "—") +
+      stat("自由现金流（TTM）", v.fcfTtm || "—", fcfSub) +
       stat("现金及等价物", v.cash || "—") +
       stat("总债务", v.debt || "—") +
       stat("净现金 / 净负债", v.netCash || "—") +
       stat("分析师平均目标价", v.target || "—", v.consensus ? "评级：" + v.consensus : "") +
       "</div>";
-    if (v.balanceNote) h += '<div class="secondary small">' + esc(v.balanceNote) + "</div>";
-    h += '<div class="subhead"><div class="h">下次财报</div><div class="secondary">' + esc(v.nextEarnings || "—") + "</div></div>";
-    h += block("近期催化", v.catalysts);
-    h += '<p class="note">估值、现金流与资产负债数据来源：' + esc(v.asOf || "—") + "。TTM 为过去 12 个月。下次财报日期为市场估计，以公司公告为准。</p>";
+    var neText = v.nextEarnings || "官方未公布 / 暂无权威日程";
+    var neBadge = v.nextEarningsSource ? ' <span class="src-badge src-auto">' + esc(v.nextEarningsSource) + "</span>" : "";
+    h += '<div class="subhead"><div class="h">下次财报</div><div class="secondary">' + esc(neText) + neBadge + "</div></div>";
+    h += '<p class="note">估值、现金流与资产负债数据来源：' + esc(v.asOf || "Yahoo Finance") + '（<a href="https://finance.yahoo.com/quote/' + encodeURIComponent(s.ticker) + '" target="_blank" rel="noopener noreferrer">Yahoo Finance ↗</a>）。TTM 为过去 12 个月。下次财报日期仅展示 Yahoo Finance 实时抓取日程，以公司官方公告为准。</p>';
     return h;
   }
 
   function moduleNews(s) {
-    var news = s.news || [];
+    var news = (s.news || []).filter(function (n) { return n && n.source && n.url && /^https?:\/\//i.test(n.url); });
     var cats = ["全部", "财报", "业务", "市场"];
     var h = '<div class="filters">' + cats.map(function (c) {
       var n = c === "全部" ? news.length : news.filter(function (x) { return x.cat === c; }).length;
@@ -695,7 +693,8 @@
     var items = news.filter(function (x) { return state.newsFilter === "全部" || x.cat === state.newsFilter; });
     if (!items.length) return h + '<p class="muted">该分类下暂无收录的新闻，可切换到“全部”。</p>';
     h += "<div>" + items.map(function (n) {
-      return '<div class="news-item"><div class="news-meta"><span>' + esc(n.date) + '</span><span class="tag">' + esc(n.cat) + "</span><span>" + esc(n.source) + "</span></div>" +
+      var badge = n.auto ? '<span class="src-badge src-auto">Yahoo Finance 自动抓取</span>' : '<span class="src-badge src-curated">已核验原链</span>';
+      return '<div class="news-item"><div class="news-meta"><span>' + esc(n.date) + '</span><span class="tag">' + esc(n.cat) + "</span><span>" + esc(n.source) + "</span>" + badge + "</div>" +
         '<a class="news-title" href="' + esc(safeUrl(n.url)) + '" target="_blank" rel="noopener noreferrer">' + esc(n.title) + "</a>" +
         (n.summary ? '<div class="news-sum">' + esc(n.summary) + "</div>" : "") + "</div>";
     }).join("") + "</div>";
@@ -739,7 +738,16 @@
     } else if (!visible.length) {
       h += '<p class="secondary">所有模块均已隐藏，可在上方“显示模块”中重新打开，或点击“重置布局”。</p>';
     }
-    if (s.source) h += '<p class="note" style="margin-top:16px">数据来源：' + esc(s.source) + "</p>";
+    if (s.stale) {
+      h = '<div class="stale-banner">数据截至 ' + esc(s.dataAsOf || s.lastCloseDate || "—") + '，本次自动更新失败，当前展示为历史缓存' + (s.lastError ? "（" + esc(s.lastError) + "）" : "") + "。</div>" + h;
+    }
+    if (s.sources && s.sources.length) {
+      h += '<div class="src-foot">数据来源：' + s.sources.map(function (src) {
+        return esc(src.type) + '：<a href="' + esc(safeUrl(src.url)) + '" target="_blank" rel="noopener noreferrer">' + esc(src.name) + " ↗</a>";
+      }).join(" · ") + (state.data && state.data.updatedAt ? "（更新于 " + esc(fmtUpdated(state.data.updatedAt)) + " UTC+8）" : "") + "</div>";
+    } else if (s.source) {
+      h += '<p class="note" style="margin-top:16px">数据来源：' + esc(s.source) + "</p>";
+    }
     return { html: h, hover: hoverInfo, tv: tvMounted, kline: kxMounted };
   }
 
@@ -915,7 +923,7 @@
       state.stocks = buildStocks();
       if (state.view !== "ALL" && !findStock(state.view)) state.view = state.stocks.length ? state.stocks[0].ticker : "ALL";
       var badge = $("#updated-badge");
-      badge.textContent = fmtUpdated(state.data.updatedAt) + (state.data.asOfClose ? " · 收盘 " + fmtDate(state.data.asOfClose) : "");
+      badge.textContent = fmtUpdated(state.data.updatedAt) + " · 各市场最新已收盘" + (state.data.stale ? "（部分缓存）" : "");
       render();
     }).catch(function (err) {
       $("#updated-badge").textContent = "数据加载失败";
