@@ -19,6 +19,20 @@
     if (/\.HK$/.test(t)) return "HKD";
     return "USD";
   }
+  function s0market(tk) {
+    var SD = window.StockDash;
+    var s = SD && SD.findStock ? SD.findStock(tk) : null;
+    if (!s && SD && SD.baseStockMap) s = SD.baseStockMap()[tk] || null;
+    if (s && s.market) return String(s.market).toUpperCase();
+    if (s && s.meta && s.meta.market) return String(s.meta.market).toUpperCase();
+    return null;
+  }
+  function inferMarket(ticker) {
+    var t = normTicker(ticker);
+    if (/\.K[SQ]$/.test(t)) return "KR";
+    if (/\.HK$/.test(t)) return "HK";
+    return "US";
+  }
   function curPrefix(cur) {
     return cur === "HKD" ? "HK$" : cur === "KRW" ? "₩" : cur === "CNY" ? "¥" : "$";
   }
@@ -87,6 +101,8 @@
     if (typeof raw.currency === "string" && raw.currency.trim()) out.currency = raw.currency.trim().toUpperCase();
     else if (fallbackTicker) out.currency = inferCurrency(fallbackTicker);
     if (typeof raw.name === "string" && raw.name.trim()) out.name = raw.name.trim().slice(0, 40);
+    if (typeof raw.market === "string" && raw.market.trim()) out.market = raw.market.trim().toUpperCase();
+    else if (fallbackTicker) out.market = inferMarket(fallbackTicker);
     return out;
   }
 
@@ -145,6 +161,7 @@
       if (h.note) out[k].note = h.note;
       if (h.currency) out[k].currency = h.currency;
       if (h.name) out[k].name = h.name;
+      if (h.market) out[k].market = h.market;
     });
     return out;
   }
@@ -183,6 +200,7 @@
     var h = holdings[tk] || {};
     var name = (s && s.name) || h.name || tk;
     var price = null, dayPct = null, currency = inferCurrency(tk, (s && s.currency) || h.currency), loading = false, clickable = !!(SD && SD.findStock && SD.findStock(tk));
+    var heldQuote = false;
 
     if (s) {
       if (s.dynamic && window.StockDashHooks && window.StockDashHooks.getDynOverviewData) {
@@ -197,17 +215,30 @@
         currency = inferCurrency(tk, s.currency || currency);
       }
     }
-    return { ticker: tk, name: name, price: price, dayPct: dayPct, currency: currency, loading: loading, clickable: clickable };
+    // 已持有但不在自选（也不在本地默认追踪数据）中的搜索股票：使用为其单独拉取的腾讯实时行情
+    if (!(isNum(price) && price > 0) && window.StockDashHooks && window.StockDashHooks.getHeldQuote) {
+      var hq = window.StockDashHooks.getHeldQuote(tk);
+      if (hq) {
+        heldQuote = true;
+        if (isNum(hq.price) && hq.price > 0) price = hq.price;
+        if (isNum(hq.pct)) dayPct = hq.pct;
+        if (hq.currency) currency = inferCurrency(tk, hq.currency);
+        loading = !!hq.loading;
+        if ((!h.name || name === tk) && hq.name) name = hq.name;
+      }
+    }
+    return { ticker: tk, name: name, price: price, dayPct: dayPct, currency: currency, loading: loading, clickable: clickable, heldQuote: heldQuote };
   }
 
   function computePosition(ticker, h, stockObj) {
     var info = resolveStockInfo(ticker, stockObj);
     var costVal = h.shares * h.avgCost;
-    var mktVal = isNum(info.price) ? h.shares * info.price : null;
+    var hasPrice = isNum(info.price) && info.price > 0;
+    var mktVal = hasPrice ? h.shares * info.price : null;
     var pnl = isNum(mktVal) ? mktVal - costVal : null;
     var pnlPct = isNum(pnl) && costVal > 0 ? (pnl / costVal) * 100 : null;
     var dayPnl = null;
-    if (isNum(info.price) && isNum(info.dayPct) && (1 + info.dayPct / 100) > 0) {
+    if (hasPrice && isNum(info.dayPct) && (1 + info.dayPct / 100) > 0) {
       var prev = info.price / (1 + info.dayPct / 100);
       dayPnl = (info.price - prev) * h.shares;
     }
@@ -218,7 +249,7 @@
       shares: h.shares,
       avgCost: h.avgCost,
       note: h.note || "",
-      price: info.price,
+      price: hasPrice ? info.price : null,
       dayPct: info.dayPct,
       loading: info.loading,
       clickable: info.clickable,
@@ -242,6 +273,8 @@
           label: CUR_LABEL[pos.currency] || pos.currency,
           items: [],
           totalCost: 0,
+          pricedCost: 0,
+          unpricedCount: 0,
           totalMkt: 0,
           hasAllPrices: true,
           hasAnyPrice: false,
@@ -254,9 +287,11 @@
       g.totalCost += pos.costVal;
       if (isNum(pos.mktVal)) {
         g.totalMkt += pos.mktVal;
+        g.pricedCost += pos.costVal;
         g.hasAnyPrice = true;
       } else {
         g.hasAllPrices = false;
+        g.unpricedCount++;
       }
       if (isNum(pos.dayPnl)) {
         g.totalDayPnl += pos.dayPnl;
@@ -275,12 +310,14 @@
         var vb = isNum(b.mktVal) ? b.mktVal : b.costVal;
         return vb - va;
       });
+      // 仓位占比只在已获行情的持仓之间按市值计算（合计 100%）；暂缺行情的持仓显示 —
       g.items.forEach(function (it) {
         if (g.totalMkt > 0 && isNum(it.mktVal)) it.weight = (it.mktVal / g.totalMkt) * 100;
-        else if (g.totalCost > 0) it.weight = (it.costVal / g.totalCost) * 100;
+        else it.weight = null;
       });
-      g.totalPnl = g.hasAnyPrice ? (g.totalMkt - g.totalCost) : null;
-      g.totalPnlPct = isNum(g.totalPnl) && g.totalCost > 0 ? (g.totalPnl / g.totalCost) * 100 : null;
+      // 浮盈亏只比较「已获行情持仓的市值」与「这些持仓的成本」，绝不把缺行情持仓当作 0 市值
+      g.totalPnl = g.hasAnyPrice ? (g.totalMkt - g.pricedCost) : null;
+      g.totalPnlPct = isNum(g.totalPnl) && g.pricedCost > 0 ? (g.totalPnl / g.pricedCost) * 100 : null;
       return g;
     });
     return groups;
@@ -319,6 +356,7 @@
         "</div>" +
         '<div class="pf-sum-metrics">' +
           '<div><span class="pf-mk">投入成本</span><span class="pf-mv">' + esc(fmtMoney(g.totalCost, cur)) + "</span></div>" +
+          (!g.hasAllPrices && g.hasAnyPrice ? '<div><span class="pf-mk">已获行情持仓成本</span><span class="pf-mv">' + esc(fmtMoney(g.pricedCost, cur)) + "</span></div>" : "") +
           '<div><span class="pf-mk">累计浮盈亏</span><span class="pf-mv ' + pctClass(g.totalPnl) + '">' +
             (isNum(g.totalPnl) ? esc(fmtSignedMoney(g.totalPnl, cur)) + " (" + esc(fmtPct(g.totalPnlPct)) + ")" : "—") +
           "</span></div>" +
@@ -326,6 +364,8 @@
             (g.hasDayPnl ? esc(fmtSignedMoney(g.totalDayPnl, cur)) : "—") +
           "</span></div>" +
         "</div>" +
+        (!g.hasAllPrices ? '<div class="pf-sum-note muted small">注：含 ' + g.unpricedCount + ' 只暂缺行情持仓，总市值与浮盈亏仅统计已获行情持仓' +
+          (g.hasAnyPrice ? "（浮盈亏 = 已获行情持仓市值 − 已获行情持仓成本）" : "") + '；暂缺行情持仓的仓位占比显示 —。</div>' : "") +
       "</div>";
     });
     h += "</div>";
@@ -481,6 +521,7 @@
       if (e.target.closest("[data-pf-clear-one]")) {
         var sel = modalEl.querySelector("#pf-sel-ticker");
         var tk = normTicker(sel ? sel.value : modalTicker);
+        if (tk && holdings[tk] && !window.confirm("确定清除 " + tk + " 的持仓记录吗？此操作仅影响本地持仓，不影响自选股。")) return;
         if (tk && holdings[tk]) {
           remove(tk);
           closeModal();
@@ -508,6 +549,12 @@
       }
       if (e.target.closest("[data-pf-import-apply]")) {
         var inp = modalEl.querySelector("#pf-import-in");
+        if (!inp || !String(inp.value || "").trim()) {
+          modalMsg = { text: "请先粘贴持仓配置码。", kind: "err" };
+          renderModal();
+          return;
+        }
+        if (!window.confirm("确定导入配置码并覆盖当前全部持仓吗？")) return;
         var res = importData(inp ? inp.value : "", "replace");
         if (res.ok) {
           modalMsg = { text: "导入成功，当前共 " + res.count + " 只持仓。", kind: "ok" };
@@ -546,7 +593,9 @@
         if (!isNum(shares) || shares <= 0) { modalMsg = { text: "持股数量必须大于 0。", kind: "err" }; renderModal(); return; }
         if (!isNum(avgCost) || avgCost <= 0) { modalMsg = { text: "成本价必须大于 0。", kind: "err" }; renderModal(); return; }
         var info = resolveStockInfo(tk);
-        set(tk, { shares: shares, avgCost: avgCost, note: note, currency: info.currency, name: info.name });
+        var prevH = holdings[tk] || {};
+        var mkt = (s0market(tk)) || prevH.market || inferMarket(tk);
+        set(tk, { shares: shares, avgCost: avgCost, note: note, currency: info.currency, name: info.name, market: mkt });
         closeModal();
         if (window.StockDash && window.StockDash.render) window.StockDash.render();
       }
@@ -691,6 +740,7 @@
     if (delBtn) {
       e.stopPropagation();
       var tk = delBtn.getAttribute("data-pf-del");
+      if (tk && holdings[normTicker(tk)] && !window.confirm("确定清除 " + normTicker(tk) + " 的持仓记录吗？此操作仅影响本地持仓，不影响自选股。")) return;
       if (tk && remove(tk)) {
         if (window.StockDash && window.StockDash.render) window.StockDash.render();
       }
@@ -704,7 +754,24 @@
     }
   });
 
+  // 已持有、但不在当前自选股且不属于本地默认追踪股票的代码（需要单独拉取实时行情）
+  function heldNeedingQuotes() {
+    var SD = window.StockDash;
+    var baseMap = SD && SD.baseStockMap ? SD.baseStockMap() : {};
+    var out = [];
+    Object.keys(holdings).forEach(function (tk) {
+      if (baseMap[tk]) return;
+      if (SD && SD.findStock && SD.findStock(tk) && SD.findStock(tk).dynamic && SD.watchlist && SD.watchlist.isInWatchlist && SD.watchlist.isInWatchlist(tk)) return;
+      var h = holdings[tk];
+      var market = h.market || inferMarket(tk);
+      if (market !== "US" && market !== "HK") return;
+      out.push({ ticker: tk, market: market, name: h.name || "", currency: h.currency || inferCurrency(tk) });
+    });
+    return out;
+  }
+
   window.StockPortfolio = {
+    heldNeedingQuotes: heldNeedingQuotes,
     getAll: getAll,
     get: get,
     set: set,

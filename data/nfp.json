@@ -1,5 +1,5 @@
 {
- "updatedAt": "2026-12-21T14:44:55Z",
+ "updatedAt": "2026-12-21T15:13:04Z",
  "sourceUrl": "https://www.bls.gov/schedule/news_release/empsit.htm",
  "archiveUrl": "https://www.bls.gov/bls/news-release/empsit.htm",
  "currentReleaseUrl": "https://www.bls.gov/news.release/empsit.nr0.htm",
@@ -28,11 +28,11 @@
  "usedInternetArchive": true,
  "scheduleVia": "internet_archive",
  "scheduleArchiveUrl": "https://web.archive.org/web/2026/https://www.bls.gov/schedule/news_release/empsit.htm",
- "archiveIndexVia": "internet_archive",
- "archiveIndexArchiveUrl": "https://web.archive.org/web/2026/https://www.bls.gov/bls/news-release/empsit.htm",
- "stale": true,
- "lastError": "部分新闻稿回退缓存：nfp-202611",
- "archiveIndexError": null,
+ "archiveIndexVia": null,
+ "archiveIndexArchiveUrl": null,
+ "stale": false,
+ "lastError": null,
+ "archiveIndexError": "BLS 存档索引获取失败：无法获取 https://www.bls.gov/bls/news-release/empsit.htm",
  "reusedFromCache": [
   "nfp-202512",
   "nfp-202601",
@@ -44,11 +44,11 @@
   "nfp-202607",
   "nfp-202608",
   "nfp-202609",
-  "nfp-202610"
+  "nfp-202610",
+  "nfp-202611"
  ],
  "dataAsOf": "2026-12-21",
  "fetchNotes": [
-  "wayback:https://www.bls.gov/bls/news-release/empsit.htm",
   "wayback:https://www.bls.gov/schedule/news_release/empsit.htm"
  ],
  "releases": [
@@ -1132,9 +1132,7 @@
     "The change in total nonfarm payroll employment for September was revised down by 57,000, from +60,000 to +3,000, and the change for October was revised down by 21,000, from +165,000 to +144,000. With these revisions, employment in September and October combined is 78,000 lower than previously reported. (Monthly revisions result from additional reports received from businesses and government agencies since the last published estimates and from the recalculation of seasonal factors.)",
     "The Employment Situation for December 2026 is scheduled to be published on Friday, January 8, 2027, at 8:30 a.m. (ET)."
    ],
-   "revisionsEn": "The change in total nonfarm payroll employment for September was revised down by 57,000, from +60,000 to +3,000, and the change for October was revised down by 21,000, from +165,000 to +144,000. With these revisions, employment in September and October combined is 78,000 lower than previously reported. (Monthly revisions result from additional reports received from businesses and government agencies since the last published estimates and from the recalculation of seasonal factors.)",
-   "stale": true,
-   "lastError": "本次 BLS 新闻稿获取失败，沿用历史缓存"
+   "revisionsEn": "The change in total nonfarm payroll employment for September was revised down by 57,000, from +60,000 to +3,000, and the change for October was revised down by 21,000, from +165,000 to +144,000. With these revisions, employment in September and October combined is 78,000 lower than previously reported. (Monthly revisions result from additional reports received from businesses and government agencies since the last published estimates and from the recalculation of seasonal factors.)"
   },
   {
    "id": "nfp-202612",

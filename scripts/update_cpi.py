@@ -383,6 +383,39 @@ def reuse_cpi_item(o, ref, api, api_missing):
     return item
 
 
+def next_release_date_after(latest_id, old, schedule):
+    """最新已公布一期之后的下一次计划公布日（来自本次日程或缓存中的日程日期）；未知时返回 None。"""
+    latest = old.get(latest_id) if latest_id else None
+    if not isinstance(latest, dict) or not latest.get("releaseDate"):
+        return None
+    try:
+        ld = dt.date.fromisoformat(latest["releaseDate"])
+    except ValueError:
+        return None
+    cands = []
+    for o in old.values():
+        if isinstance(o, dict) and o.get("releaseDate"):
+            try:
+                d = dt.date.fromisoformat(o["releaseDate"])
+            except ValueError:
+                continue
+            if d > ld:
+                cands.append(d)
+    for _ref, sd in (schedule or {}).items():
+        d = sd[0] if isinstance(sd, tuple) else sd
+        if isinstance(d, dt.date) and d > ld:
+            cands.append(d)
+    return min(cands) if cands else None
+
+
+def between_releases(rid, o_it, latest_old_id, old, schedule, today_et, complete_fn):
+    """最新一期已完整核实、且下一次公布日尚未到来：处于两次公布之间，可直接复用缓存（不因快照限流误报 stale）。"""
+    if not latest_old_id or rid != latest_old_id or not complete_fn(o_it):
+        return False
+    nd = next_release_date_after(latest_old_id, old, schedule)
+    return nd is not None and nd > today_et
+
+
 def mark_stale_file(err_msg):
     if not os.path.exists(OUT):
         return
@@ -473,8 +506,12 @@ def main():
         # 已公布且完整的历史月份（非最新一期）：直接复用缓存，不请求 bls.gov / Internet Archive；
         # 数值仍用本次 BLS API 当前值刷新。最新一期照常重新抓取以反映可能的修正。
         o_it = old.get(rid)
-        if cpi_cache_complete(o_it) and rid != latest_old_id and o_it.get("releaseDate") and \
-                dt.date.fromisoformat(o_it["releaseDate"]) <= today_et:
+        cpi_hist_reuse = cpi_cache_complete(o_it) and rid != latest_old_id and o_it.get("releaseDate") and \
+            dt.date.fromisoformat(o_it["releaseDate"]) <= today_et
+        cpi_latest_reuse = between_releases(rid, o_it, latest_old_id, old, schedule, today_et, cpi_cache_complete)
+        if cpi_latest_reuse:
+            log("%s 为最新一期且缓存完整，下一次公布日 %s 尚未到来：复用已核实新闻稿（数值仍用 BLS API 刷新）" % (rid, next_release_date_after(latest_old_id, old, schedule)))
+        if cpi_hist_reuse or cpi_latest_reuse:
             releases.append(reuse_cpi_item(o_it, ref, api, api_missing))
             reused_ids.append(rid)
             continue

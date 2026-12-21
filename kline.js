@@ -272,7 +272,7 @@
   }
 
   function remote(src, period) {
-    var n = period === "day" ? 320 : 170;
+    var n = period === "day" ? 320 : period === "month" ? 120 : 170;
     if (src.market === "HK") {
       var key = gtKey(src);
       return tencentBars("https://web.ifzq.gtimg.cn/appstock/app/hkfqkline/get?param=" + key + "," + period + ",,," + n + ",qfq", period);
@@ -313,8 +313,20 @@
     var ck = src.market + ":" + gtKey(src) + "|" + period;
     if (cache[ck]) return cache[ck];
     var p;
-    if (period === "month") {
-      // 月K：基于真实日K按 YYYY-MM 聚合
+    if (period === "month" && src.market !== "KR") {
+      // 美股/港股月K：直接拉取腾讯真实月K（最多 120 个月），保证 MA20/MA60/BOLL(20)/RSI(24) 有足够历史
+      p = remote(src, "month").then(function (bars) {
+        return { bars: bars, source: "tencent" };
+      }).catch(function () {
+        // 接口不可用时回退：用真实日K按 YYYY-MM 聚合
+        return load(src, "day").then(function (r) {
+          var mb = monthlyFromDaily(r.bars);
+          if (mb.length < 2) throw new Error("月K数据不足");
+          return { bars: mb, source: r.source };
+        });
+      });
+    } else if (period === "month") {
+      // 韩股（腾讯无韩国市场接口）：基于本地真实日K/周K按月聚合；历史不足的指标显示 —
       p = load(src, "day").then(function (r) {
         var mb = monthlyFromDaily(r.bars);
         if (mb.length < 2) throw new Error("月K数据不足");

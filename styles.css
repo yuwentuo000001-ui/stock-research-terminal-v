@@ -1060,3 +1060,4 @@ html[data-theme="dark"] .mc-ics-status { background: rgba(52, 211, 153, 0.12); c
 html[data-theme="dark"] .mc-earn-disclaimer { background: rgba(251, 191, 36, 0.12); color: #fcd34d; border-color: rgba(251, 191, 36, 0.3); }
 .mc-ics-hint { margin: 10px 0 0; }
 .mc-modal .em-actions .btn { max-width: 100%; }
+.pf-sum-note { margin-top: 8px; padding-top: 6px; border-top: 1px dashed var(--border, rgba(127,127,127,.3)); line-height: 1.45; }

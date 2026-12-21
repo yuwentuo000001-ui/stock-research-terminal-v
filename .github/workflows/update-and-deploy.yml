@@ -14,6 +14,7 @@ permissions:
   contents: write
   pages: write
   id-token: write
+  actions: write # 重跑部署前删除本次运行已上传的 github-pages 产物
 
 concurrency:
   group: pages
@@ -193,10 +194,26 @@ jobs:
       - name: 配置 Pages
         uses: actions/configure-pages@v5
 
+      - name: 清理本次运行已存在的 github-pages 产物（支持单独重跑部署，避免产物重名失败）
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.run_id }}
+          REPO: ${{ github.repository }}
+        run: |
+          ids=$(gh api "repos/$REPO/actions/runs/$RUN_ID/artifacts?per_page=100" --jq '.artifacts[] | select(.name == "github-pages") | .id' || true)
+          if [ -z "$ids" ]; then
+            echo "没有需要清理的旧 github-pages 产物"
+          fi
+          for id in $ids; do
+            echo "删除旧产物 github-pages (id=$id)"
+            gh api -X DELETE "repos/$REPO/actions/artifacts/$id" || echo "::warning::删除旧产物 $id 失败，继续尝试上传"
+          done
+
       - name: 上传静态站点
-        uses: actions/upload-pages-artifact@v3
+        uses: actions/upload-pages-artifact@v5
         with:
           path: "."
+          include-hidden-files: true
 
       - name: 部署到 GitHub Pages
         id: deployment

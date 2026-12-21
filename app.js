@@ -749,6 +749,9 @@
     if (dynRows.length && window.StockDashHooks && window.StockDashHooks.ensureOverviewData) {
       window.StockDashHooks.ensureOverviewData(dynRows);
     }
+    if (window.StockPortfolio && window.StockPortfolio.heldNeedingQuotes && window.StockDashHooks && window.StockDashHooks.ensureHeldQuotes) {
+      window.StockDashHooks.ensureHeldQuotes(window.StockPortfolio.heldNeedingQuotes());
+    }
     var rows = activeRows.slice();
     if (state.sortKey) {
       var k = state.sortKey, dir = state.sortDir;
@@ -1333,7 +1336,17 @@
           renderWatchlistModal();
           return;
         }
-        if (!window.confirm("确定应用导入的配置码吗？当前自选股列表与排序将被覆盖。")) return;
+        var confirmMsg = "确定应用导入的配置码吗？当前自选股列表与排序将被覆盖。";
+        try {
+          var peek = wlDecode(inp.value);
+          if (peek && typeof peek === "object" && Object.prototype.hasOwnProperty.call(peek, "p")) {
+            var pEmpty = !peek.p || typeof peek.p !== "object" || !Object.keys(peek.p).length;
+            confirmMsg = pEmpty
+              ? "确定应用导入的配置码吗？该配置码包含持仓信息：自选股列表与持仓记录都将同时被覆盖；且其中持仓为空，现有持仓记录将被清除。"
+              : "确定应用导入的配置码吗？该配置码包含持仓信息：自选股列表与持仓记录都将同时被覆盖。";
+          }
+        } catch (ePeek) {}
+        if (!window.confirm(confirmMsg)) return;
         var res = watchlistApi.importCode(inp ? inp.value : "");
         if (res.ok && inp) inp.value = "";
         if (res.ok) {

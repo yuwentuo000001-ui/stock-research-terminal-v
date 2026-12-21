@@ -1031,6 +1031,41 @@
     if (c && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); state.view = c.getAttribute("data-view"); SD.saveLayout(); SD.render(); }
   });
 
+  // 已持有但不在自选中的搜索股票：单独拉取腾讯实时行情（仅美股/港股），供持仓面板计算浮盈亏
+  var heldLoading = {};
+  var heldAttempted = {}; // 已请求过但腾讯未返回报价 / 请求失败的 key，避免反复重渲染请求
+  function heldKey(h) {
+    var tk = String(h.ticker || "").toUpperCase();
+    if (h.market === "HK" || /\.HK$/.test(tk)) {
+      var c = tk.replace(/\.HK$/, "");
+      while (c.length < 5) c = "0" + c;
+      return "hk" + c;
+    }
+    return "us" + tk;
+  }
+  window.StockDashHooks.getHeldQuote = function (ticker) {
+    var tk = String(ticker || "").toUpperCase();
+    var key = heldKey({ ticker: tk, market: /\.HK$/.test(tk) ? "HK" : "US" });
+    var q = quotes[key];
+    if (q === undefined) return (heldLoading[key] || !heldAttempted[key]) ? { loading: true } : { loading: false, price: null };
+    if (!q) return { loading: false, price: null };
+    return { loading: false, price: q.price, pct: q.pct, currency: q.currency, name: q.name };
+  };
+  window.StockDashHooks.ensureHeldQuotes = function (list) {
+    if (!list || !list.length) return;
+    var need = [];
+    list.forEach(function (h) {
+      var key = heldKey(h);
+      if (quotes[key] === undefined && !heldLoading[key] && !heldAttempted[key]) { heldLoading[key] = true; need.push(key); }
+    });
+    if (!need.length) return;
+    fetchQuotes(need).catch(function () {}).then(function () {
+      need.forEach(function (k) { if (quotes[k] === undefined) heldAttempted[k] = true; });
+      need.forEach(function (k) { delete heldLoading[k]; });
+      if (state.view === "ALL") SD.render();
+    });
+  };
+
   // When navigating away from an unpinned adhoc stock, drop the preview chip unless it's the current view.
   window.StockDashHooks.beforeRender = function () {
     if (adhoc && state.view !== adhoc.symbol) { adhoc = null; lsSet(LS_ADHOC, null); }
