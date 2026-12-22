@@ -1373,3 +1373,15 @@ html[data-theme="dark"] .rf-joblist li.ok { color: #4ade80; }
 @media (max-width: 767px) { .rf-toast { bottom: calc(76px + env(safe-area-inset-bottom)); } }
 @media (max-width: 420px) { .rf-steps-grid { grid-template-columns: minmax(0, 1fr); } .rf-kv .rf-k { min-width: 0; } }
 
+
+/* 即时报价 / 收盘快照 标注 */
+.lq-status { font-size: 12px; color: var(--text-2, var(--text-3)); margin: 0 0 12px; line-height: 1.6; }
+.lq-pf-status { margin: 10px 0 4px; }
+.lq-sub { display: flex; flex-direction: column; gap: 1px; margin-top: 3px; font-size: 11px; line-height: 1.35; font-weight: 400; white-space: normal; }
+.lq-tag { display: inline-block; align-self: flex-start; padding: 0 5px; border-radius: 4px; font-size: 11px; }
+.lq-live { color: #0f766e; background: rgba(13, 148, 136, 0.12); }
+.lq-snap { color: #92400e; background: rgba(217, 119, 6, 0.14); }
+[data-theme="dark"] .lq-live { color: #5eead4; background: rgba(45, 212, 191, 0.16); }
+[data-theme="dark"] .lq-snap { color: #fcd34d; background: rgba(251, 191, 36, 0.16); }
+.lq-time, .lq-why { color: var(--text-3); }
+.pf-card-grid .lq-sub { text-align: left; }

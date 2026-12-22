@@ -227,7 +227,34 @@
         if ((!h.name || name === tk) && hq.name) name = hq.name;
       }
     }
-    return { ticker: tk, name: name, price: price, dayPct: dayPct, currency: currency, loading: loading, clickable: clickable, heldQuote: heldQuote };
+    // 即时报价（腾讯证券）：拿到则覆盖价格与日涨跌；否则沿用上面的价格并标明来源
+    var quote = null;
+    var LQ = window.StockLiveQuotes;
+    if (LQ) {
+      var lq = LQ.get(tk);
+      var baseStock = (s && !s.dynamic) ? s : (SD && SD.baseStockMap ? SD.baseStockMap()[tk] || null : null);
+      if (lq) {
+        var curOk = !lq.currency || !currency || lq.currency === currency;
+        if (curOk) {
+          price = lq.price;
+          dayPct = lq.pct;
+          quote = { kind: "live", label: "即时报价 · 腾讯证券", time: lq.time };
+        }
+      }
+      if (!quote) {
+        if (heldQuote && isNum(price) && price > 0) {
+          quote = { kind: "live", label: "即时报价 · 腾讯证券", time: "" };
+        } else if (s && s.dynamic && isNum(price) && price > 0) {
+          quote = { kind: "live", label: "即时报价 · 腾讯证券", time: "" };
+        } else {
+          var d = LQ.describe(tk, baseStock);
+          quote = { kind: d.kind, label: d.label, time: d.time || "", why: d.why || "", pending: !!d.pending };
+          if (!baseStock && !(isNum(price) && price > 0)) quote.label = "暂无行情";
+          else if (!baseStock) quote.label = "行情来源：腾讯证券";
+        }
+      }
+    }
+    return { ticker: tk, name: name, price: price, dayPct: dayPct, currency: currency, loading: loading, clickable: clickable, heldQuote: heldQuote, quote: quote };
   }
 
   function computePosition(ticker, h, stockObj) {
@@ -253,6 +280,7 @@
       dayPct: info.dayPct,
       loading: info.loading,
       clickable: info.clickable,
+      quote: info.quote || null,
       costVal: costVal,
       mktVal: mktVal,
       pnl: pnl,
@@ -324,6 +352,33 @@
   }
 
   // ------------------------------------------------------------ rendering: overview panel
+  function pfQuoteHtml(q) {
+    if (!q) return "";
+    var cls = q.kind === "live" ? "lq-tag lq-live" : "lq-tag lq-snap";
+    var h = '<div class="lq-sub"><span class="' + cls + '">' + esc(q.label) + "</span>";
+    if (q.time) h += '<span class="lq-time">' + (q.kind === "live" ? "报价时间 " : "") + esc(q.time) + (q.kind === "live" ? "" : " 收盘") + "</span>";
+    if (q.kind !== "live" && q.why) h += '<span class="lq-why">' + esc(q.why) + "，沿用快照</span>";
+    else if (q.pending) h += '<span class="lq-why">即时报价获取中…</span>';
+    return h + "</div>";
+  }
+  function pfQuoteSummary(groups) {
+    if (!window.StockLiveQuotes) return "";
+    var live = 0, snap = [], pend = 0, total = 0;
+    groups.forEach(function (g) {
+      g.items.forEach(function (it) {
+        total++;
+        if (it.quote && it.quote.kind === "live") live++;
+        else if (it.quote && it.quote.pending) pend++;
+        else snap.push(it.ticker);
+      });
+    });
+    if (!total) return "";
+    var txt = "持仓计价：" + live + " 只按即时报价（腾讯证券公开行情）";
+    if (snap.length) txt += "；" + snap.length + " 只按收盘快照：" + esc(snap.join("、"));
+    if (pend) txt += "；" + pend + " 只即时报价获取中，暂按收盘快照";
+    return '<div class="lq-status lq-pf-status" id="lq-pf-status">' + txt + "。市值与浮盈亏按各自标注的价格计算。</div>";
+  }
+
   function renderOverviewPanel() {
     var groups = computeGroups();
     var count = Object.keys(holdings).length;
@@ -369,6 +424,7 @@
       "</div>";
     });
     h += "</div>";
+    h += pfQuoteSummary(groups);
 
     // Holdings per currency group (desktop table + mobile cards)
     groups.forEach(function (g) {
@@ -392,7 +448,7 @@
           "<td>" + nameCell + "</td>" +
           "<td>" + esc(fmtShares(it.shares)) + "</td>" +
           "<td>" + esc(fmtUnitPrice(it.avgCost, cur)) + "</td>" +
-          "<td>" + (it.loading && !isNum(it.price) ? '<span class="muted">加载中…</span>' : esc(fmtUnitPrice(it.price, cur))) + "</td>" +
+          "<td>" + (it.loading && !isNum(it.price) ? '<span class="muted">加载中…</span>' : esc(fmtUnitPrice(it.price, cur))) + pfQuoteHtml(it.quote) + "</td>" +
           "<td>" + esc(fmtMoney(it.mktVal, cur)) + "</td>" +
           '<td class="' + pctClass(it.pnl) + '">' + (isNum(it.pnl) ? esc(fmtSignedMoney(it.pnl, cur)) + '<div class="small">' + esc(fmtPct(it.pnlPct)) + "</div>" : "—") + "</td>" +
           '<td><div class="pf-weight"><span>' + wPct + '</span><div class="pf-bar"><i style="width:' + wBar + '%"></i></div></div></td>' +
@@ -424,7 +480,7 @@
           '<div class="pf-card-grid">' +
             '<div><span>持股</span><b>' + esc(fmtShares(it.shares)) + " 股</b></div>" +
             '<div><span>成本</span><b>' + esc(fmtUnitPrice(it.avgCost, cur)) + "</b></div>" +
-            '<div><span>最新</span><b>' + (it.loading && !isNum(it.price) ? "加载中…" : esc(fmtUnitPrice(it.price, cur))) + "</b></div>" +
+            '<div><span>最新</span><b>' + (it.loading && !isNum(it.price) ? "加载中…" : esc(fmtUnitPrice(it.price, cur))) + "</b>" + pfQuoteHtml(it.quote) + "</div>" +
             '<div><span>市值</span><b>' + esc(fmtMoney(it.mktVal, cur)) + "</b></div>" +
           "</div>" +
           '<div class="pf-card-foot">' +

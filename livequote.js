@@ -1,0 +1,141 @@
+/* 总览对比 / 我的持仓：打开页面时拉取腾讯证券公开行情（qt.gtimg.cn），失败时沿用 data/stocks.json 收盘快照
+ * 解析方式与 search.js 一致：GBK 解码，~ 分隔字段；[2] 代码后缀 [3] 最新价 [4] 昨收 [30] 报价时间 [31] 涨跌额 [32] 涨跌幅 [35] 币种
+ */
+(function () {
+  "use strict";
+  var TIMEOUT_MS = 10000;
+  var REFRESH_MS = 60000; // 停留在总览页时，距上次请求超过 60 秒再重新请求
+  var quotes = {};   // ticker -> {price, pct, prevClose, time, currency, key} ；null = 已请求但无有效报价
+  var inflight = null;
+  var lastAt = 0;
+  var lastError = "";   // 整批请求失败原因
+  var attempted = false;
+
+  function num(v) { var n = parseFloat(v); return isFinite(n) ? n : null; }
+
+  // 腾讯行情代码：美股 usAAPL；港股 hk00700；韩股 kr000660
+  function keyOf(ticker) {
+    var t = String(ticker || "").toUpperCase();
+    if (!t) return null;
+    if (/\.HK$/.test(t)) {
+      var c = t.replace(/\.HK$/, "");
+      while (c.length < 5) c = "0" + c;
+      return "hk" + c;
+    }
+    if (/\.KS$|\.KQ$/.test(t)) return "kr" + t.replace(/\.K[SQ]$/, "");
+    if (/\./.test(t)) return null; // 其他市场不请求
+    return "us" + t;
+  }
+
+  function parseQuotes(text, keyToTicker) {
+    var res = {};
+    String(text || "").split(";").forEach(function (line) {
+      var m = /v_([^=]+)="([^"]*)"/.exec(line);
+      if (!m) return;
+      var key = m[1], f = m[2].split("~");
+      var tk = keyToTicker[key];
+      if (!tk) return;
+      if (f.length < 35 || !f[3]) { res[tk] = null; return; }
+      var price = num(f[3]);
+      if (price === null || price <= 0) { res[tk] = null; return; }
+      // 校验返回代码与请求标的一致，避免错配
+      var suffix = String(f[2] || "").toUpperCase();
+      var want = tk.toUpperCase();
+      var ok;
+      if (key.indexOf("us") === 0) ok = suffix === want || suffix.indexOf(want + ".") === 0;
+      else ok = suffix === want;
+      if (!ok) { res[tk] = null; return; }
+      var time = String(f[30] || "").trim();
+      if (!/\d{4}[-/]\d{2}[-/]\d{2}/.test(time)) time = ""; // 接口没给时间就不显示，不自行补
+      res[tk] = {
+        key: key, price: price, prevClose: num(f[4]), pct: num(f[32]), change: num(f[31]),
+        time: time, currency: key.indexOf("hk") === 0 ? (f[75] || "") : (key.indexOf("us") === 0 ? (f[35] || "") : "")
+      };
+    });
+    return res;
+  }
+
+  function fetchWithTimeout(url) {
+    var ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+    var timer = null;
+    var timeout = new Promise(function (_, rej) {
+      timer = setTimeout(function () { if (ctrl) ctrl.abort(); rej(new Error("请求超时")); }, TIMEOUT_MS);
+    });
+    var req = fetch(url, ctrl ? { signal: ctrl.signal, cache: "no-store" } : { cache: "no-store" }).then(function (r) {
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      return r.arrayBuffer();
+    }).then(function (b) { return new TextDecoder("gbk").decode(b); });
+    return Promise.race([req, timeout]).then(function (t) { clearTimeout(timer); return t; }, function (e) { clearTimeout(timer); throw e; });
+  }
+
+  function rerenderIfOverview() {
+    var SD = window.StockDash;
+    if (SD && SD.state && SD.state.tab === "overview" && SD.render) SD.render();
+  }
+
+  function request(tickers) {
+    var keyToTicker = {}, keys = [];
+    tickers.forEach(function (tk) {
+      var k = keyOf(tk);
+      if (!k) { quotes[tk] = null; return; }
+      if (!keyToTicker[k]) { keyToTicker[k] = tk; keys.push(k); }
+    });
+    attempted = true;
+    lastAt = Date.now();
+    if (!keys.length) return Promise.resolve();
+    inflight = fetchWithTimeout("https://qt.gtimg.cn/q=" + keys.join(",")).then(function (t) {
+      var res = parseQuotes(t, keyToTicker);
+      keys.forEach(function (k) { var tk = keyToTicker[k]; quotes[tk] = res[tk] || null; });
+      lastError = "";
+    }, function (e) {
+      lastError = (e && e.message) || "请求失败";
+      keys.forEach(function (k) { quotes[keyToTicker[k]] = null; });
+    }).then(function () {
+      inflight = null;
+      rerenderIfOverview();
+    });
+    return inflight;
+  }
+
+  // 由总览页渲染时调用：tickers = 当前自选 + 持仓
+  function ensure(tickers) {
+    tickers = (tickers || []).map(function (t) { return String(t || "").toUpperCase(); }).filter(Boolean);
+    if (inflight) return;
+    var missing = tickers.some(function (t) { return quotes[t] === undefined; });
+    if (!attempted || missing || Date.now() - lastAt > REFRESH_MS) request(tickers);
+  }
+
+  function get(ticker) {
+    var q = quotes[String(ticker || "").toUpperCase()];
+    return q || null;
+  }
+  function isPending(ticker) {
+    return quotes[String(ticker || "").toUpperCase()] === undefined;
+  }
+
+  function snapshotSource(s) {
+    var src = s && s.source ? String(s.source) : "";
+    var m = /行情[^：:]*[：:]\s*([^；;]+)/.exec(src);
+    return m ? m[1].trim() : "Yahoo Finance";
+  }
+
+  // 返回某只股票在总览/持仓中的报价状态说明
+  function describe(ticker, snapshotStock) {
+    var q = get(ticker);
+    if (q) return { kind: "live", label: "即时报价 · 腾讯证券", time: q.time };
+    var date = snapshotStock && snapshotStock.lastCloseDate ? snapshotStock.lastCloseDate : "";
+    if (isPending(ticker)) return { kind: "pending", label: "收盘快照 · " + snapshotSource(snapshotStock), time: date, pending: true };
+    var why = !keyOf(ticker) ? "该市场未接入即时报价" : lastError ? "即时报价获取失败" : "未取得即时报价";
+    return { kind: "snapshot", label: "收盘快照 · " + snapshotSource(snapshotStock), time: date, why: why };
+  }
+
+  function statusOf(tickers) {
+    var live = [], snap = [], pending = [];
+    tickers.forEach(function (t) {
+      if (get(t)) live.push(t); else if (isPending(t)) pending.push(t); else snap.push(t);
+    });
+    return { live: live, snap: snap, pending: pending, error: lastError, attempted: attempted };
+  }
+
+  window.StockLiveQuotes = { ensure: ensure, get: get, isPending: isPending, describe: describe, statusOf: statusOf, keyOf: keyOf, _parse: parseQuotes };
+})();

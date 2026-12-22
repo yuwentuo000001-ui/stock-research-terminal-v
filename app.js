@@ -722,7 +722,7 @@
 
   // ---- overview
   var SORT_COLS = [
-    { key: "name", label: "股票" }, { key: "price", label: "收盘价" }, { key: "day", label: "日涨跌" },
+    { key: "name", label: "股票" }, { key: "price", label: "价格" }, { key: "day", label: "日涨跌" },
     { key: "m1", label: "近 1 月" }, { key: "ytd", label: "年初至今" }, { key: "mcap", label: "市值" },
     { key: "revYoY", label: "最新营收同比" }, { key: "margin", label: "利润率" }, { key: "pe", label: "市盈率 TTM" }
   ];
@@ -752,8 +752,62 @@
       weekly: s.weekly || []
     };
   }
+  // 即时报价覆盖：仅覆盖价格与日涨跌；其余列仍为快照
+  function withLiveQuote(s, m) {
+    var LQ = window.StockLiveQuotes;
+    if (!LQ || !s) return m;
+    var q = LQ.get(s.ticker);
+    var d = LQ.describe(s.ticker, s.dynamic ? null : s);
+    m = Object.assign({}, m);
+    if (q) {
+      m.price = q.price;
+      m.dayPct = q.pct; // 接口未返回涨跌幅时显示 —，不用快照涨跌混用
+      m.quoteKind = "live";
+      m.quoteLabel = d.label;
+      m.quoteTime = q.time;
+    } else if (m.dynamic && isNum(m.price)) {
+      // 搜索加入的自选：search.js 已单独拉取腾讯行情
+      m.quoteKind = "live";
+      m.quoteLabel = "即时报价 · 腾讯证券";
+      m.quoteTime = "";
+    } else {
+      m.quoteKind = d.kind;
+      m.quoteLabel = d.label;
+      m.quoteTime = d.time || m.lastCloseDate || "";
+      m.quoteWhy = d.why || "";
+      m.quotePending = !!d.pending;
+    }
+    return m;
+  }
+  function quoteSubHtml(m) {
+    if (!m.quoteKind) return "";
+    var cls = m.quoteKind === "live" ? "lq-tag lq-live" : "lq-tag lq-snap";
+    var t = "";
+    if (m.quoteTime) {
+      t = m.quoteKind === "live" ? '<span class="lq-time">报价时间 ' + esc(m.quoteTime) + "</span>"
+        : '<span class="lq-time">' + esc(fmtDate(m.quoteTime)) + " 收盘</span>";
+    }
+    var why = m.quoteKind !== "live" && m.quoteWhy ? '<span class="lq-why">' + esc(m.quoteWhy) + "，沿用快照</span>" : (m.quotePending ? '<span class="lq-why">即时报价获取中…</span>' : "");
+    return '<div class="lq-sub"><span class="' + cls + '">' + esc(m.quoteLabel) + "</span>" + t + why + "</div>";
+  }
+  function liveStatusHtml(activeRows) {
+    var LQ = window.StockLiveQuotes;
+    if (!LQ) return "";
+    var st = LQ.statusOf(activeRows.map(function (x) { return x.ticker; }));
+    var txt;
+    if (st.pending.length && !st.live.length) txt = "正在获取腾讯证券即时报价，当前先显示收盘快照（Yahoo Finance）…";
+    else if (!st.live.length) txt = (st.error ? "即时报价获取失败（" + esc(st.error) + "）" : "未取得即时报价") + "，当前全部显示收盘快照（Yahoo Finance）。";
+    else {
+      txt = "即时报价 " + st.live.length + " 只（腾讯证券公开行情，报价时间为接口返回时间；休市时为最近成交价）";
+      if (st.snap.length) txt += "；" + st.snap.length + " 只沿用收盘快照（Yahoo Finance）：" + esc(st.snap.join("、"));
+      if (st.pending.length) txt += "；" + st.pending.length + " 只即时报价获取中";
+      txt += "。";
+    }
+    return '<div class="lq-status" id="lq-status" role="status">' + txt + "</div>";
+  }
+
   function sortVal(s, key) {
-    var m = overviewMetricOf(s);
+    var m = withLiveQuote(s, overviewMetricOf(s));
     switch (key) {
       case "name": return s.name || s.ticker;
       case "price": return isNum(m.price) ? m.price : null;
@@ -777,6 +831,11 @@
     if (window.StockPortfolio && window.StockPortfolio.heldNeedingQuotes && window.StockDashHooks && window.StockDashHooks.ensureHeldQuotes) {
       window.StockDashHooks.ensureHeldQuotes(window.StockPortfolio.heldNeedingQuotes());
     }
+    // 打开总览时请求腾讯即时报价（自选 + 持仓）；失败的标的沿用收盘快照
+    var heldTickers = window.StockPortfolio && window.StockPortfolio.getAll ? Object.keys(window.StockPortfolio.getAll()) : [];
+    if (window.StockLiveQuotes) {
+      window.StockLiveQuotes.ensure(activeRows.map(function (x) { return x.ticker; }).concat(heldTickers));
+    }
     var rows = activeRows.slice();
     if (state.sortKey) {
       var k = state.sortKey, dir = state.sortDir;
@@ -792,15 +851,16 @@
       '<div class="toolbar spacer"><button type="button" class="btn" data-action="manage-watchlist">⚙ 管理自选</button></div></div>' +
       (state.data.stale ? '<div class="stale-banner">数据截至 ' + esc(state.data.dataAsOf || state.data.asOfClose || "—") + '，本次自动更新部分失败（' + esc(state.data.lastError || "") + '），受影响标的当前展示为历史缓存。</div>' : "") +
       '<div id="tv-tape-wrap" class="tv-tape-wrap"><div class="muted small" style="margin-bottom:4px">实时报价 · TradingView</div><div id="tv-tape" class="tradingview-widget-container tv-tape"></div></div>';
+    h += liveStatusHtml(activeRows);
     if (window.StockPortfolio && window.StockPortfolio.renderOverviewPanel) h += window.StockPortfolio.renderOverviewPanel();
     h += '<div class="card"><div class="table-wrap"><table><thead><tr>' + SORT_COLS.map(function (c) {
       var arrow = state.sortKey === c.key ? (state.sortDir === 1 ? " ▲" : " ▼") : "";
       return '<th class="sortable" data-sort="' + c.key + '" title="点击排序">' + esc(c.label) + arrow + "</th>";
     }).join("") + "</tr></thead><tbody>";
     rows.forEach(function (s) {
-      var m = overviewMetricOf(s);
+      var m = withLiveQuote(s, overviewMetricOf(s));
       var priceCell = m.loading && !isNum(m.price) ? '<span class="muted">加载中…</span>' : fmtPrice(m.price, m.currency);
-      var subDate = m.lastCloseDate ? '<div class="muted small">' + esc(fmtDate(m.lastCloseDate)) + (m.priceStatus === "intraday" ? " 盘中" : m.dynamic ? " 腾讯行情" : " 收盘") + "</div>" : "";
+      var subDate = window.StockLiveQuotes ? quoteSubHtml(m) : (m.lastCloseDate ? '<div class="muted small">' + esc(fmtDate(m.lastCloseDate)) + (m.priceStatus === "intraday" ? " 盘中" : m.dynamic ? " 腾讯行情" : " 收盘") + "</div>" : "");
       h += '<tr class="clickable" data-view="' + esc(s.ticker) + '">' +
         "<td>" + esc(s.name || s.ticker) + ' <span class="muted small">' + esc(s.ticker) + (m.dynamic ? ' · 自选' : "") + "</span></td>" +
         "<td>" + priceCell + subDate + "</td>" +
