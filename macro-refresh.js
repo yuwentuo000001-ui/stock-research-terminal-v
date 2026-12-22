@@ -149,8 +149,22 @@
     var rScope = runScope(run);
     if (!ok) {
       st.phase = "failed";
+      st.deployOnly = false;
       st.msg = "本次任务结果为「" + esc(statusZh(run)) + "」。失败时会保留上一次的数据文件，本页仍显示原有数据。";
       render();
+      // 区分「数据已更新但部署失败」：update-data 成功、deploy-pages 失败
+      fetchJobs(run.id).then(function (list) {
+        if (!st || st.run !== run || st.phase !== "failed" || !list) return;
+        var upd = list.filter(function (j) { return /update-data/.test(j.name); })[0];
+        var dep = list.filter(function (j) { return /deploy/.test(j.name); })[0];
+        if (upd && upd.conclusion === "success" && dep && dep.status === "completed" && dep.conclusion === "failure") {
+          st.deployOnly = true;
+          var rs = runScope(run);
+          var what = rs === st.scope ? "「" + esc(LABELS[st.scope]) + "」的新数据" : (rs === "all" ? "全量刷新的新数据" : "本次任务更新的数据");
+          st.msg = what + "已经更新并提交到仓库，但部署到 GitHub Pages 失败，还没有发布到线上，线上仍是上一版。不需要重新抓取数据：可在顶栏「刷新数据」打开的「数据刷新中心」点击「只重新部署」，只重跑失败的部署任务。";
+          render();
+        }
+      });
       return;
     }
     if (rScope !== "all" && rScope !== st.scope) {
@@ -315,7 +329,7 @@
         '<div class="mp-actions"><button type="button" class="btn" data-mp="center">打开数据刷新中心</button><a class="btn" href="' + WF_PAGE + '" target="_blank" rel="noopener">前往 GitHub Actions ↗</a><button type="button" class="btn" data-mp="dismiss">关闭</button></div>' +
         '<p class="mp-line mp-sub">在 GitHub Actions 页面手动运行时，可在 scope 中选择 ' + esc(scope) + '，同样只刷新本页。</p></div>';
     } else if (st.phase === "error" || st.phase === "failed") {
-      h += '<div class="mp-result" data-phase="' + st.phase + '"><p class="mp-line mp-bad"><b>' + (st.phase === "failed" ? "刷新失败。" : "未能刷新。") + '</b>' + (st.msg || "") + '</p>' +
+      h += '<div class="mp-result" data-phase="' + st.phase + '"><p class="mp-line mp-bad"><b>' + (st.phase === "failed" ? (st.deployOnly ? "数据已更新，但部署失败。" : "刷新失败。") : "未能刷新。") + '</b>' + (st.msg || "") + '</p>' +
         '<div class="mp-actions">' + (st.run ? '<a class="btn" href="' + esc(st.run.html_url) + '" target="_blank" rel="noopener">查看运行日志 ↗</a>' : '<a class="btn" href="' + WF_PAGE + '" target="_blank" rel="noopener">前往 GitHub Actions ↗</a>') + '<button type="button" class="btn" data-mp="dismiss">关闭</button></div></div>';
     } else if (st.phase === "done") {
       h += doneBlock();

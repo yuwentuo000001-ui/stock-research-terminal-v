@@ -21,6 +21,7 @@
   var notice = null;             // { kind: info|ok|warn|err, html }
   var jobs = null;
   var pollTimer = null, tickTimer = null, busy = false;
+  var rerunWatch = null;         // 只重新部署：{ id, attempt, since }，等待重跑真正开始
   var tokenMsg = null;
 
   // ------------------------------------------------------------ utils
@@ -127,8 +128,14 @@
     if (phase === "running" && track && track.id) {
       fetchRun(track.id).then(function (run) {
         if (phase !== "running") return;
+        if (run && rerunWatch && rerunWatch.id === run.id && run.status === "completed" &&
+            (run.run_attempt || 1) <= rerunWatch.attempt && Date.now() - rerunWatch.since < 90000) {
+          // 重跑请求刚被接受，GitHub 可能还没把任务状态改回排队中：继续等待，不把上一次的失败当成结果
+          renderAll(); schedulePoll(); return;
+        }
         if (run) { track.run = run; if (latestRun && latestRun.id === run.id) latestRun = run; }
         if (run && run.status === "completed") { finish(run); return; }
+        if (run) rerunWatch = null;
         return fetchJobs(track.id).then(function (j) { if (j) jobs = j; renderAll(); schedulePoll(); });
       });
     }
@@ -137,18 +144,44 @@
     if (track && track.id) fetchJobs(track.id).then(function (j) { if (j) jobs = j; renderAll(); });
     renderAll(); schedulePoll();
   }
+  // 区分「数据已更新但部署失败」与其它失败：update-data 成功、deploy-pages 失败
+  function jobByName(list, re) { return (list || []).filter(function (j) { return re.test(j.name); })[0] || null; }
+  function deployOnlyFailed() {
+    if (phase !== "failed" || !jobs) return false;
+    var upd = jobByName(jobs, /update-data/);
+    var dep = jobByName(jobs, /deploy/);
+    return !!upd && upd.conclusion === "success" && !!dep && dep.status === "completed" && dep.conclusion === "failure";
+  }
+
   function finish(run) {
     stopPoll();
+    rerunWatch = null;
+    if (!track) track = { id: run.id, run: run };
     track.run = run;
     var ok = run.conclusion === "success";
-    phase = ok ? "done" : "failed";
-    if (!ok) notice = null;
     try { localStorage.removeItem(LS_TRACK); } catch (e) {}
-    fetchJobs(run.id).then(function (j) { if (j) jobs = j; renderAll(); });
     fetchLatest().then(renderAll);
     var open = modal && !modal.hidden;
-    if (!open) toast(ok ? "全量刷新并部署完成！点击顶栏「刷新完成」可重载最新数据。" : "全量刷新任务未成功（" + esc(run.conclusion || "未知") + "），点击顶栏按钮查看详情。");
+    if (ok) {
+      phase = "done";
+      fetchJobs(run.id).then(function (j) { if (j) jobs = j; renderAll(); });
+      if (!open) toast("全量刷新并部署完成！点击顶栏「刷新完成」可重载最新数据。");
+      renderAll();
+      return;
+    }
+    // 先读取各任务结果，再决定提示语，避免把「数据已更新、只是部署失败」说成刷新失败
+    phase = "checking";
+    notice = null;
     renderAll();
+    fetchJobs(run.id).then(function (j) {
+      jobs = j || null;
+      phase = "failed";
+      var partial = deployOnlyFailed();
+      if (!(modal && !modal.hidden)) {
+        toast(partial ? "数据已更新并提交，但部署到线上失败，线上仍是上一版。点击顶栏按钮可「只重新部署」。" : "全量刷新任务未成功（" + esc(run.conclusion || "未知") + "），点击顶栏按钮查看详情。");
+      }
+      renderAll();
+    });
   }
 
   function startTracking(run) {
@@ -196,6 +229,48 @@
         }
       }, function () { busy = false; phase = "idle"; notice = { kind: "err", html: "网络请求失败，未能提交刷新请求，请检查网络后重试。" }; renderAll(); });
     });
+  }
+
+  // 只重新部署：用已保存的 Token 调用 rerun-failed-jobs，只重跑失败的部署任务，不重新抓取数据
+  function redeploy() {
+    if (busy) return;
+    var run = track && track.run;
+    if (!run || !deployOnlyFailed()) return;
+    if (!getToken()) {
+      notice = { kind: "warn", html: "尚未配置 GitHub Token，无法只重新部署。请在下方「GitHub Token 本地安全配置」中保存 Token 后再试；也可以<a href=\"" + esc(run.html_url) + "\" target=\"_blank\" rel=\"noopener\">前往本次运行页面 ↗</a>，登录 GitHub 后点「Re-run failed jobs」。" };
+      if (tokenDetails) tokenDetails.open = true;
+      renderAll();
+      return;
+    }
+    busy = true;
+    notice = { kind: "info", html: "正在检查是否已有刷新任务…" }; renderAll();
+    fetchLatest().then(function (runs) {
+      var active = (runs || []).filter(isActive)[0];
+      if (active) {
+        busy = false;
+        notice = { kind: "info", html: "当前已有任务正在运行，已为你展示它的实时进度，未重复触发重新部署。" };
+        startTracking(active);
+        return;
+      }
+      notice = { kind: "info", html: "正在请求只重新部署（只重跑失败的部署任务，不重新抓取数据）…" }; renderAll();
+      return api("/actions/runs/" + run.id + "/rerun-failed-jobs", { method: "POST" }).then(function (res) {
+        busy = false;
+        if (res.status === 201 || res.ok) {
+          rerunWatch = { id: run.id, attempt: run.run_attempt || 1, since: Date.now() };
+          jobs = null;
+          phase = "running";
+          track = { id: run.id, dispatchedAt: null, run: run };
+          saveTrack();
+          notice = { kind: "info", html: "已提交「只重新部署」：GitHub 只会重跑失败的部署任务，不会重新抓取数据。部署成功后线上会换成仓库中已提交的最新数据。" };
+          renderAll();
+          setTimeout(poll, 3000);
+        } else {
+          notice = { kind: "err", html: "只重新部署未成功。" + esc(errText(res, "重新运行失败的任务")) };
+          if (res.status === 401 || res.status === 403 || res.status === 404) { if (tokenDetails) tokenDetails.open = true; }
+          renderAll();
+        }
+      }, function () { busy = false; notice = { kind: "err", html: "网络请求失败，未能提交只重新部署，请检查网络后重试。" }; renderAll(); });
+    }, function () { busy = false; notice = { kind: "err", html: "网络请求失败，无法确认是否已有任务在运行，本次没有提交只重新部署。" }; renderAll(); });
   }
 
   function recheck() {
@@ -281,6 +356,8 @@
     var title, cls = "";
     if (phase === "finding" || phase === "dispatching") title = "已提交，等待 GitHub 创建任务…";
     else if (phase === "done") title = "全量刷新并部署完成！";
+    else if (phase === "checking") title = "任务已结束，正在确认数据更新与部署结果…";
+    else if (phase === "failed" && deployOnlyFailed()) { title = "数据已更新，但部署失败"; cls = " rf-bad"; }
     else if (phase === "failed") { title = "刷新任务未成功：" + statusZh(run); cls = " rf-bad"; }
     else if (run && run.status !== "in_progress") title = "排队中，等待 GitHub 分配运行环境…";
     else title = "刷新任务运行中";
@@ -308,7 +385,15 @@
       h += '<p class="rf-done-text">GitHub Actions 已完成数据更新并部署到线上（耗时 ' + fmtDur(endT - started) + '）。点击下方按钮重新加载页面即可看到最新数据。</p>';
       h += '<div class="rf-row"><button type="button" class="btn em-btn-primary" data-rf="reload">重载最新数据</button></div>';
     }
-    if (phase === "failed") {
+    if (phase === "failed" && deployOnlyFailed()) {
+      h += '<ul class="rf-joblist rf-result-list">';
+      h += '<li class="ok">数据更新（update-data）· 成功：新数据已提交到仓库</li>';
+      h += '<li class="bad">部署到 GitHub Pages（deploy-pages）· 失败：线上尚未换成新数据</li>';
+      h += '</ul>';
+      h += '<p class="rf-done-text"><b>数据已经更新并提交到仓库，但还没有发布到线上，线上仍是上一版。</b>不需要重新抓取全部数据，点击「只重新部署」即可把仓库里已提交的最新数据发布上线（只重跑失败的部署任务）。</p>';
+      h += '<div class="rf-row"><button type="button" class="btn em-btn-primary" data-rf="redeploy">只重新部署</button>' + (run ? '<a class="btn" href="' + esc(run.html_url) + '" target="_blank" rel="noopener">查看失败日志 ↗</a>' : "") + '<button type="button" class="btn" data-rf="reset">返回</button></div>';
+      if (!getToken()) h += '<p class="rf-hint">「只重新部署」需要先在下方「GitHub Token 本地安全配置」中保存 Token。</p>';
+    } else if (phase === "failed") {
       h += '<p class="rf-done-text">本次任务结果为「' + esc(statusZh(run)) + '」。失败的数据步骤通常会保留上一次的数据，可打开日志查看原因，或稍后重新触发。</p>';
       h += '<div class="rf-row">' + (run ? '<a class="btn" href="' + esc(run.html_url) + '" target="_blank" rel="noopener">查看失败日志 ↗</a>' : "") + '<button type="button" class="btn" data-rf="reset">返回</button></div>';
     }
@@ -353,25 +438,28 @@
     nb.hidden = !notice;
     if (notice) { nb.className = "rf-notice rf-m-" + notice.kind; nb.innerHTML = notice.html; }
     var pb = modal.querySelector("#rf-progress-wrap");
-    var showP = phase === "finding" || phase === "running" || phase === "done" || phase === "failed" || phase === "dispatching";
+    var showP = phase === "finding" || phase === "running" || phase === "done" || phase === "failed" || phase === "dispatching" || phase === "checking";
     pb.hidden = !showP;
     pb.innerHTML = showP ? progressHtml() : "";
     var tb = modal.querySelector('[data-rf="trigger"]');
-    var running = phase === "running" || phase === "finding" || phase === "dispatching";
+    var running = phase === "running" || phase === "finding" || phase === "dispatching" || phase === "checking";
     tb.disabled = running;
     tb.textContent = running ? "刷新进行中…" : (getToken() ? "触发全量数据刷新（5–10 分钟）" : "触发全量数据刷新（需先配置 Token）");
     renderToken();
   }
 
   function renderButton() {
-    var running = phase === "running" || phase === "finding" || phase === "dispatching";
+    var running = phase === "running" || phase === "finding" || phase === "dispatching" || phase === "checking";
+    var partial = deployOnlyFailed();
     var full = btn.querySelector(".rf-full"), short = btn.querySelector(".rf-short");
     var f = "刷新数据", s = "刷新", label = "刷新数据";
     btn.classList.toggle("is-running", running);
     btn.classList.toggle("is-done", phase === "done");
-    btn.classList.toggle("is-failed", phase === "failed");
+    btn.classList.toggle("is-failed", phase === "failed" && !partial);
+    btn.classList.toggle("is-partial", partial);
     if (running) { f = "刷新中…"; s = "刷新中"; label = "数据刷新中，点击查看进度"; }
     else if (phase === "done") { f = "刷新完成"; s = "完成"; label = "全量刷新并部署完成，点击查看"; }
+    else if (partial) { f = "已更新·未部署"; s = "未部署"; label = "数据已更新但部署失败，线上仍是上一版，点击查看"; }
     else if (phase === "failed") { f = "刷新失败"; s = "失败"; label = "刷新任务未成功，点击查看"; }
     if (full) full.textContent = f;
     if (short) short.textContent = s;
@@ -477,9 +565,10 @@
     var a = t.getAttribute("data-rf");
     if (a === "close") closeModal();
     else if (a === "trigger") trigger();
+    else if (a === "redeploy") redeploy();
     else if (a === "recheck") recheck();
     else if (a === "reload" || a === "reload-cache") reloadFresh();
-    else if (a === "reset") { phase = "idle"; track = null; jobs = null; notice = null; saveTrack(); renderAll(); }
+    else if (a === "reset") { phase = "idle"; track = null; jobs = null; notice = null; rerunWatch = null; saveTrack(); renderAll(); }
     else if (a === "toast-open") { var tt = document.getElementById("rf-toast"); if (tt) tt.hidden = true; openModal(); }
     else if (a === "token-save") {
       var inp = modal.querySelector("#rf-token");

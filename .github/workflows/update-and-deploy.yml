@@ -263,6 +263,8 @@ jobs:
           path: "."
           include-hidden-files: true
 
-      - name: 部署到 GitHub Pages
+      - name: 部署到 GitHub Pages（产物暂时查不到时等待并重试，其他错误立即失败）
         id: deployment
-        uses: actions/deploy-pages@v4
+        env:
+          INPUT_TOKEN: ${{ github.token }}   # 与 actions/deploy-pages@v4 默认的 token 输入一致
+        run: bash scripts/deploy_pages_retry.sh

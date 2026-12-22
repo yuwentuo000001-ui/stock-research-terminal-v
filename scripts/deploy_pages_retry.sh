@@ -1,0 +1,67 @@
+#!/usr/bin/env bash
+# 部署到 GitHub Pages，并在「刚上传的 github-pages 产物暂时查不到」时等待后重试。
+# 直接运行官方 actions/deploy-pages@v4 的代码（与 uses: actions/deploy-pages@v4 相同），
+# 只在其输出明确是「No artifacts named "github-pages" were found」时重试；
+# 权限错误、多产物冲突、部署超时或其他任何错误都立即失败，不做重试，也不会假装成功。
+# 重试次数用尽后仍然失败。
+set -uo pipefail
+
+MAX_ATTEMPTS=${DEPLOY_MAX_ATTEMPTS:-6}      # 首次 + 最多 5 次重试
+DELAYS=(5 10 20 30 45)                     # 每次重试前等待的秒数
+ACTION_REF=${DEPLOY_PAGES_REF:-v4}
+SRC_DIR="${RUNNER_TEMP:-/tmp}/deploy-pages-action"
+LOG="${RUNNER_TEMP:-/tmp}/deploy-pages-attempt.log"
+NOT_FOUND_RE='No artifacts named "[^"]*" were found for this workflow run'
+
+# 取得官方 deploy-pages 的代码：优先用本任务里已下载的 actions 缓存目录，否则从 GitHub 克隆 v4
+find_action() {
+  local d
+  for d in "${RUNNER_TEMP:-/tmp}/_actions/actions/deploy-pages"/*; do
+    if [ -f "$d/dist/index.js" ]; then echo "$d"; return 0; fi
+  done
+  if [ ! -f "$SRC_DIR/dist/index.js" ]; then
+    rm -rf "$SRC_DIR"
+    for i in 1 2 3; do
+      if git clone -q --depth 1 --branch "$ACTION_REF" https://github.com/actions/deploy-pages "$SRC_DIR"; then break; fi
+      echo "下载 actions/deploy-pages@$ACTION_REF 失败（第 $i 次）"
+      sleep 5
+    done
+  fi
+  if [ -f "$SRC_DIR/dist/index.js" ]; then echo "$SRC_DIR"; return 0; fi
+  return 1
+}
+
+ACTION_DIR=$(find_action) || { echo "::error::无法获取 actions/deploy-pages@$ACTION_REF 的代码，部署未执行。"; exit 1; }
+echo "使用 actions/deploy-pages 代码目录：$ACTION_DIR"
+
+# 与 uses: actions/deploy-pages@v4 的默认输入一致
+export INPUT_TIMEOUT="${INPUT_TIMEOUT:-600000}"
+export INPUT_ERROR_COUNT="${INPUT_ERROR_COUNT:-10}"
+export INPUT_REPORTING_INTERVAL="${INPUT_REPORTING_INTERVAL:-5000}"
+export INPUT_ARTIFACT_NAME="${INPUT_ARTIFACT_NAME:-github-pages}"
+export INPUT_PREVIEW="${INPUT_PREVIEW:-false}"
+
+attempt=1
+while :; do
+  echo "::group::部署到 GitHub Pages（第 $attempt / $MAX_ATTEMPTS 次尝试）"
+  node "$ACTION_DIR/dist/index.js" 2>&1 | tee "$LOG"
+  code=${PIPESTATUS[0]}
+  echo "::endgroup::"
+  if [ "$code" -eq 0 ]; then
+    echo "部署成功（第 $attempt 次尝试）。"
+    exit 0
+  fi
+  if grep -Eq "$NOT_FOUND_RE" "$LOG"; then
+    if [ "$attempt" -ge "$MAX_ATTEMPTS" ]; then
+      echo "::error::部署失败：连续 $MAX_ATTEMPTS 次都查不到本次运行的 github-pages 产物，已停止重试。"
+      exit 1
+    fi
+    delay=${DELAYS[$((attempt - 1))]:-45}
+    echo "::warning::第 $attempt 次部署时暂未查到刚上传的 github-pages 产物（可能是产物列表尚未同步），等待 ${delay} 秒后重试。"
+    sleep "$delay"
+    attempt=$((attempt + 1))
+    continue
+  fi
+  echo "::error::部署失败（第 $attempt 次尝试，退出码 $code），错误不属于「产物暂时查不到」，不重试。"
+  exit "$code"
+done

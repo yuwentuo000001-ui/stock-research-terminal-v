@@ -8,7 +8,7 @@ const SHELL_URLS = [
   "./icons/icon-512.png",
   "./icons/apple-touch-icon.png",
   "./data/stocks.json",
-  "./refresh.js?v=202612222310"
+  "./refresh.js?v=202612222345"
 ];
 
 self.addEventListener("install", function (event) {
