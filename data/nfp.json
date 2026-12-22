@@ -1,5 +1,5 @@
 {
- "updatedAt": "2026-12-22T02:55:11Z",
+ "updatedAt": "2026-12-22T09:02:00Z",
  "sourceUrl": "https://www.bls.gov/schedule/news_release/empsit.htm",
  "archiveUrl": "https://www.bls.gov/bls/news-release/empsit.htm",
  "currentReleaseUrl": "https://www.bls.gov/news.release/empsit.nr0.htm",
@@ -28,11 +28,11 @@
  "usedInternetArchive": true,
  "scheduleVia": "internet_archive",
  "scheduleArchiveUrl": "https://web.archive.org/web/2026/https://www.bls.gov/schedule/news_release/empsit.htm",
- "archiveIndexVia": null,
- "archiveIndexArchiveUrl": null,
+ "archiveIndexVia": "internet_archive",
+ "archiveIndexArchiveUrl": "https://web.archive.org/web/2026/https://www.bls.gov/bls/news-release/empsit.htm",
  "stale": false,
  "lastError": null,
- "archiveIndexError": "BLS 存档索引获取失败：无法获取 https://www.bls.gov/bls/news-release/empsit.htm",
+ "archiveIndexError": null,
  "reusedFromCache": [
   "nfp-202512",
   "nfp-202601",
@@ -49,6 +49,7 @@
  ],
  "dataAsOf": "2026-12-22",
  "fetchNotes": [
+  "wayback:https://www.bls.gov/bls/news-release/empsit.htm",
   "wayback:https://www.bls.gov/schedule/news_release/empsit.htm"
  ],
  "releases": [

@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-22T10:50:27+08:00",
-  "asOfClose": "2026-12-21",
+  "updatedAt": "2026-12-22T16:58:30+08:00",
+  "asOfClose": "2026-12-22",
   "fxRates": {
-    "USDKRW": 1337.78,
+    "USDKRW": 1340.28,
     "note": "美元兑韩元（Yahoo Finance KRW=X），用于市值统一折算为美元排序"
   },
   "stocks": [
@@ -293,7 +293,7 @@
         }
       ],
       "valuation": {
-        "peTtm": 14.83,
+        "peTtm": 15.19,
         "peFwd": 8.51,
         "ocfTtm": "1,589 亿美元",
         "fcfTtm": "1,487 亿美元",
@@ -303,12 +303,66 @@
         "target": "231.21 美元",
         "consensus": "买入（58 位分析师）",
         "nextEarnings": "2027-02-24（预计）",
-        "asOf": "Yahoo Finance 自动更新于 2026-12-22 10:50 UTC+8",
+        "asOf": "Yahoo Finance 自动更新于 2026-12-22 16:58 UTC+8",
         "fcfStale": true,
         "fcfAsOf": "2026-07-31",
         "nextEarningsSource": "Yahoo Finance"
       },
       "news": [
+        {
+          "date": "2026-12-22",
+          "cat": "业务",
+          "title": "Nvidia’s Jensen Huang Backs Open Model Cybersecurity As OpenAI Builds Its Own AI Stack — ‘Should Be Defended By Swarms Of Free Models’",
+          "summary": "Nvidia CEO Jensen Huang backs free AI models for cybersecurity as OpenAI challenges its software advantage.",
+          "source": "Stocktwits",
+          "url": "https://stocktwits.com/news-articles/markets/equity/nvidia-jensen-huang-open-weight-models-cybersecurity-open-ai/cNdhJ3BRa4Q",
+          "auto": true
+        },
+        {
+          "date": "2026-12-22",
+          "cat": "市场",
+          "title": "Nvidia Stock Just Had Its Second-Best Day of 2026. Is the Worst Over?",
+          "summary": "Nvidia's fortunes could be turning.",
+          "source": "Motley Fool",
+          "url": "https://www.fool.com/investing/2026/12/22/nvidia-stock-just-had-its-second-best-day-of-2026-is-the-worst-over/",
+          "auto": true
+        },
+        {
+          "date": "2026-12-22",
+          "cat": "业务",
+          "title": "MU, NVDA, AMD In Spotlight As Beth Kindig Warns Next-Gen AI Memory Could Worsen DRAM Shortage",
+          "summary": "Kindig said HBM4 and HBM4E could require 33% more manufacturing capacity per bit than HBM3.",
+          "source": "Stocktwits",
+          "url": "https://stocktwits.com/news-articles/markets/equity/mu-nvda-amd-beth-kindig-next-gen-ai-memory-worsen-dram-shortage/cNdhIOaRa4B",
+          "auto": true
+        },
+        {
+          "date": "2026-12-22",
+          "cat": "业务",
+          "title": "Dan Ives Sees A March 2027 Tech Recovery, But 3 Things Need To Go Right First — Jim Cramer Says NVDA, ORCL Are Already Turning The Tide",
+          "summary": "Jim Cramer credited deeply oversold market conditions and encouraging developments at Nvidia and Oracle for Wall Street’s rebound.",
+          "source": "Stocktwits",
+          "url": "https://stocktwits.com/news-articles/markets/equity/dan-ives-march-2027-tech-recovery-3-things-right-jim-cramer-nvda-orcl-turning-tide/cNdhIPYRa4I",
+          "auto": true
+        },
+        {
+          "date": "2026-12-22",
+          "cat": "业务",
+          "title": "Exclusive-Intel wins major China AI chip commitments as Nvidia falters",
+          "summary": "Dec 22 (Reuters) - Intel has won major purchase commitments for its new artificial intelligence chips in China, three people familiar with the matter said, seizing an opening creat",
+          "source": "Reuters",
+          "url": "https://finance.yahoo.com/technology/ai/articles/exclusive-intel-wins-major-china-063206159.html",
+          "auto": true
+        },
+        {
+          "date": "2026-12-22",
+          "cat": "业务",
+          "title": "NVDA, MU, SNDK, APLD Slide Overnight — China Reportedly Weighs Pushback Against US Chip Bill Targeting GPU Rentals",
+          "summary": "Beijing reportedly summoned memory chipmakers CXMT and YMTC to assess equipment inventories and is weighing countermeasures against proposed U.S. restrictions.",
+          "source": "Stocktwits",
+          "url": "https://stocktwits.com/news-articles/markets/equity/nvda-mu-sndk-apld-china-pushback-us-chip-bill-gpu-rentals/cNdhEGzRa4d",
+          "auto": true
+        },
         {
           "date": "2026-12-21",
           "cat": "市场",
@@ -316,60 +370,6 @@
           "summary": "From Nvidia to newcomer SpaceX, 2026's biggest stocks swung by record amounts in a single day.",
           "source": "Yahoo Finance",
           "url": "https://finance.yahoo.com/markets/article/nvidias-952-billion-day-leads-the-year-that-rewrote-the-record-book-for-one-day-stock-swings-chart-of-the-day-133011498.html",
-          "auto": true
-        },
-        {
-          "date": "2026-12-21",
-          "cat": "业务",
-          "title": "Nvidia CEO Jensen Huang apologizes again, says he's 'all in' with year-end message to employees",
-          "summary": "Nvidia CEO Jensen Huang sent a letter to employees ahead of the holidays, acknowledging his mistakes and saying he's 'all in' on the company.",
-          "source": "Yahoo Finance",
-          "url": "https://finance.yahoo.com/technology/article/nvidia-ceo-jensen-huang-apologizes-again-says-hes-all-in-with-year-end-message-to-employees-200618536.html",
-          "auto": true
-        },
-        {
-          "date": "2026-12-21",
-          "cat": "市场",
-          "title": "Nvidia stock faces 'a lot of headwinds' heading into 2027, tech investor Dan Niles says",
-          "summary": "Nvidia's stock is flying again, but Dan Niles isn't buying the hype.",
-          "source": "Yahoo Finance",
-          "url": "https://finance.yahoo.com/technology/article/nvidia-stock-faces-a-lot-of-headwinds-heading-into-2027-tech-investor-dan-niles-says-165508348.html",
-          "auto": true
-        },
-        {
-          "date": "2026-12-21",
-          "cat": "市场",
-          "title": "Ways to survive the AI trade in 2027, catalysts to Nvidia rally",
-          "summary": "Yahoo Finance Executive Editor Brian Sozzi dishes out all his hot takes on the AI trade and the \"anti-AI\" trade, Nvidia's (NVDA) moves over the last week and what it may mean for 2",
-          "source": "Yahoo Finance Video",
-          "url": "https://finance.yahoo.com/video/ways-to-survive-the-ai-trade-in-2027-catalysts-to-nvidia-rally-150432878.html",
-          "auto": true
-        },
-        {
-          "date": "2026-12-21",
-          "cat": "业务",
-          "title": "Dan Niles is skipping Nvidia for 2027: 'I don't want headwinds'",
-          "summary": "Dan Niles, Niles Investment Management Founder and Portfolio Manager, joins Yahoo Finance Executive Editor Brian Sozzi to discuss how Nvidia (NVDA) faces real fundamental headwinds",
-          "source": "Yahoo Finance Video",
-          "url": "https://finance.yahoo.com/video/dan-niles-is-skipping-nvidia-for-2027-i-dont-want-headwinds-145758501.html",
-          "auto": true
-        },
-        {
-          "date": "2026-12-21",
-          "cat": "市场",
-          "title": "Six catalysts contributing to Nvidia's latest stock rally",
-          "summary": "Nvidia stock (NVDA) is on the move and has rallied over the past trading week, adding $700 billion in market value since December 15. Yahoo Finance Executive Editor Brian Sozzi bre",
-          "source": "Yahoo Finance Video",
-          "url": "https://finance.yahoo.com/video/six-catalysts-contributing-to-nvidias-latest-stock-rally-144510412.html",
-          "auto": true
-        },
-        {
-          "date": "2026-12-21",
-          "cat": "市场",
-          "title": "Futures up as Nvidia and Alphabet fuel rally, OpenAI stops training of experimental model",
-          "summary": "The 8:30 hosts, Julie Hyman and Jake Conley, break down the market's renewed momentum, focusing on two tech heavyweights powering the rally: Alphabet (GOOGL)(GOOG) and Nvidia (NVDA",
-          "source": "Yahoo Finance Video",
-          "url": "https://finance.yahoo.com/video/futures-up-as-nvidia-and-alphabet-fuel-rally-openai-stops-training-of-experimental-model-143949397.html",
           "auto": true
         },
         {
@@ -818,25 +818,25 @@
           "type": "行情与日K线",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/NVDA",
-          "updatedAt": "2026-12-22T10:50:27+08:00"
+          "updatedAt": "2026-12-22T16:58:30+08:00"
         },
         {
           "type": "估值与一致预期",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/NVDA",
-          "updatedAt": "2026-12-22T10:50:27+08:00"
+          "updatedAt": "2026-12-22T16:58:30+08:00"
         },
         {
           "type": "财报与财季截止日",
           "name": "SEC EDGAR XBRL / Yahoo Finance",
           "url": "https://www.sec.gov/edgar/browse/?CIK=0001045810",
-          "updatedAt": "2026-12-22T10:50:27+08:00"
+          "updatedAt": "2026-12-22T16:58:30+08:00"
         },
         {
           "type": "资讯",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/NVDA",
-          "updatedAt": "2026-12-22T10:50:27+08:00"
+          "updatedAt": "2026-12-22T16:58:30+08:00"
         }
       ],
       "stale": false,
@@ -1139,12 +1139,21 @@
         "target": "86.81 美元",
         "consensus": "买入（42 位分析师）",
         "nextEarnings": "2027-01-28（预计）",
-        "asOf": "Yahoo Finance 自动更新于 2026-12-22 10:50 UTC+8",
+        "asOf": "Yahoo Finance 自动更新于 2026-12-22 16:58 UTC+8",
         "fcfStale": false,
         "fcfAsOf": "2026-09-30",
         "nextEarningsSource": "Yahoo Finance"
       },
       "news": [
+        {
+          "date": "2026-12-22",
+          "cat": "业务",
+          "title": "Exclusive-Intel wins major China AI chip commitments as Nvidia falters",
+          "summary": "Dec 22 (Reuters) - Intel has won major purchase commitments for its new artificial intelligence chips in China, three people familiar with the matter said, seizing an opening creat",
+          "source": "Reuters",
+          "url": "https://finance.yahoo.com/technology/ai/articles/exclusive-intel-wins-major-china-063206159.html",
+          "auto": true
+        },
         {
           "date": "2026-12-21",
           "cat": "业务",
@@ -1636,25 +1645,25 @@
           "type": "行情与日K线",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/INTC",
-          "updatedAt": "2026-12-22T10:50:27+08:00"
+          "updatedAt": "2026-12-22T16:58:30+08:00"
         },
         {
           "type": "估值与一致预期",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/INTC",
-          "updatedAt": "2026-12-22T10:50:27+08:00"
+          "updatedAt": "2026-12-22T16:58:30+08:00"
         },
         {
           "type": "财报与财季截止日",
           "name": "SEC EDGAR XBRL / Yahoo Finance",
           "url": "https://www.sec.gov/edgar/browse/?CIK=0000050863",
-          "updatedAt": "2026-12-22T10:50:27+08:00"
+          "updatedAt": "2026-12-22T16:58:30+08:00"
         },
         {
           "type": "资讯",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/INTC",
-          "updatedAt": "2026-12-22T10:50:27+08:00"
+          "updatedAt": "2026-12-22T16:58:30+08:00"
         }
       ],
       "stale": false,
@@ -1947,7 +1956,7 @@
         }
       ],
       "valuation": {
-        "peTtm": 20.57,
+        "peTtm": 20.65,
         "peFwd": 11.13,
         "ocfTtm": "513 亿美元",
         "fcfTtm": "−432 亿美元",
@@ -1957,12 +1966,30 @@
         "target": "204.25 美元",
         "consensus": "强烈买入（41 位分析师）",
         "nextEarnings": "2027-03-11（预计）",
-        "asOf": "Yahoo Finance 自动更新于 2026-12-22 10:50 UTC+8",
+        "asOf": "Yahoo Finance 自动更新于 2026-12-22 16:58 UTC+8",
         "fcfStale": true,
         "fcfAsOf": "2026-08-31",
         "nextEarningsSource": "Yahoo Finance"
       },
       "news": [
+        {
+          "date": "2026-12-22",
+          "cat": "业务",
+          "title": "Dan Ives Sees A March 2027 Tech Recovery, But 3 Things Need To Go Right First — Jim Cramer Says NVDA, ORCL Are Already Turning The Tide",
+          "summary": "Jim Cramer credited deeply oversold market conditions and encouraging developments at Nvidia and Oracle for Wall Street’s rebound.",
+          "source": "Stocktwits",
+          "url": "https://stocktwits.com/news-articles/markets/equity/dan-ives-march-2027-tech-recovery-3-things-right-jim-cramer-nvda-orcl-turning-tide/cNdhIPYRa4I",
+          "auto": true
+        },
+        {
+          "date": "2026-12-22",
+          "cat": "业务",
+          "title": "Cognizant introduces agentic AI offering for Oracle enterprise finance",
+          "summary": "The service combines Oracle applications and marketplace AI models for finance workflows, with configurable human oversight and governance controls.",
+          "source": "Verdict",
+          "url": "https://www.verdict.co.uk/cognizant-introduces-agentic-ai-oracle/",
+          "auto": true
+        },
         {
           "date": "2026-12-21",
           "cat": "业务",
@@ -2015,24 +2042,6 @@
           "summary": "Growing cyberthreats could boost cloud security demand and raise AI infrastructure costs.",
           "source": "GuruFocus.com",
           "url": "https://finance.yahoo.com/technology/ai/articles/oracles-70-billion-ai-spending-140232876.html",
-          "auto": true
-        },
-        {
-          "date": "2026-12-21",
-          "cat": "业务",
-          "title": "Oracle Co-CEO Says 500 People Could Run Its Cloud Business, 93% Fewer Than Oracle Listed in One Unit: Report",
-          "summary": "Oracle (NYSE:ORCL) plans to pour more into its AI buildout this fiscal year than its entire business brought in last year, yet co-CEO Clay Magouyrk reportedly believes 500 people o",
-          "source": "Benzinga Prediction Markets",
-          "url": "https://www.benzinga.com/markets/prediction-markets/26/12/64334936/oracle-cloud-unit-job-cuts?utm_source=yahooFinance&utm_campaign=partner_feed&utm_medium=referral",
-          "auto": true
-        },
-        {
-          "date": "2026-12-21",
-          "cat": "市场",
-          "title": "Can Oracle Stock Hit $170?",
-          "summary": "Oracle stock closed at about $120 on Friday, more than 50% below its highest close of the past year. The case for a big rise is simple. Oracle has signed customers to years of cont",
-          "source": "Trefis",
-          "url": "https://www.trefis.com/stock/orcl/articles/637057/can-oracle-stock-hit-170/2026-12-21",
           "auto": true
         },
         {
@@ -2473,25 +2482,25 @@
           "type": "行情与日K线",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/ORCL",
-          "updatedAt": "2026-12-22T10:50:27+08:00"
+          "updatedAt": "2026-12-22T16:58:30+08:00"
         },
         {
           "type": "估值与一致预期",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/ORCL",
-          "updatedAt": "2026-12-22T10:50:27+08:00"
+          "updatedAt": "2026-12-22T16:58:30+08:00"
         },
         {
           "type": "财报与财季截止日",
           "name": "SEC EDGAR XBRL / Yahoo Finance",
           "url": "https://www.sec.gov/edgar/browse/?CIK=0001341439",
-          "updatedAt": "2026-12-22T10:50:27+08:00"
+          "updatedAt": "2026-12-22T16:58:30+08:00"
         },
         {
           "type": "资讯",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/ORCL",
-          "updatedAt": "2026-12-22T10:50:27+08:00"
+          "updatedAt": "2026-12-22T16:58:30+08:00"
         }
       ],
       "stale": false,
@@ -2502,18 +2511,18 @@
       "ticker": "000660.KS",
       "name": "SK 海力士",
       "currency": "KRW",
-      "price": 1247000.0,
-      "dayPct": 1.8,
-      "ytdPct": 91.55,
-      "m1Pct": 12.04,
-      "m3Pct": -28.54,
+      "price": 1182000.0,
+      "dayPct": -5.21,
+      "ytdPct": 81.57,
+      "m1Pct": 8.94,
+      "m3Pct": -36.35,
       "hi52": 2987000,
       "hi52Date": "2026-06-25",
-      "lo52": 567000.0,
-      "lo52Date": "2025-12-22",
-      "marketCap": "838.45 万亿韩元",
-      "marketCapUsdB": 626.75,
-      "lastCloseDate": "2026-12-21",
+      "lo52": 581000.0,
+      "lo52Date": "2025-12-23",
+      "marketCap": "833.51 万亿韩元",
+      "marketCapUsdB": 621.9,
+      "lastCloseDate": "2026-12-22",
       "weekly": [
         {
           "d": "2025-12-12",
@@ -2732,8 +2741,8 @@
           "c": 1225000.0
         },
         {
-          "d": "2026-12-21",
-          "c": 1247000.0
+          "d": "2026-12-22",
+          "c": 1182000.0
         }
       ],
       "latestQuarter": "2026 Q3",
@@ -2785,7 +2794,7 @@
       ],
       "valuation": {
         "peTtm": 4.61,
-        "peFwd": 2.23,
+        "peFwd": 2.22,
         "ocfTtm": "166 万亿韩元",
         "fcfTtm": "122 万亿韩元",
         "cash": "114 万亿韩元",
@@ -2794,7 +2803,7 @@
         "target": "272.0 万韩元",
         "consensus": "强烈买入（39 位分析师）",
         "nextEarnings": "2027-01-27（预计）",
-        "asOf": "Yahoo Finance 自动更新于 2026-12-22 10:50 UTC+8",
+        "asOf": "Yahoo Finance 自动更新于 2026-12-22 16:58 UTC+8",
         "fcfStale": false,
         "fcfAsOf": "2026-09-30",
         "nextEarningsSource": "Yahoo Finance"
@@ -2890,7 +2899,6 @@
       "source": "行情、估值与资讯：Yahoo Finance；财报：SK hynix Newsroom",
       "tvSymbol": "KRX:000660",
       "ohlcv": [
-        ["2025-10-31", 557000.0, 566000.0, 552000.0, 559000.0, 3351809],
         ["2025-11-03", 557000.0, 624000.0, 555000.0, 620000.0, 5787058],
         ["2025-11-04", 611000.0, 614000.0, 583000.0, 586000.0, 5969769],
         ["2025-11-05", 563000.0, 587000.0, 532000.0, 579000.0, 8976222],
@@ -3169,7 +3177,8 @@
         ["2026-12-16", 1110000.0, 1199000.0, 1101000.0, 1176000.0, 3627056],
         ["2026-12-17", 1240000.0, 1244000.0, 1208000.0, 1224000.0, 2481166],
         ["2026-12-18", 1229000.0, 1267000.0, 1194000.0, 1225000.0, 3786235],
-        ["2026-12-21", 1236000.0, 1260000.0, 1202000.0, 1247000.0, 2674815]
+        ["2026-12-21", 1236000.0, 1260000.0, 1202000.0, 1247000.0, 2674815],
+        ["2026-12-22", 1228000.0, 1242000.0, 1170000.0, 1182000.0, 1861509]
       ],
       "priceStatus": "closed",
       "sources": [
@@ -3177,30 +3186,30 @@
           "type": "行情与日K线",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/000660.KS",
-          "updatedAt": "2026-12-22T10:50:27+08:00"
+          "updatedAt": "2026-12-22T16:58:30+08:00"
         },
         {
           "type": "估值与一致预期",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/000660.KS",
-          "updatedAt": "2026-12-22T10:50:27+08:00"
+          "updatedAt": "2026-12-22T16:58:30+08:00"
         },
         {
           "type": "季度财报",
           "name": "SK hynix Newsroom",
           "url": "https://news.skhynix.com/en/",
-          "updatedAt": "2026-12-22T10:50:27+08:00"
+          "updatedAt": "2026-12-22T16:58:30+08:00"
         },
         {
           "type": "资讯",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/000660.KS",
-          "updatedAt": "2026-12-22T10:50:27+08:00"
+          "updatedAt": "2026-12-22T16:58:30+08:00"
         }
       ],
       "stale": false,
       "lastError": null,
-      "dataAsOf": "2026-12-21"
+      "dataAsOf": "2026-12-22"
     },
     {
       "ticker": "TSLA",
@@ -3498,7 +3507,7 @@
         "target": "406.91 美元",
         "consensus": "买入（43 位分析师）",
         "nextEarnings": "2027-01-27（预计）",
-        "asOf": "Yahoo Finance 自动更新于 2026-12-22 10:50 UTC+8",
+        "asOf": "Yahoo Finance 自动更新于 2026-12-22 16:58 UTC+8",
         "fcfStale": false,
         "fcfAsOf": "2026-09-30",
         "nextEarningsSource": "Yahoo Finance"
@@ -3511,6 +3520,15 @@
           "summary": "The special committees of the respective companies could not come to a comprehensive agreement.",
           "source": "Motley Fool",
           "url": "https://www.fool.com/investing/2026/12/21/the-spacex-tesla-merger-is-off-for-now-and-microsoft-wants-more-ai-safety/",
+          "auto": true
+        },
+        {
+          "date": "2026-12-21",
+          "cat": "市场",
+          "title": "A $40 Million Reason to Buy Tesla Stock Today",
+          "summary": "Tesla stock in focus as Texas announced a $40 million grant for the company to support its plans to expand chip development capabilities. Deutsche Bank issued a bullish note on TSL",
+          "source": "Barchart",
+          "url": "https://www.barchart.com/story/news/9385144/a-40-million-reason-to-buy-tesla-stock-today",
           "auto": true
         },
         {
@@ -3565,15 +3583,6 @@
           "summary": "Used-car beats, a European green light and a collectibles upgrade lifted some consumer names, while a weak outlook, price rise and a cooling housing market weighed on others.",
           "source": "Stocktwits",
           "url": "https://stocktwits.com/news-articles/markets/equity/retail-therapy-consumer-etf-diverge-karmax-tesla-funko-rally-petco-stellantis-lennar-stocks-lead-the-declines/cNdQc8QRa3i",
-          "auto": true
-        },
-        {
-          "date": "2026-12-21",
-          "cat": "业务",
-          "title": "Tom Lee Calls Tesla A ‘Granny Shot’ As Musk Sees Used Model S And X Outpricing New Ones",
-          "summary": "Tesla shares have risen more than 17-fold since Fundstrat first picked the stock at a split-adjusted $23 in January 2019.",
-          "source": "Stocktwits",
-          "url": "https://stocktwits.com/news-articles/markets/equity/tom-lee-tesla-granny-shot-musk-used-model-s-and-x-outpricing-new-ones/cNdfsD4Rad8",
           "auto": true
         },
         {
@@ -4014,25 +4023,25 @@
           "type": "行情与日K线",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/TSLA",
-          "updatedAt": "2026-12-22T10:50:27+08:00"
+          "updatedAt": "2026-12-22T16:58:30+08:00"
         },
         {
           "type": "估值与一致预期",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/TSLA",
-          "updatedAt": "2026-12-22T10:50:27+08:00"
+          "updatedAt": "2026-12-22T16:58:30+08:00"
         },
         {
           "type": "财报与财季截止日",
           "name": "SEC EDGAR XBRL / Yahoo Finance",
           "url": "https://www.sec.gov/edgar/browse/?CIK=0001318605",
-          "updatedAt": "2026-12-22T10:50:27+08:00"
+          "updatedAt": "2026-12-22T16:58:30+08:00"
         },
         {
           "type": "资讯",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/TSLA",
-          "updatedAt": "2026-12-22T10:50:27+08:00"
+          "updatedAt": "2026-12-22T16:58:30+08:00"
         }
       ],
       "stale": false,
@@ -4042,27 +4051,27 @@
   ],
   "stale": false,
   "lastError": null,
-  "dataAsOf": "2026-12-21",
+  "dataAsOf": "2026-12-22",
   "sources": {
     "quotes": {
       "name": "Yahoo Finance",
       "url": "https://finance.yahoo.com/",
-      "updatedAt": "2026-12-22T10:50:27+08:00"
+      "updatedAt": "2026-12-22T16:58:30+08:00"
     },
     "usFinancials": {
       "name": "SEC EDGAR XBRL",
       "url": "https://www.sec.gov/edgar/searchedgar/companysearch",
-      "updatedAt": "2026-12-22T02:31:06Z"
+      "updatedAt": "2026-12-22T02:53:36Z"
     },
     "krFinancials": {
       "name": "SK hynix Newsroom",
       "url": "https://news.skhynix.com/en/",
-      "updatedAt": "2026-12-22T10:50:27+08:00"
+      "updatedAt": "2026-12-22T16:58:30+08:00"
     },
     "news": {
       "name": "Yahoo Finance",
       "url": "https://finance.yahoo.com/",
-      "updatedAt": "2026-12-22T10:50:27+08:00"
+      "updatedAt": "2026-12-22T16:58:30+08:00"
     }
   }
 }
