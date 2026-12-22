@@ -7,8 +7,17 @@ on:
     # 每周一至周五 14:15 UTC = 北京时间 22:15（冬令时美东 08:30 公布非农/CPI/PCE 后 45 分钟；夏令时为公布后 1 小时 45 分钟）
     - cron: "15 14 * * 1-5"
   workflow_dispatch: # 在 Actions 页面手动一键刷新
+    inputs:
+      scope:
+        description: "刷新范围：all = 全量；fomc / nfp / cpi / pce = 只刷新对应的宏观数据 Tab"
+        type: choice
+        required: false
+        default: all
+        options: [all, fomc, nfp, cpi, pce]
   push:
     branches: [main]
+
+run-name: ${{ github.event_name == 'workflow_dispatch' && format('数据刷新 scope={0}', inputs.scope || 'all') || (github.event_name == 'schedule' && '定时数据刷新 scope=all' || '代码推送部署（不更新数据）') }}
 
 permissions:
   contents: write
@@ -29,6 +38,16 @@ jobs:
       - name: 检出代码
         uses: actions/checkout@v4
 
+      - name: 确认刷新范围
+        env:
+          SCOPE: ${{ inputs.scope || 'all' }}
+        run: |
+          case "$SCOPE" in
+            all|fomc|nfp|cpi|pce) echo "本次刷新范围：$SCOPE" ;;
+            *) echo "::error::未知的刷新范围 $SCOPE"; exit 1 ;;
+          esac
+          echo "SCOPE=$SCOPE" >> "$GITHUB_ENV"
+
       - name: 安装 Python 3.11
         uses: actions/setup-python@v5
         with:
@@ -40,54 +59,63 @@ jobs:
 
       - name: 更新 data/stocks.json
         id: update_stocks
+        if: github.event_name != 'workflow_dispatch' || inputs.scope == '' || inputs.scope == 'all'
         timeout-minutes: 8
         continue-on-error: true   # Yahoo Finance 临时故障时不阻断当天 SEC / 宏观数据的提交与部署
         run: python scripts/update_data.py
 
       - name: 更新搜索名单 data/universe.json（美股 + 港股；下载失败时保留旧文件）
         id: update_universe
+        if: github.event_name != 'workflow_dispatch' || inputs.scope == '' || inputs.scope == 'all'
         timeout-minutes: 8
         continue-on-error: true
         run: python scripts/build_universe.py
 
       - name: 更新 SEC EDGAR 数据（sec_cik.json 代码对照、sec_xbrl_core.json + sec_xbrl_shards/ 官方 XBRL 分片、sec_filings.json 公告快照；下载失败时保留旧文件）
         id: update_sec
+        if: github.event_name != 'workflow_dispatch' || inputs.scope == '' || inputs.scope == 'all'
         timeout-minutes: 10
         continue-on-error: true
         run: python scripts/build_sec.py
 
       - name: 更新财报档案 data/earnings_archive.json（基于 SEC EDGAR 官方 XBRL 与公告快照自动生成；失败时保留旧文件）
         id: update_earnings
+        if: github.event_name != 'workflow_dispatch' || inputs.scope == '' || inputs.scope == 'all'
         timeout-minutes: 5
         continue-on-error: true
         run: python scripts/build_earnings_archive.py
 
       - name: 更新全美股公司筛选索引 data/us_screener.json（基于 SEC EDGAR 官方 XBRL Frames API；失败时保留旧文件）
         id: update_screener
+        if: github.event_name != 'workflow_dispatch' || inputs.scope == '' || inputs.scope == 'all'
         timeout-minutes: 8
         continue-on-error: true
         run: python scripts/update_screener.py
 
       - name: 更新美联储 FOMC 会议 data/fomc.json（federalreserve.gov 官方日程与声明；下载失败时保留旧文件）
         id: update_fomc
+        if: github.event_name != 'workflow_dispatch' || inputs.scope == '' || inputs.scope == 'all' || inputs.scope == 'fomc'
         timeout-minutes: 8
         continue-on-error: true
         run: python scripts/update_fomc.py
 
       - name: 更新美国非农数据 data/nfp.json（bls.gov 官方发布日程、Employment Situation 新闻稿与 BLS 公共数据 API；下载失败时保留旧文件）
         id: update_nfp
+        if: github.event_name != 'workflow_dispatch' || inputs.scope == '' || inputs.scope == 'all' || inputs.scope == 'nfp'
         timeout-minutes: 10
         continue-on-error: true
         run: python scripts/update_nfp.py
 
       - name: 更新美国 CPI 通胀数据 data/cpi.json（BLS 公共数据 API、bls.gov 官方 CPI 发布日程与新闻稿；下载失败时保留旧文件）
         id: update_cpi
+        if: github.event_name != 'workflow_dispatch' || inputs.scope == '' || inputs.scope == 'all' || inputs.scope == 'cpi'
         timeout-minutes: 12
         continue-on-error: true
         run: python scripts/update_cpi.py
 
       - name: 更新美国 PCE 通胀数据 data/pce.json（BEA 官方发布日程、Personal Income and Outlays 新闻稿与 NIPA 月度数据表；下载失败时保留旧文件）
         id: update_pce
+        if: github.event_name != 'workflow_dispatch' || inputs.scope == '' || inputs.scope == 'all' || inputs.scope == 'pce'
         timeout-minutes: 8
         continue-on-error: true
         run: python scripts/update_pce.py
@@ -102,8 +130,17 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git rm -q --cached --ignore-unmatch data/sec_xbrl.json   # 旧的 5.5 MB 单体 XBRL 文件已拆分，确保不再保留
-          git add -A data/stocks.json data/universe.json data/sec_cik.json data/sec_xbrl_core.json data/sec_xbrl_shards data/sec_filings.json data/earnings_archive.json data/us_screener.json data/fomc.json data/nfp.json data/cpi.json data/pce.json
+          SCOPE="${SCOPE:-all}"
+          case "$SCOPE" in
+            fomc|nfp|cpi|pce)
+              # 局部刷新：只提交本 Tab 对应的数据文件，其余数据文件即使有变化也不提交
+              git add -A -- "data/$SCOPE.json" ;;
+            *)
+              git rm -q --cached --ignore-unmatch data/sec_xbrl.json   # 旧的 5.5 MB 单体 XBRL 文件已拆分，确保不再保留
+              git add -A data/stocks.json data/universe.json data/sec_cik.json data/sec_xbrl_core.json data/sec_xbrl_shards data/sec_filings.json data/earnings_archive.json data/us_screener.json data/fomc.json data/nfp.json data/cpi.json data/pce.json ;;
+          esac
+          echo "本次提交范围：$SCOPE"
+          git diff --cached --name-only
           if git diff --cached --quiet; then
             echo "数据无变化"
           else
@@ -145,6 +182,8 @@ jobs:
           }
           {
             echo "## 数据更新状态汇总"
+            echo ""
+            echo "刷新范围：${SCOPE:-all}（局部范围只运行对应的宏观脚本，只提交对应的数据文件）"
             echo ""
             echo "| 步骤 | 脚本 | 结果 | 数据状态 |"
             echo "| --- | --- | --- | --- |"

@@ -1416,3 +1416,24 @@ html[data-theme="dark"] .rf-stale-note { color: #fbbf24; }
   .ov-table .lq-time, .ov-table .lq-why { white-space: nowrap; }
   #updated-badge { white-space: normal; }
 }
+
+/* 宏观子 Tab 局部刷新 */
+.macro-partial { margin: -6px 0 12px; }
+.macro-partial .mp-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.macro-partial .mp-btn { font-size: 13px; padding: 6px 12px; white-space: nowrap; }
+.macro-partial .mp-btn:disabled { opacity: .6; cursor: default; }
+.macro-partial .mp-desc { font-size: 12px; color: var(--text-3); line-height: 1.5; min-width: 0; }
+.macro-partial .mp-progress, .macro-partial .mp-result { margin-top: 8px; border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; background: var(--surface); font-size: 13px; }
+.macro-partial .mp-progress-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 10px; margin-bottom: 8px; }
+.macro-partial .mp-progress-head a { font-size: 12.5px; color: var(--accent); }
+.macro-partial .mp-line { margin: 8px 0 0; line-height: 1.6; overflow-wrap: anywhere; }
+.macro-partial .mp-sub { font-size: 12px; color: var(--text-3); }
+.macro-partial .mp-ok { color: #15803d; }
+.macro-partial .mp-warn { color: #b45309; }
+.macro-partial .mp-bad { color: #b91c1c; }
+.macro-partial .mp-meta { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 8px; font-size: 12.5px; color: var(--text-2); }
+.macro-partial .mp-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.macro-partial .mp-actions .btn { text-decoration: none; display: inline-flex; align-items: center; font-size: 13px; }
+html[data-theme="dark"] .macro-partial .mp-ok { color: #4ade80; }
+html[data-theme="dark"] .macro-partial .mp-warn { color: #fbbf24; }
+html[data-theme="dark"] .macro-partial .mp-bad { color: #f87171; }

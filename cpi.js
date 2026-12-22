@@ -487,5 +487,5 @@
     });
   };
 
-  window.StockCpi = { open: openModal, close: closeModal, ui: ui, getData: function () { return data; } };
+  window.StockCpi = { reload: function () { data = null; loading = null; return load(); }, open: openModal, close: closeModal, ui: ui, getData: function () { return data; } };
 })();

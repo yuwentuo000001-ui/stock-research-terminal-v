@@ -525,5 +525,5 @@
     });
   };
 
-  window.StockPce = { open: openModal, close: closeModal, ui: ui, getData: function () { return data; } };
+  window.StockPce = { reload: function () { data = null; loading = null; return load(); }, open: openModal, close: closeModal, ui: ui, getData: function () { return data; } };
 })();

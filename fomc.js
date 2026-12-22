@@ -420,5 +420,5 @@
     });
   };
 
-  window.StockFomc = { open: openModal, close: closeModal, ui: ui, getData: function () { return data; } };
+  window.StockFomc = { reload: function () { data = null; loading = null; return load(); }, open: openModal, close: closeModal, ui: ui, getData: function () { return data; } };
 })();

@@ -1206,6 +1206,7 @@
     var body = window.StockDashHooks && window.StockDashHooks.moduleHtml ? window.StockDashHooks.moduleHtml(sub, null) || "" : "";
     return '<div class="section-head macro-head"><h2 class="stock-title">宏观数据 <span class="n">美联储 FOMC · 非农 · CPI · PCE（官方来源）</span></h2></div>' +
       subtabsHtml("macro", MACRO_SUBS, MACRO_SUB_LABELS, sub) +
+      '<div class="macro-partial" id="macro-partial" data-scope="' + sub + '"></div>' +
       '<section class="card macro-card" data-module="' + sub + '"><div class="card-body">' + (body || '<p class="muted">宏观数据模块加载中…</p>') + "</div></section>";
   }
 
@@ -1706,6 +1707,19 @@
       try { document.dispatchEvent(new CustomEvent("stockdash:stalechecked")); } catch (e) {}
     });
   }
+
+  // 宏观子 Tab 局部刷新完成后，重新核对缓存提示
+  // detail: { scope, stale }，只用刚重新加载的这个文件更新提示，不再重新请求其他宏观文件
+  document.addEventListener("stockdash:macroreloaded", function (ev) {
+    var d = ev && ev.detail;
+    var src = d && STALE_SOURCES.filter(function (x) { return x.file === "data/" + d.scope + ".json"; })[0];
+    if (!src || !state.staleChecked) { checkStaleSources(); return; }
+    var names = (state.staleNames || []).filter(function (n) { return n !== src.name; });
+    if (d.stale === true) names.push(src.name);
+    state.staleNames = names;
+    renderUpdatedBadge();
+    try { document.dispatchEvent(new CustomEvent("stockdash:stalechecked")); } catch (e) {}
+  });
 
   // 等 search.js 注册完成后再启动，保证刷新后能恢复上次查看的搜索股票
   function start() { setTimeout(boot, 0); }
