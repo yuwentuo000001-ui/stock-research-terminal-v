@@ -480,7 +480,7 @@
           '<div class="pf-card-grid">' +
             '<div><span>持股</span><b>' + esc(fmtShares(it.shares)) + " 股</b></div>" +
             '<div><span>成本</span><b>' + esc(fmtUnitPrice(it.avgCost, cur)) + "</b></div>" +
-            '<div><span>最新</span><b>' + (it.loading && !isNum(it.price) ? "加载中…" : esc(fmtUnitPrice(it.price, cur))) + "</b>" + pfQuoteHtml(it.quote) + "</div>" +
+            '<div class="pf-latest"><div class="pf-latest-line"><span>最新</span><b>' + (it.loading && !isNum(it.price) ? "加载中…" : esc(fmtUnitPrice(it.price, cur))) + "</b></div>" + pfQuoteHtml(it.quote) + "</div>" +
             '<div><span>市值</span><b>' + esc(fmtMoney(it.mktVal, cur)) + "</b></div>" +
           "</div>" +
           '<div class="pf-card-foot">' +

@@ -321,6 +321,10 @@
     if (!box) return;
     var badge = document.getElementById("updated-badge");
     var h = '<div class="rf-kv"><span class="rf-k">当前页面数据</span><span class="rf-v">' + esc(badge ? badge.textContent : "—") + '</span></div>';
+    var staleTxt = window.StockDash && typeof window.StockDash.staleSummary === "function" ? window.StockDash.staleSummary() : "";
+    if (staleTxt) {
+      h += '<div class="rf-kv rf-stale-kv"><span class="rf-k">缓存提示</span><span class="rf-v rf-stale-note">' + esc(staleTxt) + '：对应数据最近一次后台更新失败，当前展示的是上一次保存的缓存，并非最新数据。详情见对应模块页面的缓存说明。</span></div>';
+    }
     if (latestRun) {
       h += '<div class="rf-kv"><span class="rf-k">最近一次 Actions 运行</span><span class="rf-v"><span class="rf-pill ' + statusCls(latestRun) + '">' + esc(statusZh(latestRun)) + '</span> · ' + esc(eventZh(latestRun.event)) + ' · ' + esc(fmtBj(latestRun.updated_at || latestRun.created_at)) + ' · <a href="' + esc(latestRun.html_url) + '" target="_blank" rel="noopener">查看 ↗</a></span></div>';
     } else {
@@ -517,4 +521,9 @@
     });
     renderButton();
   })();
+
+  document.addEventListener("stockdash:stalechecked", function () {
+    if (modal && modal.querySelector("#rf-status")) renderStatus();
+  });
+
 })();

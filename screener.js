@@ -673,10 +673,16 @@
       if (note) bizHtml = '<strong>' + esc(note) + '</strong><span class="muted">（看板摘要）</span> · ' + bizHtml;
     } else if (sub && sub.status === "loading") {
       bizHtml = (note ? '<strong>' + esc(note) + '</strong><span class="muted">（看板摘要）</span> · ' : "") + '<span class="muted">正在从 SEC EDGAR 获取官方 SIC 行业分类…</span>';
-    } else if (note) {
-      bizHtml = '<strong>' + esc(note) + '</strong> <span class="muted">（看板摘要；SEC SIC 分类待加载）</span>';
+    } else if (sub && sub.status === "ok") {
+      // SEC 已成功返回，但该申报主体确实没有 SIC 分类
+      bizHtml = (note ? '<strong>' + esc(note) + '</strong><span class="muted">（看板摘要）</span> · ' : "") +
+        '<span class="muted">SEC EDGAR 暂无该标的 SIC 行业分类披露（可能为 ETF、ETN、基金或非标准申报主体）</span>';
     } else {
-      bizHtml = '<span class="muted">SEC EDGAR 暂无该标的 SIC 行业分类披露（可能为 ETF、ETN、基金或非标准申报主体）</span>';
+      // 请求失败、尚未返回或没有 CIK：不能据此说「暂无披露」；本地没有 SIC 数据，如实说明
+      var why = !cik ? "未找到该公司的 SEC CIK" : (sub && sub.status === "err" ? "浏览器直连 SEC EDGAR 失败" : "尚未取得 SEC 返回结果");
+      bizHtml = (note ? '<strong>' + esc(note) + '</strong><span class="muted">（看板摘要）</span> · ' : "") +
+        '<span class="muted">SEC 行业分类暂时无法获取（' + esc(why) + '；本地暂无 SIC 数据）' +
+        (cik ? ' <a href="' + esc(cikUrl(cik)) + '" target="_blank" rel="noopener noreferrer">在 SEC EDGAR 查看 ↗</a>' : "") + '</span>';
     }
 
     var cur = (fin && fin.cur) || "USD";

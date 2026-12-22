@@ -408,7 +408,15 @@
       badge = "SEC EDGAR 会话缓存" + (hhmm ? "（读取于 " + hhmm + "）" : "");
       badgeCls = "sec-b-cache";
     }
-    else { badge = "静态快照缓存"; badgeCls = "sec-b-cache"; }
+    else {
+      // 直连失败：只有确实存在本地公告快照时才标「静态快照缓存」，否则如实标为直连失败
+      var snapHas = !!(snap && snap.ciks && snap.ciks[cik]);
+      if (!snapHas && SD.state && SD.state.data) {
+        snapHas = (SD.state.data.stocks || []).some(function (x) { return x.secFilings && x.secFilings.cik === cik; });
+      }
+      if (snapHas) { badge = "静态快照缓存"; badgeCls = "sec-b-cache"; }
+      else { badge = "SEC 直连失败 · 暂无本地公告快照"; badgeCls = "sec-b-cache"; }
+    }
     h += '<div class="sec-head"><div class="sec-head-main"><b>' + esc(name) + '</b> <span class="muted small">CIK: ' + esc(cik) + "</span> " +
       '<span class="sec-badge ' + badgeCls + '">' + esc(badge) + "</span></div>" +
       '<div class="sec-head-actions"><button type="button" class="btn" data-sec-refresh="' + esc(cik) + '">刷新</button>' +

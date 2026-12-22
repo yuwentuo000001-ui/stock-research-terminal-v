@@ -853,7 +853,7 @@
       '<div id="tv-tape-wrap" class="tv-tape-wrap"><div class="muted small" style="margin-bottom:4px">实时报价 · TradingView</div><div id="tv-tape" class="tradingview-widget-container tv-tape"></div></div>';
     h += liveStatusHtml(activeRows);
     if (window.StockPortfolio && window.StockPortfolio.renderOverviewPanel) h += window.StockPortfolio.renderOverviewPanel();
-    h += '<div class="card"><div class="table-wrap"><table><thead><tr>' + SORT_COLS.map(function (c) {
+    h += '<div class="card"><div class="ov-scroll-hint" aria-hidden="true">← 左右滑动查看更多指标，股票名列固定 →</div><div class="table-wrap ov-table-wrap"><table class="ov-table"><thead><tr>' + SORT_COLS.map(function (c) {
       var arrow = state.sortKey === c.key ? (state.sortDir === 1 ? " ▲" : " ▼") : "";
       return '<th class="sortable" data-sort="' + c.key + '" title="点击排序">' + esc(c.label) + arrow + "</th>";
     }).join("") + "</tr></thead><tbody>";
@@ -1611,7 +1611,8 @@
     stockSubtabsHtml: stockSubtabsHtml,
     stockHeaderQuote: stockHeaderQuote,
     savePriceMode: savePriceMode,
-    theme: currentTheme
+    theme: currentTheme,
+    staleSummary: staleSummaryText
   };
 
   // ---------------------------------------------------------------- boot
@@ -1656,12 +1657,53 @@
         else if (o.tab === "stocks" && (state.view === "ALL" || state.view === "MACRO")) state.view = state.lastStock || state.view;
         render();
       });
-      var badge = $("#updated-badge");
-      badge.textContent = fmtUpdated(state.data.updatedAt) + " · 各市场最新已收盘" + (state.data.stale ? "（部分缓存）" : "");
+      renderUpdatedBadge();
+      checkStaleSources();
       render();
     }).catch(function (err) {
       $("#updated-badge").textContent = "数据加载失败";
       $("#app").innerHTML = '<div class="error"><b>无法加载数据文件</b><p class="secondary">请确认通过网页地址（如 GitHub Pages 或本地服务器）访问，而不是直接双击打开文件。<br>错误信息：' + esc(err.message) + "</p></div>";
+    });
+  }
+
+  // 汇总提示：任一宏观 / 行情 / 财报数据文件 stale: true 时，在顶栏与刷新中心标明「沿用缓存」，不把缓存说成最新
+  var STALE_SOURCES = [
+    { file: "data/cpi.json", name: "CPI" },
+    { file: "data/fomc.json", name: "FOMC" },
+    { file: "data/nfp.json", name: "非农" },
+    { file: "data/pce.json", name: "PCE" },
+    { file: "data/earnings_archive.json", name: "财报档案" }
+  ];
+  state.staleNames = [];
+  state.staleChecked = false;
+  function staleSummaryText() {
+    var names = [];
+    if (state.data && (state.data.stale || (state.data.stocks || []).some(function (x) { return x && x.stale; }))) names.push("行情");
+    (state.staleNames || []).forEach(function (n) { if (names.indexOf(n) < 0) names.push(n); });
+    return names.length ? names.join("、") + " 沿用缓存（非最新）" : "";
+  }
+  function renderUpdatedBadge() {
+    var badge = $("#updated-badge");
+    if (!badge || !state.data) return;
+    var txt = fmtUpdated(state.data.updatedAt) + " · 各市场最新已收盘" + (state.data.stale ? "（部分缓存）" : "");
+    var sum = staleSummaryText();
+    badge.textContent = txt;
+    if (sum) {
+      var sp = document.createElement("span");
+      sp.className = "badge-stale";
+      sp.textContent = " · " + sum;
+      badge.appendChild(sp);
+      badge.title = sum + "：对应数据文件最近一次后台更新失败，当前展示的是上一次缓存，详情见各模块页面。";
+    }
+  }
+  function checkStaleSources() {
+    Promise.all(STALE_SOURCES.map(function (src) {
+      return fetchJson(src.file).then(function (d) { return d && d.stale === true ? src.name : ""; }, function () { return ""; });
+    })).then(function (names) {
+      state.staleNames = names.filter(Boolean);
+      state.staleChecked = true;
+      renderUpdatedBadge();
+      try { document.dispatchEvent(new CustomEvent("stockdash:stalechecked")); } catch (e) {}
     });
   }
 
