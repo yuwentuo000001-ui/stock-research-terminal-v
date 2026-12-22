@@ -1,5 +1,5 @@
 /* 股票投研看板 Service Worker — Network-First 离线壳 */
-const CACHE_NAME = "stockdash-shell-v202612220615";
+const CACHE_NAME = "stockdash-shell-v202612221055";
 const SHELL_URLS = [
   "./",
   "./index.html",
@@ -7,7 +7,8 @@ const SHELL_URLS = [
   "./icons/icon-192.png",
   "./icons/icon-512.png",
   "./icons/apple-touch-icon.png",
-  "./data/stocks.json"
+  "./data/stocks.json",
+  "./refresh.js?v=202612221055"
 ];
 
 self.addEventListener("install", function (event) {

@@ -1,0 +1,520 @@
+/* 数据刷新中心：页内一键触发 GitHub Actions 全量刷新 + 实时进度 + 本地 Token 配置
+   Token 仅保存在当前浏览器 localStorage，绝不写入代码或上传到其它地方。 */
+(function () {
+  "use strict";
+  var OWNER = "yuwentuo000001-ui", REPO = "stock-research-terminal-v", WF = "update-and-deploy.yml";
+  var API = "https://api.github.com/repos/" + OWNER + "/" + REPO;
+  var WF_PAGE = "https://github.com/" + OWNER + "/" + REPO + "/actions/workflows/" + WF;
+  var TOKEN_PAGE = "https://github.com/settings/personal-access-tokens/new";
+  var LS_TOKEN = "stockdash_gh_pat_v1";
+  var LS_TRACK = "stockdash_refresh_track_v1";
+  var POLL_OPEN_MS = 9000, POLL_BG_MS = 20000, FIND_TIMEOUT_MS = 120000;
+
+  var btn = document.getElementById("refresh-open");
+  if (!btn) return;
+
+  var modal = null, tokenDetails = null, lastFocus = null;
+  var latestRun = null;          // 最新一次运行（任意状态）
+  var latestErr = "";
+  var track = null;              // { id, dispatchedAt, run }
+  var phase = "idle";            // idle | dispatching | finding | running | done | failed
+  var notice = null;             // { kind: info|ok|warn|err, html }
+  var jobs = null;
+  var pollTimer = null, tickTimer = null, busy = false;
+  var tokenMsg = null;
+
+  // ------------------------------------------------------------ utils
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  function getToken() { try { return (localStorage.getItem(LS_TOKEN) || "").trim(); } catch (e) { return ""; } }
+  function setToken(t) { try { if (t) localStorage.setItem(LS_TOKEN, t); else localStorage.removeItem(LS_TOKEN); } catch (e) {} }
+  function saveTrack() { try { if (track) localStorage.setItem(LS_TRACK, JSON.stringify({ id: track.id || null, dispatchedAt: track.dispatchedAt || null })); else localStorage.removeItem(LS_TRACK); } catch (e) {} }
+  function loadTrack() { try { var o = JSON.parse(localStorage.getItem(LS_TRACK) || "null"); return o && (o.id || o.dispatchedAt) ? o : null; } catch (e) { return null; } }
+  function fmtBj(iso) {
+    if (!iso) return "—";
+    var d = new Date(iso);
+    if (isNaN(d.getTime())) return esc(iso);
+    try {
+      return new Intl.DateTimeFormat("zh-CN", { timeZone: "Asia/Shanghai", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false }).format(d).replace(/\//g, "-") + "（北京时间）";
+    } catch (e) { return iso; }
+  }
+  function fmtDur(ms) {
+    if (!(ms >= 0)) return "—";
+    var s = Math.floor(ms / 1000), m = Math.floor(s / 60);
+    s = s % 60;
+    return m > 0 ? m + " 分 " + (s < 10 ? "0" : "") + s + " 秒" : s + " 秒";
+  }
+  function isActive(run) { return !!run && run.status !== "completed"; }
+  function eventZh(ev) { return { schedule: "定时自动", workflow_dispatch: "手动触发", push: "代码推送" }[ev] || ev || ""; }
+
+  function headers(auth) {
+    var h = { "Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28" };
+    var t = getToken();
+    if (auth && t) h["Authorization"] = "Bearer " + t;
+    return h;
+  }
+  function api(path, opts) {
+    opts = opts || {};
+    var init = { method: opts.method || "GET", headers: headers(opts.auth !== false), cache: "no-store", mode: "cors" };
+    if (opts.body) { init.body = JSON.stringify(opts.body); init.headers["Content-Type"] = "application/json"; }
+    return fetch(API + path, init).then(function (r) {
+      return r.text().then(function (txt) {
+        var data = null;
+        try { data = txt ? JSON.parse(txt) : null; } catch (e) {}
+        return { status: r.status, ok: r.ok, data: data, remaining: r.headers.get("x-ratelimit-remaining") };
+      });
+    });
+  }
+  function errText(res, action) {
+    var msg = res && res.data && res.data.message ? String(res.data.message) : "";
+    if (!res || res.status === 0) return "网络请求失败，请检查网络连接后重试。";
+    if (res.status === 401) return "GitHub 返回 401：Token 无效或已过期，请重新生成并保存 Token。";
+    if (res.status === 403) {
+      if (/rate limit/i.test(msg) || res.remaining === "0") return "GitHub 返回 403：接口请求次数已达上限，请稍后再试" + (getToken() ? "。" : "（保存 Token 可提高上限）。");
+      return "GitHub 返回 403：Token 权限不足，无法" + action + "。请确认该 Token 已选择本仓库并开启 Actions: Read and write 权限。";
+    }
+    if (res.status === 404) return "GitHub 返回 404：找不到刷新工作流，或 Token 没有访问本仓库的权限。请确认 Token 的仓库访问范围包含 " + REPO + "，并开启 Actions: Read and write。";
+    if (res.status === 422) return "GitHub 返回 422：触发请求被拒绝（分支或工作流配置不支持手动触发）。" + (msg ? "详情：" + msg : "");
+    return "GitHub 返回 " + res.status + (msg ? "：" + msg : "") + "。";
+  }
+
+  // ------------------------------------------------------------ data
+  function fetchLatest() {
+    return api("/actions/workflows/" + WF + "/runs?per_page=5").then(function (res) {
+      if (!res.ok) { latestErr = errText(res, "读取运行记录"); return null; }
+      latestErr = "";
+      var runs = (res.data && res.data.workflow_runs) || [];
+      latestRun = runs[0] || null;
+      return runs;
+    }, function () { latestErr = "网络请求失败，暂时无法读取 GitHub Actions 运行状态。"; return null; });
+  }
+  function fetchRun(id) {
+    return api("/actions/runs/" + id).then(function (res) { return res.ok ? res.data : null; }, function () { return null; });
+  }
+  function fetchJobs(id) {
+    return api("/actions/runs/" + id + "/jobs?per_page=20").then(function (res) { return res.ok ? (res.data && res.data.jobs) || [] : null; }, function () { return null; });
+  }
+
+  // ------------------------------------------------------------ polling
+  function stopPoll() { if (pollTimer) { clearTimeout(pollTimer); pollTimer = null; } }
+  function schedulePoll() {
+    stopPoll();
+    if (phase !== "finding" && phase !== "running") return;
+    var open = modal && !modal.hidden;
+    var ms = open ? POLL_OPEN_MS : POLL_BG_MS;
+    if (phase === "finding" && open) ms = 4000; // 刚提交后更快找到新建的 Run
+    pollTimer = setTimeout(poll, ms);
+  }
+  function poll() {
+    pollTimer = null;
+    if (phase === "finding") {
+      fetchLatest().then(function (runs) {
+        if (phase !== "finding") return;
+        var since = track && track.dispatchedAt ? track.dispatchedAt - 60000 : 0;
+        var found = (runs || []).filter(function (r) { return r.event === "workflow_dispatch" && new Date(r.created_at).getTime() >= since; })[0];
+        if (!found) found = (runs || []).filter(function (r) { return isActive(r) && new Date(r.created_at).getTime() >= since; })[0];
+        if (found) {
+          if (notice && notice.kind === "info") notice = null;
+          track.id = found.id; track.run = found; saveTrack();
+          if (found.status === "completed") finish(found); else { phase = "running"; afterRunUpdate(); }
+        } else if (Date.now() - track.dispatchedAt > FIND_TIMEOUT_MS) {
+          notice = { kind: "warn", html: "已提交刷新请求，但暂未在 GitHub Actions 列表中看到新任务。请稍后点击「重新检查状态」，或<a href=\"" + WF_PAGE + "\" target=\"_blank\" rel=\"noopener\">前往 GitHub Actions 查看 ↗</a>。" };
+          phase = "idle"; track = null; saveTrack();
+        }
+        renderAll(); schedulePoll();
+      });
+      return;
+    }
+    if (phase === "running" && track && track.id) {
+      fetchRun(track.id).then(function (run) {
+        if (phase !== "running") return;
+        if (run) { track.run = run; if (latestRun && latestRun.id === run.id) latestRun = run; }
+        if (run && run.status === "completed") { finish(run); return; }
+        return fetchJobs(track.id).then(function (j) { if (j) jobs = j; renderAll(); schedulePoll(); });
+      });
+    }
+  }
+  function afterRunUpdate() {
+    if (track && track.id) fetchJobs(track.id).then(function (j) { if (j) jobs = j; renderAll(); });
+    renderAll(); schedulePoll();
+  }
+  function finish(run) {
+    stopPoll();
+    track.run = run;
+    var ok = run.conclusion === "success";
+    phase = ok ? "done" : "failed";
+    if (!ok) notice = null;
+    try { localStorage.removeItem(LS_TRACK); } catch (e) {}
+    fetchJobs(run.id).then(function (j) { if (j) jobs = j; renderAll(); });
+    fetchLatest().then(renderAll);
+    var open = modal && !modal.hidden;
+    if (!open) toast(ok ? "全量刷新并部署完成！点击顶栏「刷新完成」可重载最新数据。" : "全量刷新任务未成功（" + esc(run.conclusion || "未知") + "），点击顶栏按钮查看详情。");
+    renderAll();
+  }
+
+  function startTracking(run) {
+    track = { id: run.id, dispatchedAt: null, run: run };
+    jobs = null;
+    if (run.status === "completed") { finish(run); return; }
+    phase = "running";
+    saveTrack();
+    afterRunUpdate();
+  }
+
+  // ------------------------------------------------------------ actions
+  function trigger() {
+    if (busy) return;
+    if (!getToken()) {
+      notice = { kind: "warn", html: "尚未配置 GitHub Token。请在下方「GitHub Token 本地安全配置」中保存 Token 后再触发；也可以<a href=\"" + WF_PAGE + "\" target=\"_blank\" rel=\"noopener\">前往 GitHub Actions 手动刷新 ↗</a>。" };
+      if (tokenDetails) tokenDetails.open = true;
+      renderAll();
+      var inp = modal && modal.querySelector("#rf-token"); if (inp) inp.focus();
+      return;
+    }
+    busy = true; phase = "dispatching"; notice = { kind: "info", html: "正在检查是否已有刷新任务…" }; renderAll();
+    fetchLatest().then(function (runs) {
+      var active = (runs || []).filter(isActive)[0];
+      if (active) {
+        busy = false;
+        notice = { kind: "info", html: "当前已有刷新任务正在运行，已为你展示它的实时进度，未重复触发。" };
+        startTracking(active);
+        return;
+      }
+      notice = { kind: "info", html: "正在向 GitHub Actions 提交全量刷新请求…" }; renderAll();
+      return api("/actions/workflows/" + WF + "/dispatches", { method: "POST", body: { ref: "main" } }).then(function (res) {
+        busy = false;
+        if (res.status === 204 || res.ok) {
+          track = { id: null, dispatchedAt: Date.now(), run: null }; jobs = null;
+          phase = "finding"; saveTrack();
+          notice = { kind: "info", html: "刷新请求已提交，正在等待 GitHub 创建任务…" };
+          renderAll();
+          setTimeout(poll, 2500);
+        } else {
+          phase = "idle";
+          notice = { kind: "err", html: esc(errText(res, "触发刷新")) };
+          if (res.status === 401 || res.status === 403 || res.status === 404) { if (tokenDetails) tokenDetails.open = true; }
+          renderAll();
+        }
+      }, function () { busy = false; phase = "idle"; notice = { kind: "err", html: "网络请求失败，未能提交刷新请求，请检查网络后重试。" }; renderAll(); });
+    });
+  }
+
+  function recheck() {
+    notice = null;
+    fetchLatest().then(function (runs) {
+      var active = (runs || []).filter(isActive)[0];
+      if (active && (phase === "idle" || phase === "done" || phase === "failed")) { notice = { kind: "info", html: "检测到有刷新任务正在运行，正在展示实时进度。" }; startTracking(active); }
+      else if (phase === "running" || phase === "finding") poll();
+      renderAll();
+    });
+  }
+
+  function reloadFresh() {
+    var jobsP = [];
+    try {
+      if (window.caches && caches.keys) jobsP.push(caches.keys().then(function (ks) { return Promise.all(ks.map(function (k) { return caches.delete(k); })); }));
+    } catch (e) {}
+    Promise.all(jobsP).catch(function () {}).then(function () {
+      var u = new URL(location.href);
+      u.searchParams.set("_r", String(Date.now()));
+      location.replace(u.toString());
+    });
+  }
+
+  function testToken() {
+    var inp = modal.querySelector("#rf-token");
+    var val = (inp && inp.value.trim()) || getToken();
+    if (!val) { tokenMsg = { kind: "warn", text: "请先输入 Token。" }; renderToken(); return; }
+    tokenMsg = { kind: "info", text: "正在测试连接…" }; renderToken();
+    var h = { "Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28", "Authorization": "Bearer " + val };
+    fetch(API + "/actions/workflows/" + WF, { headers: h, cache: "no-store" }).then(function (r) {
+      if (r.ok) tokenMsg = { kind: "ok", text: "连接成功：Token 可以读取本仓库的 Actions。若触发刷新时提示权限不足，请确认已开启 Actions: Read and write。" };
+      else if (r.status === 401) tokenMsg = { kind: "err", text: "401：Token 无效或已过期。" };
+      else if (r.status === 403) tokenMsg = { kind: "err", text: "403：Token 权限不足或请求次数受限，请确认已开启 Actions 权限。" };
+      else if (r.status === 404) tokenMsg = { kind: "err", text: "404：Token 无法访问本仓库的 Actions，请确认仓库访问范围与 Actions 权限。" };
+      else tokenMsg = { kind: "err", text: "GitHub 返回 " + r.status + "。" };
+      renderToken();
+    }, function () { tokenMsg = { kind: "err", text: "网络请求失败，无法测试连接。" }; renderToken(); });
+  }
+
+  // ------------------------------------------------------------ render
+  function statusZh(run) {
+    if (!run) return "—";
+    if (run.status === "queued" || run.status === "waiting" || run.status === "pending" || run.status === "requested") return "排队中";
+    if (run.status === "in_progress") return "运行中";
+    if (run.status === "completed") return { success: "成功", failure: "失败", cancelled: "已取消", timed_out: "超时", skipped: "已跳过", action_required: "需处理" }[run.conclusion] || run.conclusion || "已完成";
+    return run.status;
+  }
+  function statusCls(run) {
+    if (!run) return "";
+    if (run.status !== "completed") return "rf-s-run";
+    return run.conclusion === "success" ? "rf-s-ok" : "rf-s-bad";
+  }
+
+  function stageInfo() {
+    var list = jobs || [];
+    var upd = list.filter(function (j) { return /update-data/.test(j.name); })[0];
+    var dep = list.filter(function (j) { return /deploy/.test(j.name); })[0];
+    var stage = "准备中（等待 GitHub 分配运行环境）", stageIdx = 0;
+    if (dep && (dep.status === "in_progress" || dep.status === "completed" || dep.status === "queued")) { stage = "部署到 GitHub Pages"; stageIdx = 2; }
+    else if (upd) { stage = "拉取最新行情与财报"; stageIdx = 1; }
+    var cur = null, done = 0, total = 0;
+    list.forEach(function (j) {
+      (j.steps || []).forEach(function (s) {
+        total++;
+        if (s.status === "completed") done++;
+        if (!cur && s.status === "in_progress") cur = s.name;
+      });
+    });
+    if (upd && upd.status === "completed" && (!dep || dep.status === "queued")) stage = "数据更新完成，等待部署到 GitHub Pages";
+    return { stage: stage, stageIdx: stageIdx, current: cur, done: done, total: total, jobs: list };
+  }
+
+  function progressHtml() {
+    var run = track && track.run;
+    var si = stageInfo();
+    var started = run ? new Date(run.run_started_at || run.created_at).getTime() : (track && track.dispatchedAt) || Date.now();
+    var endT = run && run.status === "completed" && run.updated_at ? new Date(run.updated_at).getTime() : Date.now();
+    var pct;
+    if (phase === "done") pct = 100;
+    else if (si.total) pct = Math.max(4, Math.min(96, Math.round(si.done / si.total * 100)));
+    else pct = 4;
+    var title, cls = "";
+    if (phase === "finding" || phase === "dispatching") title = "已提交，等待 GitHub 创建任务…";
+    else if (phase === "done") title = "全量刷新并部署完成！";
+    else if (phase === "failed") { title = "刷新任务未成功：" + statusZh(run); cls = " rf-bad"; }
+    else if (run && run.status !== "in_progress") title = "排队中，等待 GitHub 分配运行环境…";
+    else title = "刷新任务运行中";
+    var h = '<div class="rf-progress' + cls + '" id="rf-progress" data-phase="' + phase + '">';
+    h += '<div class="rf-progress-head"><b>' + esc(title) + '</b>' + (run ? '<a href="' + esc(run.html_url) + '" target="_blank" rel="noopener">查看本次 Run #' + esc(run.run_number || "") + ' ↗</a>' : "") + '</div>';
+    h += '<div class="rf-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pct + '"><div class="rf-bar-fill' + (phase === "running" || phase === "finding" ? " rf-anim" : "") + '" style="width:' + pct + '%"></div></div>';
+    if (phase === "running" || phase === "finding") {
+      h += '<div class="rf-steps-grid">';
+      h += '<div><span class="rf-k">当前阶段</span><span class="rf-v">' + esc(si.stage) + '</span></div>';
+      h += '<div><span class="rf-k">正在执行</span><span class="rf-v">' + esc(si.current || (si.stageIdx ? "步骤切换中…" : "等待开始…")) + '</span></div>';
+      h += '<div><span class="rf-k">已完成步骤</span><span class="rf-v">' + (si.total ? si.done + " / " + si.total : "—") + '</span></div>';
+      h += '<div><span class="rf-k">已耗时</span><span class="rf-v rf-elapsed" data-start="' + started + '">' + fmtDur(Date.now() - started) + '</span></div>';
+      h += '</div>';
+      if (si.jobs.length) {
+        h += '<ol class="rf-joblist">';
+        si.jobs.forEach(function (j) {
+          var nm = /update-data/.test(j.name) ? "拉取最新行情与财报" : (/deploy/.test(j.name) ? "部署到 GitHub Pages" : j.name);
+          h += '<li class="' + (j.status === "completed" ? (j.conclusion === "success" ? "ok" : "bad") : (j.status === "in_progress" ? "run" : "")) + '">' + esc(nm) + ' · ' + esc(statusZh(j)) + '</li>';
+        });
+        h += '</ol>';
+      }
+      h += '<p class="rf-hint">全量刷新通常需要 5–10 分钟。关闭弹窗不影响后台任务，顶栏按钮会继续显示「刷新中…」。</p>';
+    }
+    if (phase === "done") {
+      h += '<p class="rf-done-text">GitHub Actions 已完成数据更新并部署到线上（耗时 ' + fmtDur(endT - started) + '）。点击下方按钮重新加载页面即可看到最新数据。</p>';
+      h += '<div class="rf-row"><button type="button" class="btn em-btn-primary" data-rf="reload">重载最新数据</button></div>';
+    }
+    if (phase === "failed") {
+      h += '<p class="rf-done-text">本次任务结果为「' + esc(statusZh(run)) + '」。失败的数据步骤通常会保留上一次的数据，可打开日志查看原因，或稍后重新触发。</p>';
+      h += '<div class="rf-row">' + (run ? '<a class="btn" href="' + esc(run.html_url) + '" target="_blank" rel="noopener">查看失败日志 ↗</a>' : "") + '<button type="button" class="btn" data-rf="reset">返回</button></div>';
+    }
+    h += '</div>';
+    return h;
+  }
+
+  function renderStatus() {
+    var box = modal.querySelector("#rf-status");
+    if (!box) return;
+    var badge = document.getElementById("updated-badge");
+    var h = '<div class="rf-kv"><span class="rf-k">当前页面数据</span><span class="rf-v">' + esc(badge ? badge.textContent : "—") + '</span></div>';
+    if (latestRun) {
+      h += '<div class="rf-kv"><span class="rf-k">最近一次 Actions 运行</span><span class="rf-v"><span class="rf-pill ' + statusCls(latestRun) + '">' + esc(statusZh(latestRun)) + '</span> · ' + esc(eventZh(latestRun.event)) + ' · ' + esc(fmtBj(latestRun.updated_at || latestRun.created_at)) + ' · <a href="' + esc(latestRun.html_url) + '" target="_blank" rel="noopener">查看 ↗</a></span></div>';
+    } else {
+      h += '<div class="rf-kv"><span class="rf-k">最近一次 Actions 运行</span><span class="rf-v">' + esc(latestErr || "读取中…") + '</span></div>';
+    }
+    box.innerHTML = h;
+  }
+
+  function renderToken() {
+    if (!modal) return;
+    var st = modal.querySelector("#rf-token-state");
+    var has = !!getToken();
+    if (st) st.innerHTML = has ? '<span class="rf-pill rf-s-ok">已保存 Token</span>' : '<span class="rf-pill">未配置 Token</span>';
+    var clr = modal.querySelector('[data-rf="token-clear"]');
+    if (clr) clr.hidden = !has;
+    var msg = modal.querySelector("#rf-token-msg");
+    if (msg) { msg.className = "rf-msg" + (tokenMsg ? " rf-m-" + tokenMsg.kind : ""); msg.textContent = tokenMsg ? tokenMsg.text : ""; }
+    var sum = modal.querySelector("#rf-token-sum-state");
+    if (sum) sum.textContent = has ? "已配置" : "未配置";
+  }
+
+  function renderModal() {
+    if (!modal) return;
+    renderStatus();
+    var nb = modal.querySelector("#rf-notice");
+    nb.hidden = !notice;
+    if (notice) { nb.className = "rf-notice rf-m-" + notice.kind; nb.innerHTML = notice.html; }
+    var pb = modal.querySelector("#rf-progress-wrap");
+    var showP = phase === "finding" || phase === "running" || phase === "done" || phase === "failed" || phase === "dispatching";
+    pb.hidden = !showP;
+    pb.innerHTML = showP ? progressHtml() : "";
+    var tb = modal.querySelector('[data-rf="trigger"]');
+    var running = phase === "running" || phase === "finding" || phase === "dispatching";
+    tb.disabled = running;
+    tb.textContent = running ? "刷新进行中…" : (getToken() ? "触发全量数据刷新（5–10 分钟）" : "触发全量数据刷新（需先配置 Token）");
+    renderToken();
+  }
+
+  function renderButton() {
+    var running = phase === "running" || phase === "finding" || phase === "dispatching";
+    var full = btn.querySelector(".rf-full"), short = btn.querySelector(".rf-short");
+    var f = "刷新数据", s = "刷新", label = "刷新数据";
+    btn.classList.toggle("is-running", running);
+    btn.classList.toggle("is-done", phase === "done");
+    btn.classList.toggle("is-failed", phase === "failed");
+    if (running) { f = "刷新中…"; s = "刷新中"; label = "数据刷新中，点击查看进度"; }
+    else if (phase === "done") { f = "刷新完成"; s = "完成"; label = "全量刷新并部署完成，点击查看"; }
+    else if (phase === "failed") { f = "刷新失败"; s = "失败"; label = "刷新任务未成功，点击查看"; }
+    if (full) full.textContent = f;
+    if (short) short.textContent = s;
+    btn.setAttribute("aria-label", label);
+  }
+  function renderAll() { renderButton(); if (modal && !modal.hidden) renderModal(); ensureTick(); }
+
+  function ensureTick() {
+    var running = phase === "running" || phase === "finding";
+    if (running && !tickTimer) tickTimer = setInterval(function () {
+      if (!modal || modal.hidden) return;
+      var els = modal.querySelectorAll(".rf-elapsed");
+      for (var i = 0; i < els.length; i++) els[i].textContent = fmtDur(Date.now() - Number(els[i].getAttribute("data-start")));
+    }, 1000);
+    if (!running && tickTimer) { clearInterval(tickTimer); tickTimer = null; }
+  }
+
+  var toastTimer = null;
+  function toast(html) {
+    var t = document.getElementById("rf-toast");
+    if (!t) {
+      t = document.createElement("div");
+      t.id = "rf-toast"; t.className = "rf-toast"; t.setAttribute("role", "status");
+      document.body.appendChild(t);
+    }
+    t.innerHTML = '<span>' + html + '</span><button type="button" class="btn" data-rf="toast-open">查看</button>';
+    t.hidden = false;
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { t.hidden = true; }, 20000);
+  }
+
+  // ------------------------------------------------------------ modal
+  function ensureModal() {
+    if (modal) return modal;
+    modal = document.createElement("div");
+    modal.className = "earn-modal rf-modal";
+    modal.id = "rf-modal";
+    modal.hidden = true;
+    modal.innerHTML = '<div class="em-backdrop" data-rf="close"></div>' +
+      '<div class="em-dialog rf-dialog" role="dialog" aria-modal="true" aria-labelledby="rf-title">' +
+      '<div class="em-head"><div class="em-titles"><div class="em-company" id="rf-title">数据刷新中心</div><div class="em-sub">通过 GitHub Actions 重新抓取行情、财报与宏观数据并部署上线</div></div>' +
+      '<button type="button" class="em-close" data-rf="close" aria-label="关闭">×</button></div>' +
+      '<div class="em-body">' +
+      '<section class="rf-sec"><h4>当前数据状态 <button type="button" class="rf-linkbtn" data-rf="recheck">重新检查状态</button></h4><div id="rf-status"></div></section>' +
+      '<div id="rf-notice" class="rf-notice" role="status" hidden></div>' +
+      '<div id="rf-progress-wrap" hidden></div>' +
+      '<section class="rf-sec rf-actions">' +
+      '<button type="button" class="btn em-btn-primary rf-main" data-rf="trigger">触发全量数据刷新（5–10 分钟）</button>' +
+      '<div class="rf-row">' +
+      '<button type="button" class="btn" data-rf="reload-cache" title="线上已更新但当前页面仍显示旧数据时使用">仅重新拉取线上缓存</button>' +
+      '<a class="btn" href="' + WF_PAGE + '" target="_blank" rel="noopener">前往 GitHub Actions 手动刷新 ↗</a>' +
+      '</div>' +
+      '<p class="rf-hint">「仅重新拉取线上缓存」不会触发后台任务，只清除本机缓存并重新加载页面；「前往 GitHub Actions」无需 Token，登录 GitHub 后点 Run workflow 即可。</p>' +
+      '</section>' +
+      '<details class="rf-sec rf-token" id="rf-token-details"><summary>GitHub Token 本地安全配置 <span class="rf-pill" id="rf-token-sum-state"></span></summary>' +
+      '<div class="rf-token-body">' +
+      '<div id="rf-token-state"></div>' +
+      '<label class="rf-label" for="rf-token">Fine-grained Personal Access Token</label>' +
+      '<div class="rf-token-row"><input id="rf-token" type="password" autocomplete="off" spellcheck="false" placeholder="粘贴 github_pat_… ">' +
+      '<button type="button" class="btn em-btn-primary" data-rf="token-save">保存到本地</button></div>' +
+      '<div class="rf-row"><button type="button" class="btn" data-rf="token-test">测试权限 / 连接</button><button type="button" class="btn" data-rf="token-clear">清除 Token</button></div>' +
+      '<p id="rf-token-msg" class="rf-msg" role="status"></p>' +
+      '<p class="rf-hint">🔒 Token 仅保存在当前设备浏览器本地，绝不会上传或写入代码；公共仓库只需勾选该单仓库的 <code>Actions: Read and write</code> 权限即可。</p>' +
+      '<p class="rf-hint">还没有 Token？<a href="' + TOKEN_PAGE + '" target="_blank" rel="noopener">前往 GitHub 创建 Fine-grained Token ↗</a>（Repository access 选择 Only select repositories → ' + REPO + '；Permissions → Actions 选 Read and write）。</p>' +
+      '</div></details>' +
+      '</div></div>';
+    document.body.appendChild(modal);
+    tokenDetails = modal.querySelector("#rf-token-details");
+    return modal;
+  }
+
+  function openModal() {
+    ensureModal();
+    lastFocus = document.activeElement;
+    modal.hidden = false;
+    document.documentElement.classList.add("earn-lock");
+    tokenDetails.open = !getToken();
+    var t = document.getElementById("rf-toast"); if (t) t.hidden = true;
+    renderModal();
+    var c = modal.querySelector(".em-close"); if (c) c.focus();
+    fetchLatest().then(function (runs) {
+      var active = (runs || []).filter(isActive)[0];
+      if (active && (phase === "idle" || ((phase === "done" || phase === "failed") && (!track || !track.run || track.run.id !== active.id)))) {
+        notice = { kind: "info", html: "当前已有刷新任务正在运行，下方为它的实时进度。" };
+        startTracking(active);
+      } else if (phase === "running" || phase === "finding") { stopPoll(); poll(); }
+      renderAll();
+    });
+  }
+  function closeModal() {
+    if (!modal || modal.hidden) return;
+    modal.hidden = true;
+    document.documentElement.classList.remove("earn-lock");
+    var inp = modal.querySelector("#rf-token"); if (inp) inp.value = "";
+    if (lastFocus && lastFocus.focus) try { lastFocus.focus({ preventScroll: true }); } catch (e) {}
+    schedulePoll();
+  }
+
+  document.addEventListener("click", function (e) {
+    var t = e.target.closest && e.target.closest("#refresh-open,[data-rf]");
+    if (!t) return;
+    if (t.id === "refresh-open") { openModal(); return; }
+    var a = t.getAttribute("data-rf");
+    if (a === "close") closeModal();
+    else if (a === "trigger") trigger();
+    else if (a === "recheck") recheck();
+    else if (a === "reload" || a === "reload-cache") reloadFresh();
+    else if (a === "reset") { phase = "idle"; track = null; jobs = null; notice = null; saveTrack(); renderAll(); }
+    else if (a === "toast-open") { var tt = document.getElementById("rf-toast"); if (tt) tt.hidden = true; openModal(); }
+    else if (a === "token-save") {
+      var inp = modal.querySelector("#rf-token");
+      var v = inp ? inp.value.trim() : "";
+      if (!v) { tokenMsg = { kind: "warn", text: "请先输入 Token。" }; renderToken(); return; }
+      setToken(v); inp.value = "";
+      tokenMsg = { kind: "ok", text: "已保存到本设备浏览器本地。" };
+      if (notice && notice.kind === "warn") notice = null;
+      renderAll();
+    } else if (a === "token-clear") {
+      setToken(""); tokenMsg = { kind: "info", text: "已清除本设备保存的 Token。" }; renderAll();
+    } else if (a === "token-test") testToken();
+  });
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape" && modal && !modal.hidden) { e.preventDefault(); closeModal(); }
+  });
+  document.addEventListener("visibilitychange", function () {
+    if (!document.hidden && (phase === "running" || phase === "finding")) { stopPoll(); poll(); }
+  });
+
+  // ------------------------------------------------------------ boot
+  (function init() {
+    var saved = loadTrack();
+    fetchLatest().then(function (runs) {
+      var active = (runs || []).filter(isActive)[0];
+      if (saved && saved.id) {
+        return fetchRun(saved.id).then(function (run) {
+          if (run && isActive(run)) startTracking(run);
+          else if (run && run.status === "completed") { track = { id: run.id, run: run }; finish(run); }
+          else { track = null; saveTrack(); if (active) startTracking(active); }
+          renderAll();
+        });
+      }
+      if (saved && saved.dispatchedAt && Date.now() - saved.dispatchedAt < 20 * 60000) {
+        track = { id: null, dispatchedAt: saved.dispatchedAt, run: null }; phase = "finding"; poll();
+      } else if (saved) { saveTrack(); }
+      if (active && phase === "idle") startTracking(active);
+      renderAll();
+    });
+    renderButton();
+  })();
+})();

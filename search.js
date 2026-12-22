@@ -492,7 +492,8 @@
       '<kbd class="sd-kbd" aria-hidden="true">/</kbd></div>' +
       '<div id="sd-drop" class="sd-drop" role="listbox" hidden></div>';
     var themeBtn = $("#theme-toggle");
-    inner.insertBefore(wrap, themeBtn);
+    var anchor = themeBtn && themeBtn.parentNode !== inner && themeBtn.parentNode.parentNode === inner ? themeBtn.parentNode : themeBtn;
+    inner.insertBefore(wrap, anchor);
     input = $("#sd-input");
     drop = $("#sd-drop");
 

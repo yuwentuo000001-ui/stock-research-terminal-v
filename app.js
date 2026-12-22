@@ -240,7 +240,7 @@
     document.documentElement.setAttribute("data-theme", t);
     state.theme = t;
     var btn = $("#theme-toggle");
-    if (btn) btn.textContent = t === "dark" ? "浅色模式" : "深色模式";
+    if (btn) btn.innerHTML = t === "dark" ? '<span class="th-full">浅色模式</span><span class="th-short" aria-hidden="true">浅色</span>' : '<span class="th-full">深色模式</span><span class="th-short" aria-hidden="true">深色</span>';
     if (persist) { try { localStorage.setItem(LS_THEME, t); } catch (e) {} }
     var meta = document.querySelector('meta[name="theme-color"]');
     if (meta) meta.setAttribute("content", t === "dark" ? "#0f172a" : "#ffffff");
