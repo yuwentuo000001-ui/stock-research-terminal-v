@@ -1,5 +1,5 @@
 {
- "updatedAt": "2026-12-21T14:49:01Z",
+ "updatedAt": "2026-12-22T02:36:32Z",
  "sourceUrl": "https://www.bea.gov/news/schedule",
  "schedule2026Url": "https://www.bea.gov/news/schedule/full",
  "schedule2027Url": "https://www.bea.gov/news/schedule/next-year",
@@ -62,9 +62,9 @@
   ]
  },
  "fredCrossCheck": {
-  "checked": false,
+  "checked": true,
   "mismatches": [],
-  "note": "本次 FRED CSV 获取失败（FRED 对自动访问偶发返回 403 或超时），未做 FRED 交叉核对；指数水平以 BEA 官方 Table 2.8.4 为准。"
+  "note": "FRED PCEPI / PCEPILFE 与 BEA Table 2.8.4 逐月核对一致。"
  },
  "latestReleasedId": "pce-20261125",
  "nextReleaseId": "pce-20261223",
@@ -83,7 +83,7 @@
  "usedInternetArchive": false,
  "stale": false,
  "lastError": null,
- "dataAsOf": "2026-12-21",
+ "dataAsOf": "2026-12-22",
  "fetchNotes": [],
  "releases": [
   {
