@@ -265,6 +265,6 @@ jobs:
 
       - name: 部署到 GitHub Pages（产物暂时查不到时等待并重试，其他错误立即失败）
         id: deployment
-        env:
-          INPUT_TOKEN: ${{ github.token }}   # 与 actions/deploy-pages@v4 默认的 token 输入一致
-        run: bash scripts/deploy_pages_retry.sh
+        uses: ./.github/actions/deploy-pages-retry   # 内部运行官方 actions/deploy-pages@v4 并按需重试
+        with:
+          token: ${{ github.token }}

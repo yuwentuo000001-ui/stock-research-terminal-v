@@ -1,0 +1,16 @@
+name: 部署到 GitHub Pages（产物暂时查不到时重试）
+description: >-
+  以 JavaScript action 方式运行 scripts/deploy_pages_retry.sh。
+  GitHub 只向 JavaScript action 提供 ACTIONS_RUNTIME_TOKEN / ACTIONS_RESULTS_URL，
+  普通 run 步骤里直接运行 deploy-pages 会报 Unable to get the ACTIONS_RUNTIME_TOKEN env variable。
+inputs:
+  token:
+    description: 与 actions/deploy-pages 的 token 输入一致
+    required: false
+    default: ${{ github.token }}
+outputs:
+  page_url:
+    description: 部署后的 Pages 地址（由 actions/deploy-pages 写出）
+runs:
+  using: node20
+  main: index.js
