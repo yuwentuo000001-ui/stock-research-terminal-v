@@ -1,5 +1,5 @@
 {
- "updatedAt": "2026-12-22T15:27:19Z",
+ "updatedAt": "2026-12-22T20:27:57Z",
  "sourceUrl": "https://www.bls.gov/schedule/news_release/cpi.htm",
  "archiveUrl": "https://www.bls.gov/bls/news-release/cpi.htm",
  "currentReleaseUrl": "https://www.bls.gov/news.release/cpi.nr0.htm",
@@ -29,7 +29,7 @@
  "currentReleaseArchiveUrl": "https://web.archive.org/web/2026/https://www.bls.gov/news.release/cpi.nr0.htm",
  "stale": false,
  "lastError": null,
- "dataAsOf": "2026-12-22",
+ "dataAsOf": "2026-12-23",
  "fetchNotes": [
   "wayback:https://www.bls.gov/bls/news-release/cpi.htm",
   "wayback:https://www.bls.gov/news.release/cpi.nr0.htm",
