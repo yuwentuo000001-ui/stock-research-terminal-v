@@ -638,13 +638,13 @@
 
     if (modalMode === "sync") {
       var count = Object.keys(holdings).length;
-      m.innerHTML = '<div class="earn-backdrop" data-pf-close="1"></div>' +
-        '<div class="earn-dialog wl-dialog pf-dialog">' +
-          '<div class="earn-dhead">' +
+      m.innerHTML = '<div class="em-backdrop" data-pf-close="1"></div>' +
+        '<div class="em-dialog wl-dialog pf-dialog">' +
+          '<div class="em-head">' +
             '<div><h3>持仓导入 / 导出</h3><div class="muted small">跨设备同步或本地备份（共 ' + count + " 只持仓）</div></div>" +
-            '<button type="button" class="earn-close" data-pf-close="1" aria-label="关闭">✕</button>' +
+            '<button type="button" class="em-close" data-pf-close="1" aria-label="关闭">✕</button>' +
           "</div>" +
-          '<div class="earn-dbody wl-body">' +
+          '<div class="em-body wl-body">' +
             msgHtml +
             '<div class="wl-sync">' +
               '<div class="wl-sync-row"><button type="button" class="btn" data-pf-copy-code="1">导出并复制持仓码</button></div>' +
@@ -670,13 +670,13 @@
         esc(c.name) + " · " + esc(c.ticker) + " [" + esc(c.currency) + "]" + heldMark + "</option>";
     }).join("");
 
-    m.innerHTML = '<div class="earn-backdrop" data-pf-close="1"></div>' +
-      '<div class="earn-dialog wl-dialog pf-dialog">' +
-        '<div class="earn-dhead">' +
+    m.innerHTML = '<div class="em-backdrop" data-pf-close="1"></div>' +
+      '<div class="em-dialog wl-dialog pf-dialog">' +
+        '<div class="em-head">' +
           '<div><h3>' + (existing ? "编辑持仓" : "录入持仓") + '</h3><div class="muted small">仅保存在当前浏览器本地 · 最新价：' + (isNum(info.price) ? esc(fmtUnitPrice(info.price, cur)) : "待加载") + "</div></div>" +
-          '<button type="button" class="earn-close" data-pf-close="1" aria-label="关闭">✕</button>' +
+          '<button type="button" class="em-close" data-pf-close="1" aria-label="关闭">✕</button>' +
         "</div>" +
-        '<form id="pf-form" class="earn-dbody pf-form">' +
+        '<form id="pf-form" class="em-body pf-form">' +
           msgHtml +
           '<label class="pf-field"><span>选择股票</span><select id="pf-sel-ticker" class="pf-input">' + optsHtml + "</select></label>" +
           '<div class="pf-field-row">' +
