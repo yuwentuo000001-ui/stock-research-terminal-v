@@ -1,5 +1,5 @@
 {
- "updatedAt": "2026-12-23T13:44:01Z",
+ "updatedAt": "2026-12-23T13:48:41Z",
  "sourceUrl": "https://www.bea.gov/news/schedule",
  "schedule2026Url": "https://www.bea.gov/news/schedule/full",
  "schedule2027Url": "https://www.bea.gov/news/schedule/next-year",
@@ -63,19 +63,8 @@
  },
  "fredCrossCheck": {
   "checked": true,
-  "mismatches": [
-   "PCEPI 2026M07: BEA 131.191 / FRED 131.185",
-   "PCEPI 2026M08: BEA 131.635 / FRED 131.625",
-   "PCEPI 2026M09: BEA 132.327 / FRED 132.283",
-   "PCEPI 2026M10: BEA 132.773 / FRED 132.703",
-   "PCEPI 2026M11: BEA 132.847 / FRED None",
-   "PCEPILFE 2026M07: BEA 130.153 / FRED 130.148",
-   "PCEPILFE 2026M08: BEA 130.516 / FRED 130.505",
-   "PCEPILFE 2026M09: BEA 130.977 / FRED 130.929",
-   "PCEPILFE 2026M10: BEA 131.387 / FRED 131.312",
-   "PCEPILFE 2026M11: BEA 131.71 / FRED None"
-  ],
-  "note": "FRED 与 BEA Table 2.8.4 存在差异。"
+  "mismatches": [],
+  "note": "FRED PCEPI / PCEPILFE 与 BEA Table 2.8.4 逐月核对一致。"
  },
  "latestReleasedId": "pce-20261223",
  "nextReleaseId": "pce-20270128",
