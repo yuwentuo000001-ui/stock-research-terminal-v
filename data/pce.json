@@ -1,5 +1,5 @@
 {
- "updatedAt": "2026-12-23T13:48:41Z",
+ "updatedAt": "2026-12-23T20:02:26Z",
  "sourceUrl": "https://www.bea.gov/news/schedule",
  "schedule2026Url": "https://www.bea.gov/news/schedule/full",
  "schedule2027Url": "https://www.bea.gov/news/schedule/next-year",
@@ -83,7 +83,7 @@
  "usedInternetArchive": false,
  "stale": false,
  "lastError": null,
- "dataAsOf": "2026-12-23",
+ "dataAsOf": "2026-12-24",
  "fetchNotes": [],
  "releases": [
   {
