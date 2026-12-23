@@ -1,5 +1,5 @@
 {
- "updatedAt": "2026-12-23T01:44:46Z",
+ "updatedAt": "2026-12-23T13:44:01Z",
  "sourceUrl": "https://www.bea.gov/news/schedule",
  "schedule2026Url": "https://www.bea.gov/news/schedule/full",
  "schedule2027Url": "https://www.bea.gov/news/schedule/next-year",
@@ -12,8 +12,8 @@
  },
  "nipaMeta": {
   "title": "Table 2.8.4. Price Indexes for Personal Consumption Expenditures by Major Type of Product, Monthly",
-  "range": "Monthly data from 1959M01 to 2026M10",
-  "published": "November 25, 2026"
+  "range": "Monthly data from 1959M01 to 2026M11",
+  "published": "December 23, 2026"
  },
  "scheduleMeta": {
   "2026": {
@@ -63,11 +63,22 @@
  },
  "fredCrossCheck": {
   "checked": true,
-  "mismatches": [],
-  "note": "FRED PCEPI / PCEPILFE 与 BEA Table 2.8.4 逐月核对一致。"
+  "mismatches": [
+   "PCEPI 2026M07: BEA 131.191 / FRED 131.185",
+   "PCEPI 2026M08: BEA 131.635 / FRED 131.625",
+   "PCEPI 2026M09: BEA 132.327 / FRED 132.283",
+   "PCEPI 2026M10: BEA 132.773 / FRED 132.703",
+   "PCEPI 2026M11: BEA 132.847 / FRED None",
+   "PCEPILFE 2026M07: BEA 130.153 / FRED 130.148",
+   "PCEPILFE 2026M08: BEA 130.516 / FRED 130.505",
+   "PCEPILFE 2026M09: BEA 130.977 / FRED 130.929",
+   "PCEPILFE 2026M10: BEA 131.387 / FRED 131.312",
+   "PCEPILFE 2026M11: BEA 131.71 / FRED None"
+  ],
+  "note": "FRED 与 BEA Table 2.8.4 存在差异。"
  },
- "latestReleasedId": "pce-20261125",
- "nextReleaseId": "pce-20261223",
+ "latestReleasedId": "pce-20261223",
+ "nextReleaseId": "pce-20270128",
  "years": [
   2026,
   2027
@@ -77,7 +88,7 @@
   "2027": 12
  },
  "releasedCounts": {
-  "2026": 12,
+  "2026": 13,
   "2027": 0
  },
  "usedInternetArchive": false,
@@ -1258,10 +1269,10 @@
      },
      "beaTableDiffers": [],
      "indexLevels": {
-      "headline": 131.185,
+      "headline": 131.191,
       "headlinePrev": 131.106,
       "headlineYearAgo": 126.906,
-      "core": 130.148,
+      "core": 130.153,
       "corePrev": 129.969,
       "coreYearAgo": 126.363
      },
@@ -1390,21 +1401,21 @@
       "headlineMom": 0.3,
       "headlineYoy": 3.5,
       "coreMom": 0.3,
-      "coreYoy": 3.0
+      "coreYoy": 3.1
      },
      "beaTablePercents": {
       "headlineMom": 0.3,
       "headlineYoy": 3.5,
       "coreMom": 0.3,
-      "coreYoy": 3.0
+      "coreYoy": 3.1
      },
      "beaTableDiffers": [],
      "indexLevels": {
-      "headline": 131.625,
-      "headlinePrev": 131.185,
+      "headline": 131.635,
+      "headlinePrev": 131.191,
       "headlineYearAgo": 127.229,
-      "core": 130.505,
-      "corePrev": 130.148,
+      "core": 130.516,
+      "corePrev": 130.153,
       "coreYearAgo": 126.646
      },
      "initial": {
@@ -1426,6 +1437,12 @@
        "name": "核心 PCE 环比",
        "initial": 0.2,
        "latest": 0.3
+      },
+      {
+       "key": "coreYoy",
+       "name": "核心 PCE 同比",
+       "initial": 3.0,
+       "latest": 3.1
       }
      ],
      "dataAvailable": true
@@ -1434,9 +1451,9 @@
    "headlineMom": 0.3,
    "headlineYoy": 3.5,
    "coreMom": 0.3,
-   "coreYoy": 3.0,
+   "coreYoy": 3.1,
    "revised": true,
-   "summaryZh": "2026年8月 PCE 物价指数同比上涨 3.5%，环比上涨 0.3%；核心 PCE（剔除食品与能源）同比上涨 3.0%，环比上涨 0.3%（与首次公布值不同：PCE 物价指数同比首次公布 +3.4%；核心 PCE 环比首次公布 +0.2%）。",
+   "summaryZh": "2026年8月 PCE 物价指数同比上涨 3.5%，环比上涨 0.3%；核心 PCE（剔除食品与能源）同比上涨 3.1%，环比上涨 0.3%（与首次公布值不同：PCE 物价指数同比首次公布 +3.4%；核心 PCE 环比首次公布 +0.2%；核心 PCE 同比首次公布 +3.0%）。",
    "takeawaysZh": [
     {
      "topic": "2026年8月 PCE 物价指数",
@@ -1444,7 +1461,7 @@
     },
     {
      "topic": "2026年8月 核心 PCE",
-     "text": "核心 PCE（剔除食品与能源）同比 +3.0%，季调后环比 +0.3%（BEA 最新修正值）。核心 PCE 是美联储观察的重要通胀指标，美联储 2% 通胀目标以 PCE 物价指数衡量。"
+     "text": "核心 PCE（剔除食品与能源）同比 +3.1%，季调后环比 +0.3%（BEA 最新修正值）。核心 PCE 是美联储观察的重要通胀指标，美联储 2% 通胀目标以 PCE 物价指数衡量。"
     },
     {
      "topic": "2026年8月 新闻稿首次公布值",
@@ -1520,22 +1537,22 @@
      "latest": {
       "headlineMom": 0.5,
       "headlineYoy": 3.7,
-      "coreMom": 0.3,
-      "coreYoy": 3.1
+      "coreMom": 0.4,
+      "coreYoy": 3.2
      },
      "beaTablePercents": {
       "headlineMom": 0.5,
       "headlineYoy": 3.7,
-      "coreMom": 0.3,
-      "coreYoy": 3.1
+      "coreMom": 0.4,
+      "coreYoy": 3.2
      },
      "beaTableDiffers": [],
      "indexLevels": {
-      "headline": 132.283,
-      "headlinePrev": 131.625,
+      "headline": 132.327,
+      "headlinePrev": 131.635,
       "headlineYearAgo": 127.601,
-      "core": 130.929,
-      "corePrev": 130.505,
+      "core": 130.977,
+      "corePrev": 130.516,
       "coreYearAgo": 126.94
      },
      "initial": {
@@ -1551,6 +1568,18 @@
        "name": "PCE 物价指数同比",
        "initial": 3.6,
        "latest": 3.7
+      },
+      {
+       "key": "coreMom",
+       "name": "核心 PCE 环比",
+       "initial": 0.3,
+       "latest": 0.4
+      },
+      {
+       "key": "coreYoy",
+       "name": "核心 PCE 同比",
+       "initial": 3.1,
+       "latest": 3.2
       }
      ],
      "dataAvailable": true
@@ -1558,10 +1587,10 @@
    ],
    "headlineMom": 0.5,
    "headlineYoy": 3.7,
-   "coreMom": 0.3,
-   "coreYoy": 3.1,
+   "coreMom": 0.4,
+   "coreYoy": 3.2,
    "revised": true,
-   "summaryZh": "2026年9月 PCE 物价指数同比上涨 3.7%，环比上涨 0.5%；核心 PCE（剔除食品与能源）同比上涨 3.1%，环比上涨 0.3%（与首次公布值不同：PCE 物价指数同比首次公布 +3.6%）。",
+   "summaryZh": "2026年9月 PCE 物价指数同比上涨 3.7%，环比上涨 0.5%；核心 PCE（剔除食品与能源）同比上涨 3.2%，环比上涨 0.4%（与首次公布值不同：PCE 物价指数同比首次公布 +3.6%；核心 PCE 环比首次公布 +0.3%；核心 PCE 同比首次公布 +3.1%）。",
    "takeawaysZh": [
     {
      "topic": "2026年9月 PCE 物价指数",
@@ -1569,7 +1598,7 @@
     },
     {
      "topic": "2026年9月 核心 PCE",
-     "text": "核心 PCE（剔除食品与能源）同比 +3.1%，季调后环比 +0.3%（BEA 最新修正值）。核心 PCE 是美联储观察的重要通胀指标，美联储 2% 通胀目标以 PCE 物价指数衡量。"
+     "text": "核心 PCE（剔除食品与能源）同比 +3.2%，季调后环比 +0.4%（BEA 最新修正值）。核心 PCE 是美联储观察的重要通胀指标，美联储 2% 通胀目标以 PCE 物价指数衡量。"
     },
     {
      "topic": "2026年9月 新闻稿首次公布值",
@@ -1643,23 +1672,23 @@
      "refLabel": "2026年10月",
      "latest": {
       "headlineMom": 0.3,
-      "headlineYoy": 3.8,
+      "headlineYoy": 3.9,
       "coreMom": 0.3,
       "coreYoy": 3.3
      },
      "beaTablePercents": {
       "headlineMom": 0.3,
-      "headlineYoy": 3.8,
+      "headlineYoy": 3.9,
       "coreMom": 0.3,
       "coreYoy": 3.3
      },
      "beaTableDiffers": [],
      "indexLevels": {
-      "headline": 132.703,
-      "headlinePrev": 132.283,
+      "headline": 132.773,
+      "headlinePrev": 132.327,
       "headlineYearAgo": 127.79,
-      "core": 131.312,
-      "corePrev": 130.929,
+      "core": 131.387,
+      "corePrev": 130.977,
       "coreYearAgo": 127.165
      },
      "initial": {
@@ -1668,21 +1697,28 @@
       "coreMom": 0.3,
       "coreYoy": 3.3
      },
-     "revised": false,
-     "revisionNotes": [],
+     "revised": true,
+     "revisionNotes": [
+      {
+       "key": "headlineYoy",
+       "name": "PCE 物价指数同比",
+       "initial": 3.8,
+       "latest": 3.9
+      }
+     ],
      "dataAvailable": true
     }
    ],
    "headlineMom": 0.3,
-   "headlineYoy": 3.8,
+   "headlineYoy": 3.9,
    "coreMom": 0.3,
    "coreYoy": 3.3,
-   "revised": false,
-   "summaryZh": "2026年10月 PCE 物价指数同比上涨 3.8%，环比上涨 0.3%；核心 PCE（剔除食品与能源）同比上涨 3.3%，环比上涨 0.3%。",
+   "revised": true,
+   "summaryZh": "2026年10月 PCE 物价指数同比上涨 3.9%，环比上涨 0.3%；核心 PCE（剔除食品与能源）同比上涨 3.3%，环比上涨 0.3%（与首次公布值不同：PCE 物价指数同比首次公布 +3.8%）。",
    "takeawaysZh": [
     {
      "topic": "2026年10月 PCE 物价指数",
-     "text": "2026年10月 PCE 物价指数同比 +3.8%，季调后环比 +0.3%（BEA 最新修正值）。"
+     "text": "2026年10月 PCE 物价指数同比 +3.9%，季调后环比 +0.3%（BEA 最新修正值）。"
     },
     {
      "topic": "2026年10月 核心 PCE",
@@ -1690,7 +1726,7 @@
     },
     {
      "topic": "2026年10月 新闻稿首次公布值",
-     "text": "PCE 环比 +0.3%、同比 +3.8%；核心 PCE 环比 +0.3%、同比 +3.3%。与 BEA 最新修正值一致。"
+     "text": "PCE 环比 +0.3%、同比 +3.8%；核心 PCE 环比 +0.3%、同比 +3.3%。BEA 此后对数据进行了修正，最新修正值见上方。"
     }
    ],
    "releaseNotesEn": [],
@@ -1747,9 +1783,100 @@
    "refLabel": "2026年11月",
    "title": "2026年11月 PCE",
    "scheduleUrl": "https://www.bea.gov/news/schedule/full",
-   "status": "upcoming",
-   "content": "暂时未公布数据",
-   "releaseUrl": null
+   "status": "released",
+   "releaseUrl": "https://www.bea.gov/news/2026/personal-income-and-outlays-november-2026",
+   "sourceVia": "bea.gov",
+   "viaInternetArchive": false,
+   "archiveSnapshotUrl": null,
+   "releaseTitleEn": "Personal Income and Outlays, November 2026",
+   "embargoEn": "EMBARGOED UNTIL RELEASE AT 8:30 a.m. EST, Wednesday, December 23, 2026",
+   "months": [
+    {
+     "refYear": 2026,
+     "refMonth": 11,
+     "refLabel": "2026年11月",
+     "latest": {
+      "headlineMom": 0.1,
+      "headlineYoy": 3.8,
+      "coreMom": 0.2,
+      "coreYoy": 3.4
+     },
+     "beaTablePercents": {
+      "headlineMom": 0.1,
+      "headlineYoy": 3.8,
+      "coreMom": 0.2,
+      "coreYoy": 3.4
+     },
+     "beaTableDiffers": [],
+     "indexLevels": {
+      "headline": 132.847,
+      "headlinePrev": 132.773,
+      "headlineYearAgo": 128.045,
+      "core": 131.71,
+      "corePrev": 131.387,
+      "coreYearAgo": 127.363
+     },
+     "initial": {
+      "headlineMom": 0.1,
+      "headlineYoy": 3.8,
+      "coreMom": 0.2,
+      "coreYoy": 3.4
+     },
+     "revised": false,
+     "revisionNotes": [],
+     "dataAvailable": true
+    }
+   ],
+   "headlineMom": 0.1,
+   "headlineYoy": 3.8,
+   "coreMom": 0.2,
+   "coreYoy": 3.4,
+   "revised": false,
+   "summaryZh": "2026年11月 PCE 物价指数同比上涨 3.8%，环比上涨 0.1%；核心 PCE（剔除食品与能源）同比上涨 3.4%，环比上涨 0.2%。",
+   "takeawaysZh": [
+    {
+     "topic": "2026年11月 PCE 物价指数",
+     "text": "2026年11月 PCE 物价指数同比 +3.8%，季调后环比 +0.1%（BEA 最新修正值）。"
+    },
+    {
+     "topic": "2026年11月 核心 PCE",
+     "text": "核心 PCE（剔除食品与能源）同比 +3.4%，季调后环比 +0.2%（BEA 最新修正值）。核心 PCE 是美联储观察的重要通胀指标，美联储 2% 通胀目标以 PCE 物价指数衡量。"
+    },
+    {
+     "topic": "2026年11月 新闻稿首次公布值",
+     "text": "PCE 环比 +0.1%、同比 +3.8%；核心 PCE 环比 +0.2%、同比 +3.4%。与 BEA 最新修正值一致。"
+    }
+   ],
+   "releaseNotesEn": [],
+   "histXlsxUrl": "https://www.bea.gov/sites/default/files/2026-12/pi1126-hist.xlsx",
+   "pdfUrl": "https://www.bea.gov/sites/default/files/2026-12/pi1126.pdf",
+   "excerptEn": [
+    "EMBARGOED UNTIL RELEASE AT 8:30 a.m. EST, Wednesday, December 23, 2026",
+    "BEA 26—57",
+    "Personal Income and Outlays, November 2026",
+    "Personal income increased $94.3 billion (0.3 percent at a monthly rate) in November, according to estimates released today by the U.S. Bureau of Economic Analysis (BEA). Disposable personal income (DPI)—personal income less personal current taxes—increased $85.6 billion (0.3 percent), and personal consumption expenditures (PCE) increased $89.2 billion (0.4 percent).",
+    "Personal outlays —the sum of PCE, personal interest payments, and personal current transfer payments—increased $96.0 billion in November. Personal saving was $1.04 trillion, and the personal saving rate —personal saving as a percentage of DPI—was 4.2 percent.",
+    "The increase in current-dollar personal income in November primarily reflected increases in compensation, proprietors' income, and personal income receipts on assets that were partly offset by a decrease in government social benefits.",
+    "The $89.2 billion increase in current-dollar PCE in November reflected increases of $18.8 billion in spending on goods and $70.4 billion in spending on services.",
+    "Real PCE increased $57.6 billion ( 0.3 percent at a monthly rate) in November.",
+    "From the preceding month, the PCE price index for November increased 0.1 percent . Excluding food and energy, the PCE price index increased 0.2 percent.",
+    "From the same month one year ago, the PCE price index for November increased 3.8 percent . Excluding food and energy, the PCE price index increased 3.4 percent from one year ago.",
+    "Personal Income and Related Measures",
+    "[Percent change from preceding month]",
+    "October November",
+    "Current-dollar personal income 0.8 0.3",
+    "Current-dollar DPI 0.8 0.3",
+    "Real DPI 0.5 0.3",
+    "Current-dollar PCE 0.2 0.4",
+    "Real PCE -0.1 0.3",
+    "PCE price index 0.3 0.1",
+    "PCE price index excluding food and energy 0.3 0.2",
+    "For definitions, statistical conventions, updates to personal income and outlays, and more information about these statistics, visit “ Additional Information .”",
+    "Next release: January 28, 2027, at 8:30 a.m. EST",
+    "Personal Income and Outlays, Decemember 2026",
+    "The full release schedule for 2027 is available on BEA's website .",
+    "As part of ongoing efforts to modernize and streamline news release packages, BEA will no longer produce identical versions of this news release in both PDF and HTML formats. Starting in January 2027, this news release will be posted to the website in HTML only."
+   ]
   },
   {
    "id": "pce-20270128",
