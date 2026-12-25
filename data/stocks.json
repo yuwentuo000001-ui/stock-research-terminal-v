@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-25T17:04:19+08:00",
+  "updatedAt": "2026-12-25T18:04:09+08:00",
   "asOfClose": "2026-12-24",
   "fxRates": {
-    "USDKRW": 1333.81,
+    "USDKRW": 1333.85,
     "note": "美元兑韩元（Yahoo Finance KRW=X），用于市值统一折算为美元排序"
   },
   "stocks": [
@@ -303,12 +303,52 @@
         "target": "233.39 美元",
         "consensus": "买入（59 位分析师）",
         "nextEarnings": "2027-02-24（预计）",
-        "asOf": "Yahoo Finance 自动更新于 2026-12-25 17:04 UTC+8",
+        "asOf": "Yahoo Finance 自动更新于 2026-12-25 18:04 UTC+8",
         "fcfStale": true,
         "fcfAsOf": "2026-07-31",
         "nextEarningsSource": "Yahoo Finance"
       },
       "news": [
+        {
+          "date": "2026-12-25",
+          "cat": "市场",
+          "title": "NVIDIA Stock And 2 AI Infrastructure Picks For Data Center Growth",
+          "summary": "Fresh limits on China’s access to elite U.S. AI chips have jolted the market’s view of where future computing power gets built and who supplies it.",
+          "source": "Simply Wall St.",
+          "url": "https://finance.yahoo.com/technology/ai/articles/nvidia-stock-2-ai-infrastructure-091130534.html",
+          "auto": true,
+          "titleZh": "NVIDIA 股票和 2 个人工智能基础设施选择促进数据中心增长",
+          "summaryZh": "对中国获取美国精英人工智能芯片的新限制动摇了市场对未来计算能力的构建和供应者的看法。",
+          "translationMeta": {
+            "verified": true,
+            "crossChecked": true,
+            "engines": [
+              "google",
+              "mymemory"
+            ],
+            "updatedAt": "2026-12-25T10:04:13Z"
+          }
+        },
+        {
+          "date": "2026-12-25",
+          "cat": "业务",
+          "title": "Should Export Curbs Require Action From Nvidia (NVDA) Investors?",
+          "summary": "Nvidia is confronting tighter oversight after the Export Controls Modernization Act passed in Washington, while S&P Global Ratings cut its long-term credit rating to AA- with a negative outlook over concerns about internal controls…",
+          "source": "Simply Wall St.",
+          "url": "https://finance.yahoo.com/markets/stocks/articles/export-curbs-require-action-nvidia-091122771.html",
+          "auto": true,
+          "titleZh": "出口限制是否需要英伟达 (NVDA) 投资者采取行动？",
+          "summaryZh": "《出口管制现代化法案》在华盛顿通过后，英伟达面临更严格的监管，而标准普尔全球评级将其长期信用评级下调至 AA-，并对内部控制的担忧给予负面展望……",
+          "translationMeta": {
+            "verified": true,
+            "crossChecked": true,
+            "engines": [
+              "google",
+              "mymemory"
+            ],
+            "updatedAt": "2026-12-25T10:04:17Z"
+          }
+        },
         {
           "date": "2026-12-25",
           "cat": "市场",
@@ -400,46 +440,6 @@
           "sourceZh": "雅虎财经",
           "titleZh": "英伟达的 2026 年：屡创新高与重挫低谷交织的过山车之年",
           "summaryZh": "2026 年英伟达一度逼近 6 万亿美元市值，随后却屡遭丑闻冲击。",
-          "translationMeta": {
-            "verified": true,
-            "crossChecked": true,
-            "engines": [
-              "curated_zh_verified"
-            ],
-            "updatedAt": "2026-12-25T08:44:00Z"
-          }
-        },
-        {
-          "date": "2026-12-24",
-          "cat": "业务",
-          "title": "Bradley Tusk wants Jensen Huang out, and Mohamed El-Erian says the Nvidia CEO should stop talking",
-          "summary": "Jensen Huang continues to take heavy fire despite beginning his public apology tour this week.",
-          "source": "Yahoo Finance",
-          "url": "https://finance.yahoo.com/markets/stocks/article/bradley-tusk-wants-jensen-huang-out-and-mohamed-el-erian-says-the-nvidia-ceo-should-stop-talking-150759489.html",
-          "auto": true,
-          "sourceZh": "雅虎财经",
-          "titleZh": "Bradley Tusk 呼吁黄仁勋卸任，Mohamed El-Erian 称这位英伟达 CEO 应该少发言",
-          "summaryZh": "尽管本周开启了公开道歉之旅，黄仁勋仍持续面临猛烈批评。",
-          "translationMeta": {
-            "verified": true,
-            "crossChecked": true,
-            "engines": [
-              "curated_zh_verified"
-            ],
-            "updatedAt": "2026-12-25T08:44:00Z"
-          }
-        },
-        {
-          "date": "2026-12-24",
-          "cat": "业务",
-          "title": "Is Nvidia's Jensen Huang camera-ready after his controversial return?",
-          "summary": "As Nvidia (NVDA) CEO Jensen Huang returns to the public eye and has already begun taking interviews and going on podcasts, Yahoo Finance Executive Editor Brian Sozzi weighs in on w",
-          "source": "Yahoo Finance Video",
-          "url": "https://finance.yahoo.com/video/is-nvidias-jensen-huang-camera-ready-after-his-controversial-return-162743033.html",
-          "auto": true,
-          "sourceZh": "雅虎财经视频",
-          "titleZh": "争议风波后重返公众视野，英伟达黄仁勋准备好面对镜头了吗？",
-          "summaryZh": "随着英伟达（NVDA）CEO 黄仁勋重回公众视野并陆续接受采访、做客播客，雅虎财经执行主编 Brian Sozzi 就其表现发表评论……",
           "translationMeta": {
             "verified": true,
             "crossChecked": true,
@@ -896,25 +896,25 @@
           "type": "行情与日K线",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/NVDA",
-          "updatedAt": "2026-12-25T17:04:19+08:00"
+          "updatedAt": "2026-12-25T18:04:09+08:00"
         },
         {
           "type": "估值与一致预期",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/NVDA",
-          "updatedAt": "2026-12-25T17:04:19+08:00"
+          "updatedAt": "2026-12-25T18:04:09+08:00"
         },
         {
           "type": "财报与财季截止日",
           "name": "SEC EDGAR XBRL / Yahoo Finance",
           "url": "https://www.sec.gov/edgar/browse/?CIK=0001045810",
-          "updatedAt": "2026-12-25T17:04:19+08:00"
+          "updatedAt": "2026-12-25T18:04:09+08:00"
         },
         {
           "type": "资讯",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/NVDA",
-          "updatedAt": "2026-12-25T17:04:19+08:00"
+          "updatedAt": "2026-12-25T18:04:09+08:00"
         }
       ],
       "stale": false,
@@ -1217,7 +1217,7 @@
         "target": "86.81 美元",
         "consensus": "买入（42 位分析师）",
         "nextEarnings": "2027-01-28（预计）",
-        "asOf": "Yahoo Finance 自动更新于 2026-12-25 17:04 UTC+8",
+        "asOf": "Yahoo Finance 自动更新于 2026-12-25 18:04 UTC+8",
         "fcfStale": false,
         "fcfAsOf": "2026-09-30",
         "nextEarningsSource": "Yahoo Finance"
@@ -1803,25 +1803,25 @@
           "type": "行情与日K线",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/INTC",
-          "updatedAt": "2026-12-25T17:04:19+08:00"
+          "updatedAt": "2026-12-25T18:04:09+08:00"
         },
         {
           "type": "估值与一致预期",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/INTC",
-          "updatedAt": "2026-12-25T17:04:19+08:00"
+          "updatedAt": "2026-12-25T18:04:09+08:00"
         },
         {
           "type": "财报与财季截止日",
           "name": "SEC EDGAR XBRL / Yahoo Finance",
           "url": "https://www.sec.gov/edgar/browse/?CIK=0000050863",
-          "updatedAt": "2026-12-25T17:04:19+08:00"
+          "updatedAt": "2026-12-25T18:04:09+08:00"
         },
         {
           "type": "资讯",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/INTC",
-          "updatedAt": "2026-12-25T17:04:19+08:00"
+          "updatedAt": "2026-12-25T18:04:09+08:00"
         }
       ],
       "stale": false,
@@ -2124,7 +2124,7 @@
         "target": "204.25 美元",
         "consensus": "强烈买入（41 位分析师）",
         "nextEarnings": "2027-03-11（预计）",
-        "asOf": "Yahoo Finance 自动更新于 2026-12-25 17:04 UTC+8",
+        "asOf": "Yahoo Finance 自动更新于 2026-12-25 18:04 UTC+8",
         "fcfStale": true,
         "fcfAsOf": "2026-08-31",
         "nextEarningsSource": "Yahoo Finance"
@@ -2721,25 +2721,25 @@
           "type": "行情与日K线",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/ORCL",
-          "updatedAt": "2026-12-25T17:04:19+08:00"
+          "updatedAt": "2026-12-25T18:04:09+08:00"
         },
         {
           "type": "估值与一致预期",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/ORCL",
-          "updatedAt": "2026-12-25T17:04:19+08:00"
+          "updatedAt": "2026-12-25T18:04:09+08:00"
         },
         {
           "type": "财报与财季截止日",
           "name": "SEC EDGAR XBRL / Yahoo Finance",
           "url": "https://www.sec.gov/edgar/browse/?CIK=0001341439",
-          "updatedAt": "2026-12-25T17:04:19+08:00"
+          "updatedAt": "2026-12-25T18:04:09+08:00"
         },
         {
           "type": "资讯",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/ORCL",
-          "updatedAt": "2026-12-25T17:04:19+08:00"
+          "updatedAt": "2026-12-25T18:04:09+08:00"
         }
       ],
       "stale": false,
@@ -2760,7 +2760,7 @@
       "lo52": 590000.0,
       "lo52Date": "2025-12-26",
       "marketCap": "830.69 万亿韩元",
-      "marketCapUsdB": 622.8,
+      "marketCapUsdB": 622.78,
       "lastCloseDate": "2026-12-24",
       "weekly": [
         {
@@ -3042,7 +3042,7 @@
         "target": "272.0 万韩元",
         "consensus": "强烈买入（39 位分析师）",
         "nextEarnings": "2027-01-27（预计）",
-        "asOf": "Yahoo Finance 自动更新于 2026-12-25 17:04 UTC+8",
+        "asOf": "Yahoo Finance 自动更新于 2026-12-25 18:04 UTC+8",
         "fcfStale": false,
         "fcfAsOf": "2026-09-30",
         "nextEarningsSource": "Yahoo Finance"
@@ -3527,25 +3527,25 @@
           "type": "行情与日K线",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/000660.KS",
-          "updatedAt": "2026-12-25T17:04:19+08:00"
+          "updatedAt": "2026-12-25T18:04:09+08:00"
         },
         {
           "type": "估值与一致预期",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/000660.KS",
-          "updatedAt": "2026-12-25T17:04:19+08:00"
+          "updatedAt": "2026-12-25T18:04:09+08:00"
         },
         {
           "type": "季度财报",
           "name": "SK hynix Newsroom",
           "url": "https://news.skhynix.com/en/",
-          "updatedAt": "2026-12-25T17:04:19+08:00"
+          "updatedAt": "2026-12-25T18:04:09+08:00"
         },
         {
           "type": "资讯",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/000660.KS",
-          "updatedAt": "2026-12-25T17:04:19+08:00"
+          "updatedAt": "2026-12-25T18:04:09+08:00"
         }
       ],
       "stale": false,
@@ -3848,7 +3848,7 @@
         "target": "407.37 美元",
         "consensus": "买入（43 位分析师）",
         "nextEarnings": "2027-01-27（预计）",
-        "asOf": "Yahoo Finance 自动更新于 2026-12-25 17:04 UTC+8",
+        "asOf": "Yahoo Finance 自动更新于 2026-12-25 18:04 UTC+8",
         "fcfStale": false,
         "fcfAsOf": "2026-09-30",
         "nextEarningsSource": "Yahoo Finance"
@@ -3890,6 +3890,46 @@
               "curated_zh_verified"
             ],
             "updatedAt": "2026-12-25T08:44:00Z"
+          }
+        },
+        {
+          "date": "2026-12-24",
+          "cat": "业务",
+          "title": "‘We Could See Deal Talks Resume After the New Year,’ Says The Future Fund’s Gary Black of a SpaceX Merger. Tesla Is Up 9% in a Week",
+          "summary": "Tesla and SpaceX walked away from the table once over valuation, yet one prominent bull now says a richer premium could pull them back. Why are traders betting on a second round, and what could go wrong for shareholders?",
+          "source": "24/7 Wall St.",
+          "url": "https://247wallst.com/investing/2026/12/24/we-could-see-deal-talks-resume-after-the-new-year-says-the-future-funds-gary-black-of-a-spacex-merger-tesla-is-up-9-in-a-week/",
+          "auto": true,
+          "titleZh": "“我们可能会看到交易谈判在新年后恢复，”未来基金的加里·布莱克 (Gary Black) 在谈到 SpaceX 的合并时说道。特斯拉一周上涨 9%",
+          "summaryZh": "特斯拉和 SpaceX 在估值过高后退出了谈判桌，但一位著名的多头人士现在表示，更高的溢价可能会将它们拉回来。为什么交易员押注第二轮融资，股东可能会遇到什么问题？",
+          "translationMeta": {
+            "verified": true,
+            "crossChecked": true,
+            "engines": [
+              "google",
+              "mymemory"
+            ],
+            "updatedAt": "2026-12-25T10:04:23Z"
+          }
+        },
+        {
+          "date": "2026-12-24",
+          "cat": "业务",
+          "title": "Tesla Delivers First $29,990 Cybercab to Private Customer",
+          "summary": "Elon Musk's robotaxi ambitions move forward despite an ongoing federal safety investigation.",
+          "source": "GuruFocus.com",
+          "url": "https://finance.yahoo.com/technology/articles/tesla-delivers-first-29-990-173834283.html",
+          "auto": true,
+          "titleZh": "Tesla 向私人客户交付首辆价值 29,999 美元的 Cybercab",
+          "summaryZh": "尽管联邦安全调查正在进行，埃隆·马斯克的机器人出租车雄心仍在继续推进。",
+          "translationMeta": {
+            "verified": true,
+            "crossChecked": true,
+            "engines": [
+              "google",
+              "mymemory"
+            ],
+            "updatedAt": "2026-12-25T10:04:27Z"
           }
         },
         {
@@ -3962,46 +4002,6 @@
           "sourceZh": "雅虎财经视频",
           "titleZh": "特斯拉首位 Cybercab 私人车主完成“激动人心”的首次试乘",
           "summaryZh": "抢先直击特斯拉（TSLA）Cybercab 车内实景：这款无方向盘电动车自动驶过街道完成首次私人交付。Matt Holmes……",
-          "translationMeta": {
-            "verified": true,
-            "crossChecked": true,
-            "engines": [
-              "curated_zh_verified"
-            ],
-            "updatedAt": "2026-12-25T08:44:00Z"
-          }
-        },
-        {
-          "date": "2026-12-24",
-          "cat": "业务",
-          "title": "Elon Musk's $29,990 Tesla Cybercab could be a wake-up call for investors",
-          "summary": "Keep an eye on what Tesla is rolling out of its factories in 2027.",
-          "source": "Yahoo Finance",
-          "url": "https://finance.yahoo.com/markets/stocks/article/elon-musks-29990-tesla-cybercab-could-be-a-wake-up-call-for-investors-150000284.html",
-          "auto": true,
-          "sourceZh": "雅虎财经",
-          "titleZh": "埃隆·马斯克定价 29,990 美元的特斯拉 Cybercab，或给投资者敲响警钟",
-          "summaryZh": "密切关注特斯拉 2027 年将从工厂下线的新产品。",
-          "translationMeta": {
-            "verified": true,
-            "crossChecked": true,
-            "engines": [
-              "curated_zh_verified"
-            ],
-            "updatedAt": "2026-12-25T08:44:00Z"
-          }
-        },
-        {
-          "date": "2026-12-24",
-          "cat": "财报",
-          "title": "Tesla's Cybercab turns a $29,990 car into recurring revenue",
-          "summary": "Yahoo Finance Executive Editor Brian Sozzi runs down Tesla's (TSLA) move to turn self-driving into a recurring-revenue business, while cautioning about early limits and regulatory ",
-          "source": "Yahoo Finance Video",
-          "url": "https://finance.yahoo.com/video/teslas-cybercab-turns-a-29990-car-into-recurring-revenue-151357054.html",
-          "auto": true,
-          "sourceZh": "雅虎财经视频",
-          "titleZh": "特斯拉 Cybercab 将一辆 29,990 美元的汽车转化为持续性经常收入",
-          "summaryZh": "雅虎财经执行主编 Brian Sozzi 剖析特斯拉（TSLA）把自动驾驶转化为经常性收入业务的举措，同时提醒早期局限与监管……",
           "translationMeta": {
             "verified": true,
             "crossChecked": true,
@@ -4451,30 +4451,635 @@
           "type": "行情与日K线",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/TSLA",
-          "updatedAt": "2026-12-25T17:04:19+08:00"
+          "updatedAt": "2026-12-25T18:04:09+08:00"
         },
         {
           "type": "估值与一致预期",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/TSLA",
-          "updatedAt": "2026-12-25T17:04:19+08:00"
+          "updatedAt": "2026-12-25T18:04:09+08:00"
         },
         {
           "type": "财报与财季截止日",
           "name": "SEC EDGAR XBRL / Yahoo Finance",
           "url": "https://www.sec.gov/edgar/browse/?CIK=0001318605",
-          "updatedAt": "2026-12-25T17:04:19+08:00"
+          "updatedAt": "2026-12-25T18:04:09+08:00"
         },
         {
           "type": "资讯",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/TSLA",
-          "updatedAt": "2026-12-25T17:04:19+08:00"
+          "updatedAt": "2026-12-25T18:04:09+08:00"
         }
       ],
       "stale": false,
       "lastError": null,
       "dataAsOf": "2026-12-24"
+    },
+    {
+      "ticker": "SPCX",
+      "name": "SpaceX",
+      "currency": "USD",
+      "price": 155.15,
+      "priceStatus": "closed",
+      "dayPct": 0.15,
+      "ytdPct": null,
+      "m1Pct": 23.32,
+      "m3Pct": 4.35,
+      "hi52": 225.64,
+      "hi52Date": "2026-06-16",
+      "lo52": 104.83,
+      "lo52Date": "2026-08-03",
+      "marketCap": "2.11 万亿美元",
+      "marketCapUsdB": 2107.1,
+      "lastCloseDate": "2026-12-24",
+      "weekly": [
+        {
+          "d": "2026-06-12",
+          "c": 160.95
+        },
+        {
+          "d": "2026-06-18",
+          "c": 185.0
+        },
+        {
+          "d": "2026-06-26",
+          "c": 153.23
+        },
+        {
+          "d": "2026-07-02",
+          "c": 162.0
+        },
+        {
+          "d": "2026-07-10",
+          "c": 145.3
+        },
+        {
+          "d": "2026-07-17",
+          "c": 123.99
+        },
+        {
+          "d": "2026-07-24",
+          "c": 115.07
+        },
+        {
+          "d": "2026-07-31",
+          "c": 108.37
+        },
+        {
+          "d": "2026-08-07",
+          "c": 133.11
+        },
+        {
+          "d": "2026-08-14",
+          "c": 140.0
+        },
+        {
+          "d": "2026-08-21",
+          "c": 136.97
+        },
+        {
+          "d": "2026-08-28",
+          "c": 141.5
+        },
+        {
+          "d": "2026-09-04",
+          "c": 147.95
+        },
+        {
+          "d": "2026-09-11",
+          "c": 151.21
+        },
+        {
+          "d": "2026-09-18",
+          "c": 152.71
+        },
+        {
+          "d": "2026-09-25",
+          "c": 148.68
+        },
+        {
+          "d": "2026-10-02",
+          "c": 158.96
+        },
+        {
+          "d": "2026-10-09",
+          "c": 162.57
+        },
+        {
+          "d": "2026-10-16",
+          "c": 146.03
+        },
+        {
+          "d": "2026-10-23",
+          "c": 147.49
+        },
+        {
+          "d": "2026-10-30",
+          "c": 134.72
+        },
+        {
+          "d": "2026-11-06",
+          "c": 134.27
+        },
+        {
+          "d": "2026-11-13",
+          "c": 139.11
+        },
+        {
+          "d": "2026-11-20",
+          "c": 127.79
+        },
+        {
+          "d": "2026-11-27",
+          "c": 133.59
+        },
+        {
+          "d": "2026-12-04",
+          "c": 132.01
+        },
+        {
+          "d": "2026-12-11",
+          "c": 144.76
+        },
+        {
+          "d": "2026-12-18",
+          "c": 154.0
+        },
+        {
+          "d": "2026-12-24",
+          "c": 155.15
+        }
+      ],
+      "latestQuarter": "2026 Q3（截至 2026-09-30）",
+      "reportDate": "",
+      "unit": "十亿美元",
+      "profitCol": "净利润",
+      "marginCol": "毛利率",
+      "quarters": [
+        {
+          "label": "2025 Q4",
+          "end": "2025-12-31",
+          "revenue": 4.96,
+          "yoy": "—",
+          "profit": -2.347,
+          "profitLabel": "-23.5 亿",
+          "eps": "0.38",
+          "margin": 49.6
+        },
+        {
+          "label": "2026 Q1",
+          "end": "2026-03-31",
+          "revenue": 4.694,
+          "yoy": "—",
+          "profit": -4.276,
+          "profitLabel": "-42.8 亿",
+          "eps": "-0.41",
+          "margin": 49.1
+        },
+        {
+          "label": "2026 Q2",
+          "end": "2026-06-30",
+          "revenue": 7.814,
+          "yoy": "—",
+          "profit": -0.541,
+          "profitLabel": "-5.4 亿",
+          "eps": "-0.09",
+          "margin": 55.3
+        },
+        {
+          "label": "2026 Q3",
+          "end": "2026-09-30",
+          "revenue": 14.575,
+          "yoy": "+161%",
+          "profit": 4.404,
+          "profitLabel": "44.0 亿",
+          "eps": "0.35",
+          "margin": 62.4
+        }
+      ],
+      "valuation": {
+        "peTtm": 674.57,
+        "peFwd": 46.61,
+        "ocfTtm": "158 亿美元",
+        "fcfTtm": "−402 亿美元",
+        "fcfStale": false,
+        "fcfAsOf": "2026-09-30",
+        "cash": "899 亿美元",
+        "debt": "392 亿美元",
+        "netCash": "净现金 506 亿美元",
+        "target": "254.10 美元",
+        "consensus": "买入（40 位分析师）",
+        "nextEarnings": "2027-02-09（预计）",
+        "nextEarningsSource": "Yahoo Finance",
+        "asOf": "Yahoo Finance 自动更新于 2026-12-25 18:04 UTC+8"
+      },
+      "news": [
+        {
+          "date": "2026-12-25",
+          "cat": "业务",
+          "title": "‘Fair and Non-Discriminatory’: India Defends Satellite Rules as Elon Musk’s SpaceX Awaits Starlink Launch Clearance",
+          "summary": "The Indian government defended its satellite communications rules as fair on Thursday, as Starlink, owned by Space Exploration Technologies Corp. (NASDAQ:SPCX), still awaits the spectrum it needs to begin commercial service.",
+          "source": "Benzinga",
+          "url": "https://finance.yahoo.com/technology/articles/fair-non-discriminatory-india-defends-083730002.html",
+          "auto": true,
+          "titleZh": "“公平和非歧视”：埃隆·马斯克 (Elon Musk) 的 SpaceX 等待星链发射许可时，印度捍卫卫星规则",
+          "summaryZh": "印度政府周四捍卫其卫星通信规则的公平性，因为太空探索技术公司（纳斯达克股票代码：SPCX）旗下的星链仍在等待开始商业服务所需的频谱。",
+          "translationMeta": {
+            "verified": true,
+            "crossChecked": true,
+            "engines": [
+              "google",
+              "mymemory"
+            ],
+            "updatedAt": "2026-12-25T10:04:31Z"
+          }
+        },
+        {
+          "date": "2026-12-24",
+          "cat": "市场",
+          "title": "S&P 500 Gains For Second Straight Week As Investors Brace For Year-End Rally — SPCX, MRNA, ANT, BE, VKTX In Focus",
+          "summary": "President Donald Trump told NBC News on Thursday that he does not plan to veto the sweeping export-control legislation.",
+          "source": "Stocktwits",
+          "url": "https://stocktwits.com/news-articles/markets/equity/s-and-p-500-gains-for-second-straight-week-as-investors-brace-for-year-end-rally-spcx-mrna-ant-be-vktx-in-focus/cNdlBNYRaJH",
+          "auto": true,
+          "titleZh": "标普 500 指数连续第二周上涨，投资者准备迎接年终反弹——SPCX、MRNA、ANT、BE、VKTX 成为焦点",
+          "summaryZh": "唐纳德·特朗普总统周四告诉 NBC 新闻，他不打算否决全面的出口管制立法。",
+          "translationMeta": {
+            "verified": true,
+            "crossChecked": true,
+            "engines": [
+              "google",
+              "mymemory"
+            ],
+            "updatedAt": "2026-12-25T10:04:34Z"
+          }
+        },
+        {
+          "date": "2026-12-24",
+          "cat": "市场",
+          "title": "Stock Market Today, Dec. 24: Nvidia Stock Climbs as SpaceX Reportedly Plans $250 Billion AI Chip Spending Spree",
+          "summary": "A report of potentially massive AI chip purchases by SpaceX has put Nvidia back in the spotlight as investors weigh surging demand against ongoing trade uncertainty.",
+          "source": "Motley Fool",
+          "url": "https://www.fool.com/coverage/stock-market-today/2026/12/24/stock-market-today-dec-24-nvidia-stock-climbs-as-spacex-reportedly-plans-usd250-billion-ai-chip-spending-spree/",
+          "auto": true,
+          "titleZh": "今日股市，12 月 24 日：据报道 SpaceX 计划大举投资 2500 亿美元人工智能芯片，Nvidia 股价上涨",
+          "summaryZh": "一份有关 SpaceX 可能大规模采购人工智能芯片的报告让英伟达重新成为人们关注的焦点，因为投资者正在权衡不断增长的需求和持续的贸易不确定性。",
+          "translationMeta": {
+            "verified": true,
+            "crossChecked": true,
+            "engines": [
+              "google",
+              "mymemory"
+            ],
+            "updatedAt": "2026-12-25T10:04:37Z"
+          }
+        },
+        {
+          "date": "2026-12-24",
+          "cat": "业务",
+          "title": "Prediction: A $10,000 Investment in SpaceX Made Now Would Be Worth This Much by the End of 2027 if It Adds 20 Gigawatts of Compute Capacity",
+          "summary": "The bull thesis for Space Exploration Technologies depends heavily on how much compute it can add, how fast, and how profitably.",
+          "source": "Motley Fool",
+          "url": "https://www.fool.com/investing/2026/12/24/prediction-a-usd10-000-investment-in-spacex-made-now-would-be-worth-this-much-by-year-end-if-it-adds-20-gigawatts-of-compute-capacity/",
+          "auto": true,
+          "titleZh": "预测：如果 SpaceX 增加 20 吉瓦的计算能力，那么到 2027 年底，现在对 SpaceX 的 10,000 美元投资将价值如此之多",
+          "summaryZh": "太空探索技术的牛市论在很大程度上取决于它可以增加多少计算量、多快以及盈利能力。",
+          "translationMeta": {
+            "verified": true,
+            "crossChecked": true,
+            "engines": [
+              "google",
+              "mymemory"
+            ],
+            "updatedAt": "2026-12-25T10:04:40Z"
+          }
+        },
+        {
+          "date": "2026-12-24",
+          "cat": "业务",
+          "title": "Starlink’s Next-Gen Phone Satellites Promise “100x the Data Density.” That’s a Big Problem for AST SpaceMobile",
+          "summary": "Key TakeawaysSpaceX signed SoftBank for its next-gen Starlink V2 phone network, which Starlink says brings 100x the data density of V1, with native calls and streaming.",
+          "source": "TIKR",
+          "url": "https://www.tikr.com/blog/starlinks-next-gen-phone-satellites-promise-100x-the-data-density-thats-a-big-problem-for-ast-spacemobile?ref=yahoofinance&tlnk=yf-261224-9979fh28",
+          "auto": true,
+          "titleZh": "Starlink 的下一代电话卫星承诺“数据密度提高 100 倍”。这对于 AST SpaceMobile 来说是一个大问题",
+          "summaryZh": "要点：SpaceX 与软银签署了下一代 Starlink V2 电话网络协议，Starlink 表示该网络的数据密度是 V1 的 100 倍，并具有本地通话和流媒体功能。",
+          "translationMeta": {
+            "verified": true,
+            "crossChecked": true,
+            "engines": [
+              "google",
+              "mymemory"
+            ],
+            "updatedAt": "2026-12-25T10:04:44Z"
+          }
+        },
+        {
+          "date": "2026-12-24",
+          "cat": "市场",
+          "title": "William Blair Backs SpaceX Stock After First Full Starship Recovery",
+          "summary": "SpaceX rose 0.59% Thursday. Its satellite internet unit earns most of the profit that reusable rockets could expand.",
+          "source": "GuruFocus.com",
+          "url": "https://finance.yahoo.com/markets/stocks/articles/william-blair-backs-spacex-stock-191738115.html",
+          "auto": true,
+          "titleZh": "威廉·布莱尔在首次完整星际飞船回收后支持 SpaceX 股票",
+          "summaryZh": "SpaceX 周四上涨 0.59%。其卫星互联网部门赚取了可重复使用火箭可能扩大的大部分利润。",
+          "translationMeta": {
+            "verified": true,
+            "crossChecked": true,
+            "engines": [
+              "google",
+              "mymemory"
+            ],
+            "updatedAt": "2026-12-25T10:04:47Z"
+          }
+        }
+      ],
+      "source": "行情、估值与资讯：Yahoo Finance；财报：SEC EDGAR XBRL / Yahoo Finance",
+      "sources": [
+        {
+          "type": "行情与日K线",
+          "name": "Yahoo Finance",
+          "url": "https://finance.yahoo.com/quote/SPCX",
+          "updatedAt": "2026-12-25T18:04:09+08:00"
+        },
+        {
+          "type": "估值与一致预期",
+          "name": "Yahoo Finance",
+          "url": "https://finance.yahoo.com/quote/SPCX",
+          "updatedAt": "2026-12-25T18:04:09+08:00"
+        },
+        {
+          "type": "财报与财季截止日",
+          "name": "SEC EDGAR XBRL / Yahoo Finance",
+          "url": "https://www.sec.gov/edgar/searchedgar/companysearch",
+          "updatedAt": "2026-12-25T18:04:09+08:00"
+        },
+        {
+          "type": "资讯",
+          "name": "Yahoo Finance",
+          "url": "https://finance.yahoo.com/quote/SPCX",
+          "updatedAt": "2026-12-25T18:04:09+08:00"
+        }
+      ],
+      "stale": false,
+      "lastError": null,
+      "dataAsOf": "2026-12-24",
+      "tvSymbol": "NASDAQ:SPCX",
+      "ohlcv": [
+        ["2026-06-12", 150.0, 176.52, 149.34, 160.95, 519234800],
+        ["2026-06-15", 171.74, 193.0, 168.35, 192.5, 256226600],
+        ["2026-06-16", 200.51, 225.64, 199.98, 211.39, 195401600],
+        ["2026-06-17", 209.84, 213.8, 187.01, 191.82, 201719500],
+        ["2026-06-18", 188.39, 190.0, 172.11, 185.0, 272126800],
+        ["2026-06-22", 176.04, 176.75, 154.0, 154.6, 169183800],
+        ["2026-06-23", 151.06, 165.5, 147.11, 156.11, 155848100],
+        ["2026-06-24", 154.2, 159.86, 150.72, 154.54, 76101500],
+        ["2026-06-25", 156.63, 160.65, 150.0, 153.0, 62212400],
+        ["2026-06-26", 150.62, 158.4, 148.51, 153.23, 126932900],
+        ["2026-06-29", 157.36, 166.17, 151.74, 164.19, 81443100],
+        ["2026-06-30", 163.38, 172.4, 161.64, 170.86, 82047500],
+        ["2026-07-01", 171.57, 171.74, 155.0, 157.54, 109317600],
+        ["2026-07-02", 159.73, 162.16, 155.88, 162.0, 61257100],
+        ["2026-07-06", 165.95, 167.9, 155.04, 160.42, 188831300],
+        ["2026-07-07", 158.92, 159.3, 148.86, 149.47, 83779700],
+        ["2026-07-08", 152.55, 152.93, 145.2, 148.3, 60949400],
+        ["2026-07-09", 150.45, 153.5, 147.59, 152.16, 46468600],
+        ["2026-07-10", 150.13, 150.57, 145.07, 145.3, 46826000],
+        ["2026-07-13", 144.7, 144.92, 136.78, 139.14, 71456500],
+        ["2026-07-14", 140.95, 143.33, 135.52, 136.08, 46694800],
+        ["2026-07-15", 137.51, 139.34, 132.15, 135.27, 58040900],
+        ["2026-07-16", 135.01, 137.76, 130.74, 131.11, 58725600],
+        ["2026-07-17", 127.43, 130.33, 122.12, 123.99, 83706200],
+        ["2026-07-20", 125.29, 125.7, 119.68, 119.85, 57337300],
+        ["2026-07-21", 122.11, 129.88, 120.36, 123.54, 79718100],
+        ["2026-07-22", 123.29, 124.77, 115.19, 115.26, 92731800],
+        ["2026-07-23", 115.21, 118.55, 110.85, 118.24, 75246500],
+        ["2026-07-24", 116.01, 117.0, 111.4, 115.07, 56786100],
+        ["2026-07-27", 113.5, 114.85, 108.66, 113.5, 64540700],
+        ["2026-07-28", 109.32, 118.13, 107.01, 116.41, 81714300],
+        ["2026-07-29", 114.4, 117.59, 110.35, 112.55, 53995200],
+        ["2026-07-30", 115.14, 118.93, 111.35, 112.2, 56008000],
+        ["2026-07-31", 113.1, 113.64, 107.57, 108.37, 58835700],
+        ["2026-08-03", 106.4, 114.92, 104.83, 114.53, 70524000],
+        ["2026-08-04", 117.33, 126.71, 115.72, 125.33, 144130100],
+        ["2026-08-05", 112.37, 117.5, 106.66, 108.27, 208488400],
+        ["2026-08-06", 107.09, 115.75, 105.11, 114.92, 255176600],
+        ["2026-08-07", 114.97, 133.48, 114.53, 133.11, 242130700],
+        ["2026-08-10", 134.95, 139.26, 130.17, 138.74, 169934300],
+        ["2026-08-11", 138.66, 139.98, 130.5, 133.29, 108900600],
+        ["2026-08-12", 135.05, 149.6, 134.01, 146.15, 167236400],
+        ["2026-08-13", 143.75, 145.05, 139.76, 141.29, 120282200],
+        ["2026-08-14", 142.9, 144.02, 135.5, 140.0, 96727800],
+        ["2026-08-17", 139.98, 149.8, 139.58, 146.23, 116675400],
+        ["2026-08-18", 140.73, 146.46, 139.41, 143.34, 84191000],
+        ["2026-08-19", 144.96, 145.01, 136.72, 139.65, 76612300],
+        ["2026-08-20", 137.29, 137.88, 130.39, 134.0, 119813200],
+        ["2026-08-21", 134.32, 137.35, 131.22, 136.97, 78808300],
+        ["2026-08-24", 134.36, 138.33, 133.1, 135.0, 60188400],
+        ["2026-08-25", 136.94, 139.75, 136.1, 137.95, 53075000],
+        ["2026-08-26", 137.0, 140.18, 135.1, 139.63, 61380500],
+        ["2026-08-27", 139.99, 142.06, 138.6, 140.87, 55268800],
+        ["2026-08-28", 139.83, 143.29, 137.9, 141.5, 55111200],
+        ["2026-08-31", 140.08, 144.14, 139.88, 143.69, 63145000],
+        ["2026-09-01", 141.87, 145.23, 141.17, 142.23, 53808100],
+        ["2026-09-02", 142.68, 143.1, 138.17, 140.71, 49903700],
+        ["2026-09-03", 141.36, 152.3, 141.05, 149.74, 121333600],
+        ["2026-09-04", 148.59, 150.85, 147.32, 147.95, 49122400],
+        ["2026-09-08", 149.05, 155.0, 145.14, 153.47, 85840700],
+        ["2026-09-09", 152.04, 153.0, 145.55, 147.55, 120593500],
+        ["2026-09-10", 145.0, 154.7, 144.89, 148.18, 118598900],
+        ["2026-09-11", 150.01, 151.85, 145.92, 151.21, 79273400],
+        ["2026-09-14", 147.33, 152.56, 146.0, 148.15, 67861000],
+        ["2026-09-15", 148.45, 148.55, 142.87, 143.49, 72746800],
+        ["2026-09-16", 144.88, 153.01, 144.36, 150.88, 108770000],
+        ["2026-09-17", 153.8, 156.87, 152.63, 154.81, 83986400],
+        ["2026-09-18", 154.6, 156.6, 149.93, 152.71, 335670500],
+        ["2026-09-21", 154.77, 158.13, 151.6, 151.85, 82283700],
+        ["2026-09-22", 151.7, 154.94, 150.55, 154.72, 59197600],
+        ["2026-09-23", 153.28, 154.26, 147.89, 148.36, 60641600],
+        ["2026-09-24", 148.2, 149.0, 145.88, 148.03, 72721400],
+        ["2026-09-25", 148.38, 149.67, 146.0, 148.68, 54595200],
+        ["2026-09-28", 148.49, 150.8, 145.36, 145.47, 83516700],
+        ["2026-09-29", 146.68, 150.06, 145.47, 149.24, 80056700],
+        ["2026-09-30", 148.68, 152.58, 147.75, 150.86, 79614200],
+        ["2026-10-01", 150.56, 153.78, 146.03, 148.07, 69092500],
+        ["2026-10-02", 149.57, 159.84, 149.34, 158.96, 119859100],
+        ["2026-10-05", 158.99, 172.47, 158.62, 171.09, 135688900],
+        ["2026-10-06", 172.01, 176.42, 171.39, 171.92, 106952400],
+        ["2026-10-07", 168.13, 171.31, 165.65, 167.6, 77473000],
+        ["2026-10-08", 167.47, 167.6, 160.0, 160.57, 71897800],
+        ["2026-10-09", 165.34, 166.38, 160.61, 162.57, 93042600],
+        ["2026-10-12", 164.66, 167.07, 160.85, 163.42, 67434500],
+        ["2026-10-13", 161.98, 161.98, 156.05, 156.54, 69022500],
+        ["2026-10-14", 154.98, 155.44, 151.1, 152.16, 68781000],
+        ["2026-10-15", 146.91, 149.04, 140.66, 148.62, 101177100],
+        ["2026-10-16", 147.8, 147.92, 142.95, 146.03, 88552900],
+        ["2026-10-19", 149.23, 151.01, 146.83, 147.96, 74037800],
+        ["2026-10-20", 146.17, 148.66, 143.27, 147.79, 117204900],
+        ["2026-10-21", 160.56, 166.18, 156.93, 159.31, 220785200],
+        ["2026-10-22", 154.21, 154.26, 143.21, 144.75, 197046500],
+        ["2026-10-23", 147.93, 149.75, 144.09, 147.49, 110617500],
+        ["2026-10-26", 146.84, 150.24, 144.57, 146.9, 103184900],
+        ["2026-10-27", 147.41, 151.36, 146.61, 148.58, 95845400],
+        ["2026-10-28", 147.37, 148.2, 142.13, 145.23, 98705800],
+        ["2026-10-29", 142.26, 144.95, 141.03, 143.89, 68364400],
+        ["2026-10-30", 137.85, 140.2, 134.5, 134.72, 122653600],
+        ["2026-11-02", 137.01, 142.05, 135.72, 136.37, 90995400],
+        ["2026-11-03", 137.63, 142.74, 137.5, 141.31, 73242000],
+        ["2026-11-04", 133.24, 140.5, 133.14, 135.92, 135443400],
+        ["2026-11-05", 131.34, 131.87, 120.39, 123.62, 171356200],
+        ["2026-11-06", 130.94, 135.32, 128.57, 134.27, 115495000],
+        ["2026-11-09", 136.51, 143.2, 135.37, 142.07, 103473200],
+        ["2026-11-10", 139.16, 144.89, 137.65, 143.09, 82134500],
+        ["2026-11-11", 143.38, 145.16, 138.62, 139.75, 114209100],
+        ["2026-11-12", 137.85, 147.6, 137.75, 139.94, 95961800],
+        ["2026-11-13", 140.17, 142.24, 136.64, 139.11, 78515500],
+        ["2026-11-16", 138.5, 139.98, 135.0, 137.36, 101662100],
+        ["2026-11-17", 138.55, 142.11, 137.39, 141.7, 89272700],
+        ["2026-11-18", 143.24, 146.31, 141.22, 143.5, 86453900],
+        ["2026-11-19", 144.91, 147.29, 135.5, 138.43, 119613400],
+        ["2026-11-20", 131.93, 133.84, 126.28, 127.79, 124602700],
+        ["2026-11-23", 140.04, 141.87, 133.1, 133.35, 96162800],
+        ["2026-11-24", 131.9, 132.5, 123.52, 125.81, 104030800],
+        ["2026-11-25", 118.47, 128.45, 112.93, 127.44, 148279900],
+        ["2026-11-27", 131.19, 134.44, 129.1, 133.59, 51364400],
+        ["2026-11-30", 131.44, 138.5, 130.06, 137.92, 93963700],
+        ["2026-12-01", 139.2, 140.41, 137.2, 137.5, 85992600],
+        ["2026-12-02", 135.25, 140.28, 135.25, 139.87, 58239800],
+        ["2026-12-03", 138.41, 140.76, 137.71, 138.74, 68760800],
+        ["2026-12-04", 136.11, 137.68, 130.69, 132.01, 71974600],
+        ["2026-12-07", 131.66, 132.72, 126.88, 128.2, 84786400],
+        ["2026-12-08", 128.47, 135.65, 127.98, 135.13, 80343800],
+        ["2026-12-09", 132.72, 139.34, 130.78, 137.98, 119543400],
+        ["2026-12-10", 138.6, 143.29, 137.38, 139.22, 94395100],
+        ["2026-12-11", 138.67, 146.9, 136.6, 144.76, 220803700],
+        ["2026-12-14", 144.79, 148.83, 143.79, 146.95, 109501600],
+        ["2026-12-15", 146.98, 150.38, 145.8, 149.25, 105866200],
+        ["2026-12-16", 150.58, 151.0, 144.33, 147.21, 122477700],
+        ["2026-12-17", 148.56, 152.71, 145.71, 152.41, 114047000],
+        ["2026-12-18", 151.58, 156.97, 148.48, 154.0, 383868900],
+        ["2026-12-21", 154.92, 156.76, 150.83, 151.77, 97413500],
+        ["2026-12-22", 151.1, 152.6, 146.95, 150.35, 86981800],
+        ["2026-12-23", 153.94, 159.9, 152.01, 154.91, 112813100],
+        ["2026-12-24", 156.47, 157.2, 154.9, 155.15, 44347500]
+      ],
+      "secFilings": {
+        "cik": "0001181412",
+        "name": "SPACE EXPLORATION TECHNOLOGIES CORP",
+        "updatedAt": "2026-12-25T10:07:14Z",
+        "filings": [
+          [
+            "8-K",
+            "2026-12-07",
+            "2026-12-07",
+            "0001628280-26-077534",
+            "spcx-20261207.htm",
+            "8.01",
+            "8-K"
+          ],
+          [
+            "8-K",
+            "2026-12-04",
+            "2026-12-01",
+            "0001628280-26-077444",
+            "spcx-20261201.htm",
+            "2.03",
+            "8-K"
+          ],
+          [
+            "8-K",
+            "2026-11-06",
+            "2026-11-04",
+            "0001628280-26-071689",
+            "spcx-20261104.htm",
+            "5.02",
+            "8-K"
+          ],
+          [
+            "8-K",
+            "2026-10-26",
+            "2026-10-24",
+            "0001104659-26-118614",
+            "tm2628247d1_8k.htm",
+            "8.01",
+            "FORM 8-K"
+          ],
+          [
+            "10-Q",
+            "2026-10-22",
+            "2026-09-30",
+            "0001628280-26-066880",
+            "spcx-20260930.htm",
+            "",
+            "10-Q"
+          ],
+          [
+            "8-K",
+            "2026-10-20",
+            "2026-10-20",
+            "0001628280-26-066482",
+            "spcx-20261020.htm",
+            "2.02,9.01",
+            "8-K"
+          ],
+          [
+            "8-K",
+            "2026-08-14",
+            "2026-08-14",
+            "0001628280-26-056945",
+            "spcx-20260814.htm",
+            "2.01,3.02,9.01",
+            "8-K"
+          ],
+          [
+            "10-Q",
+            "2026-08-04",
+            "2026-06-30",
+            "0001628280-26-052535",
+            "spcx-20260630.htm",
+            "",
+            "10-Q"
+          ],
+          [
+            "8-K",
+            "2026-08-04",
+            "2026-08-04",
+            "0001628280-26-052515",
+            "spcx-20260804.htm",
+            "2.02,9.01",
+            "8-K"
+          ],
+          [
+            "8-K",
+            "2026-06-26",
+            "2026-06-26",
+            "0001628280-26-045763",
+            "spcx-closing8xkjune2026.htm",
+            "8.01,9.01",
+            "8-K"
+          ],
+          [
+            "8-K",
+            "2026-06-23",
+            "2026-06-23",
+            "0001628280-26-044955",
+            "spcx-pricing8xk.htm",
+            "8.01,9.01",
+            "8-K"
+          ],
+          [
+            "8-K",
+            "2026-06-22",
+            "2026-06-22",
+            "0001628280-26-044489",
+            "spcx8-kxlaunchseniornotes.htm",
+            "7.01,8.01,9.01",
+            "8-K"
+          ]
+        ]
+      }
     }
   ],
   "stale": false,
@@ -4484,22 +5089,22 @@
     "quotes": {
       "name": "Yahoo Finance",
       "url": "https://finance.yahoo.com/",
-      "updatedAt": "2026-12-25T17:04:19+08:00"
+      "updatedAt": "2026-12-25T18:04:09+08:00"
     },
     "usFinancials": {
       "name": "SEC EDGAR XBRL",
       "url": "https://www.sec.gov/edgar/searchedgar/companysearch",
-      "updatedAt": "2026-12-25T06:45:59Z"
+      "updatedAt": "2026-12-25T09:06:20Z"
     },
     "krFinancials": {
       "name": "SK hynix Newsroom",
       "url": "https://news.skhynix.com/en/",
-      "updatedAt": "2026-12-25T17:04:19+08:00"
+      "updatedAt": "2026-12-25T18:04:09+08:00"
     },
     "news": {
       "name": "Yahoo Finance",
       "url": "https://finance.yahoo.com/",
-      "updatedAt": "2026-12-25T17:04:19+08:00"
+      "updatedAt": "2026-12-25T18:04:09+08:00"
     }
   }
 }
