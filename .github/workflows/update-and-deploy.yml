@@ -257,10 +257,19 @@ jobs:
             gh api -X DELETE "repos/$REPO/actions/artifacts/$id" || echo "::warning::删除旧产物 $id 失败，继续尝试上传"
           done
 
+      # [FIX-H12] 原先直接 path: "." + include-hidden-files: true 会把 .github/、scripts/、requirements.txt 等非站点文件发布到 Pages；改为仅打包站点白名单文件到 _site/
+      - name: 打包静态站点文件到 _site（仅包含前端必需文件，不发布 .github/scripts 等源码）
+        run: |
+          rm -rf _site
+          mkdir -p _site
+          cp index.html styles.css manifest.webmanifest .nojekyll _site/
+          cp ./*.js _site/
+          cp -r icons data _site/
+
       - name: 上传静态站点
         uses: actions/upload-pages-artifact@v5
         with:
-          path: "."
+          path: "_site"
           include-hidden-files: true
 
       - name: 部署到 GitHub Pages（产物暂时查不到时等待并重试，其他错误立即失败）

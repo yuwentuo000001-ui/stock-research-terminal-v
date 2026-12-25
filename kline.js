@@ -781,6 +781,8 @@
 
     function idxAt(svg, clientX) {
       var g = st.geom, rect = svg.getBoundingClientRect();
+      // [FIX-H5] 原先未校验 rect.width > 0，容器未布局或隐藏时产生 NaN 索引导致后续访问 st.view[NaN] 异常
+      if (!g || !rect || !rect.width || !isFinite(rect.width) || !g.step) return -1;
       var sx = (clientX - rect.left) * (g.W / rect.width);
       return Math.floor((sx - g.Lp) / g.step);
     }

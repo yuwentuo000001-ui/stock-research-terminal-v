@@ -179,8 +179,11 @@ def main():
         "note": "按公司分类的财报档案。美股季度与全年核心财务数字直接取自 SEC EDGAR 官方 XBRL（data/sec_xbrl.json）与 SEC 公告；SK 海力士数字取自公司官方英文新闻中心（news.skhynix.com）。英文原文摘录附官网原件链接。",
         "companies": companies,
     }
-    with open(OUT, "w", encoding="utf-8") as f:
+    # [FIX-H12] 原先直接打开 OUT 覆盖写入，异常中断易损坏 JSON；改为临时文件 + os.replace 原子写盘
+    tmp = OUT + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
         json.dump(out, f, ensure_ascii=False, indent=1)
+    os.replace(tmp, OUT)
     for c in companies:
         print("[archive]", c["symbol"], len(c["reports"]), [r["category"] + ":" + r["period"] for r in c["reports"]])
 

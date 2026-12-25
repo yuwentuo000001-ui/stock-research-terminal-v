@@ -103,15 +103,17 @@
     years.forEach(function (y) {
       var ms = data.meetings.filter(function (m) { return m.year === y; });
       var heldN = ms.filter(isHeld).length;
-      h += '<div class="fomc-tl-year"><div class="fomc-tl-label">' + y + ' 年<span class="muted small">已召开 ' + heldN + " / " + ms.length + "</span></div>" +
+      // [FIX-H8] 对 JSON 中的年份 y 与 m.action 枚举进行转义/白名单校验，防止未转义字段拼入 innerHTML
+      h += '<div class="fomc-tl-year"><div class="fomc-tl-label">' + esc(y) + ' 年<span class="muted small">已召开 ' + heldN + " / " + ms.length + "</span></div>" +
         '<div class="fomc-tl" role="list">';
       ms.forEach(function (m) {
         var held = isHeld(m);
-        var cls = held ? "held act-" + m.action : "upcoming";
+        var act = (m.action === "hold" || m.action === "hike" || m.action === "cut") ? m.action : "hold";
+        var cls = held ? "held act-" + act : "upcoming";
         var nx = data.nextMeetingId === m.id ? " is-next" : "";
         var mon = Number(m.decisionDate.slice(5, 7)) + "月";
         var days = m.startDate.slice(8).replace(/^0/, "") + "–" + m.endDate.slice(8).replace(/^0/, "");
-        h += '<button type="button" role="listitem" class="fomc-node ' + cls + nx + '" data-fomc-node="' + esc(m.id) + '" title="' + esc(m.usDateText + " · " + bjText(m)) + '">' +
+        h += '<button type="button" role="listitem" class="fomc-node ' + esc(cls) + nx + '" data-fomc-node="' + esc(m.id) + '" title="' + esc(m.usDateText + " · " + bjText(m)) + '">' +
           '<span class="nd-mon">' + mon + (m.sep ? '<i class="nd-sep" title="含经济预测摘要（点阵图）">◆</i>' : "") + "</span>" +
           '<span class="nd-dot"></span>' +
           '<span class="nd-days">' + esc(days) + "</span>" +
@@ -245,7 +247,7 @@
   }
   function linkBtn(label, url, primary) {
     if (!url) return "";
-    return '<a class="btn' + (primary ? " em-btn-primary" : "") + '" href="' + esc(safeUrl(url)) + '" target="_blank" rel="noopener noreferrer">' + label + " ↗</a>";
+    return '<a class="btn' + (primary ? " em-btn-primary" : "") + '" href="' + esc(safeUrl(url)) + '" target="_blank" rel="noopener noreferrer">' + esc(label) + " ↗</a>";
   }
   function heldZh(m) {
     var h = '<div class="fomc-decision"><div class="fomc-top"><span class="fomc-badge fomc-b-held">已召开</span><span class="fomc-badge fomc-b-' + esc(m.action) + '">' + esc(actionLabel(m)) + "</span>" +

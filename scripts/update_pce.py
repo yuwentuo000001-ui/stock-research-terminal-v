@@ -91,8 +91,9 @@ def fetch_bea(url, marker):
             return txt, "bea.gov", None
     except Exception as e:  # noqa
         log("bea.gov 直接访问失败 %s: %s" % (url, e))
-    snap_raw = "https://web.archive.org/web/2026id_/" + url
-    snap_view = "https://web.archive.org/web/2026/" + url
+    # [FIX-H11] 原先写死 2026id_，2027 年起回退将失效；改用动态 NOW_YEAR
+    snap_raw = "https://web.archive.org/web/%did_/" % NOW_YEAR + url
+    snap_view = "https://web.archive.org/web/%d/" % NOW_YEAR + url
     last = None
     for i in range(3):
         try:
@@ -462,12 +463,17 @@ def main():
         except Exception:
             old = {}
     sched, sched_meta = [], {}
+    year_to_url = {}
     try:
-        for y, u in ((2026, FULL_2026_URL), (2027, FULL_2027_URL)):
+        # [FIX-H11] 原先写死 ((2026, FULL_2026_URL), (2027, FULL_2027_URL))，2027 年 BEA 日程滚动后会把全年日期年份错位 1 年；改为从页面标题/正文动态提取年份并兜底 NOW_YEAR / NOW_YEAR+1
+        for fallback_y, u in ((NOW_YEAR, FULL_2026_URL), (NOW_YEAR + 1, FULL_2027_URL)):
             page, via, arch = fetch_bea(u, "Personal Income and Outlays")
+            ym = re.search(r"<h1[^>]*>[^<]*?(20\d{2})\s+News\s+Release\s+Schedule", page, re.I) or re.search(r"<title[^>]*>[^<]*?(20\d{2})[^<]*Schedule", page, re.I)
+            y = int(ym.group(1)) if ym else fallback_y
             rows = parse_schedule(page, y)
             if not rows:
                 raise RuntimeError("%d 年日程未解析到 Personal Income and Outlays" % y)
+            year_to_url[y] = u
             sched_meta[str(y)] = {"url": u, "via": via, "archiveUrl": arch, "count": len(rows)}
             sched.extend(rows)
     except Exception as e:
@@ -522,7 +528,7 @@ def main():
                 "usDateText": "%d 年 %d 月 %d 日" % (d.year, d.month, d.day), "beijing": beijing(d, s["timeEt"]),
                 "scheduleTitle": s["title"], "refMonths": [{"year": a, "month": b} for a, b in refs],
                 "refLabel": ref_label(refs), "title": ref_label(refs) + " PCE",
-                "scheduleUrl": FULL_2026_URL if d.year == 2026 else FULL_2027_URL}
+                "scheduleUrl": year_to_url.get(d.year, FULL_2026_URL if d.year == NOW_YEAR else FULL_2027_URL)}
         release_dt = dt.datetime(d.year, d.month, d.day, int(s["timeEt"][:2]), int(s["timeEt"][3:]), tzinfo=ET_TZ)
         due = now_et >= release_dt
         parsed, rel_via, rel_arch = None, None, None

@@ -12,10 +12,12 @@
   var H = window.StockDashHooks = window.StockDashHooks || {};
 
   var archive = null, archiveLoading = null;
-  var xbrl = null;          // 最近一次按需加载的 XBRL 视图 {updatedAt, ciks}
+  // [FIX-H9] 原先 xbrl 单变量在每次 loadSecFor 返回时整包覆盖，快切两只美股会导致前一只丢失 XBRL 数据；改为按 cik 累积缓存
+  var xbrl = { updatedAt: null, ciks: {} };
   var subs = {};            // cik -> {status, data, error}
   var ui = { scope: "current", type: "all", company: null };
   var dynReports = {};      // ticker -> reports[]
+  var dynLoading = {};      // ticker -> boolean（防止重复并发拉取）
   var modal = null, modalState = null, lastFocus = null;
 
   var TRACKED = ["NVDA", "INTC", "ORCL", "000660.KS", "TSLA"];
@@ -45,7 +47,8 @@
   }
   function loadArchive() {
     if (archive) return Promise.resolve(archive);
-    if (!archiveLoading) archiveLoading = getJson("data/earnings_archive.json").then(function (d) { archive = d; return d; }, function () { archiveLoading = null; archive = { companies: [], failed: true }; return archive; });
+    // [FIX-H9] 原先失败时把 {companies:[], failed:true} 永久写入 archive 导致整次会话无法重试；失败时仅清除 in-flight Promise
+    if (!archiveLoading) archiveLoading = getJson("data/earnings_archive.json").then(function (d) { archive = d; return d; }, function () { archiveLoading = null; return { companies: [], failed: true }; });
     return archiveLoading;
   }
   // XBRL 与 CIK 通过 sec.js 提供的 window.loadSecXbrlForTicker 按需加载：
@@ -231,7 +234,12 @@
 
   function dynListHtml(reps, ticker) {
     if (reps.error) {
-      return '<div class="search-note">' + esc(reps.error) + "</div>" + (reps.cik ? '<div class="ext-links"><a class="ext-link" href="https://www.sec.gov/edgar/browse/?CIK=' + esc(reps.cik) + '" target="_blank" rel="noopener noreferrer">SEC EDGAR 公司页面 ↗</a></div>' : "");
+      // [FIX-H9] 失败卡片补充「重试」按钮，允许用户清除失败态重新拉取
+      return '<div class="search-note">' + esc(reps.error) + "</div>" +
+        '<div class="ext-links">' +
+        (reps.retryable ? '<button type="button" class="btn" data-earn-retry="' + esc(ticker || "") + '">重试加载</button>' : "") +
+        (reps.cik ? '<a class="ext-link" href="https://www.sec.gov/edgar/browse/?CIK=' + esc(reps.cik) + '" target="_blank" rel="noopener noreferrer">SEC EDGAR 公司页面 ↗</a>' : "") +
+        "</div>";
     }
     var list = filterType(reps);
     var h = '<div class="search-note">搜索打开的美股：卡片由浏览器实时读取的 SEC EDGAR 公告与 SEC 官方 XBRL 财务数据自动生成，表格科目与公告类型已译为中文；完整英文原文可在详情中一键网页翻译。</div>';
@@ -247,13 +255,17 @@
 
   // ------------------------------------------------------------ dynamic reports for searched US stocks
   function ensureDynamic(ticker, name, box) {
+    if (dynLoading[ticker]) return;
+    dynLoading[ticker] = true;
     loadSecFor(ticker).then(function (info) {
       var cik = info.cik;
-      xbrl = { updatedAt: info.updatedAt, ciks: {} };
-      if (cik && info.company) xbrl.ciks[cik] = info.company;
+      // [FIX-H9] 累积写入 xbrl.ciks[cik] 且把 company 通过闭包参数传入 buildDynamic，彻底消除快切股票时的并发覆写竞态
+      if (info.updatedAt) xbrl.updatedAt = info.updatedAt;
+      var xCompany = (cik && info.company) ? info.company : null;
+      if (cik && xCompany) xbrl.ciks[cik] = xCompany;
       if (!cik) {
-        dynReports[ticker] = { error: "SEC EDGAR 代码对照表中没有找到 " + ticker + "（可能是 ETF、基金或未在美国 SEC 注册的证券），暂无 SEC 财报卡片。", length: 0, filter: 0 };
-        dynReports[ticker].error = dynReports[ticker].error;
+        dynLoading[ticker] = false;
+        dynReports[ticker] = { error: "SEC EDGAR 代码对照表中没有找到 " + ticker + "（可能是 ETF、基金或未在美国 SEC 注册的证券），暂无 SEC 财报卡片。", retryable: !!info.cikMapFailed, length: 0 };
         if (box.isConnected) paint(box);
         return;
       }
@@ -264,13 +276,19 @@
       if (cached && (cached.rows || (cached.data && cached.data.filings)) && Date.now() - cached.at < 5 * 60 * 1000) p = Promise.resolve(cached.rows ? cached : cached.data);
       else p = fetch("https://data.sec.gov/submissions/CIK" + cik + ".json").then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); });
       p.then(function (d) {
-        dynReports[ticker] = buildDynamic(ticker, name, cik, d);
+        dynLoading[ticker] = false;
+        dynReports[ticker] = buildDynamic(ticker, name, cik, d, xCompany || xbrl.ciks[cik] || null);
         refreshAll();
       }, function (e) {
+        dynLoading[ticker] = false;
         // fallback: snapshot for tracked, otherwise link
-        dynReports[ticker] = { error: "浏览器暂时无法直连 SEC EDGAR（" + (e && e.message || "网络错误") + "），请稍后重试或直接在 SEC 官网查看。", cik: cik };
+        dynReports[ticker] = { error: "浏览器暂时无法直连 SEC EDGAR（" + (e && e.message || "网络错误") + "），请稍后重试或直接在 SEC 官网查看。", cik: cik, retryable: true };
         refreshAll();
       });
+    }, function () {
+      dynLoading[ticker] = false;
+      dynReports[ticker] = { error: "加载 SEC 数据失败，请点击重试。", retryable: true };
+      refreshAll();
     });
   }
 
@@ -296,7 +314,7 @@
     return { row: row, prev: prev };
   }
 
-  function buildDynamic(ticker, name, cik, d) {
+  function buildDynamic(ticker, name, cik, d, xCompany) {
     var rows = [];
     var en;
     if (d.rows) {
@@ -304,13 +322,13 @@
       d.rows.forEach(function (r) { rows.push({ form: r[0], filed: r[1], end: r[2], acc: r[3], doc: r[4], items: r[5] || "", desc: r[6] || "" }); });
     } else {
       var rec = d.filings && d.filings.recent;
-      if (!rec) return { error: "SEC 返回的数据格式异常。", cik: cik };
+      if (!rec) return { error: "SEC 返回的数据格式异常。", cik: cik, retryable: true };
       en = d.name || name;
       for (var i = 0; i < rec.form.length; i++) {
-        rows.push({ form: rec.form[i], filed: rec.filingDate[i], end: rec.reportDate[i], acc: rec.accessionNumber[i], doc: rec.primaryDocument[i], items: rec.items[i] || "", desc: rec.primaryDocDescription[i] || "" });
+        rows.push({ form: rec.form[i], filed: rec.filingDate[i], end: rec.reportDate[i], acc: rec.accessionNumber[i], doc: rec.primaryDocument[i], items: (rec.items && rec.items[i]) || "", desc: (rec.primaryDocDescription && rec.primaryDocDescription[i]) || "" });
       }
     }
-    var x = xbrl && xbrl.ciks ? xbrl.ciks[cik] : null;
+    var x = xCompany || (xbrl && xbrl.ciks ? xbrl.ciks[cik] : null);
     var cur = x && x.cur || "USD";
     var qForms = { "10-Q": 1, "10-Q/A": 1, "10-QT": 1 };
     var aForms = { "10-K": 1, "10-KT": 1, "20-F": 1, "40-F": 1 };
@@ -570,8 +588,14 @@
 
   // ------------------------------------------------------------ events
   document.addEventListener("click", function (e) {
-    var t = e.target.closest && e.target.closest("[data-earn-scope],[data-earn-type],[data-earn-company],[data-earn-open],[data-earn-close],[data-earn-tab],[data-earn-copy]");
+    var t = e.target.closest && e.target.closest("[data-earn-scope],[data-earn-type],[data-earn-company],[data-earn-open],[data-earn-close],[data-earn-tab],[data-earn-copy],[data-earn-retry]");
     if (!t) return;
+    if (t.hasAttribute("data-earn-retry")) {
+      var rk = t.getAttribute("data-earn-retry");
+      if (rk) { delete dynReports[rk]; delete dynLoading[rk]; }
+      refreshAll();
+      return;
+    }
     if (t.hasAttribute("data-earn-scope")) { ui.scope = t.getAttribute("data-earn-scope"); refreshAll(); return; }
     if (t.hasAttribute("data-earn-type")) { ui.type = t.getAttribute("data-earn-type"); refreshAll(); return; }
     if (t.hasAttribute("data-earn-company")) { ui.company = t.getAttribute("data-earn-company") || null; refreshAll(); return; }

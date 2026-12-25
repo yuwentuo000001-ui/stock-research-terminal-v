@@ -8,25 +8,33 @@ set -uo pipefail
 
 MAX_ATTEMPTS=${DEPLOY_MAX_ATTEMPTS:-6}      # 首次 + 最多 5 次重试
 DELAYS=(5 10 20 30 45)                     # 每次重试前等待的秒数
-ACTION_REF=${DEPLOY_PAGES_REF:-v4}
-SRC_DIR="${RUNNER_TEMP:-/tmp}/deploy-pages-action"
-LOG="${RUNNER_TEMP:-/tmp}/deploy-pages-attempt.log"
+# [FIX-H12] 原先拉取可变 tag "v4" 且使用 /tmp 下固定路径、未校验 ACTION_REF；改为锁定 v4 对应 40 位 commit SHA、使用 mktemp 隔离目录并校验 ref 格式防选项注入
+ACTION_REF=${DEPLOY_PAGES_REF:-d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e}
+if [[ ! "$ACTION_REF" =~ ^[A-Za-z0-9][A-Za-z0-9._/-]*$ ]]; then
+  echo "::error::非法的 DEPLOY_PAGES_REF 格式：$ACTION_REF"
+  exit 1
+fi
+WORK_TMP=$(mktemp -d "${RUNNER_TEMP:-/tmp}/deploy-pages.XXXXXX")
+trap 'rm -rf "$WORK_TMP"' EXIT
+SRC_DIR="$WORK_TMP/action"
+LOG="$WORK_TMP/attempt.log"
 NOT_FOUND_RE='No artifacts named "[^"]*" were found for this workflow run'
 
-# 取得官方 deploy-pages 的代码：优先用本任务里已下载的 actions 缓存目录，否则从 GitHub 克隆 v4
+# 取得官方 deploy-pages 的代码：按锁定的 commit SHA / ref 拉取到隔离临时目录
 find_action() {
-  local d
-  for d in "${RUNNER_TEMP:-/tmp}/_actions/actions/deploy-pages"/*; do
-    if [ -f "$d/dist/index.js" ]; then echo "$d"; return 0; fi
-  done
-  if [ ! -f "$SRC_DIR/dist/index.js" ]; then
+  local i
+  for i in 1 2 3; do
     rm -rf "$SRC_DIR"
-    for i in 1 2 3; do
-      if git clone -q --depth 1 --branch "$ACTION_REF" https://github.com/actions/deploy-pages "$SRC_DIR"; then break; fi
-      echo "下载 actions/deploy-pages@$ACTION_REF 失败（第 $i 次）"
-      sleep 5
-    done
-  fi
+    mkdir -p "$SRC_DIR"
+    if git -C "$SRC_DIR" init -q \
+      && git -C "$SRC_DIR" remote add origin https://github.com/actions/deploy-pages.git \
+      && git -C "$SRC_DIR" fetch -q --depth 1 origin -- "$ACTION_REF" \
+      && git -C "$SRC_DIR" checkout -q --detach FETCH_HEAD; then
+      break
+    fi
+    echo "下载 actions/deploy-pages@$ACTION_REF 失败（第 $i 次）"
+    sleep 5
+  done
   if [ -f "$SRC_DIR/dist/index.js" ]; then echo "$SRC_DIR"; return 0; fi
   return 1
 }

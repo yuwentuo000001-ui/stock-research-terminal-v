@@ -346,8 +346,12 @@ def main():
         log("no existing universe.json; writing empty placeholder")
         us, hk = [], []
     if not us and not hk:
-        json.dump({"updatedAt": None, "fields": ["symbol", "nameZh", "nameEn", "exchange", "market"],
-                   "counts": {"US": 0, "HK": 0}, "rows": []}, open(OUT, "w", encoding="utf-8"))
+        # [FIX-H12] 原先直接 open(OUT, "w") 非原子写入且未关闭文件句柄；改为 with + os.replace 原子写盘
+        tmp = OUT + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump({"updatedAt": None, "fields": ["symbol", "nameZh", "nameEn", "exchange", "market"],
+                       "counts": {"US": 0, "HK": 0}, "rows": []}, f)
+        os.replace(tmp, OUT)
         return 0
     us.sort(key=lambda r: r[0])
     hk.sort(key=lambda r: r[0])

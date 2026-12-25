@@ -15,14 +15,17 @@
 
   // st: { scope, phase: dispatching|finding|running|reloading|done|failed|error, dispatchedAt, runId, run, jobs, before, attached, attachedScope, result, msg }
   var st = null;
-  var pollTimer = null, busy = false;
+  // [FIX-H7] 统一管理 pollTimer 与 reloadTimer，防止 visibilitychange 或重试产生双轮询链/悬挂回调
+  var pollTimer = null, reloadTimer = null, busy = false;
 
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  // [FIX-H8] 校验外部链接协议（仅允许 http/https），防止非安全 URL 拼入 href
+  function safeUrl(u) { return /^https?:\/\//i.test(String(u || "")) ? String(u) : "#"; }
   function getToken() { try { return (localStorage.getItem(LS_TOKEN) || "").trim(); } catch (e) { return ""; } }
   function save() {
     try {
       if (st && (st.phase === "finding" || st.phase === "running" || st.phase === "dispatching")) {
-        localStorage.setItem(LS_STATE, JSON.stringify({ scope: st.scope, phase: st.phase, dispatchedAt: st.dispatchedAt, runId: st.runId, before: st.before, attached: st.attached, attachedScope: st.attachedScope }));
+        localStorage.setItem(LS_STATE, JSON.stringify({ scope: st.scope, phase: st.phase, dispatchedAt: st.dispatchedAt, prevMaxRunId: st.prevMaxRunId || 0, runId: st.runId, before: st.before, attached: st.attached, attachedScope: st.attachedScope }));
       } else localStorage.removeItem(LS_STATE);
     } catch (e) {}
   }
@@ -99,11 +102,14 @@
   }
 
   // ------------------------------------------------------------ polling
-  function stopPoll() { if (pollTimer) { clearTimeout(pollTimer); pollTimer = null; } }
-  function schedulePoll() {
-    stopPoll();
+  function stopPoll() {
+    if (pollTimer) { clearTimeout(pollTimer); pollTimer = null; }
+    if (reloadTimer) { clearTimeout(reloadTimer); reloadTimer = null; }
+  }
+  function schedulePoll(delayMs) {
+    if (pollTimer) { clearTimeout(pollTimer); pollTimer = null; }
     if (!st || (st.phase !== "finding" && st.phase !== "running")) return;
-    pollTimer = setTimeout(poll, st.phase === "finding" ? 4000 : POLL_MS);
+    pollTimer = setTimeout(poll, typeof delayMs === "number" ? delayMs : (st.phase === "finding" ? 4000 : POLL_MS));
   }
   function poll() {
     pollTimer = null;
@@ -111,16 +117,25 @@
     if (st.phase === "finding") {
       fetchRuns().then(function (runs) {
         if (!st || st.phase !== "finding") return;
-        var since = st.dispatchedAt - 60000;
-        var found = (runs || []).filter(function (r) { return r.event === "workflow_dispatch" && new Date(r.created_at).getTime() >= since && runScope(r) === st.scope; })[0];
-        if (!found) found = (runs || []).filter(function (r) { return r.event === "workflow_dispatch" && new Date(r.created_at).getTime() >= since; })[0];
+        // [FIX-H7] 原先仅按本地时间 dispatchedAt - 60000 匹配，本机时钟快或 60s 内有旧任务会误匹配；优先按 prevMaxRunId 过滤新任务
+        var list = runs || [];
+        var minId = st.prevMaxRunId || 0;
+        var isNew = function (r) {
+          if (minId > 0) return Number(r.id) > minId;
+          return new Date(r.created_at).getTime() >= (st.dispatchedAt - 60000) && r.status !== "completed";
+        };
+        var found = list.filter(function (r) { return r.event === "workflow_dispatch" && isNew(r) && runScope(r) === st.scope; })[0];
+        if (!found) found = list.filter(function (r) { return r.event === "workflow_dispatch" && isNew(r); })[0];
         if (found) {
           st.runId = found.id; st.run = found; st.attachedScope = runScope(found);
+          if (found.status === "completed") { finish(found); return; }
+          st.phase = "running";
           save();
-          if (found.status === "completed") finish(found); else { st.phase = "running"; updateJobs(); }
+          updateJobs();
+          return;
         } else if (Date.now() - st.dispatchedAt > FIND_TIMEOUT_MS) {
           st.phase = "error";
-          st.msg = "刷新请求已提交，但暂未在 GitHub Actions 列表中看到新任务，无法确认是否开始。请稍后<a href=\"" + WF_PAGE + "\" target=\"_blank\" rel=\"noopener\">前往 GitHub Actions 查看 ↗</a>。本页数据未改变。";
+          st.msg = "刷新请求已提交，但暂未在 GitHub Actions 列表中看到新任务，无法确认是否开始。请稍后前往 GitHub Actions 查看。本页数据未改变。";
           save();
         }
         render(); schedulePoll();
@@ -144,13 +159,14 @@
   function finish(run) {
     stopPoll();
     st.run = run;
-    save();
     var ok = run.conclusion === "success";
     var rScope = runScope(run);
     if (!ok) {
       st.phase = "failed";
       st.deployOnly = false;
-      st.msg = "本次任务结果为「" + esc(statusZh(run)) + "」。失败时会保留上一次的数据文件，本页仍显示原有数据。";
+      st.msg = "本次任务结果为「" + statusZh(run) + "」。失败时会保留上一次的数据文件，本页仍显示原有数据。";
+      // [FIX-H7] 原先在改写终态前调用 save() 导致 localStorage 永不清理、刷新页面反复重放已完成任务；改为进入终态后再 save() 清除
+      save();
       render();
       // 区分「数据已更新但部署失败」：update-data 成功、deploy-pages 失败
       fetchJobs(run.id).then(function (list) {
@@ -160,7 +176,7 @@
         if (upd && upd.conclusion === "success" && dep && dep.status === "completed" && dep.conclusion === "failure") {
           st.deployOnly = true;
           var rs = runScope(run);
-          var what = rs === st.scope ? "「" + esc(LABELS[st.scope]) + "」的新数据" : (rs === "all" ? "全量刷新的新数据" : "本次任务更新的数据");
+          var what = rs === st.scope ? "「" + LABELS[st.scope] + "」的新数据" : (rs === "all" ? "全量刷新的新数据" : "本次任务更新的数据");
           st.msg = what + "已经更新并提交到仓库，但部署到 GitHub Pages 失败，还没有发布到线上，线上仍是上一版。不需要重新抓取数据：可在顶栏「刷新数据」打开的「数据刷新中心」点击「只重新部署」，只重跑失败的部署任务。";
           render();
         }
@@ -171,22 +187,26 @@
       // 跟随的是另一个范围的任务（例如其他 Tab 的局部刷新或代码推送），本 Tab 的数据不会因此更新
       st.phase = "done";
       st.result = { other: true, runScope: rScope };
+      save();
       render();
       return;
     }
     st.phase = "reloading";
+    save();
     render();
-    var scope = st.scope, before = st.before;
+    var scope = st.scope, before = st.before, runId = run.id;
     // 部署刚完成时 CDN 可能仍有短暂缓存，最多重试几次直到文件变化或确认仍是缓存
     var tries = 0;
     function attempt() {
+      reloadTimer = null;
       tries++;
       snapshot(scope).then(function (after) {
-        if (!st) return;
+        if (!st || st.phase !== "reloading" || st.scope !== scope || (st.run && st.run.id !== runId)) return;
         var changed = after && (!before || after.updatedAt !== before.updatedAt || after.stale !== before.stale || (after.lastError || "") !== (before.lastError || ""));
-        if (after && !changed && tries < 4) { setTimeout(attempt, 6000); return; }
+        if (after && !changed && tries < 4) { reloadTimer = setTimeout(attempt, 6000); return; }
         st.phase = "done";
         st.result = { after: after, before: before, changed: !!changed, loaded: !!after };
+        save();
         reloadModule(scope);
       });
     }
@@ -230,6 +250,7 @@
       if (!runs) {
         busy = false;
         st.phase = "error"; st.msg = "暂时无法读取 GitHub Actions 运行状态，为避免重复触发，本次没有提交刷新请求。请稍后重试。本页数据未改变。";
+        save();
         render(); return;
       }
       var active = (runs || []).filter(isActive)[0];
@@ -240,18 +261,27 @@
         save(); updateJobs();
         return;
       }
+      var prevMaxId = (runs || []).reduce(function (mx, r) { var id = Number(r && r.id) || 0; return id > mx ? id : mx; }, 0);
       return api("/actions/workflows/" + WF + "/dispatches", { method: "POST", body: { ref: "main", inputs: { scope: scope } } }).then(function (res) {
         busy = false;
         if (!st) return;
         if (res.status === 204 || res.ok) {
-          st.phase = "finding"; st.dispatchedAt = Date.now(); st.runId = null; st.run = null; st.jobs = null;
+          st.phase = "finding"; st.dispatchedAt = Date.now(); st.prevMaxRunId = prevMaxId; st.runId = null; st.run = null; st.jobs = null;
           save(); render();
-          setTimeout(poll, 2500);
+          // [FIX-H7] 纳入 schedulePoll 管理，避免未保存 timer ID 导致双轮询链
+          schedulePoll(2500);
         } else {
-          st.phase = "error"; st.msg = esc(errText(res)) + " 本次没有刷新，本页数据未改变。";
-          render();
+          st.phase = "error"; st.msg = errText(res) + " 本次没有刷新，本页数据未改变。";
+          save(); render();
         }
-      }, function () { busy = false; if (st) { st.phase = "error"; st.msg = "网络请求失败，未能提交刷新请求，本页数据未改变。"; render(); } });
+      }, function () { busy = false; if (st) { st.phase = "error"; st.msg = "网络请求失败，未能提交刷新请求，本页数据未改变。"; save(); render(); } });
+    }).catch(function () {
+      // [FIX-H7] 兜底释放 busy，防止异常导致按钮永久锁死
+      busy = false;
+      if (st && st.phase === "dispatching") {
+        st.phase = "error"; st.msg = "刷新状态检查出现异常，本页数据未改变。";
+        save(); render();
+      }
     });
   }
 
@@ -274,8 +304,8 @@
     else if (st.phase === "reloading") title = "后台任务已完成，正在重新加载本页数据…";
     else if (run && run.status !== "in_progress") title = "排队中，等待 GitHub 分配运行环境…";
     else title = "刷新任务运行中";
-    var h = '<div class="mp-progress" data-phase="' + st.phase + '">';
-    h += '<div class="mp-progress-head"><b>' + esc(title) + '</b>' + (run ? '<a href="' + esc(run.html_url) + '" target="_blank" rel="noopener">Run #' + esc(run.run_number || "") + ' ↗</a>' : "") + '</div>';
+    var h = '<div class="mp-progress" data-phase="' + esc(st.phase) + '">';
+    h += '<div class="mp-progress-head"><b>' + esc(title) + '</b>' + (run ? '<a href="' + esc(safeUrl(run.html_url)) + '" target="_blank" rel="noopener noreferrer">Run #' + esc(run.run_number || "") + ' ↗</a>' : "") + '</div>';
     h += '<div class="rf-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pct + '"><div class="rf-bar-fill rf-anim" style="width:' + pct + '%"></div></div>';
     if (st.attached) h += '<p class="mp-line">已有刷新任务在运行（' + esc(scopeZh(st.attachedScope)) + '），未重复触发，下方为它的实时进度。</p>';
     else h += '<p class="mp-line">本次只刷新「' + esc(LABELS[st.scope]) + '」，其他宏观 Tab 与行情数据不会被更新。</p>';
@@ -305,7 +335,7 @@
       }
       h += '<p class="mp-line mp-sub">数据文件更新时间：' + fmtBj(a.updatedAt) + ' · 来源：' + esc(SRC[st.scope]) + (a.stale ? ' · <span class="mp-warn">沿用缓存</span>' : "") + '</p>';
     }
-    h += '<div class="mp-actions">' + (run ? '<a class="btn" href="' + esc(run.html_url) + '" target="_blank" rel="noopener">查看本次运行 ↗</a>' : "") + '<button type="button" class="btn" data-mp="dismiss">知道了</button></div>';
+    h += '<div class="mp-actions">' + (run ? '<a class="btn" href="' + esc(safeUrl(run.html_url)) + '" target="_blank" rel="noopener noreferrer">查看本次运行 ↗</a>' : "") + '<button type="button" class="btn" data-mp="dismiss">知道了</button></div>';
     h += '</div>';
     return h;
   }
@@ -313,7 +343,7 @@
   function html(scope) {
     var running = st && (st.phase === "dispatching" || st.phase === "finding" || st.phase === "running" || st.phase === "reloading");
     var h = '<div class="mp-bar">';
-    h += '<button type="button" class="btn mp-btn" data-mp="refresh" data-scope="' + scope + '"' + (running ? " disabled" : "") + '>↻ 刷新本页</button>';
+    h += '<button type="button" class="btn mp-btn" data-mp="refresh" data-scope="' + esc(scope) + '"' + (running ? " disabled" : "") + '>↻ 刷新本页</button>';
     h += '<span class="mp-desc">只重新抓取「' + esc(LABELS[scope]) + '」，不影响其他 3 个宏观 Tab</span>';
     h += '</div>';
     if (!st) return h;
@@ -326,11 +356,12 @@
     if (!mine) return h;
     if (st.phase === "notoken") {
       h += '<div class="mp-result" data-phase="notoken"><p class="mp-line mp-warn"><b>尚未刷新：</b>本页局部刷新需要先配置 GitHub Token。请点顶栏「刷新数据」打开「数据刷新中心」，在「GitHub Token 本地安全配置」中保存 Token 后再回来点击。</p>' +
-        '<div class="mp-actions"><button type="button" class="btn" data-mp="center">打开数据刷新中心</button><a class="btn" href="' + WF_PAGE + '" target="_blank" rel="noopener">前往 GitHub Actions ↗</a><button type="button" class="btn" data-mp="dismiss">关闭</button></div>' +
+        '<div class="mp-actions"><button type="button" class="btn" data-mp="center">打开数据刷新中心</button><a class="btn" href="' + esc(safeUrl(WF_PAGE)) + '" target="_blank" rel="noopener noreferrer">前往 GitHub Actions ↗</a><button type="button" class="btn" data-mp="dismiss">关闭</button></div>' +
         '<p class="mp-line mp-sub">在 GitHub Actions 页面手动运行时，可在 scope 中选择 ' + esc(scope) + '，同样只刷新本页。</p></div>';
     } else if (st.phase === "error" || st.phase === "failed") {
-      h += '<div class="mp-result" data-phase="' + st.phase + '"><p class="mp-line mp-bad"><b>' + (st.phase === "failed" ? (st.deployOnly ? "数据已更新，但部署失败。" : "刷新失败。") : "未能刷新。") + '</b>' + (st.msg || "") + '</p>' +
-        '<div class="mp-actions">' + (st.run ? '<a class="btn" href="' + esc(st.run.html_url) + '" target="_blank" rel="noopener">查看运行日志 ↗</a>' : '<a class="btn" href="' + WF_PAGE + '" target="_blank" rel="noopener">前往 GitHub Actions ↗</a>') + '<button type="button" class="btn" data-mp="dismiss">关闭</button></div></div>';
+      // [FIX-H8] 原先 st.msg 混存原始 HTML 直接拼入 innerHTML，改为始终纯文本 esc(st.msg) 并校验链接协议
+      h += '<div class="mp-result" data-phase="' + esc(st.phase) + '"><p class="mp-line mp-bad"><b>' + (st.phase === "failed" ? (st.deployOnly ? "数据已更新，但部署失败。" : "刷新失败。") : "未能刷新。") + '</b>' + esc(st.msg || "") + '</p>' +
+        '<div class="mp-actions">' + (st.run ? '<a class="btn" href="' + esc(safeUrl(st.run.html_url)) + '" target="_blank" rel="noopener noreferrer">查看运行日志 ↗</a>' : '<a class="btn" href="' + esc(safeUrl(WF_PAGE)) + '" target="_blank" rel="noopener noreferrer">前往 GitHub Actions ↗</a>') + '<button type="button" class="btn" data-mp="dismiss">关闭</button></div></div>';
     } else if (st.phase === "done") {
       h += doneBlock();
     }
@@ -358,7 +389,7 @@
     var a = t.getAttribute("data-mp");
     if (a === "refresh") start(t.getAttribute("data-scope"));
     else if (a === "center") { openCenter(); }
-    else if (a === "dismiss") { st = null; save(); render(); }
+    else if (a === "dismiss") { stopPoll(); st = null; save(); render(); }
   });
   document.addEventListener("visibilitychange", function () {
     if (!document.hidden && st && (st.phase === "running" || st.phase === "finding")) { stopPoll(); poll(); }
@@ -369,7 +400,7 @@
     var saved = null;
     try { saved = JSON.parse(localStorage.getItem(LS_STATE) || "null"); } catch (e) {}
     if (saved && SCOPES.indexOf(saved.scope) >= 0 && (saved.runId || saved.dispatchedAt)) {
-      st = { scope: saved.scope, phase: saved.runId ? "running" : "finding", dispatchedAt: saved.dispatchedAt, runId: saved.runId, before: saved.before, attached: saved.attached, attachedScope: saved.attachedScope };
+      st = { scope: saved.scope, phase: saved.runId ? "running" : "finding", dispatchedAt: saved.dispatchedAt, prevMaxRunId: saved.prevMaxRunId || 0, runId: saved.runId, before: saved.before, attached: saved.attached, attachedScope: saved.attachedScope };
       if (st.runId) {
         fetchRun(st.runId).then(function (run) {
           if (!st) return;
