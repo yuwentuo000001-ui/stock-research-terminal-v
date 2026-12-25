@@ -300,8 +300,24 @@
   SD.isPinned = isPinned;
 
   // ------------------------------------------------------------ Tencent quotes / klines
+  var NET_TIMEOUT_MS = 10000;
+  var KLINE_TTL_MS = 5 * 60 * 1000;
+  var klinesAt = {};
+  function fetchWithTimeout(url, opts) {
+    opts = Object.assign({}, opts || {});
+    var ctrl = typeof AbortController === "function" ? new AbortController() : null;
+    var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, NET_TIMEOUT_MS) : null;
+    if (ctrl) opts.signal = ctrl.signal;
+    return fetch(url, opts).then(function (r) {
+      if (timer) clearTimeout(timer);
+      return r;
+    }, function (e) {
+      if (timer) clearTimeout(timer);
+      throw e;
+    });
+  }
   function fetchGbk(url) {
-    return fetch(url).then(function (r) {
+    return fetchWithTimeout(url, { cache: "no-store" }).then(function (r) {
       if (!r.ok) throw new Error("HTTP " + r.status);
       return r.arrayBuffer();
     }).then(function (b) { return new TextDecoder("gbk").decode(b); });
@@ -361,7 +377,8 @@
     period = period || "day";
     var key = gtSymbol(meta);
     var ck = key + "|" + period;
-    if (klines[ck]) return Promise.resolve(klines[ck]);
+    // [FIX-B4] 原先 klines 会话内永不过期且 fetch 无超时；补齐 5 分钟 TTL 与 10 秒超时
+    if (klines[ck] && klinesAt[ck] && (Date.now() - klinesAt[ck] < KLINE_TTL_MS)) return Promise.resolve(klines[ck]);
     var n = period === "day" ? 320 : 160;
     var url;
     if (meta.market === "HK") {
@@ -370,13 +387,14 @@
       var suf = q && q.suffix && /\./.test(q.suffix) ? q.suffix : meta.symbol + (meta.ex === "NYSE" ? ".N" : meta.ex === "AMEX" ? ".AM" : ".OQ");
       url = "https://web.ifzq.gtimg.cn/appstock/app/usfqkline/get?param=us" + suf + "," + period + ",,," + n + ",qfq";
     }
-    return fetch(url).then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); }).then(function (d) {
+    return fetchWithTimeout(url).then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); }).then(function (d) {
       var data = d && d.data ? d.data[Object.keys(d.data)[0]] : null;
       if (!data) throw new Error("无 K 线数据");
       var arr = data["qfq" + period] || data[period] || data.qfqday || data.day;
       var bars = parseBars(arr);
       if (!bars.length) throw new Error("无 K 线数据");
       klines[ck] = bars;
+      klinesAt[ck] = Date.now();
       return bars;
     });
   }
@@ -633,8 +651,9 @@
     if (q === undefined) return '<p class="muted small">正在获取实时报价…</p>';
     if (q === null) return '<div class="tv-fallback">暂时无法从行情接口获取 ' + esc(s.ticker) + ' 的报价（可能是网络问题，或该证券刚上市/已停牌）。可使用下方外部链接查看。</div>';
     var cur = q.currency;
+    var tzLabel = s.market === "HK" ? "（北京时间）" : s.market === "KR" ? "（首尔时间）" : "（美东时间）";
     var h = '<div class="quote-hero"><span class="qh-price">' + px(q.price, cur) + '</span><span class="qh-chg ' + cls(q.pct) + '">' + chgStr(q.change) + "（" + pctStr(q.pct) + "）</span>" +
-      '<span class="muted small">更新 ' + esc(q.time || "") + (s.market === "HK" ? "（北京时间）" : "（美东时间）") + "</span></div>";
+      '<span class="muted small">更新 ' + esc(q.time || "") + tzLabel + "</span></div>";
     h += '<div class="stats">' +
       stat("昨收", px(q.prevClose, cur)) +
       stat("今开", px(q.open, cur)) +
@@ -969,10 +988,16 @@
   }
   function mcapUsdBOf(q, cur) {
     if (!q || !isNum(q.mcap) || q.mcap <= 0) return null;
-    var usdB = q.mcap / 10; // 1 亿 = 0.1B
-    if (cur === "HKD") return usdB / 7.8;
-    if (cur === "CNY") return usdB / 7.2;
-    return usdB;
+    var unitB = q.mcap / 10; // 腾讯市值单位为 1 亿 = 0.1B（原币种）
+    // [FIX-B4] 补齐 KRW 换算（优先读 stocks.json 的 Yahoo 实时 USDKRW，缺失返回 null 避免按美元放大千倍）；
+    // HKD 采用联系汇率参考 7.8、CNY 采用参考汇率 7.2（仅用于总览表市值排序）
+    if (cur === "KRW") {
+      var fx = SD.state && SD.state.data && SD.state.data.fxRates && SD.state.data.fxRates.USDKRW;
+      return isNum(fx) && fx > 0 ? unitB / fx : null;
+    }
+    if (cur === "HKD") return unitB / 7.8;
+    if (cur === "CNY") return unitB / 7.2;
+    return unitB;
   }
 
   var ovLoading = {};

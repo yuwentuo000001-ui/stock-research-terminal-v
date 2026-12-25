@@ -83,7 +83,15 @@
   function lvl(v) { return nn(v) ? "—" : Number(v).toFixed(3); }
   function months(m) { return m.months || []; }
   function lastMonth(m) { var a = months(m); return a.length ? a[a.length - 1] : null; }
-  function schedUrl(m) { return m && m.year === 2027 ? FULL_2027_URL : FULL_2026_URL; }
+  function schedUrl(m) {
+    // [FIX-B4] 原先写死 m.year === 2027 分支；优先从 data.scheduleMeta 按年份读取真实 BEA 日程 URL
+    var sm = data && data.scheduleMeta;
+    var yKey = m && m.year != null ? String(m.year) : "";
+    if (sm && yKey && sm[yKey] && sm[yKey].url) return sm[yKey].url;
+    var ys = data && Array.isArray(data.years) && data.years.length ? data.years : [];
+    if (ys.length > 1 && m && m.year === ys[ys.length - 1]) return FULL_2027_URL;
+    return FULL_2026_URL;
+  }
 
   // 核心 PCE 水平分档：按 2026 年已公布各期核心 PCE 同比（BEA 最新修正值）的实际分布划分，三档互斥
   var BUCKETS = [
@@ -278,8 +286,23 @@
   }
   function schedIaLinks() {
     var sm = data.scheduleMeta || {}, out = "";
-    ["2026", "2027"].forEach(function (y) { if (sm[y] && sm[y].archiveUrl) out += iaLink(sm[y].archiveUrl, y + " 日程快照"); });
+    Object.keys(sm).sort().forEach(function (y) { if (sm[y] && sm[y].archiveUrl) out += iaLink(sm[y].archiveUrl, y + " 日程快照"); });
     return out;
+  }
+  function schedFootLinks() {
+    var sm = data && data.scheduleMeta ? data.scheduleMeta : {};
+    var ys = Object.keys(sm).sort();
+    if (!ys.length) {
+      var fallbackYs = data && Array.isArray(data.years) && data.years.length ? data.years.map(String) : ["2026", "2027"];
+      return fallbackYs.map(function (y, idx) {
+        var u = idx === 0 ? FULL_2026_URL : FULL_2027_URL;
+        return '<a href="' + esc(safeUrl(u)) + '" target="_blank" rel="noopener noreferrer">' + esc(y) + " 年官方发布日程 ↗</a>";
+      }).join(" · ");
+    }
+    return ys.map(function (y) {
+      var u = (sm[y] && sm[y].url) || SCHED_URL;
+      return '<a href="' + esc(safeUrl(u)) + '" target="_blank" rel="noopener noreferrer">' + esc(y) + " 年官方发布日程 ↗</a>";
+    }).join(" · ");
   }
   function fredNote() {
     var f = data.fredCrossCheck || {};
@@ -293,7 +316,7 @@
       iaNote = '<div class="ia-disclosure">来源通道说明：因 bea.gov 网页端对自动抓取返回 403，本模块部分 BEA 页面通过 <b>Internet Archive 保存的 BEA 官方页面快照</b>解析' + schedIaLinks() + "。</div>";
     }
     box.innerHTML = staleHtml + summaryHtml() + timelineHtml() + filtersHtml() + '<div class="fomc-cards pce-cards">' + cardsHtml() + "</div>" + iaNote +
-      '<p class="note fomc-foot">数据来源：美国经济分析局 BEA <a href="' + esc(FULL_2026_URL) + '" target="_blank" rel="noopener noreferrer">2026 年官方发布日程 ↗</a> · <a href="' + esc(FULL_2027_URL) + '" target="_blank" rel="noopener noreferrer">2027 年官方发布日程 ↗</a>（Personal Income and Outlays）及各期 BEA 官方新闻稿；' +
+      '<p class="note fomc-foot">数据来源：美国经济分析局 BEA ' + schedFootLinks() + '（Personal Income and Outlays）及各期 BEA 官方新闻稿；' +
       'PCE 与核心 PCE 价格指数水平来自 <a href="' + esc(NIPA_XLSX_URL) + '" target="_blank" rel="noopener noreferrer">BEA NIPA 月度表 Table 2.8.4 ↗</a>（DPCERG / DPCCRG，2017=100，季调）' +
       (data.nipaMeta && data.nipaMeta.published ? "，该表数据发布于 " + esc(data.nipaMeta.published) : "") + "；" +
       '<a href="' + esc(FRED_H) + '" target="_blank" rel="noopener noreferrer">FRED PCEPI ↗</a> / <a href="' + esc(FRED_C) + '" target="_blank" rel="noopener noreferrer">FRED PCEPILFE ↗</a>（美联储圣路易斯分行转载的 BEA 数据）用于交叉核对' +

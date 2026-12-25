@@ -74,8 +74,10 @@
     return "美国时间 " + m.usDateText.replace(/^\d+ 年 /, "") + "（" + m.year + "）· 决议 " + m.decisionDate.slice(5).replace("-", "/") + " 美东 14:00 " + (m.beijing.usTimeZone || "");
   }
   function actionLabel(m) {
-    if (m.action === "hike") return "加息 " + Math.abs(m.changeBp || 25) + "bp";
-    if (m.action === "cut") return "降息 " + Math.abs(m.changeBp || 25) + "bp";
+    // [FIX-B4] 原先 Math.abs(m.changeBp || 25) 在 changeBp 缺失时会静默补 25bp；改为仅在数值有效时显示基点
+    var hasBp = typeof m.changeBp === "number" && isFinite(m.changeBp) && m.changeBp !== 0;
+    if (m.action === "hike") return hasBp ? "加息 " + Math.abs(m.changeBp) + "bp" : "加息";
+    if (m.action === "cut") return hasBp ? "降息 " + Math.abs(m.changeBp) + "bp" : "降息";
     return "维持不变";
   }
   function voteText(m) { return m.vote ? m.vote.for + " 比 " + m.vote.against : "—"; }

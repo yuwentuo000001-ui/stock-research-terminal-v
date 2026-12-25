@@ -882,8 +882,10 @@ def build_sk(s, online=True):
         chips = [metric("营收", (("%.2f" % q["revenue"]) if isinstance(q.get("revenue"), (int, float)) else "—") + " 万亿韩元", "同比 " + str(q.get("yoy") or "—")),
                  metric("营业利润", str(q.get("profitLabel") or "—") + "韩元"),
                  metric("营业利润率", fmt_margin(q["margin"]))]
+        # [FIX-B4] stocks.json 中 SK 海力士营收为 3 位小数，原先 %.4f 会硬补第 4 位 0（如 104.6160）与英文原稿 104.6155 冲突；改为按实际 3 位精度输出
+        rev_krw_s = (("%.3f" % q["revenue"]).rstrip("0").rstrip(".")) if isinstance(q.get("revenue"), (int, float)) else "—"
         table = [fin_row("报告期", label + "（截至 " + str(q.get("end") or "—") + "）", "Period", label + " (ended " + str(q.get("end") or "—") + ")"),
-                 fin_row("营收", (("%.4f" % q["revenue"]) if isinstance(q.get("revenue"), (int, float)) else "—") + " 万亿韩元", "Revenue", t["revEn"]),
+                 fin_row("营收", rev_krw_s + (" 万亿韩元" if rev_krw_s != "—" else ""), "Revenue", t["revEn"]),
                  fin_row("营收同比", q.get("yoy") or "—", "Revenue YoY", q.get("yoy") or "—"),
                  fin_row("营业利润", str(q.get("profitLabel") or "—") + "韩元", "Operating profit", t["opEn"]),
                  fin_row("营业利润率", fmt_margin(q["margin"]), "Operating margin", fmt_margin(q["margin"])),

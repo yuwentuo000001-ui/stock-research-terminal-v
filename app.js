@@ -745,9 +745,12 @@
         return window.StockDashHooks.renderDynChip(s);
       }
       var active = stockIsActive(s);
+      var lqSnap = (!s.pending && !s.dynamic) ? resolvedStockQuote(s) : null;
+      var chipPrice = lqSnap ? lqSnap.price : s.price;
+      var chipPct = lqSnap ? lqSnap.dayPct : s.dayPct;
       return '<button type="button" class="chip" data-view="' + esc(s.ticker) + '" aria-pressed="' + active + '">' +
         '<div class="chip-row"><span class="chip-name">' + esc(s.name || s.ticker) + '</span><span class="chip-ticker">' + esc(s.ticker) + "</span></div>" +
-        '<div class="chip-row"><span class="chip-price">' + (s.pending ? "待更新" : fmtPrice(s.price, s.currency)) + '</span><span class="chip-pct ' + pctClass(s.dayPct) + '">' + (s.pending ? "" : fmtPct(s.dayPct)) + "</span></div>" +
+        '<div class="chip-row"><span class="chip-price">' + (s.pending ? "待更新" : fmtPrice(chipPrice, s.currency)) + '</span><span class="chip-pct ' + pctClass(chipPct) + '">' + (s.pending ? "" : fmtPct(chipPct)) + "</span></div>" +
         "</button>";
     }).join("");
     html += '<button type="button" class="chip chip-manage" data-action="manage-watchlist" aria-label="管理自选股" title="排序、增删或跨设备同步自选股">⚙ 管理自选</button>';
@@ -794,6 +797,57 @@
       weekly: s.weekly || []
     };
   }
+  // [FIX-B4] 实时报价 vs 静态快照交叉校验：检查币种一致、报价日期不倒退于收盘快照、且无 >5x 极端口径异常
+  function validateLiveQuote(q, snap) {
+    if (!q || !isNum(q.price) || q.price <= 0) return { ok: false, reason: "报价无效" };
+    if (snap) {
+      if (q.currency && snap.currency && q.currency !== snap.currency) {
+        return { ok: false, reason: "实时报价币种(" + q.currency + ")与快照(" + snap.currency + ")不一致" };
+      }
+      if (q.time && snap.lastCloseDate) {
+        var dm = /(\d{4}-\d{2}-\d{2})/.exec(String(q.time));
+        if (dm && dm[1] < String(snap.lastCloseDate)) {
+          return { ok: false, reason: "实时报价时间(" + dm[1] + ")早于收盘快照(" + snap.lastCloseDate + ")" };
+        }
+      }
+      if (isNum(snap.price) && snap.price > 0) {
+        var ratio = q.price / snap.price;
+        if (ratio > 5 || ratio < 0.2) {
+          return { ok: false, reason: "实时报价与收盘快照偏差异常" };
+        }
+      }
+    }
+    return { ok: true, reason: "" };
+  }
+  function resolvedStockQuote(s) {
+    var LQ = window.StockLiveQuotes;
+    var base = {
+      price: s.price,
+      dayPct: s.dayPct,
+      currency: s.currency,
+      isLive: false,
+      label: s.priceStatus === "intraday" ? "盘中参考价（未收盘）" : "最新收盘价",
+      sub: fmtDate(s.lastCloseDate),
+      why: ""
+    };
+    if (!LQ || !s || s.dynamic || s.pending) return base;
+    var q = LQ.get(s.ticker);
+    if (!q) return base;
+    var chk = validateLiveQuote(q, s);
+    if (!chk.ok) {
+      base.why = chk.reason;
+      return base;
+    }
+    return {
+      price: q.price,
+      dayPct: q.pct,
+      currency: s.currency,
+      isLive: true,
+      label: "即时报价 · 腾讯证券",
+      sub: q.time ? ("报价时间 " + q.time) : fmtDate(s.lastCloseDate),
+      why: ""
+    };
+  }
   // 即时报价覆盖：仅覆盖价格与日涨跌；其余列仍为快照
   function withLiveQuote(s, m) {
     var LQ = window.StockLiveQuotes;
@@ -801,7 +855,8 @@
     var q = LQ.get(s.ticker);
     var d = LQ.describe(s.ticker, s.dynamic ? null : s);
     m = Object.assign({}, m);
-    if (q) {
+    var chk = q ? validateLiveQuote(q, s.dynamic ? null : m) : { ok: false, reason: "" };
+    if (q && chk.ok) {
       m.price = q.price;
       m.dayPct = q.pct; // 接口未返回涨跌幅时显示 —，不用快照涨跌混用
       m.quoteKind = "live";
@@ -813,11 +868,11 @@
       m.quoteLabel = "即时报价 · 腾讯证券";
       m.quoteTime = "";
     } else {
-      m.quoteKind = d.kind;
-      m.quoteLabel = d.label;
+      m.quoteKind = (q && !chk.ok) ? "snapshot" : d.kind;
+      m.quoteLabel = (q && !chk.ok) ? ("收盘快照 · Yahoo Finance") : d.label;
       m.quoteTime = d.time || m.lastCloseDate || "";
-      m.quoteWhy = d.why || "";
-      m.quotePending = !!d.pending;
+      m.quoteWhy = (q && !chk.ok) ? chk.reason : (d.why || "");
+      m.quotePending = (q && !chk.ok) ? false : !!d.pending;
     }
     return m;
   }
@@ -950,9 +1005,10 @@
       h += '<div class="controls price-mode">' + seg("priceMode", tv ? "tv" : "kline", [["kline", "交互 K 线"], ["tv", "TradingView"]]) +
         '<span class="muted small">' + (tv ? "TradingView K 线（" + esc(tvSymbolOf(s)) + "），已隐藏图内图例" : "原生交互 K 线：读数栏位于图表上方，不遮挡 K 线；拖动可逐根查看") + "</span></div>";
     }
-    h += '<div class="stats">' +
-      stat(s.priceStatus === "intraday" ? "盘中参考价（未收盘）" : "最新收盘价", fmtPrice(s.price, s.currency), fmtDate(s.lastCloseDate)) +
-      stat("当日涨跌", fmtPct(s.dayPct), "", pctClass(s.dayPct)) +
+    var sq = resolvedStockQuote(s);
+    h += '<div class="stats" data-stock-price-stats="1">' +
+      '<div class="stat" data-live-stat="price"><div class="l">' + esc(sq.label) + '</div><div class="v">' + esc(fmtPrice(sq.price, s.currency)) + '</div>' + (sq.sub ? '<div class="d">' + esc(sq.sub) + "</div>" : "") + "</div>" +
+      '<div class="stat" data-live-stat="dayPct"><div class="l">当日涨跌</div><div class="v ' + esc(pctClass(sq.dayPct)) + '">' + esc(fmtPct(sq.dayPct)) + '</div>' + (sq.isLive ? '<div class="d">实时</div>' : (sq.why ? '<div class="d">' + esc(sq.why) + "，沿用快照</div>" : "")) + "</div>" +
       stat("年初至今", fmtPct(s.ytdPct), "", pctClass(s.ytdPct)) +
       stat("近 1 个月", fmtPct(s.m1Pct), "", pctClass(s.m1Pct)) +
       stat("52 周最高", fmtPrice(s.hi52, s.currency), fmtDate(s.hi52Date)) +
@@ -1022,7 +1078,7 @@
       h += '<div class="table-wrap"><table><thead><tr><th>季度</th><th>营收</th><th>同比</th><th>' + esc(s.profitCol || "净利润") + "</th><th>" + epsHead + "</th><th>" + esc(s.marginCol || "利润率") + "</th></tr></thead><tbody>";
       qs.forEach(function (q, i) {
         h += '<tr class="' + (i === qs.length - 1 ? "latest" : "") + '"><td>' + esc(q.label) + (q.end ? '<div class="muted small">' + esc(q.end) + "</div>" : "") + "</td><td>" + (isNum(q.revenue) ? q.revenue.toFixed(isKr ? 2 : 1) : "—") + "</td><td>" + esc(q.yoy || "—") +
-          "</td><td>" + esc(q.profitLabel || "—") + "</td><td>" + esc(q.eps || "—") + "</td><td>" + (isNum(q.margin) && q.margin !== 0 ? q.margin.toFixed(1) + "%" : "—") + "</td></tr>";
+          "</td><td>" + esc(q.profitLabel || "—") + "</td><td>" + esc(q.eps || "—") + "</td><td>" + (isNum(q.margin) ? q.margin.toFixed(1) + "%" : "—") + "</td></tr>";
       });
       h += "</tbody></table></div>";
     }
@@ -1180,14 +1236,37 @@
   }
 
   function stockHeaderQuote(s) {
-    var price = s.price, pct = s.dayPct, cur = s.currency, loading = false;
+    var price = s.price, pct = s.dayPct, cur = s.currency, loading = false, isLive = false;
     if (s.dynamic && window.StockDashHooks && window.StockDashHooks.getDynOverviewData) {
       var m = window.StockDashHooks.getDynOverviewData(s);
       price = m.price; pct = m.dayPct; cur = m.currency; loading = !!m.loading && !isNum(m.price);
+    } else if (!s.pending) {
+      var sq = resolvedStockQuote(s);
+      price = sq.price; pct = sq.dayPct; cur = sq.currency; isLive = sq.isLive;
     }
     if (s.pending) return '<span class="sh-price muted">待更新</span>';
     if (!isNum(price)) return '<span class="sh-price muted">' + (loading ? "加载中…" : "—") + "</span>";
-    return '<span class="sh-price">' + fmtPrice(price, cur) + '</span><span class="sh-pct ' + pctClass(pct) + '">' + fmtPct(pct) + "</span>";
+    return '<span class="sh-price">' + fmtPrice(price, cur) + '</span><span class="sh-pct ' + pctClass(pct) + '">' + fmtPct(pct) + "</span>" +
+      (isLive ? '<span class="lq-tag lq-live" style="margin-left:6px">实时</span>' : "");
+  }
+
+  // [FIX-B4] 个股页实时报价局部刷新：仅更新自选芯片、顶部报价与行情前两项指标卡，避免重绘整页导致 K 线 / TradingView iframe 重载
+  function refreshStockQuoteDom() {
+    if (state.tab !== "stocks") return;
+    renderWatchlist();
+    var s = findStock(state.view);
+    if (!s || s.dynamic || s.pending) return;
+    var hq = $("#stock-head-quote");
+    if (hq) hq.innerHTML = stockHeaderQuote(s);
+    var sq = resolvedStockQuote(s);
+    var pEl = document.querySelector('[data-live-stat="price"]');
+    if (pEl) {
+      pEl.innerHTML = '<div class="l">' + esc(sq.label) + '</div><div class="v">' + esc(fmtPrice(sq.price, s.currency)) + '</div>' + (sq.sub ? '<div class="d">' + esc(sq.sub) + "</div>" : "");
+    }
+    var dEl = document.querySelector('[data-live-stat="dayPct"]');
+    if (dEl) {
+      dEl.innerHTML = '<div class="l">当日涨跌</div><div class="v ' + esc(pctClass(sq.dayPct)) + '">' + esc(fmtPct(sq.dayPct)) + '</div>' + (sq.isLive ? '<div class="d">实时</div>' : (sq.why ? '<div class="d">' + esc(sq.why) + "，沿用快照</div>" : ""));
+    }
   }
 
   function subModules() {
@@ -1315,6 +1394,12 @@
       if (!s) { app.innerHTML = '<p class="muted">没有可显示的股票，请检查 data/config.json。</p>'; lastView = state.view; return; }
       state.view = s.ticker;
       if (s.dynamic && window.StockDashHooks && window.StockDashHooks.ensureOverviewData) window.StockDashHooks.ensureOverviewData([s]);
+      // [FIX-B4] 进入默认追踪股详情页时同样触发实时报价拉取，避免首次直接进个股页一直停留在收盘快照
+      if (!s.dynamic && window.StockLiveQuotes) {
+        var trackedTickers = state.stocks.filter(function (x) { return !x.preview && !x.dynamic; }).map(function (x) { return x.ticker; });
+        if (trackedTickers.indexOf(s.ticker) < 0) trackedTickers.push(s.ticker);
+        window.StockLiveQuotes.ensure(trackedTickers);
+      }
       var r = s.dynamic && window.StockDashHooks && window.StockDashHooks.renderDynamic ? window.StockDashHooks.renderDynamic(s) : renderStock(s);
       if (s.basePreview && r && typeof r.html === "string") {
         var pinHtml = '<button type="button" class="btn pin-btn" data-sd-pin="' + esc(s.ticker) + '">+ 加入自选</button><span class="preview-note">预览中（未在自选）</span>';
@@ -1662,6 +1747,8 @@
     findStock: findStock,
     overviewMetricOf: overviewMetricOf,
     withLiveQuote: withLiveQuote,
+    validateLiveQuote: validateLiveQuote,
+    refreshStockQuoteDom: refreshStockQuoteDom,
     render: render,
     openStock: function (ticker, sub) { openStock(ticker, sub); saveLayout(); render(); },
     openMacro: function (sub) {

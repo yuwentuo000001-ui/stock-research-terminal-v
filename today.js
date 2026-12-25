@@ -282,19 +282,102 @@
     });
   }
 
-  function ensureSecFilings() {
-    if (secState.loaded || secState.loading) return;
+  var SEC_SUB_TTL = 5 * 60 * 1000;
+  var SEC_LIVE_TIMEOUT = 10000;
+  var SEC_KEY_FORMS = { "10-K": 1, "10-K/A": 1, "10-Q": 1, "10-Q/A": 1, "8-K": 1, "8-K/A": 1, "20-F": 1, "20-F/A": 1, "6-K": 1, "6-K/A": 1, "40-F": 1, "40-F/A": 1 };
+
+  function readSecSubCache(cik) {
+    try {
+      var raw = sessionStorage.getItem("sec.sub." + cik);
+      if (!raw) return null;
+      var o = JSON.parse(raw);
+      if (!o || !Array.isArray(o.rows) || Date.now() - (o.at || 0) > SEC_SUB_TTL) return null;
+      return o;
+    } catch (e) { return null; }
+  }
+  function writeSecSubCache(cik, o) {
+    try { sessionStorage.setItem("sec.sub." + cik, JSON.stringify(o)); } catch (e) {}
+  }
+  function compactSecSub(d) {
+    var r = (d && d.filings && d.filings.recent) || {};
+    var rows = [];
+    var n = (r.form || []).length;
+    for (var i = 0; i < n && rows.length < 60; i++) {
+      if (!SEC_KEY_FORMS[r.form[i]]) continue;
+      rows.push([r.form[i], r.filingDate[i], r.reportDate[i] || "", r.accessionNumber[i], r.primaryDocument[i] || "",
+        (r.items && r.items[i]) || "", (r.primaryDocDescription && r.primaryDocDescription[i]) || ""]);
+    }
+    return { name: (d && d.name) || "", rows: rows, at: Date.now() };
+  }
+  function fetchLiveSecSub(cik, force) {
+    if (!force) {
+      var cached = readSecSubCache(cik);
+      if (cached) return Promise.resolve({ ok: true, data: cached });
+    }
+    var ctrl = typeof AbortController === "function" ? new AbortController() : null;
+    var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, SEC_LIVE_TIMEOUT) : null;
+    var opts = { cache: force ? "reload" : "default" };
+    if (ctrl) opts.signal = ctrl.signal;
+    return fetch("https://data.sec.gov/submissions/CIK" + cik + ".json", opts).then(function (r) {
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      return r.json();
+    }).then(function (d) {
+      if (timer) clearTimeout(timer);
+      var c = compactSecSub(d);
+      writeSecSubCache(cik, c);
+      return { ok: true, data: c };
+    }).catch(function () {
+      if (timer) clearTimeout(timer);
+      return { ok: false, data: null };
+    });
+  }
+
+  function ensureSecFilings(force) {
+    if (!force && (secState.loaded || secState.loading)) return;
     secState.loading = true;
     secState.error = "";
-    var req = SD.fetchJson ? SD.fetchJson("data/sec_filings.json") : fetch("data/sec_filings.json", { cache: "no-cache" }).then(function (r) {
+    var req = SD.fetchJson ? SD.fetchJson("data/sec_filings.json", { force: !!force }) : fetch("data/sec_filings.json", { cache: force ? "reload" : "no-cache" }).then(function (r) {
       if (!r.ok) throw new Error("HTTP " + r.status);
       return r.json();
     });
     req.then(function (d) {
-      secState.loading = false;
+      var snap = d && typeof d === "object" ? d : { ciks: {} };
+      var mergedCiks = Object.assign({}, snap.ciks || {});
+      secState.data = { updatedAt: snap.updatedAt || "", ciks: mergedCiks };
+      secState.snapUpdatedAt = snap.updatedAt || "";
+      secState.liveCount = 0;
+      secState.totalCiks = 0;
+      secState.liveAt = 0;
       secState.loaded = true;
-      secState.data = d || { ciks: {} };
+      secState.loading = false;
       redrawIfActive();
+
+      // [FIX-B4] 并发直连 SEC EDGAR submissions（支持 CORS，与 sec.js 共享 5 分钟 sessionStorage 缓存），失败时无缝保留静态快照
+      var ciks = [];
+      (SD.state.stocks || []).forEach(function (s) {
+        if (s.preview) return;
+        var cik = s.secFilings && s.secFilings.cik ? String(s.secFilings.cik) : "";
+        if (cik && ciks.indexOf(cik) < 0) ciks.push(cik);
+      });
+      if (!ciks.length) return;
+      secState.totalCiks = ciks.length;
+      Promise.all(ciks.map(function (cik) {
+        return fetchLiveSecSub(cik, !!force).then(function (res) { return { cik: cik, res: res }; });
+      })).then(function (results) {
+        var liveOk = 0, maxAt = 0;
+        var nextCiks = Object.assign({}, snap.ciks || {});
+        results.forEach(function (it) {
+          if (it.res && it.res.ok && it.res.data && Array.isArray(it.res.data.rows)) {
+            nextCiks[it.cik] = { n: it.res.data.name || "", f: it.res.data.rows };
+            liveOk++;
+            if (it.res.data.at > maxAt) maxAt = it.res.data.at;
+          }
+        });
+        secState.data = { updatedAt: snap.updatedAt || "", ciks: nextCiks };
+        secState.liveCount = liveOk;
+        secState.liveAt = maxAt || (liveOk ? Date.now() : 0);
+        redrawIfActive();
+      });
     }).catch(function (err) {
       secState.loading = false;
       secState.error = (err && err.message) || "加载 SEC 公告快照失败";
@@ -825,13 +908,24 @@
 
   function renderSecCard(secData, includeToolbar, totalReadCount) {
     var sub = secState.loading && !secState.loaded
-      ? "正在读取 SEC EDGAR 官方公告快照…"
+      ? "正在读取 SEC EDGAR 官方公告…"
       : secState.error
-        ? "SEC 公告快照加载失败"
+        ? "SEC 公告加载失败"
         : secData.fallback
           ? "近 " + SEC_RECENT_DAYS + " 天无新提交，以下为自选美股最近披露"
           : "自选美股近 " + SEC_RECENT_DAYS + " 天内共 " + secData.recentCount + " 份重要申报";
-    var h = '<div class="td-sec-head"><div><h3>SEC 近期重要公告</h3><span class="muted small">' + esc(sub) + "</span></div></div>";
+    var secSrcPill = "";
+    if (secState.loaded) {
+      var snapDate = secState.snapUpdatedAt ? String(secState.snapUpdatedAt).slice(0, 10) : "";
+      if (secState.liveCount > 0 && secState.totalCiks > 0 && secState.liveCount >= secState.totalCiks) {
+        secSrcPill = '<span class="lq-tag lq-live" style="margin-left:6px">SEC EDGAR 实时直连</span>';
+      } else if (secState.liveCount > 0) {
+        secSrcPill = '<span class="lq-tag lq-live" style="margin-left:6px">SEC 部分直连（' + secState.liveCount + "/" + secState.totalCiks + '）</span>' + (snapDate ? '<span class="muted small" style="margin-left:4px">快照 ' + esc(snapDate) + "</span>" : "");
+      } else if (snapDate) {
+        secSrcPill = '<span class="lq-tag lq-snap" style="margin-left:6px">静态快照 ' + esc(snapDate) + "</span>";
+      }
+    }
+    var h = '<div class="td-sec-head"><div><h3>SEC 近期重要公告' + secSrcPill + '</h3><span class="muted small">' + esc(sub) + "</span></div></div>";
     if (includeToolbar) h += renderFeedControlsBar(totalReadCount);
 
     if (secState.loading && !secState.loaded) {
@@ -1118,7 +1212,7 @@
       secState.loaded = false;
       secState.loading = false;
       secState.error = "";
-      ensureSecFilings();
+      ensureSecFilings(true);
       redrawIfActive();
       return;
     }
