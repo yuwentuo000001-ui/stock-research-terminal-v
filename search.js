@@ -761,13 +761,500 @@
     return h;
   }
 
-  function dynNews(s) {
-    var h = "";
-    if (s.market !== "HK") {
-      h += '<div id="tv-timeline" class="tradingview-widget-container tv-news" aria-label="TradingView 新闻"></div>';
-    } else {
-      h += '<div class="search-note">通过搜索打开的港股暂未接入自动新闻流，可在以下网站查看最新新闻与公司公告：</div>';
+  // ------------------------------------------------------------ 动态股票中文新闻（双源交叉校验 + 降级 TradingView）
+  var LS_TR_CACHE = "stockdash.tr.v1";
+  var DYN_NEWS_TTL_MS = 10 * 60 * 1000;
+  var dynNewsCache = {};
+  var dynNewsMode = {}; // ticker -> "zh" | "tv"
+  var trMemCache = null;
+
+  var DN_SOURCE_ZH = {
+    "Yahoo Finance": "雅虎财经",
+    "Yahoo Finance Video": "雅虎财经视频",
+    "Bloomberg": "彭博社",
+    "Reuters": "路透社",
+    "AP": "美联社",
+    "Associated Press": "美联社",
+    "Investor's Business Daily": "投资者商业日报",
+    "Seoul Economic Daily": "首尔经济日报",
+    "NVIDIA Newsroom": "英伟达新闻中心",
+    "SK hynix Newsroom": "SK 海力士新闻中心",
+    "Intel IR": "英特尔投资者关系",
+    "Oracle": "甲骨文官方"
+  };
+  var DN_EN_MONTH = {
+    jan: 1, january: 1, feb: 2, february: 2, mar: 3, march: 3, apr: 4, april: 4,
+    may: 5, jun: 6, june: 6, jul: 7, july: 7, aug: 8, august: 8,
+    sep: 9, sept: 9, september: 9, oct: 10, october: 10, nov: 11, november: 11, dec: 12, december: 12
+  };
+  var DN_EN_WORD_NUM = {
+    one: [1], first: [1], single: [1],
+    two: [2], second: [2], both: [2], pair: [2], double: [2], twice: [2],
+    three: [3], third: [3], triple: [3],
+    four: [4], fourth: [4], quarter: [4],
+    five: [5], fifth: [5], fifths: [5],
+    six: [6], sixth: [6], seven: [7], seventh: [7],
+    eight: [8], eighth: [8], nine: [9], ninth: [9],
+    ten: [10], tenth: [10], dozen: [12],
+    hundred: [100], hundreds: [100], thousand: [1000], thousands: [1000],
+    million: [1e6], millions: [1e6], billion: [1e9], billions: [1e9],
+    trillion: [1e12], trillions: [1e12], half: [0.5, 50]
+  };
+  var DN_EN_SCALE = { trillion: 1e12, t: 1e12, billion: 1e9, b: 1e9, million: 1e6, m: 1e6, thousand: 1e3, k: 1e3 };
+  var DN_ZH_SCALE = { "万亿": 1e12, "兆": 1e12, "千亿": 1e11, "百亿": 1e10, "十亿": 1e9, "亿": 1e8, "千万": 1e7, "百万": 1e6, "万": 1e4, "千": 1e3 };
+  var DN_ZH_DIGIT = { "一": 1, "二": 2, "两": 2, "三": 3, "四": 4, "五": 5, "六": 6, "七": 7, "八": 8, "九": 9, "十": 10 };
+
+  function loadTrCache() {
+    if (trMemCache) return trMemCache;
+    try {
+      var raw = sessionStorage.getItem(LS_TR_CACHE);
+      trMemCache = raw ? JSON.parse(raw) : {};
+      if (!trMemCache || typeof trMemCache !== "object") trMemCache = {};
+    } catch (e) { trMemCache = {}; }
+    return trMemCache;
+  }
+  function saveTrCache() {
+    if (!trMemCache) return;
+    try {
+      var ks = Object.keys(trMemCache);
+      if (ks.length > 160) {
+        ks.slice(0, ks.length - 160).forEach(function (k) { delete trMemCache[k]; });
+      }
+      sessionStorage.setItem(LS_TR_CACHE, JSON.stringify(trMemCache));
+    } catch (e) {}
+  }
+  function dnNeedsTranslation(s) {
+    var t = String(s || "").trim();
+    if (!t) return false;
+    var cjk = (t.match(/[\u4e00-\u9fff]/g) || []).length;
+    var lat = (t.match(/[A-Za-z]/g) || []).length + (t.match(/[\uac00-\ud7af]/g) || []).length;
+    return (cjk === 0 && lat >= 4) || (cjk < 3 && lat >= 20);
+  }
+  function dnCleanSrc(s) {
+    return String(s || "").replace(/\s+/g, " ").trim()
+      .replace(/^Key Takeaways(?=[A-Z0-9])/, "Key Takeaways: ")
+      .replace(/^Quick Read\s+/, "");
+  }
+  function dnNormalizeZh(s) {
+    return String(s || "").replace(/[\u200b\u200c\u200d\ufeff]/g, "").trim()
+      .replace(/英维达|恩伟达|辉达/g, "英伟达")
+      .replace(/SK\s*海力士/g, "SK 海力士")
+      .replace(/吉加柏林|千兆柏林|柏林千兆工厂/g, "柏林超级工厂")
+      .replace(/埃隆[·\s]*马斯克/g, "埃隆·马斯克")
+      .replace(/\s{2,}/g, " ");
+  }
+  function dnTranslateSource(src) {
+    var s = String(src || "").trim();
+    if (!s) return "";
+    if (DN_SOURCE_ZH[s]) return DN_SOURCE_ZH[s];
+    if (/\.com$/i.test(s) && DN_SOURCE_ZH[s.slice(0, -4)]) return DN_SOURCE_ZH[s.slice(0, -4)];
+    return s;
+  }
+  function dnTruncateClean(text, maxLen) {
+    var s = String(text || "").replace(/\s+/g, " ").trim();
+    if (s.length <= maxLen) return s;
+    var cut = s.slice(0, maxLen);
+    var seps = [". ", "。", "? ", "! ", "; "];
+    for (var i = 0; i < seps.length; i++) {
+      var pos = cut.lastIndexOf(seps[i]);
+      if (pos >= Math.floor(maxLen * 0.58)) return cut.slice(0, pos + 1).trim();
     }
+    var sp = cut.lastIndexOf(" ");
+    if (sp >= Math.floor(maxLen * 0.5)) cut = cut.slice(0, sp).replace(/[ ,;:\-—]+$/, "");
+    return cut + "…";
+  }
+  function dnNumClose(a, b) {
+    if (a === b) return true;
+    if (a === 0 || b === 0) return Math.abs(a - b) < 1e-6;
+    return Math.abs(a - b) / Math.max(Math.abs(a), Math.abs(b)) <= 0.005;
+  }
+  function dnExtractEnNums(src) {
+    var req = [], spans = [], m;
+    var reScaled = /(?:US\$|\$|USD\s*)?(\d{1,3}(?:,\d{3})+|\d+(?:\.\d+)?)\s*(trillion|billion|million|thousand|[TBMK](?![A-Za-z0-9]))?/gi;
+    while ((m = reScaled.exec(src)) !== null) {
+      var prevCh = m.index > 0 ? src.charAt(m.index - 1) : "";
+      if (/[A-Za-z0-9]/.test(prevCh)) continue;
+      var val = parseFloat(m[1].replace(/,/g, ""));
+      if (!isFinite(val)) continue;
+      var unit = (m[2] || "").toLowerCase();
+      if (unit === "m" && /:\d*$/.test(src.slice(Math.max(0, m.index - 4), m.index))) unit = "";
+      if (unit === "k" && /10-?$/i.test(src.slice(Math.max(0, m.index - 3), m.index + m[0].length))) unit = "";
+      var scale = DN_EN_SCALE[unit] || 1;
+      req.push({ val: val * scale, tok: m[0].trim() });
+      spans.push([m.index, m.index + m[0].length]);
+    }
+    var reEmb = /\d+(?:\.\d+)?/g;
+    while ((m = reEmb.exec(src)) !== null) {
+      var st = m.index, ed = st + m[0].length, inside = false;
+      for (var i = 0; i < spans.length; i++) {
+        if (spans[i][0] <= st && ed <= spans[i][1]) { inside = true; break; }
+      }
+      if (inside) continue;
+      var v2 = parseFloat(m[0]);
+      if (isFinite(v2)) req.push({ val: v2, tok: m[0] });
+    }
+    var opt = {};
+    var words = src.toLowerCase().match(/[a-z]+/g) || [];
+    for (var j = 0; j < words.length; j++) {
+      var w = words[j];
+      if (DN_EN_MONTH[w]) opt[DN_EN_MONTH[w]] = true;
+      if (DN_EN_WORD_NUM[w]) DN_EN_WORD_NUM[w].forEach(function (v) { opt[v] = true; });
+    }
+    if (/four[-\s]fifths/i.test(src)) { opt[4] = true; opt[5] = true; opt[80] = true; }
+    return { req: req, opt: Object.keys(opt).map(Number) };
+  }
+  function dnExtractZhNums(zh) {
+    var found = [], spans = [], m;
+    var reZh = /(\d{1,3}(?:,\d{3})+|\d+(?:\.\d+)?)\s*(万亿|兆|千亿|百亿|十亿|亿|千万|百万|万|千)?/g;
+    while ((m = reZh.exec(zh)) !== null) {
+      var prevCh = m.index > 0 ? zh.charAt(m.index - 1) : "";
+      if (/[A-Za-z0-9]/.test(prevCh)) continue;
+      var val = parseFloat(m[1].replace(/,/g, ""));
+      if (!isFinite(val)) continue;
+      var scale = DN_ZH_SCALE[m[2] || ""] || 1;
+      found.push({ val: val * scale, tok: m[0].trim() });
+      spans.push([m.index, m.index + m[0].length]);
+    }
+    var reEmb = /\d+(?:\.\d+)?/g;
+    while ((m = reEmb.exec(zh)) !== null) {
+      var st = m.index, ed = st + m[0].length, inside = false;
+      for (var i = 0; i < spans.length; i++) {
+        if (spans[i][0] <= st && ed <= spans[i][1]) { inside = true; break; }
+      }
+      if (inside) continue;
+      var v2 = parseFloat(m[0]);
+      if (isFinite(v2)) found.push({ val: v2, tok: m[0] });
+    }
+    var words = [];
+    var reQ = /第?([一二三四])季度/g;
+    while ((m = reQ.exec(zh)) !== null) words.push(DN_ZH_DIGIT[m[1]]);
+    var reC = /([一二两三四五六七八九十])(?:个?月|周|年|倍|次|家|项|天|日)/g;
+    while ((m = reC.exec(zh)) !== null) words.push(DN_ZH_DIGIT[m[1]]);
+    return { found: found, words: words };
+  }
+  function verifyTranslationJs(src, zh) {
+    var reasons = [];
+    var s = String(src || "").trim(), z = String(zh || "").trim();
+    if (!s || !z) return { ok: false, reasons: ["empty"] };
+    if (z.toLowerCase() === s.toLowerCase()) reasons.push("echo_source");
+    var cjk = (z.match(/[\u4e00-\u9fff]/g) || []).length;
+    var nonSpace = z.replace(/\s+/g, "").length;
+    var minCjk = s.length >= 20 ? 4 : 2;
+    if (cjk < minCjk || (nonSpace > 0 && cjk / nonSpace < 0.22)) reasons.push("low_cjk_ratio");
+    var up = z.toUpperCase();
+    if (up.indexOf("MYMEMORY WARNING") >= 0 || up.indexOf("QUERY LENGTH LIMIT") >= 0 || up.indexOf("INVALID LANGUAGE PAIR") >= 0) {
+      reasons.push("api_warning_text");
+    }
+    if (s.length >= 25) {
+      var ratio = z.length / s.length;
+      if (ratio < 0.14) reasons.push("too_short");
+      else if (ratio > 1.65) reasons.push("too_long");
+    }
+    var en = dnExtractEnNums(s);
+    var zn = dnExtractZhNums(z);
+    var zhAll = zn.found.map(function (x) { return x.val; }).concat(zn.words);
+    var enAllowed = en.req.map(function (x) { return x.val; }).concat(en.opt);
+    en.req.forEach(function (it) {
+      if (!zhAll.some(function (zv) { return dnNumClose(it.val, zv); })) {
+        reasons.push("missing_or_scale_mismatch:" + it.tok);
+      }
+    });
+    zn.found.forEach(function (it) {
+      if (!enAllowed.some(function (ev) { return dnNumClose(it.val, ev); })) {
+        reasons.push("hallucinated_num:" + it.tok);
+      }
+    });
+    return { ok: reasons.length === 0, reasons: reasons };
+  }
+  window.StockDashHooks.verifyTranslationJs = verifyTranslationJs;
+
+  function translateGoogleJs(text) {
+    var url = "https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=zh-CN&dt=t&q=" + encodeURIComponent(text);
+    return fetchWithTimeout(url, 8000).then(function (r) {
+      if (!r.ok) return null;
+      return r.json();
+    }).then(function (d) {
+      if (!Array.isArray(d) || !Array.isArray(d[0])) return null;
+      var out = d[0].map(function (seg) { return Array.isArray(seg) && typeof seg[0] === "string" ? seg[0] : ""; }).join("");
+      return out.trim() ? dnNormalizeZh(out) : null;
+    }).catch(function () { return null; });
+  }
+  function translateMyMemoryJs(text) {
+    var srcLang = /[\uac00-\ud7af]/.test(text) ? "ko" : "en";
+    var url = "https://api.mymemory.translated.net/get?q=" + encodeURIComponent(text) + "&langpair=" + srcLang + "|zh-CN";
+    return fetchWithTimeout(url, 8000).then(function (r) {
+      if (!r.ok) return null;
+      return r.json();
+    }).then(function (d) {
+      if (!d || (d.responseStatus !== 200 && d.responseStatus !== "200")) return null;
+      var out = (d.responseData && d.responseData.translatedText) || "";
+      return out.trim() ? dnNormalizeZh(out) : null;
+    }).catch(function () { return null; });
+  }
+  function crossTranslateJs(rawText) {
+    var cleaned = dnCleanSrc(rawText);
+    if (!cleaned) return Promise.resolve({ zh: "", verified: true, crossChecked: false, engines: [] });
+    if (!dnNeedsTranslation(cleaned)) return Promise.resolve({ zh: cleaned, verified: true, crossChecked: false, engines: ["native_zh"] });
+    var cache = loadTrCache();
+    if (cache[cleaned]) return Promise.resolve(cache[cleaned]);
+    return Promise.all([translateGoogleJs(cleaned), translateMyMemoryJs(cleaned)]).then(function (pair) {
+      var g = pair[0], m = pair[1];
+      var gOk = g && verifyTranslationJs(cleaned, g).ok;
+      var mOk = m && verifyTranslationJs(cleaned, m).ok;
+      var res;
+      if (gOk && mOk) res = { zh: g, verified: true, crossChecked: true, engines: ["google", "mymemory"] };
+      else if (gOk) res = { zh: g, verified: true, crossChecked: false, engines: ["google"] };
+      else if (mOk) res = { zh: m, verified: true, crossChecked: false, engines: ["mymemory"] };
+      else res = { zh: null, verified: false, crossChecked: false, engines: [] };
+      if (res.verified) { cache[cleaned] = res; saveTrCache(); }
+      return res;
+    });
+  }
+
+  function stripHtmlText(html) {
+    if (!html) return "";
+    return String(html).replace(/<[^>]+>/g, " ").replace(/&nbsp;/gi, " ").replace(/&amp;/gi, "&").replace(/&quot;/gi, '"').replace(/&#39;/g, "'").replace(/&lt;/gi, "<").replace(/&gt;/gi, ">").replace(/\s+/g, " ").trim();
+  }
+  function dnFmtDate(pub) {
+    if (!pub) return "";
+    var ts = Date.parse(pub);
+    if (!isNaN(ts)) return new Date(ts).toISOString().slice(0, 10);
+    var m = String(pub).match(/\d{4}-\d{2}-\d{2}/);
+    return m ? m[0] : "";
+  }
+  function parseRssXml(xmlText, defaultSrc) {
+    try {
+      var doc = new DOMParser().parseFromString(xmlText, "text/xml");
+      var nodes = doc.querySelectorAll("item");
+      var out = [];
+      for (var i = 0; i < nodes.length; i++) {
+        var it = nodes[i];
+        var title = ((it.querySelector("title") && it.querySelector("title").textContent) || "").trim();
+        var link = ((it.querySelector("link") && it.querySelector("link").textContent) || "").trim();
+        if (!title || !/^https?:\/\//i.test(link)) continue;
+        var srcEl = it.querySelector("source");
+        var src = (srcEl && srcEl.textContent && srcEl.textContent.trim()) || defaultSrc || "";
+        if (src && title.slice(-src.length - 3) === " - " + src) title = title.slice(0, -src.length - 3).trim();
+        var desc = stripHtmlText((it.querySelector("description") && it.querySelector("description").textContent) || "");
+        if (desc && desc.toLowerCase().indexOf(title.toLowerCase().slice(0, 30)) === 0 && desc.length < title.length + 40) desc = "";
+        out.push({
+          date: dnFmtDate((it.querySelector("pubDate") && it.querySelector("pubDate").textContent) || ""),
+          title: title,
+          summary: dnTruncateClean(desc, 220),
+          source: src || defaultSrc || "财经资讯",
+          url: link
+        });
+      }
+      return out;
+    } catch (e) { return []; }
+  }
+  function fetchRssViaGateways(rssUrl, defaultSrc) {
+    var r2j = "https://api.rss2json.com/v1/api.json?rss_url=" + encodeURIComponent(rssUrl);
+    return fetchWithTimeout(r2j, 8000).then(function (r) {
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      return r.json();
+    }).then(function (d) {
+      if (!d || d.status !== "ok" || !Array.isArray(d.items)) throw new Error("rss2json empty");
+      return d.items.map(function (it) {
+        var title = String(it.title || "").trim();
+        var link = String(it.link || "").trim();
+        if (!title || !/^https?:\/\//i.test(link)) return null;
+        var src = String(it.author || (d.feed && d.feed.title) || defaultSrc || "").trim();
+        var mSrc = title.match(/\s+-\s+([^-]{2,40})$/);
+        if (mSrc && /news\.google\.com/i.test(rssUrl)) {
+          src = mSrc[1].trim();
+          title = title.slice(0, mSrc.index).trim();
+        }
+        var desc = stripHtmlText(it.description || "");
+        if (desc && desc.toLowerCase().indexOf(title.toLowerCase().slice(0, 30)) === 0 && desc.length < title.length + 40) desc = "";
+        return {
+          date: dnFmtDate(it.pubDate || ""),
+          title: title,
+          summary: dnTruncateClean(desc, 220),
+          source: src || defaultSrc || "财经资讯",
+          url: link
+        };
+      }).filter(Boolean);
+    }).catch(function () {
+      var ao = "https://api.allorigins.win/raw?url=" + encodeURIComponent(rssUrl);
+      return fetchWithTimeout(ao, 8000).then(function (r) {
+        if (!r.ok) throw new Error("HTTP " + r.status);
+        return r.text();
+      }).then(function (xml) {
+        return parseRssXml(xml, defaultSrc);
+      });
+    });
+  }
+  function dnRelevant(item, s) {
+    var t = String((item && item.title) || "");
+    if (!t) return false;
+    var m = s.meta || {};
+    var sym = String(s.ticker || "").split(".")[0].toLowerCase();
+    var keys = [];
+    if (sym.length >= 2) keys.push(sym);
+    if (m.zh && m.zh.length >= 2) keys.push(m.zh);
+    if (s.name && s.name.length >= 2 && keys.indexOf(s.name) < 0) keys.push(s.name);
+    if (m.en) {
+      var w0 = String(m.en).split(/\s+/)[0].replace(/[^A-Za-z0-9]/g, "").toLowerCase();
+      if (w0.length >= 4 && keys.indexOf(w0) < 0) keys.push(w0);
+    }
+    var low = t.toLowerCase();
+    return keys.some(function (k) {
+      if (/^[a-z0-9]+$/.test(k)) return new RegExp("(^|[^a-z0-9])" + k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "([^a-z0-9]|$)", "i").test(low);
+      return t.indexOf(k) >= 0;
+    });
+  }
+  function fetchDynNewsItems(s) {
+    var m = s.meta || {};
+    var sym = String(s.ticker || "");
+    var urls = [];
+    if (s.market === "HK") {
+      var hkq = (m.zh || sym) + " " + sym;
+      urls.push({ url: "https://news.google.com/rss/search?q=" + encodeURIComponent(hkq) + "&hl=zh-CN&gl=HK&ceid=HK:zh-Hans", src: "Google 新闻", symScoped: false });
+    } else {
+      urls.push({ url: "https://feeds.finance.yahoo.com/rss/2.0/headline?s=" + encodeURIComponent(sym) + "&region=US&lang=en-US", src: "Yahoo Finance", symScoped: true });
+      var enWord = m.en ? String(m.en).split(/\s+/)[0].replace(/[^A-Za-z0-9]/g, "") : "";
+      var gq = sym + (enWord.length >= 4 ? " " + enWord : "") + " stock";
+      urls.push({ url: "https://news.google.com/rss/search?q=" + encodeURIComponent(gq) + "&hl=en-US&gl=US&ceid=US:en", src: "Google News", symScoped: false });
+    }
+    var idx = 0;
+    function next() {
+      if (idx >= urls.length) return Promise.resolve({ items: [], srcLabel: "" });
+      var cur = urls[idx++];
+      return fetchRssViaGateways(cur.url, cur.src).then(function (list) {
+        var rel = list.filter(function (it) { return dnRelevant(it, s); });
+        var picked = rel.length ? rel : (cur.symScoped ? list : []);
+        if (!picked.length) return next();
+        var seen = {}, clean = [];
+        picked.sort(function (a, b) { return (b.date || "").localeCompare(a.date || ""); });
+        picked.forEach(function (it) {
+          var k = it.title.toLowerCase().replace(/\W+/g, "");
+          if (seen[k] || seen[it.url]) return;
+          seen[k] = true; seen[it.url] = true;
+          clean.push(it);
+        });
+        return { items: clean.slice(0, 8), srcLabel: cur.src };
+      }).catch(function () { return next(); });
+    }
+    return next();
+  }
+  function renderDynNewsInner(s, entry) {
+    var mode = dynNewsMode[s.ticker] || "zh";
+    var canTv = s.market !== "HK";
+    var bar = '<div class="dn-bar">' +
+      '<span class="dn-status muted small">' + (
+        mode === "tv" ? "TradingView 原版英文新闻" :
+        !entry || entry.status === "loading" ? "正在拉取公开新闻并进行双源校验中译…" :
+        entry.status === "fallback" ? esc(entry.note || "实时新闻网关暂不可用，已切换 TradingView 原版") :
+        (entry.translating ? "新闻已加载，正在双源校验中译…" : "公开新闻实时中译 · " + esc(dnTranslateSource(entry.srcLabel) || "实时源"))
+      ) + "</span>" +
+      '<span class="dn-acts">' +
+        (mode === "zh" ? '<button type="button" class="btn dn-btn" data-sd-news-retry="' + esc(s.ticker) + '">刷新</button>' : "") +
+        (canTv ? '<button type="button" class="btn dn-btn" data-sd-news-mode="' + (mode === "tv" ? "zh" : "tv") + '" data-sd-news-tk="' + esc(s.ticker) + '">' + (mode === "tv" ? "返回中文新闻" : "TradingView 原版") + "</button>" : "") +
+      "</span></div>";
+    if (mode === "tv") {
+      return bar + '<div id="tv-timeline" class="tradingview-widget-container tv-news" aria-label="TradingView 新闻"></div>';
+    }
+    if (!entry || entry.status === "loading") {
+      return bar + '<p class="muted small" style="margin:6px 0">正在拉取最新资讯并校验翻译，请稍候…</p>';
+    }
+    if (entry.status === "fallback" || !entry.items || !entry.items.length) {
+      if (canTv) {
+        return bar + '<div class="search-note" style="margin-bottom:8px">公开新闻网关暂不可用或暂未检索到相关报道，已自动展示 TradingView 原版新闻（也可点击下方「Google 新闻」看中文报道）。</div>' +
+          '<div id="tv-timeline" class="tradingview-widget-container tv-news" aria-label="TradingView 新闻"></div>';
+      }
+      return bar + '<div class="search-note">暂未拉取到最新港股新闻，可点击下方链接直接查看中文报道与披露易公告：</div>';
+    }
+    var listHtml = "<div>" + entry.items.map(function (n) {
+      var dispTitle = n.titleZh || n.title;
+      var dispSum = n.summaryZh || n.summary || "";
+      var dispSrc = dnTranslateSource(n.source || "");
+      var hasOrig = !!((n.titleZh && n.titleZh !== n.title) || (n.summaryZh && n.summary && n.summaryZh !== n.summary));
+      var badge = n.crossChecked ? '<span class="src-badge src-auto">双源校验中译</span>' :
+        (n.verified && hasOrig) ? '<span class="src-badge src-auto">已校验中译</span>' :
+        (!n.titleZh && dnNeedsTranslation(n.title)) ? '<span class="td-read-pill">原文 · 待译</span>' :
+        '<span class="src-badge src-auto">实时资讯</span>';
+      var origBtn = hasOrig ? '<button type="button" class="td-orig-btn news-orig-btn" data-news-orig="1" aria-expanded="false">看原文</button>' : "";
+      var origBox = hasOrig
+        ? '<div class="news-orig-box" lang="en" hidden>' +
+            '<div class="news-orig-t">' + esc(n.title) + "</div>" +
+            (n.summary ? '<div class="news-orig-s">' + esc(n.summary) + "</div>" : "") +
+          "</div>"
+        : "";
+      return '<div class="news-item"><div class="news-meta">' +
+        (n.date ? "<span>" + esc(n.date) + "</span>" : "") +
+        "<span>" + esc(dispSrc) + "</span>" + badge + origBtn + "</div>" +
+        '<a class="news-title" href="' + esc(safeUrl(n.url)) + '" target="_blank" rel="noopener noreferrer">' + esc(dispTitle) + " ↗</a>" +
+        (dispSum ? '<div class="news-sum">' + esc(dispSum) + "</div>" : "") +
+        origBox + "</div>";
+    }).join("") + "</div>";
+    return bar + listHtml;
+  }
+  function paintDynNewsHost(s) {
+    var host = $("#dyn-news-host");
+    if (!host || host.getAttribute("data-tk") !== s.ticker) return;
+    var entry = dynNewsCache[s.ticker];
+    host.innerHTML = renderDynNewsInner(s, entry);
+    if (s.market !== "HK" && (dynNewsMode[s.ticker] === "tv" || (entry && entry.status === "fallback"))) {
+      mountTv($("#tv-timeline"), "embed-widget-timeline.js", Object.assign({ feedMode: "symbol", symbol: s.tvSymbol, width: "100%", height: "100%", displayMode: "regular" }, tvCommon()));
+    }
+  }
+  function loadDynNews(s, force) {
+    var tk = s.ticker;
+    if (dynNewsMode[tk] === "tv") { paintDynNewsHost(s); return; }
+    var cached = dynNewsCache[tk];
+    if (!force && cached && cached.status !== "loading" && (Date.now() - cached.at < DYN_NEWS_TTL_MS)) {
+      paintDynNewsHost(s);
+      return;
+    }
+    var reqSeq = dynSeq;
+    dynNewsCache[tk] = { status: "loading", items: [], at: Date.now(), translating: false, srcLabel: "" };
+    paintDynNewsHost(s);
+    fetchDynNewsItems(s).then(function (res) {
+      if (reqSeq !== dynSeq && state.view !== tk) return;
+      if (!res.items || !res.items.length) {
+        dynNewsCache[tk] = { status: "fallback", items: [], at: Date.now(), note: "实时新闻网关暂不可用，已切换 TradingView 原版", srcLabel: "" };
+        paintDynNewsHost(s);
+        return;
+      }
+      var items = res.items.map(function (it) { return Object.assign({}, it); });
+      var entry = { status: "ready", items: items, at: Date.now(), translating: items.some(function (x) { return dnNeedsTranslation(x.title); }), srcLabel: res.srcLabel };
+      dynNewsCache[tk] = entry;
+      paintDynNewsHost(s);
+      if (!entry.translating) return;
+      // 并发限流（最多 3 条同时双源翻译），逐批回填并校验
+      var nextIdx = 0;
+      function worker() {
+        if (nextIdx >= items.length) return Promise.resolve();
+        var item = items[nextIdx++];
+        var pT = crossTranslateJs(item.title);
+        var pS = item.summary ? crossTranslateJs(item.summary) : Promise.resolve({ zh: "", verified: true, crossChecked: false });
+        return Promise.all([pT, pS]).then(function (pair) {
+          var rt = pair[0], rs = pair[1];
+          if (rt && rt.verified && rt.zh) {
+            item.titleZh = rt.zh;
+            item.verified = true;
+            item.crossChecked = !!rt.crossChecked;
+          }
+          if (rs && rs.verified && rs.zh) item.summaryZh = rs.zh;
+          paintDynNewsHost(s);
+          return worker();
+        });
+      }
+      Promise.all([worker(), worker(), worker()]).then(function () {
+        entry.translating = false;
+        entry.at = Date.now();
+        paintDynNewsHost(s);
+      });
+    }).catch(function () {
+      dynNewsCache[tk] = { status: "fallback", items: [], at: Date.now(), note: "实时新闻网关暂不可用，已切换 TradingView 原版", srcLabel: "" };
+      paintDynNewsHost(s);
+    });
+  }
+
+  function dynNews(s) {
+    var entry = dynNewsCache[s.ticker];
+    var h = '<div id="dyn-news-host" data-tk="' + esc(s.ticker) + '">' + renderDynNewsInner(s, entry) + "</div>";
     h += links(s);
     return h;
   }
@@ -794,7 +1281,7 @@
         else if (mm === "financials") { body = dynFinancials(s); if (s.market !== "HK") mounts.push("financials"); }
         else if (mm === "analysis") { body = dynAnalysis(s); if (s.market !== "HK" && !window.StockDashHooks.analysisHtml) mounts.push("profile"); }
         else if (mm === "valuation") { body = dynValuation(s); if (s.market !== "HK") mounts.push("info"); }
-        else if (mm === "news") { body = dynNews(s); if (s.market !== "HK") mounts.push("timeline"); }
+        else if (mm === "news") { body = dynNews(s); mounts.push("dyn-news"); }
         else if (window.StockDashHooks.moduleHtml) body = window.StockDashHooks.moduleHtml(mm, s) || "";
       }
       h += SD.cardHtml ? SD.cardHtml(mm, body, col, pos, visible.length) : "";
@@ -904,7 +1391,7 @@
         tvUrl: "https://www.tradingview.com/chart/?symbol=" + encodeURIComponent(s.tvSymbol)
       });
     }
-    if (mounts.indexOf("timeline") >= 0) mountTv($("#tv-timeline"), "embed-widget-timeline.js", Object.assign({ feedMode: "symbol", symbol: s.tvSymbol, width: "100%", height: "100%", displayMode: "regular" }, tvCommon()));
+    if (mounts.indexOf("dyn-news") >= 0) loadDynNews(s, false);
 
     fetchQuotes([key]).catch(function () { quotes[key] = null; }).then(function () {
       if (seq !== dynSeq) return;
@@ -1147,6 +1634,27 @@
     }
     var p = e.target.closest && e.target.closest("[data-sd-pin]");
     if (p) { togglePin(p.getAttribute("data-sd-pin")); return; }
+    var nm = e.target.closest && e.target.closest("[data-sd-news-mode]");
+    if (nm) {
+      var mVal = nm.getAttribute("data-sd-news-mode");
+      var mTk = nm.getAttribute("data-sd-news-tk");
+      var ms = mTk && SD.findStock ? SD.findStock(mTk) : null;
+      if (mTk && ms) {
+        dynNewsMode[mTk] = mVal === "tv" ? "tv" : "zh";
+        loadDynNews(ms, false);
+      }
+      return;
+    }
+    var nr = e.target.closest && e.target.closest("[data-sd-news-retry]");
+    if (nr) {
+      var rTk = nr.getAttribute("data-sd-news-retry");
+      var rs = rTk && SD.findStock ? SD.findStock(rTk) : null;
+      if (rTk && rs) {
+        dynNewsMode[rTk] = "zh";
+        loadDynNews(rs, true);
+      }
+      return;
+    }
     var g = e.target.closest && e.target.closest("[data-sd-seg]");
     if (g) {
       var name = g.getAttribute("data-sd-seg"), val = g.getAttribute("data-val");

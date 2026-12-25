@@ -529,6 +529,7 @@ ALIASES = {
     "ORCL": ["oracle", "orcl", "甲骨文"],
     "000660.KS": ["sk hynix", "hynix", "sk하이닉스", "하이닉스", "海力士", "000660"],
     "TSLA": ["tesla", "tsla", "特斯拉"],
+    "SPCX": ["spacex", "spcx", "space exploration", "starlink", "星链"],
 }
 
 

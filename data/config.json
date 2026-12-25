@@ -39,6 +39,14 @@
       "exchange": "NASDAQ",
       "note": "电动车与自动驾驶",
       "tvSymbol": "NASDAQ:TSLA"
+    },
+    {
+      "ticker": "SPCX",
+      "name": "SpaceX",
+      "currency": "USD",
+      "exchange": "NASDAQ",
+      "note": "航天发射与星链",
+      "tvSymbol": "NASDAQ:SPCX"
     }
   ]
 }

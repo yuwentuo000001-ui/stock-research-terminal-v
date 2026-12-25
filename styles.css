@@ -273,6 +273,10 @@ html[data-theme="dark"] .mk-hk { color: #fbbf24; background: rgba(251, 191, 36, 
 .tv-info { min-height: 170px; }
 .tv-news { height: 520px !important; }
 .tv-fin iframe, .tv-profile iframe, .tv-news iframe { border-radius: 8px; }
+.dn-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; margin-bottom: 10px; }
+.dn-status { min-width: 0; }
+.dn-acts { display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; }
+.dn-btn { font-size: 12px; padding: 3px 9px; }
 .search-note { border-left: 3px solid var(--accent); background: var(--surface-2); border-radius: 0 8px 8px 0; padding: 8px 12px; color: var(--text-2); font-size: 13px; }
 .ext-links { display: flex; flex-wrap: wrap; gap: 8px; }
 .ext-link { display: inline-flex; align-items: center; border: 1px solid var(--border); border-radius: 8px; padding: 4px 10px; font-size: 13px; text-decoration: none; color: var(--text); background: var(--surface); }
