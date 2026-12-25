@@ -17,12 +17,21 @@ import json
 import os
 import re
 import sys
-import urllib.request
 from zoneinfo import ZoneInfo
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+if HERE not in sys.path:
+    sys.path.insert(0, HERE)
+from _common import (  # noqa: E402
+    atomic_write_json,
+    http_get_bytes,
+    mark_stale_file as _mark_stale_file,
+    read_json,
+)
 
 BASE = "https://www.federalreserve.gov"
 CAL_URL = BASE + "/monetarypolicy/fomccalendars.htm"
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "data", "fomc.json")
 # 动态滚动年份：至少包含 2026，并始终包含当前年份与下一年（2026 年时为 [2026, 2027]，进入 2027 年后自动包含 2028）
 NOW_YEAR = dt.datetime.now(dt.timezone.utc).year
@@ -113,7 +122,7 @@ ZH = {
             ["利率决议", "委员会决定将联邦基金利率目标区间上调 0.25 个百分点至 4.00%–4.25%，并继续维持银行体系充足准备金的政策。"],
             ["经济活动", "经济活动以强劲步伐扩张；尽管不确定性仍偏高（部分源于地缘政治事态），国内支出保持韧性。生产率增长强劲，资本投资稳健。"],
             ["劳动力市场", "就业增长与劳动力增长保持同步，失业率变化不大。"],
-            ["通胀", "通胀仍偏高。今日的政策行动将有助于支持通胀及时回到委员会 2% 的目标。委员会将实现价格稳定。"],
+            ["通胀", "通胀仍偏高。今日的政策行动将有助于支持通胀及时回到 2% 的目标。委员会将实现价格稳定。"],
             ["投票情况", "声明以 12 比 0 的投票通过。"],
         ],
     },
@@ -121,9 +130,8 @@ ZH = {
 
 
 def fetch(url):
-    req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "text/html"})
-    with urllib.request.urlopen(req, timeout=40) as r:
-        return r.read().decode("utf-8", "replace")
+    _, raw = http_get_bytes(url, headers={"User-Agent": UA, "Accept": "text/html"}, timeout=40, tries=3, backoff=1.5)
+    return raw.decode("utf-8", "replace")
 
 
 def text_of(fragment):
@@ -337,19 +345,7 @@ def auto_zh(p):
 
 
 def mark_stale_file(err_msg):
-    if not os.path.exists(OUT):
-        return
-    try:
-        old_data = json.load(open(OUT, encoding="utf-8"))
-        old_data["stale"] = True
-        old_data["lastError"] = str(err_msg)
-        old_data["dataAsOf"] = (old_data.get("dataAsOf") or (old_data.get("updatedAt") or "")[:10] or dt.datetime.now(BJ).date().isoformat())
-        tmp = OUT + ".tmp"
-        with open(tmp, "w", encoding="utf-8") as f:
-            json.dump(old_data, f, ensure_ascii=False, indent=1)
-        os.replace(tmp, OUT)
-    except Exception:
-        pass
+    _mark_stale_file(OUT, err_msg, indent=1)
 
 
 def main():
@@ -368,10 +364,8 @@ def main():
             print("警告：%d 年只解析到 %d 次会议" % (y, len(cal.get(y, []))))
     old = {}
     if os.path.exists(OUT):
-        try:
-            old = {m["id"]: m for m in json.load(open(OUT, encoding="utf-8")).get("meetings", [])}
-        except Exception:
-            old = {}
+        old_doc = read_json(OUT, {})
+        old = {m["id"]: m for m in (old_doc.get("meetings") if isinstance(old_doc, dict) else []) if isinstance(m, dict) and "id" in m}
 
     meetings = []
     stale_stmts = []
@@ -397,10 +391,12 @@ def main():
             }
             stmt_url = abs_url(c["statementPath"])
             parsed = None
+            fetch_err = None
             if stmt_url and end <= today:
                 try:
                     parsed = parse_statement(fetch(stmt_url))
                 except Exception as e:  # noqa
+                    fetch_err = str(e)
                     print("声明下载失败 %s: %s" % (stmt_url, e))
                     parsed = None
             if parsed and parsed.get("action"):
@@ -422,10 +418,16 @@ def main():
                     "zhAuto": bool(zh.get("auto")),
                     "statementEn": parsed["paragraphs"],
                 })
-            elif stmt_url and end <= today and old.get(mid, {}).get("status") == "held":
-                item = dict(old[mid])  # 本次声明下载失败，沿用上次结果
+            # [FIX-B3] 原先条件要求 stmt_url and end <= today 才保留旧 held 记录，若官网日程临时缺声明链接或解析失败，
+            # 会将已召开会议降级回 upcoming（"暂时未开启会议"）；改为只要旧缓存为 held 即强制保留并标记 stale
+            elif old.get(mid, {}).get("status") == "held":
+                item = dict(old[mid])
                 item["stale"] = True
-                item["lastError"] = "本次美联储官方声明下载失败，沿用历史缓存"
+                item["lastError"] = (
+                    "本次美联储官方声明抓取/解析失败（%s），沿用历史缓存" % fetch_err
+                    if fetch_err
+                    else "本次美联储官方日程缺少声明链接或解析异常，沿用历史缓存"
+                )
                 stale_stmts.append(mid)
             else:
                 item.update({"status": "upcoming", "content": "暂时未开启会议", "statementUrl": None})
@@ -453,11 +455,11 @@ def main():
     }
     if not held:
         print("没有解析到任何已召开会议，保留旧文件")
-        return 0 if os.path.exists(OUT) else 1
-    tmp = OUT + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as f:
-        json.dump(data, f, ensure_ascii=False, indent=1)
-    os.replace(tmp, OUT)
+        if os.path.exists(OUT):
+            mark_stale_file("本次未解析到任何已召开 FOMC 会议")
+            return 0
+        return 1
+    atomic_write_json(OUT, data, indent=1)
     print("已写入 %s：%s；当前目标区间 %s；下次会议 %s" % (OUT, data["counts"], data["currentTargetRange"], data["nextMeetingId"]))
     return 0
 

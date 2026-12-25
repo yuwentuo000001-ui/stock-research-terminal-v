@@ -13,10 +13,11 @@ Access-Control-Allow-Origin: *），但 data.sec.gov/api/xbrl/* 的响应没有�
 
 任何下载失败都保留旧文件并以 0 退出，避免 GitHub Actions 失败。
 """
-import io
 import json
 import os
+import shutil
 import sys
+import tempfile
 import time
 import urllib.request
 import zipfile
@@ -24,7 +25,9 @@ from datetime import datetime, timezone
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
-sys.path.insert(0, HERE)
+if HERE not in sys.path:
+    sys.path.insert(0, HERE)
+from _common import atomic_write_json, atomic_write_text, dump_stocks, http_get_bytes, read_json, sec_user_agent  # noqa: E402
 from sec_xbrl import compact_company  # noqa: E402
 
 DATA = os.path.join(ROOT, "data")
@@ -40,8 +43,8 @@ TICKERS_URL = "https://www.sec.gov/files/company_tickers.json"
 BULK_URL = "https://www.sec.gov/Archives/edgar/daily-index/xbrl/companyfacts.zip"
 SUB_URL = "https://data.sec.gov/submissions/CIK%s.json"
 
-# SEC 要求自动化访问声明身份（名称 + 联系邮箱）；实测带网址括号的 UA 会被 SEC 拒绝
-SEC_UA = os.environ.get("SEC_USER_AGENT") or "StockResearchTerminal/1.0 (yuwentuo000001-ui@example.com)"
+# [FIX-B3] 统一由 _common.sec_user_agent() 提供合规 SEC UA（优先环境变量 SEC_USER_AGENT）
+SEC_UA = sec_user_agent()
 
 KEY_FORMS = {"10-K", "10-K/A", "10-Q", "10-Q/A", "8-K", "8-K/A", "20-F", "20-F/A", "6-K", "6-K/A", "40-F", "40-F/A"}
 
@@ -50,21 +53,43 @@ def log(*a):
     print("[sec]", *a, flush=True)
 
 
-def download(url, timeout=180):
-    req = urllib.request.Request(url, headers={"User-Agent": SEC_UA, "Accept-Encoding": "gzip, deflate"})
-    with urllib.request.urlopen(req, timeout=timeout) as r:
-        data = r.read()
-        if r.headers.get("Content-Encoding") == "gzip":
-            import gzip
-            data = gzip.decompress(data)
-        return data
+def download(url, timeout=180, tries=3):
+    _, data = http_get_bytes(
+        url,
+        headers={"User-Agent": SEC_UA, "Accept-Encoding": "gzip, deflate"},
+        timeout=timeout,
+        tries=tries,
+        backoff=1.5,
+    )
+    return data
+
+
+def download_to_tempfile(url, timeout=900, suffix=".zip", tries=2):
+    """[FIX-B3] 流式分块下载大文件到临时文件，避免将 GB 级 companyfacts.zip 整包读入内存导致 OOM。"""
+    last = None
+    for i in range(max(1, tries)):
+        tmp_path = None
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": SEC_UA})
+            with urllib.request.urlopen(req, timeout=timeout) as r:
+                fd, tmp_path = tempfile.mkstemp(prefix="sec_bulk_", suffix=suffix)
+                with os.fdopen(fd, "wb") as f:
+                    shutil.copyfileobj(r, f, length=1024 * 1024)
+            return tmp_path
+        except Exception as e:
+            last = e
+            if tmp_path and os.path.exists(tmp_path):
+                try:
+                    os.unlink(tmp_path)
+                except OSError:
+                    pass
+            if i + 1 < tries:
+                time.sleep(2.0 * (i + 1))
+    raise last
 
 
 def write_json(path, obj):
-    tmp = path + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as f:
-        json.dump(obj, f, ensure_ascii=False, separators=(",", ":"))
-    os.replace(tmp, path)
+    atomic_write_json(path, obj, separators=(",", ":"))
 
 
 def now_iso():
@@ -107,10 +132,8 @@ def build_cik():
 
 
 def load_cik_map():
-    try:
-        return json.load(open(CIK_OUT, encoding="utf-8")).get("map") or {}
-    except Exception:
-        return {}
+    doc = read_json(CIK_OUT, {})
+    return (doc.get("map") if isinstance(doc, dict) else None) or {}
 
 
 def shard_key(ticker):
@@ -124,12 +147,9 @@ def is_us_ticker(t):
 
 def core_us_tickers():
     """默认追踪的美股（data/config.json watchlist，排除 SK 海力士等非美股）。"""
-    try:
-        cfg = json.load(open(CONFIG, encoding="utf-8"))
-    except Exception:
-        return []
+    cfg = read_json(CONFIG, {})
     res = []
-    for c in cfg.get("watchlist") or []:
+    for c in (cfg.get("watchlist") if isinstance(cfg, dict) else None) or []:
         t = str(c.get("ticker") or "").strip().upper()
         if is_us_ticker(t) and t not in res:
             res.append(t)
@@ -217,13 +237,13 @@ def write_xbrl_split(doc, cik_map):
 def load_existing_xbrl():
     """读取现有 XBRL 数据（优先旧单体文件，否则由分片合并），用于 --split-only。"""
     if os.path.exists(XBRL_LEGACY):
-        return json.load(open(XBRL_LEGACY, encoding="utf-8"))
+        return read_json(XBRL_LEGACY)
     merged, meta = {}, {}
     for k in SHARD_KEYS:
         p = os.path.join(XBRL_SHARD_DIR, k + ".json")
         if not os.path.exists(p):
             continue
-        d = json.load(open(p, encoding="utf-8"))
+        d = read_json(p)
         if not meta:
             meta = {x: d[x] for x in ("updatedAt", "source", "fields") if x in d}
         merged.update(d.get("ciks") or {})
@@ -236,29 +256,37 @@ def load_existing_xbrl():
 
 
 def build_xbrl(cik_map):
+    tmp_zip = None
     try:
-        blob = download(BULK_URL, timeout=900)
-        z = zipfile.ZipFile(io.BytesIO(blob))
+        # [FIX-B3] 原先 download(BULK_URL) 把 ~1.5GB zip 全量读进内存 io.BytesIO，易在 CI runner 触发 OOM；改为流式写临时文件并用 with 自动关闭
+        tmp_zip = download_to_tempfile(BULK_URL, timeout=900, suffix=".zip")
+        wanted = set(cik_map.values())
+        out = {}
+        n_err = 0
+        with zipfile.ZipFile(tmp_zip) as z:
+            for info in z.infolist():
+                name = os.path.basename(info.filename)
+                if not (name.startswith("CIK") and name.endswith(".json")):
+                    continue
+                cik = name[3:-5]
+                if wanted and cik not in wanted:
+                    continue
+                try:
+                    c = compact_company(json.loads(z.read(info)))
+                except Exception:
+                    n_err += 1
+                    continue
+                if c:
+                    out[cik] = c
     except Exception as e:
-        log("companyfacts.zip download failed:", e, "-> keep existing sec_xbrl_core.json / sec_xbrl_shards")
+        log("companyfacts.zip download/extract failed:", e, "-> keep existing sec_xbrl_core.json / sec_xbrl_shards")
         return
-    wanted = set(cik_map.values())
-    out = {}
-    n_err = 0
-    for info in z.infolist():
-        name = os.path.basename(info.filename)
-        if not (name.startswith("CIK") and name.endswith(".json")):
-            continue
-        cik = name[3:-5]
-        if wanted and cik not in wanted:
-            continue
-        try:
-            c = compact_company(json.loads(z.read(info)))
-        except Exception:
-            n_err += 1
-            continue
-        if c:
-            out[cik] = c
+    finally:
+        if tmp_zip and os.path.exists(tmp_zip):
+            try:
+                os.unlink(tmp_zip)
+            except OSError:
+                pass
     if len(out) < 500:
         log("too few XBRL companies extracted:", len(out), "-> keep existing")
         return
@@ -270,16 +298,8 @@ def build_xbrl(cik_map):
 
 
 def tracked_us():
-    try:
-        cfg = json.load(open(CONFIG, encoding="utf-8"))
-    except Exception:
-        return []
-    res = []
-    for c in cfg.get("watchlist") or []:
-        t = str(c.get("ticker") or "").upper()
-        if t and "." not in t or t.endswith((".A", ".B")):
-            res.append(t)
-    return res
+    # [FIX-B3] 复用 is_us_ticker（原 `t and "." not in t or t.endswith(...)` 存在运算符优先级隐患）
+    return core_us_tickers()
 
 
 def slim_filings(sub, limit=40):
@@ -299,10 +319,8 @@ def slim_filings(sub, limit=40):
 
 def build_filings_snapshot(cik_map):
     snap = {}
-    try:
-        old = json.load(open(FILINGS_OUT, encoding="utf-8")).get("ciks") or {}
-    except Exception:
-        old = {}
+    old_doc = read_json(FILINGS_OUT, {})
+    old = (old_doc.get("ciks") if isinstance(old_doc, dict) else None) or {}
     for t in tracked_us():
         cik = cik_map.get(t)
         if not cik:
@@ -321,7 +339,7 @@ def build_filings_snapshot(cik_map):
         # 同时写入 data/stocks.json 中对应的追踪美股，作为 stocks.json 内的公告快照
         sp = os.path.join(DATA, "stocks.json")
         try:
-            sd = json.load(open(sp, encoding="utf-8"))
+            sd = read_json(sp)
             changed = False
             for st in sd.get("stocks") or []:
                 cik = cik_map.get(str(st.get("ticker") or "").upper())
@@ -332,11 +350,9 @@ def build_filings_snapshot(cik_map):
                         st["secFilings"] = v
                         changed = True
             if changed:
-                tmp = sp + ".tmp"
-                with open(tmp, "w", encoding="utf-8") as f:
-                    json.dump(sd, f, ensure_ascii=False, indent=2)
-                    f.write("\n")
-                os.replace(tmp, sp)
+                # [FIX-B3] 原先直接 json.dump(indent=2) 会展开全部 ohlcv 数组破坏 update_data.py 的紧凑单行格式；
+                # 改用共用 dump_stocks() + atomic_write_text() 保持格式一致并原子写盘
+                atomic_write_text(sp, dump_stocks(sd))
                 log("updated secFilings in stocks.json")
         except Exception as e:
             log("stocks.json secFilings skipped:", e)

@@ -30,13 +30,25 @@ import urllib.request
 from decimal import Decimal, ROUND_HALF_UP
 from zoneinfo import ZoneInfo
 
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+if HERE not in sys.path:
+    sys.path.insert(0, HERE)
+from _common import (  # noqa: E402
+    atomic_write_json,
+    bls_api_endpoint,
+    bls_api_request,
+    mark_stale_file as _mark_stale_file,
+    read_json,
+)
+
 BASE = "https://www.bls.gov"
 SCHED_URL = BASE + "/schedule/news_release/cpi.htm"
 ARCH_URL = BASE + "/bls/news-release/cpi.htm"
 CURRENT_URL = BASE + "/news.release/cpi.nr0.htm"
-API_URL = "https://api.bls.gov/publicAPI/v1/timeseries/data/"
+# [FIX-B3] 原先写死 BLS API v1 在共享 CI IP 易触发匿名限流；改为配置 BLS_API_KEY 时自动走 v2，未配置仍走 v1
+API_URL = bls_api_endpoint()
 SERIES = {"allSa": "CUSR0000SA0", "allNsa": "CUUR0000SA0", "coreSa": "CUSR0000SA0L1E", "coreNsa": "CUUR0000SA0L1E"}
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "data", "cpi.json")
 # 动态滚动年份：至少包含 2026，并始终包含当前年份与下一年（2026 年时为 [2026, 2027]，进入 2027 年后自动包含 2028）
 NOW_YEAR = dt.datetime.now(dt.timezone.utc).year
@@ -120,9 +132,8 @@ def fetch_bls(url):
 
 
 def fetch_api():
-    body = json.dumps({"seriesid": list(SERIES.values()), "startyear": str(YEARS[0] - 2), "endyear": str(YEARS[-1])}).encode()
-    st, txt = _get(API_URL, data=body, headers={"Content-Type": "application/json"})
-    d = json.loads(txt)
+    global API_URL
+    API_URL, d = bls_api_request(SERIES.values(), YEARS[0] - 2, YEARS[-1], user_agent=UA)
     if d.get("status") != "REQUEST_SUCCEEDED":
         raise RuntimeError("BLS API: %s %s" % (d.get("status"), d.get("message")))
     inv = {v: k for k, v in SERIES.items()}
@@ -418,19 +429,7 @@ def between_releases(rid, o_it, latest_old_id, old, schedule, today_et, complete
 
 
 def mark_stale_file(err_msg):
-    if not os.path.exists(OUT):
-        return
-    try:
-        old_data = json.load(open(OUT, encoding="utf-8"))
-        old_data["stale"] = True
-        old_data["lastError"] = str(err_msg)
-        old_data["dataAsOf"] = (old_data.get("dataAsOf") or (old_data.get("updatedAt") or "")[:10] or dt.datetime.now(BJ).date().isoformat())
-        tmp = OUT + ".tmp"
-        with open(tmp, "w", encoding="utf-8") as f:
-            json.dump(old_data, f, ensure_ascii=False, indent=1)
-        os.replace(tmp, OUT)
-    except Exception:
-        pass
+    _mark_stale_file(OUT, err_msg, indent=1)
 
 
 def archive_url_for_date(d):
@@ -441,10 +440,8 @@ def main():
     today_et = dt.datetime.now(ET).date()
     old = {}
     if os.path.exists(OUT):
-        try:
-            old = {r["id"]: r for r in json.load(open(OUT, encoding="utf-8")).get("releases", [])}
-        except Exception:
-            old = {}
+        old_doc = read_json(OUT, {})
+        old = {r["id"]: r for r in (old_doc.get("releases") if isinstance(old_doc, dict) else []) if isinstance(r, dict) and "id" in r}
     try:
         sched_page, via1, sched_arch = fetch_bls(SCHED_URL)
         schedule = parse_schedule(sched_page)
@@ -659,10 +656,7 @@ def main():
         "reusedFromCache": reused_ids,
         "releases": releases,
     }
-    tmp = OUT + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as f:
-        json.dump(data, f, ensure_ascii=False, indent=1)
-    os.replace(tmp, OUT)
+    atomic_write_json(OUT, data, indent=1)
     print("已写入 %s：%s；最新 %s；下次 %s" % (OUT, counts, rel[-1]["id"], data["nextReleaseId"]))
     return 0
 

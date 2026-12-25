@@ -15,14 +15,20 @@ import json
 import os
 import re
 import sys
+import time
 import urllib.request
 from datetime import date, datetime, timedelta, timezone
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
+if HERE not in sys.path:
+    sys.path.insert(0, HERE)
+from _common import atomic_write_json, http_get_bytes, read_json, sec_user_agent  # noqa: E402
+
 DATA = os.path.join(ROOT, "data")
 OUT = os.path.join(DATA, "earnings_archive.json")
-SEC_UA = os.environ.get("SEC_USER_AGENT") or "StockResearchTerminal/1.0 (yuwentuo000001-ui@example.com)"
+# [FIX-B3] 统一从 _common.sec_user_agent() 读取合规 SEC UA（优先环境变量 SEC_USER_AGENT）
+SEC_UA = sec_user_agent()
 
 ORDER = ["NVDA", "INTC", "ORCL", "000660.KS", "TSLA"]
 COMPANY_EN = {"NVDA": "NVIDIA Corporation", "INTC": "Intel Corporation", "ORCL": "Oracle Corporation",
@@ -67,25 +73,48 @@ SK_DATES = {"2025 Q4": "2026-01-28", "FY25": "2026-01-28", "2026 Q1": "2026-04-2
 
 
 def load(name):
-    with open(os.path.join(DATA, name), encoding="utf-8") as f:
-        return json.load(f)
+    return read_json(os.path.join(DATA, name))
 
 
 def sec_url(cik, acc, doc):
     return "https://www.sec.gov/Archives/edgar/data/%d/%s/%s" % (int(cik), acc.replace("-", ""), doc)
 
 
+_EXHIBIT_CACHE = {}
+_LAST_SEC_REQ_TS = 0.0
+SEC_MIN_INTERVAL = 0.15  # SEC EDGAR 限速 <= 10 req/s，保守留出 150ms 间隔
+
+
 def fetch_exhibit(cik, acc):
+    # [FIX-B3] 原先无缓存/无节流/无重试，且失败只 print 未写入 FETCH_ERRORS 导致 stale 恒为 False；
+    # 改为按 (cik, acc) 去重缓存、节流退避，失败时记录到 FETCH_ERRORS 使 stale 真正生效
+    global _LAST_SEC_REQ_TS
+    key = (str(cik), str(acc))
+    if key in _EXHIBIT_CACHE:
+        return _EXHIBIT_CACHE[key]
+    wait = SEC_MIN_INTERVAL - (time.monotonic() - _LAST_SEC_REQ_TS)
+    if wait > 0:
+        time.sleep(wait)
     try:
         url = "https://www.sec.gov/Archives/edgar/data/%d/%s/index.json" % (int(cik), acc.replace("-", ""))
-        req = urllib.request.Request(url, headers={"User-Agent": SEC_UA})
-        with urllib.request.urlopen(req, timeout=30) as r:
-            items = json.load(r)["directory"]["item"]
+        _LAST_SEC_REQ_TS = time.monotonic()
+        _, raw = http_get_bytes(
+            url,
+            headers={"User-Agent": SEC_UA, "Accept-Encoding": "gzip, deflate", "Accept": "application/json"},
+            timeout=30,
+            tries=3,
+            backoff=1.5,
+        )
+        items = json.loads(raw.decode("utf-8", "replace"))["directory"]["item"]
         names = [i["name"] for i in items if i["name"].lower().endswith((".htm", ".html")) and "index" not in i["name"]]
         cand = [n for n in names if any(k in n.lower() for k in ("ex99", "ex-99", "exhibit99", "pr.htm", "earningsrelease"))]
-        return cand[0] if cand else None
+        res = cand[0] if cand else None
+        _EXHIBIT_CACHE[key] = res
+        return res
     except Exception as e:  # noqa
         print("[archive] index fetch failed", acc, e)
+        FETCH_ERRORS.append("%s (%s)" % (acc, e))
+        _EXHIBIT_CACHE[key] = None
         return None
 
 
@@ -125,13 +154,12 @@ def load_sec_xbrl():
     兼容旧的单体 data/sec_xbrl.json（若仍存在）。"""
     core_path = os.path.join(DATA, "sec_xbrl_core.json")
     if os.path.exists(core_path):
-        doc = json.load(open(core_path, encoding="utf-8"))
+        doc = read_json(core_path)
     elif os.path.exists(os.path.join(DATA, "sec_xbrl.json")):
         return load("sec_xbrl.json")
     else:
         doc = {"ciks": {}}
     ciks = dict(doc.get("ciks") or {})
-    filings = load("sec_filings.json").get("ciks") or {}
     stocks = {s["ticker"]: s for s in load("stocks.json")["stocks"]}
     for sym in ORDER:
         cik = ((stocks.get(sym) or {}).get("secFilings") or {}).get("cik")
@@ -141,7 +169,7 @@ def load_sec_xbrl():
         k = k if "A" <= k <= "Z" else "other"
         sp = os.path.join(DATA, "sec_xbrl_shards", k + ".json")
         if os.path.exists(sp):
-            ciks.update(json.load(open(sp, encoding="utf-8")).get("ciks") or {})
+            ciks.update((read_json(sp) or {}).get("ciks") or {})
     doc["ciks"] = ciks
     missing = [sym for sym in ORDER if sym != "000660.KS" and ((stocks.get(sym) or {}).get("secFilings") or {}).get("cik") not in ciks]
     if missing:
@@ -150,6 +178,8 @@ def load_sec_xbrl():
 
 
 def main():
+    FETCH_ERRORS.clear()
+    _EXHIBIT_CACHE.clear()
     stocks = {s["ticker"]: s for s in load("stocks.json")["stocks"]}
     sec_filings_doc = load("sec_filings.json")
     sec_xbrl_doc = load_sec_xbrl()
@@ -179,11 +209,8 @@ def main():
         "note": "按公司分类的财报档案。美股季度与全年核心财务数字直接取自 SEC EDGAR 官方 XBRL（data/sec_xbrl.json）与 SEC 公告；SK 海力士数字取自公司官方英文新闻中心（news.skhynix.com）。英文原文摘录附官网原件链接。",
         "companies": companies,
     }
-    # [FIX-H12] 原先直接打开 OUT 覆盖写入，异常中断易损坏 JSON；改为临时文件 + os.replace 原子写盘
-    tmp = OUT + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as f:
-        json.dump(out, f, ensure_ascii=False, indent=1)
-    os.replace(tmp, OUT)
+    # [FIX-H12] 统一使用 _common.atomic_write_json 原子写盘
+    atomic_write_json(OUT, out, indent=1)
     for c in companies:
         print("[archive]", c["symbol"], len(c["reports"]), [r["category"] + ":" + r["period"] for r in c["reports"]])
 
@@ -433,10 +460,11 @@ def sec_browse_url(cik):
 
 def exhibit_doc(cik, eightk, online):
     acc = eightk[3]
-    doc = None
-    if online:
-        doc = fetch_exhibit(cik, acc)
-    return doc or EXHIBITS.get(acc) or eightk[4]
+    # [FIX-B3] 已核实的 8-K accession 不可变，优先命中本地 EXHIBITS，避免每次 CI 重复打 16+ 次 SEC index.json
+    if acc in EXHIBITS:
+        return EXHIBITS[acc]
+    doc = fetch_exhibit(cik, acc) if online else None
+    return doc or eightk[4]
 
 
 def items_en(items):
@@ -674,23 +702,32 @@ def build_annual(sym, zh, en, cik, s, rows, x):
     t = ANNUAL_TEXT[sym]
     chips = []
     yoy = pct(xr[2], prev[2]) if xr and prev else None
+    # [FIX-B3] 原先直接 xr[4] < 0 与 "$%.2f" % xr[4]，当 SEC XBRL 缺失稀释 EPS（None）时抛出 TypeError；
+    # 改为统一空值安全格式化，并修正负数英文格式为 -$x.xx
+    eps_val = xr[4] if (xr and len(xr) > 4) else None
+    eps_zh = (("−" if eps_val < 0 else "") + "$%.2f" % abs(eps_val)) if eps_val is not None else "—"
+    eps_en = (("-$%.2f" % abs(eps_val)) if eps_val < 0 else ("$%.2f" % eps_val)) if eps_val is not None else "—"
     if xr:
         chips.append(metric("全年营收", usd_yi(xr[2]), "同比 " + pct_s(yoy) if yoy is not None else None))
         chips.append(metric("净利润", usd_yi(xr[3])))
-        chips.append(metric("稀释 EPS", ("−" if xr[4] < 0 else "") + "$%.2f" % abs(xr[4])))
+        chips.append(metric("稀释 EPS", eps_zh))
     table = [fin_row("财年", a["period"] + "（截至 " + a["end"] + "）", "Fiscal year", a["fy"] + " (ended " + a["end"] + ")")]
     if xr:
         table += [
             fin_row("营收", usd_yi(xr[2]), "Revenue", usd_b(xr[2])),
             fin_row("营收同比", pct_s(yoy), "Revenue YoY", pct_s(yoy)),
             fin_row("净利润", usd_yi(xr[3]), "Net income", usd_b(xr[3])),
-            fin_row("稀释每股收益", "$%.2f" % xr[4], "Diluted EPS", "$%.2f" % xr[4]),
+            fin_row("稀释每股收益", eps_zh, "Diluted EPS", eps_en),
             fin_row("经营现金流", usd_yi(xr[5]), "Operating cash flow", usd_b(xr[5])),
             fin_row("现金及等价物（期末）", usd_yi(xr[6]), "Cash & equivalents (period end)", usd_b(xr[6])),
         ]
         if prev:
             table += [fin_row("上一财年营收", usd_yi(prev[2]), "Revenue, prior fiscal year", usd_b(prev[2])),
                       fin_row("上一财年净利润", usd_yi(prev[3]), "Net income, prior fiscal year", usd_b(prev[3]))]
+    annual_fact_en = []
+    if xr:
+        eps_part = (", diluted EPS %s" % eps_en) if eps_val is not None else ""
+        annual_fact_en.append("Annual figures from SEC XBRL company facts: revenue %s, net income %s%s." % (usd_b(xr[2]), usd_b(xr[3]), eps_part))
     return {
         "id": "%s-%s-annual" % (sym, a["period"].replace(" ", "")),
         "symbol": sym, "companyZh": zh, "companyEn": en,
@@ -710,7 +747,7 @@ def build_annual(sym, zh, en, cik, s, rows, x):
             "title": "%s Form 10-K for the fiscal year ended %s" % (en, a["end"]),
             "form": "10-K", "filingDate": f[1], "periodEnd": a["end"], "accessionNumber": f[3], "cik": cik,
             "sourceLabel": "SEC EDGAR",
-            "keyFactsEn": t["en"] + ["Annual figures from SEC XBRL company facts: revenue %s, net income %s, diluted EPS $%.2f." % (usd_b(xr[2]), usd_b(xr[3]), xr[4]) if xr else ""],
+            "keyFactsEn": t["en"] + annual_fact_en,
             "originalUrl": sec_url(cik, f[3], f[4]),
             "originalLanguage": "en",
         },

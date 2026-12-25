@@ -938,15 +938,12 @@ def fetch_fx():
 
 
 def dump_stocks(data) -> str:
-    """与 json.dumps(indent=2) 相同，但 ohlcv 的每一行 K 线写成一行，避免文件过大。"""
-    text = json.dumps(data, ensure_ascii=False, indent=2) + "\n"
-
-    def compact(m):
-        rows = re.findall(r"\[([^\[\]]*?)\]", m.group(1), re.S)
-        body = ",\n".join("        [" + ", ".join(x.strip() for x in r.split(",")) + "]" for r in rows)
-        return '"ohlcv": [\n' + body + "\n      ]"
-
-    return re.sub(r'"ohlcv": \[(.*?)\n      \]', compact, text, flags=re.S)
+    """复用 _common.dump_stocks，确保与 build_sec.py 写出的 stocks.json 紧凑格式完全一致。"""
+    here = str(Path(__file__).resolve().parent)
+    if here not in sys.path:
+        sys.path.insert(0, here)
+    from _common import dump_stocks as _dump_stocks
+    return _dump_stocks(data)
 
 
 def main():
@@ -1024,10 +1021,12 @@ def main():
         "krFinancials": {"name": "SK hynix Newsroom", "url": "https://news.skhynix.com/en/", "updatedAt": now_iso},
         "news": {"name": "Yahoo Finance", "url": "https://finance.yahoo.com/", "updatedAt": now_iso},
     }
-    # [FIX-H12] 原先直接 STOCKS_PATH.write_text() 非原子写入，中断易留下半截损坏 JSON；改为临时文件 + replace() 原子替换
-    tmp_path = STOCKS_PATH.with_suffix(STOCKS_PATH.suffix + ".tmp")
-    tmp_path.write_text(dump_stocks(data), encoding="utf-8")
-    tmp_path.replace(STOCKS_PATH)
+    # [FIX-H12] 统一使用 _common.atomic_write_text 原子写盘（异常自动清理临时文件）
+    here = str(Path(__file__).resolve().parent)
+    if here not in sys.path:
+        sys.path.insert(0, here)
+    from _common import atomic_write_text
+    atomic_write_text(str(STOCKS_PATH), dump_stocks(data))
     log(f"已写入 {STOCKS_PATH.relative_to(ROOT)}（{len(new_list)} 只股票）")
     return 0
 
