@@ -36,7 +36,7 @@ jobs:
     timeout-minutes: 45
     steps:
       - name: 检出代码
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: 确认刷新范围
         env:
@@ -49,7 +49,7 @@ jobs:
           echo "SCOPE=$SCOPE" >> "$GITHUB_ENV"
 
       - name: 安装 Python 3.11
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: "3.11"
           cache: pip
@@ -132,11 +132,15 @@ jobs:
         continue-on-error: true
         run: python scripts/update_pce.py
 
+      - name: 生成轻量状态汇总 data/status.json
+        continue-on-error: true
+        run: python scripts/build_status.py
+
       - name: 校验 JSON
         run: |
           python -c "import json; json.load(open('data/stocks.json', encoding='utf-8')); json.load(open('data/config.json', encoding='utf-8'))"
           if [ -f data/universe.json ]; then python -c "import json; json.load(open('data/universe.json', encoding='utf-8'))"; fi
-          for f in data/sec_cik.json data/sec_xbrl_core.json data/sec_xbrl_shards/*.json data/sec_filings.json data/earnings_archive.json data/us_screener.json data/fomc.json data/nfp.json data/cpi.json data/pce.json; do if [ -f $f ]; then python -c "import json; json.load(open('$f', encoding='utf-8'))"; fi; done
+          for f in data/status.json data/sec_cik.json data/sec_xbrl_core.json data/sec_xbrl_shards/*.json data/sec_filings.json data/earnings_archive.json data/us_screener.json data/fomc.json data/nfp.json data/cpi.json data/pce.json; do if [ -f $f ]; then python -c "import json; json.load(open('$f', encoding='utf-8'))"; fi; done
 
       - name: 如有变化则提交
         run: |
@@ -145,11 +149,11 @@ jobs:
           SCOPE="${SCOPE:-all}"
           case "$SCOPE" in
             fomc|nfp|cpi|pce)
-              # 局部刷新：只提交本 Tab 对应的数据文件，其余数据文件即使有变化也不提交
-              git add -A -- "data/$SCOPE.json" ;;
+              # 局部刷新：只提交本 Tab 对应的数据文件及轻量 status.json，其余数据文件即使有变化也不提交
+              git add -A -- "data/$SCOPE.json" data/status.json ;;
             *)
               git rm -q --cached --ignore-unmatch data/sec_xbrl.json   # 旧的 5.5 MB 单体 XBRL 文件已拆分，确保不再保留
-              git add -A data/stocks.json data/universe.json data/sec_cik.json data/sec_xbrl_core.json data/sec_xbrl_shards data/sec_filings.json data/earnings_archive.json data/us_screener.json data/fomc.json data/nfp.json data/cpi.json data/pce.json ;;
+              git add -A data/status.json data/stocks.json data/universe.json data/sec_cik.json data/sec_xbrl_core.json data/sec_xbrl_shards data/sec_filings.json data/earnings_archive.json data/us_screener.json data/fomc.json data/nfp.json data/cpi.json data/pce.json ;;
           esac
           echo "本次提交范围：$SCOPE"
           git diff --cached --name-only
@@ -247,7 +251,7 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - name: 检出最新代码（包含刚提交的数据）
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: ${{ github.ref_name }}
 

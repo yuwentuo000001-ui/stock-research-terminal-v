@@ -400,7 +400,21 @@ def main():
                     print("声明下载失败 %s: %s" % (stmt_url, e))
                     parsed = None
             if parsed and parsed.get("action"):
-                zh = ZH.get(end.isoformat()) or auto_zh(parsed)
+                target_range = "%s–%s" % (fmt_pct(parsed["low"]), fmt_pct(parsed["high"]))
+                curated_zh = ZH.get(end.isoformat())
+                zh = None
+                if curated_zh:
+                    # [FIX-B5] 运行期一致性守卫：核对手工 ZH 摘要包含实时解析的利率区间与投票比，漂移时自动降级 auto_zh
+                    sum_norm = str(curated_zh.get("summary") or "").replace("-", "–")
+                    range_ok = target_range in sum_norm
+                    vote = parsed.get("vote")
+                    vote_ok = (not vote) or ("%d 比 %d" % (vote["for"], vote["against"]) in sum_norm)
+                    if range_ok and vote_ok:
+                        zh = curated_zh
+                    else:
+                        print("警告：%s 手工 ZH 摘要与官方解析结果不一致（目标区间=%s，投票=%s），自动改用 auto_zh" % (end.isoformat(), target_range, vote and vote.get("text")))
+                if not zh:
+                    zh = auto_zh(parsed)
                 item.update({
                     "status": "held",
                     "statementUrl": stmt_url,
@@ -410,7 +424,7 @@ def main():
                     "changeBp": parsed["changeBp"],
                     "targetLow": parsed["low"],
                     "targetHigh": parsed["high"],
-                    "targetRange": "%s–%s" % (fmt_pct(parsed["low"]), fmt_pct(parsed["high"])),
+                    "targetRange": target_range,
                     "vote": parsed["vote"],
                     "dissentEn": parsed.get("dissentText"),
                     "summaryZh": zh["summary"],
