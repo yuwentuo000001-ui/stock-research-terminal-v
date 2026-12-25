@@ -319,6 +319,7 @@ def slim_filings(sub, limit=40):
 
 def build_filings_snapshot(cik_map):
     snap = {}
+    fetched_any = False
     old_doc = read_json(FILINGS_OUT, {})
     old = (old_doc.get("ciks") if isinstance(old_doc, dict) else None) or {}
     for t in tracked_us():
@@ -328,11 +329,16 @@ def build_filings_snapshot(cik_map):
         try:
             sub = json.loads(download(SUB_URL % cik).decode("utf-8"))
             snap[cik] = {"n": sub.get("name") or "", "f": slim_filings(sub)}
+            fetched_any = True
             time.sleep(0.2)
         except Exception as e:
             log("submissions failed for", t, e)
             if cik in old:
                 snap[cik] = old[cik]
+    # [FIX-B5] 若全部 submissions 均抓取失败且本地已有旧快照，不空刷 updatedAt 避免误导前端
+    if not fetched_any and os.path.exists(FILINGS_OUT):
+        log("all submissions failed -> keep existing", FILINGS_OUT)
+        return
     if snap:
         write_json(FILINGS_OUT, {"updatedAt": now_iso(), "ciks": snap})
         log("wrote", FILINGS_OUT, "companies=%d size=%.0f KB" % (len(snap), os.path.getsize(FILINGS_OUT) / 1024))

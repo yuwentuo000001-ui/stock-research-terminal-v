@@ -778,7 +778,9 @@
     }
     lines.push("SUMMARY:" + icsEscape(summary));
     lines.push("DESCRIPTION:" + icsEscape(desc));
-    if (url) lines.push("URL:" + url);
+    // [FIX-B5] 剥离 URL 中可能混入的换行符，防止破坏 .ics 行结构
+    var cleanUrl = url ? String(url).replace(/[\r\n]+/g, "").trim() : "";
+    if (cleanUrl) lines.push("URL:" + cleanUrl);
     lines.push("CATEGORIES:" + icsEscape(tm.label));
     if (ev.type === "EARNINGS") {
       lines = lines.concat(icsAlarm("-P1D", summary + "：提前 1 天提醒"));
@@ -1042,20 +1044,28 @@
 
   function startCountdownTick() {
     if (countdownTimer) clearInterval(countdownTimer);
+    // [FIX-B5] fmtCountdown 仅精确到分钟，原先每秒调用 nextUpcomingList() 全量筛选排序造成 CPU 空转；
+    // 改为 15 秒轻量刷新，仅在到达目标发布时间戳时才重排切换下一事件，且文案未变不写 DOM
     countdownTimer = setInterval(function () {
+      if (!isCalendarActive()) { clearInterval(countdownTimer); countdownTimer = null; return; }
       var el = document.querySelector("[data-mc-countdown]");
       if (!el) { clearInterval(countdownTimer); countdownTimer = null; return; }
-      var shownId = el.getAttribute("data-mc-next-id") || "";
-      var list = nextUpcomingList();
-      var nextId = list.length ? list[0].id : "";
-      if (nextId !== shownId) {
-        // 当前事件已到公布时间：重新评估并自动切换到下一项
-        rerenderIfActive();
-        return;
+      var rawTs = el.getAttribute("data-mc-countdown");
+      var ts = rawTs !== "" && rawTs !== null ? Number(rawTs) : NaN;
+      if (isFinite(ts) && Date.now() >= ts) {
+        var shownId = el.getAttribute("data-mc-next-id") || "";
+        var list = nextUpcomingList();
+        var nextId = list.length ? list[0].id : "";
+        if (nextId !== shownId) {
+          rerenderIfActive();
+          return;
+        }
       }
-      var ts = Number(el.getAttribute("data-mc-countdown"));
-      if (isFinite(ts) && el.getAttribute("data-mc-countdown") !== "") el.textContent = fmtCountdown(ts);
-    }, 1000);
+      if (isFinite(ts)) {
+        var txt = fmtCountdown(ts);
+        if (el.textContent !== txt) el.textContent = txt;
+      }
+    }, 15000);
   }
 
   // [FIX-H2] 原先仅判断 state.view === "MACRO"，从日历切到宏观数据/公司筛选时 view 仍为 MACRO，导致异步回调或 8s 定时器覆写其他 Tab 的 #app

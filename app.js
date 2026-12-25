@@ -537,70 +537,6 @@
     return ticks;
   }
 
-  // 折线图（单只股票）：支持悬停读数
-  function lineChartSvg(pts, opts) {
-    var W = 640, H = 260, L = 52, R = 14, T = 14, B = 30;
-    var vals = pts.map(function (p) { return p.v; });
-    var mn = Math.min.apply(null, vals), mx = Math.max.apply(null, vals);
-    var pad = (mx - mn) * 0.08 || Math.abs(mx) * 0.05 || 1;
-    var ticks = niceTicks(mn - pad, mx + pad, 4);
-    var lo = ticks[0], hi = ticks[ticks.length - 1];
-    var iw = W - L - R, ih = H - T - B;
-    function x(i) { return pts.length === 1 ? L + iw / 2 : L + (i / (pts.length - 1)) * iw; }
-    function y(v) { return T + (1 - (v - lo) / (hi - lo)) * ih; }
-    var color = cssVar("--c1");
-    var grid = cssVar("--border"), txt = cssVar("--text-3");
-    var s = '<svg class="chart" viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="' + esc(opts.label || "走势图") + '" data-chart="line">';
-    ticks.forEach(function (t) {
-      var yy = y(t);
-      s += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + yy + '" y2="' + yy + '" stroke="' + grid + '" stroke-width="1"/>';
-      s += '<text x="' + (L - 6) + '" y="' + (yy + 4) + '" text-anchor="end" font-size="11" fill="' + txt + '">' + esc(opts.fmtY(t)) + "</text>";
-    });
-    if (opts.zeroLine && lo < 0 && hi > 0) {
-      s += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + y(0) + '" y2="' + y(0) + '" stroke="' + cssVar("--border-strong") + '" stroke-dasharray="3 3"/>';
-    }
-    var step = Math.max(1, Math.ceil(pts.length / 6));
-    pts.forEach(function (p, i) {
-      if (i % step === 0 || i === pts.length - 1) {
-        if (i !== pts.length - 1 && pts.length - 1 - i < step * 0.6) return;
-        s += '<text x="' + x(i) + '" y="' + (H - 8) + '" text-anchor="middle" font-size="11" fill="' + txt + '">' + esc(fmtShortDate(p.d)) + "</text>";
-      }
-    });
-    var dPath = pts.map(function (p, i) { return (i ? "L" : "M") + x(i).toFixed(1) + " " + y(p.v).toFixed(1); }).join(" ");
-    var area = dPath + " L" + x(pts.length - 1).toFixed(1) + " " + (T + ih) + " L" + x(0).toFixed(1) + " " + (T + ih) + " Z";
-    s += '<path d="' + area + '" fill="' + color + '" opacity="0.08"/>';
-    s += '<path d="' + dPath + '" fill="none" stroke="' + color + '" stroke-width="2" stroke-linejoin="round"/>';
-    var lastP = pts[pts.length - 1];
-    s += '<circle cx="' + x(pts.length - 1) + '" cy="' + y(lastP.v) + '" r="3.5" fill="' + color + '"/>';
-    s += '<g class="hover-layer" style="display:none"><line class="hl" y1="' + T + '" y2="' + (T + ih) + '" stroke="' + cssVar("--text-3") + '" stroke-dasharray="3 3"/>' +
-      '<circle class="hc" r="4.5" fill="' + cssVar("--surface") + '" stroke="' + color + '" stroke-width="2"/></g>';
-    s += '<rect class="hit" x="' + L + '" y="' + T + '" width="' + iw + '" height="' + ih + '" fill="transparent"/>';
-    s += "</svg>";
-    return { svg: s, geom: { W: W, L: L, iw: iw, xs: pts.map(function (_, i) { return x(i); }), ys: pts.map(function (p) { return y(p.v); }) } };
-  }
-
-  function attachHover(container, pts, geom, readout) {
-    var svg = $("svg", container);
-    if (!svg) return;
-    var layer = $(".hover-layer", svg), hl = $(".hl", svg), hc = $(".hc", svg);
-    function show(clientX) {
-      var rect = svg.getBoundingClientRect();
-      var vx = ((clientX - rect.left) / rect.width) * geom.W;
-      var best = 0, bd = Infinity;
-      geom.xs.forEach(function (xx, i) { var dd = Math.abs(xx - vx); if (dd < bd) { bd = dd; best = i; } });
-      layer.style.display = "";
-      hl.setAttribute("x1", geom.xs[best]); hl.setAttribute("x2", geom.xs[best]);
-      hc.setAttribute("cx", geom.xs[best]); hc.setAttribute("cy", geom.ys[best]);
-      readout(pts[best], best);
-    }
-    function hide() { layer.style.display = "none"; readout(null); }
-    svg.addEventListener("mousemove", function (e) { show(e.clientX); });
-    svg.addEventListener("mouseleave", hide);
-    svg.addEventListener("touchstart", function (e) { if (e.touches[0]) show(e.touches[0].clientX); }, { passive: true });
-    svg.addEventListener("touchmove", function (e) { if (e.touches[0]) show(e.touches[0].clientX); }, { passive: true });
-    svg.addEventListener("touchend", hide);
-  }
-
   function compareChartSvg(series) {
     var W = 760, H = 300, L = 52, R = 16, T = 14, B = 30;
     var all = [];
@@ -1044,27 +980,6 @@
     };
   }
 
-  // 本地 SVG 周线走势（历史复盘；也作为实时组件不可用时的备用）
-  function historyChart(s, h) {
-    h += '<div class="controls">' + seg("range", state.range, [["3M", "3 个月"], ["6M", "6 个月"], ["1Y", "1 年"]]) +
-      seg("metric", state.metric, [["price", "价格"], ["pct", "涨跌幅%"]]) + "</div>";
-    var pts = sliceRange(s.weekly || [], state.range);
-    if (pts.length < 2) return { html: h + '<p class="muted">暂无走势数据</p>', hover: null };
-    var base = pts[0].c;
-    var data = pts.map(function (p) { return { d: p.d, c: p.c, v: state.metric === "pct" ? (p.c / base - 1) * 100 : p.c }; });
-    var last = data[data.length - 1];
-    h += '<div class="controls" id="price-readout" style="min-height:22px"><span class="secondary small">最新 ' + esc(fmtDate(last.d)) + "：" +
-      fmtPrice(last.c, s.currency) + '　区间涨跌 <span class="' + pctClass(last.v && state.metric === "pct" ? last.v : (last.c / base - 1) * 100) + '">' + fmtPct((last.c / base - 1) * 100) + "</span>　<span class=\"muted\">（鼠标悬停或手指滑动查看每周数据）</span></span></div>";
-    var chart = lineChartSvg(data, {
-      label: (s.name || s.ticker) + " 周收盘走势",
-      zeroLine: state.metric === "pct",
-      fmtY: function (v) { return state.metric === "pct" ? (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v).toFixed(0) + "%" : fmtAxis(v, s.currency); }
-    });
-    h += '<div id="price-chart" data-geom=\'' + JSON.stringify(chart.geom) + "'>" + chart.svg + "</div>";
-    h += '<p class="note">每周最后一个交易日收盘价；52 周高低为盘中价。</p>';
-    return { html: h, hover: { data: data, geom: chart.geom, base: base, cur: s.currency } };
-  }
-
   function moduleFinancials(s) {
     var qs = s.quarters || [];
     var isKr = s.currency === "KRW";
@@ -1421,18 +1336,6 @@
     dynInfo = null;
     if (tvStock) mountAdvancedChart(tvStock);
     if (kxStock && window.StockKline) window.StockKline.mount($("#kx-host"), klineSourceFor(kxStock));
-    if (hover) {
-      var box = $("#price-chart");
-      attachHover(box, hover.data, hover.geom, function (p) {
-        var el = $("#price-readout");
-        if (!el) return;
-        if (!p) {
-          p = hover.data[hover.data.length - 1];
-        }
-        var pct = (p.c / hover.base - 1) * 100;
-        el.innerHTML = '<span class="secondary small">' + esc(fmtDate(p.d)) + " 收盘：" + fmtPrice(p.c, hover.cur) + '　区间涨跌 <span class="' + pctClass(pct) + '">' + fmtPct(pct) + "</span></span>";
-      });
-    }
   }
 
   // ---------------------------------------------------------------- interactions
@@ -1870,10 +1773,23 @@
     }
   }
   function checkStaleSources() {
-    Promise.all(STALE_SOURCES.map(function (src) {
-      return fetchJson(src.file).then(function (d) { return d && d.stale === true ? src.name : ""; }, function () { return ""; });
-    })).then(function (names) {
-      state.staleNames = names.filter(Boolean);
+    // [FIX-B5] 原先首屏为读 stale 标志会强拉 ~487KB 的 5 份完整 JSON 后丢弃；
+    // 优先读轻量汇总 data/status.json（<1KB），仅当文件缺失或格式异常时才回退逐个拉取
+    fetchJson("data/status.json").then(function (st) {
+      if (!st || typeof st !== "object" || !st.sources || typeof st.sources !== "object") throw new Error("invalid status.json");
+      var names = [];
+      STALE_SOURCES.forEach(function (src) {
+        var key = src.file.replace(/^data\//, "").replace(/\.json$/, "");
+        var info = st.sources[key];
+        if (info && info.stale === true) names.push(src.name);
+      });
+      return names;
+    }).catch(function () {
+      return Promise.all(STALE_SOURCES.map(function (src) {
+        return fetchJson(src.file).then(function (d) { return d && d.stale === true ? src.name : ""; }, function () { return ""; });
+      })).then(function (names) { return names.filter(Boolean); });
+    }).then(function (names) {
+      state.staleNames = names;
       state.staleChecked = true;
       renderUpdatedBadge();
       try { document.dispatchEvent(new CustomEvent("stockdash:stalechecked")); } catch (e) {}
