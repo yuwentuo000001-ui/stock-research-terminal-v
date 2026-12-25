@@ -284,12 +284,19 @@
   // ---------------------------------------------------------------- unified watchlist (stockdash.watchlist.v1)
   var wl = { ready: false, order: [], custom: {} };
 
+  var _baseMapCache = { data: null, cfg: null, map: null };
   function defaultTickers() {
     return buildBaseStocks().map(function (s) { return s.ticker; });
   }
   function baseStockMap() {
+    if (_baseMapCache.data === state.data && _baseMapCache.cfg === state.config && _baseMapCache.map) {
+      return _baseMapCache.map;
+    }
     var map = {};
     buildBaseStocks().forEach(function (s) { map[s.ticker] = s; });
+    _baseMapCache.data = state.data;
+    _baseMapCache.cfg = state.config;
+    _baseMapCache.map = map;
     return map;
   }
   function saveWatchlist() {
@@ -657,9 +664,12 @@
         s += '<text x="' + (L - 6) + '" y="' + (yB(t) + 4) + '" text-anchor="end" font-size="11" fill="' + txt + '">' + t + "</text>";
       });
       var margins = qs.map(function (q) { return isNum(q.margin) ? q.margin : 0; });
+      var mMin = Math.min(0, Math.floor(Math.min.apply(null, margins) / 10) * 10 - 10);
       var mMax = Math.max(100, Math.ceil(Math.max.apply(null, margins) / 10) * 10 + 10);
-      function yM(v) { return T + (1 - v / mMax) * ih; }
-      [0, 25, 50, 75, 100].filter(function (v) { return v <= mMax; }).forEach(function (t) {
+      var mSpan = (mMax - mMin) || 100;
+      function yM(v) { return T + (1 - (v - mMin) / mSpan) * ih; }
+      var mTicks = niceTicks(mMin, mMax, 4);
+      mTicks.filter(function (v) { return v >= mMin && v <= mMax; }).forEach(function (t) {
         s += '<text x="' + (W - R + 6) + '" y="' + (yM(t) + 4) + '" font-size="11" fill="' + txt + '">' + t + "%</text>";
       });
       // [FIX-H5] 原先未校验 isNum(q.revenue) 直接调用 q.revenue.toFixed(1) 与 yB(q.revenue)，任一季度缺失 revenue 会抛出 TypeError
@@ -669,11 +679,12 @@
         s += '<rect x="' + x0 + '" y="' + yB(q.revenue) + '" width="' + bw + '" height="' + Math.max(0, T + ih - yB(q.revenue)) + '" rx="3" fill="' + c1 + '" opacity="' + (i === qs.length - 1 ? 1 : 0.75) + '"/>';
         s += '<text x="' + cx(i) + '" y="' + (yB(q.revenue) - 5) + '" text-anchor="middle" font-size="11" fill="' + cssVar("--text-2") + '">' + q.revenue.toFixed(1) + "</text>";
       });
-      var d = qs.map(function (q, i) { return (i ? "L" : "M") + cx(i).toFixed(1) + " " + yM(q.margin || 0).toFixed(1); }).join(" ");
+      var d = qs.map(function (q, i) { return (i ? "L" : "M") + cx(i).toFixed(1) + " " + yM(isNum(q.margin) ? q.margin : 0).toFixed(1); }).join(" ");
       s += '<path d="' + d + '" fill="none" stroke="' + c2 + '" stroke-width="2"/>';
       qs.forEach(function (q, i) {
-        s += '<circle cx="' + cx(i) + '" cy="' + yM(q.margin || 0) + '" r="3.5" fill="' + c2 + '"/>';
-        s += '<text x="' + cx(i) + '" y="' + (yM(q.margin || 0) - 8) + '" text-anchor="middle" font-size="11" fill="' + c2 + '">' + (isNum(q.margin) ? q.margin.toFixed(1) + "%" : "") + "</text>";
+        var mv = isNum(q.margin) ? q.margin : 0;
+        s += '<circle cx="' + cx(i) + '" cy="' + yM(mv) + '" r="3.5" fill="' + c2 + '"/>';
+        s += '<text x="' + cx(i) + '" y="' + (yM(mv) - 8) + '" text-anchor="middle" font-size="11" fill="' + c2 + '">' + (isNum(q.margin) ? q.margin.toFixed(1) + "%" : "") + "</text>";
       });
     } else {
       var ps = qs.map(function (q) { return isNum(q.profit) ? q.profit : 0; });
@@ -775,7 +786,7 @@
       marketCapUsdB: isNum(s.marketCapUsdB) ? s.marketCapUsdB : null,
       revYoY: q.yoy || "—",
       revYoYNum: parsePct(q.yoy),
-      margin: isNum(q.margin) && q.margin !== 0 ? q.margin : null,
+      margin: isNum(q.margin) ? q.margin : null,
       marginCol: s.marginCol || "",
       peTtm: s.valuation && isNum(s.valuation.peTtm) ? s.valuation.peTtm : null,
       lastCloseDate: s.lastCloseDate || "",
@@ -1629,7 +1640,7 @@
   function closeWatchlistModal() {
     if (!wlModalEl) return;
     wlModalEl.hidden = true;
-    document.documentElement.classList.remove("earn-lock");
+    if (!document.querySelector(".earn-modal:not([hidden])")) document.documentElement.classList.remove("earn-lock");
   }
 
   // 供 search.js 使用的接口
@@ -1698,6 +1709,10 @@
       state.stocks = buildStocks();
       if (window.StockDashHooks && window.StockDashHooks.restoreView) window.StockDashHooks.restoreView();
       state.stocks = buildStocks();
+      if (state.pendingHashStock && !findStock(state.pendingHashStock) && window.StockDashHooks && window.StockDashHooks.ensurePreviewFor) {
+        window.StockDashHooks.ensurePreviewFor(state.pendingHashStock);
+        state.stocks = buildStocks();
+      }
       if (state.pendingHashStock && findStock(state.pendingHashStock)) { state.view = state.pendingHashStock; state.lastStock = state.pendingHashStock; }
       state.pendingHashStock = null;
       if (state.view && state.view !== "TODAY" && state.view !== "ALL" && state.view !== "MACRO" && !state.lastStock) state.lastStock = state.view;

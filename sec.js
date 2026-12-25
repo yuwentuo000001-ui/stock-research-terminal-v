@@ -140,7 +140,7 @@
           if (c2) resolvedCik[t] = c2;
           return { ticker: t, cik: c2, company: c2 ? sh.ciks[c2] || null : null, updatedAt: sh.updatedAt || core.updatedAt, core: false, shard: key };
         }, function () {
-          return { ticker: t, cik: null, company: null, updatedAt: sh.updatedAt, core: false, shard: key, cikMapFailed: !sh.failed ? false : true };
+          return { ticker: t, cik: null, company: null, updatedAt: sh.updatedAt, core: false, shard: key, cikMapFailed: true };
         });
       });
     });
@@ -355,12 +355,20 @@
       "</div>";
   }
   function krHtml(s) {
-    return '<div class="search-note">SEC EDGAR 只收录向美国证券交易委员会申报的公司。' + esc(s.name || s.ticker) + ' 在韩国交易所上市，法定公告请查看韩国金融监督院 DART 电子披露系统与公司 IR：</div>' +
+    var isHynix = /^000660\./i.test(String(s.ticker || ""));
+    return '<div class="search-note">SEC EDGAR 只收录向美国证券交易委员会申报的公司。' + esc(s.name || s.ticker) + ' 在韩国交易所上市，法定公告请查看韩国金融监督院 DART 电子披露系统' + (isHynix ? "与公司 IR" : "") + '：</div>' +
       '<div class="ext-links">' +
-      extLink("SK 海力士 IR", "https://www.skhynix.com/ir/UI-FR-IR01/") +
+      (isHynix ? extLink("SK 海力士 IR", "https://www.skhynix.com/ir/UI-FR-IR01/") : "") +
       extLink("DART 电子披露", "https://dart.fss.or.kr/") +
       extLink("Yahoo Finance", "https://finance.yahoo.com/quote/" + encodeURIComponent(s.ticker) + "/") +
       extLink("TradingView", "https://www.tradingview.com/symbols/KRX-" + encodeURIComponent(String(s.ticker).split(".")[0]) + "/") +
+      "</div>";
+  }
+  function otherHtml(s) {
+    return '<div class="search-note">SEC EDGAR 只收录向美国证券交易委员会申报的公司。' + esc(s.name || s.ticker) + '（' + esc(s.ticker) + '）为非美股标的，请前往对应上市地交易所或公司投资者关系页面查看法定公告：</div>' +
+      '<div class="ext-links">' +
+      extLink("Yahoo Finance 财务", "https://finance.yahoo.com/quote/" + encodeURIComponent(s.ticker) + "/financials/") +
+      extLink("在 SEC EDGAR 检索（如有 ADR）", "https://www.sec.gov/edgar/search/#/q=" + encodeURIComponent(String(s.ticker).split(".")[0])) +
       "</div>";
   }
 
@@ -368,7 +376,8 @@
     if (m !== "sec") return "";
     var mk = marketOf(s);
     if (mk === "HK") return hkHtml(s);
-    if (mk === "KR" || mk === "OTHER") return krHtml(s);
+    if (mk === "KR") return krHtml(s);
+    if (mk === "OTHER") return otherHtml(s);
     return '<div class="sec-module" data-sec-ticker="' + esc(s.ticker) + '"><p class="muted small" style="margin:0">正在连接 SEC EDGAR…</p></div>';
   }
 

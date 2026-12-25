@@ -259,7 +259,15 @@
         }
       }
     }
-    return { ticker: tk, name: name, price: price, dayPct: dayPct, currency: currency, loading: loading, clickable: clickable, heldQuote: heldQuote, quote: quote };
+    var liveChange = null, livePrevClose = null;
+    if (LQ && typeof LQ.get === "function") {
+      var lqObj = LQ.get(tk);
+      if (lqObj) {
+        if (isNum(lqObj.change)) liveChange = lqObj.change;
+        if (isNum(lqObj.prevClose) && lqObj.prevClose > 0) livePrevClose = lqObj.prevClose;
+      }
+    }
+    return { ticker: tk, name: name, price: price, dayPct: dayPct, liveChange: liveChange, livePrevClose: livePrevClose, currency: currency, loading: loading, clickable: clickable, heldQuote: heldQuote, quote: quote };
   }
 
   function computePosition(ticker, h, stockObj) {
@@ -270,7 +278,11 @@
     var pnl = isNum(mktVal) ? mktVal - costVal : null;
     var pnlPct = isNum(pnl) && costVal > 0 ? (pnl / costVal) * 100 : null;
     var dayPnl = null;
-    if (hasPrice && isNum(info.dayPct) && (1 + info.dayPct / 100) > 0) {
+    if (hasPrice && isNum(info.liveChange)) {
+      dayPnl = info.liveChange * h.shares;
+    } else if (hasPrice && isNum(info.livePrevClose) && info.livePrevClose > 0) {
+      dayPnl = (info.price - info.livePrevClose) * h.shares;
+    } else if (hasPrice && isNum(info.dayPct) && (1 + info.dayPct / 100) > 0) {
       var prev = info.price / (1 + info.dayPct / 100);
       dayPnl = (info.price - prev) * h.shares;
     }
@@ -650,16 +662,15 @@
         var shares = Number((modalEl.querySelector("#pf-in-shares") || {}).value);
         var avgCost = Number((modalEl.querySelector("#pf-in-cost") || {}).value);
         var note = String((modalEl.querySelector("#pf-in-note") || {}).value || "").trim();
-        if (!tk) { modalMsg = { text: "请选择股票。", kind: "err" }; renderModal(); return; }
-        if (!isNum(shares) || shares <= 0) { modalMsg = { text: "持股数量必须大于 0。", kind: "err" }; renderModal(); return; }
-        if (!isNum(avgCost) || avgCost <= 0) { modalMsg = { text: "成本价必须大于 0。", kind: "err" }; renderModal(); return; }
+        if (!tk) { setModalMsg("请选择股票。", "err"); return; }
+        if (!isNum(shares) || shares <= 0) { setModalMsg("持股数量必须大于 0。", "err"); return; }
+        if (!isNum(avgCost) || avgCost <= 0) { setModalMsg("成本价必须大于 0。", "err"); return; }
         var info = resolveStockInfo(tk);
         var prevH = holdings[tk] || {};
         var mkt = (s0market(tk)) || prevH.market || inferMarket(tk);
         // [FIX-H7] 校验 localStorage 持久化结果，写入失败时明确报错而非关闭弹窗误报成功
         if (!set(tk, { shares: shares, avgCost: avgCost, note: note, currency: info.currency, name: info.name, market: mkt })) {
-          modalMsg = { text: "保存失败：浏览器本地存储不可用或空间已满（例如无痕模式受限）。", kind: "err" };
-          renderModal();
+          setModalMsg("保存失败：浏览器本地存储不可用或空间已满（例如无痕模式受限）。", "err");
           return;
         }
         closeModal();
@@ -671,6 +682,16 @@
       if (e.key === "Escape" && modalEl && !modalEl.hidden) closeModal();
     });
     return modalEl;
+  }
+
+  function setModalMsg(text, kind) {
+    modalMsg = { text: text || "", kind: kind || "" };
+    if (!modalEl) return;
+    var el = modalEl.querySelector("#pf-msg");
+    if (!el) { renderModal(); return; }
+    el.className = "wl-msg " + (kind === "err" ? "is-err" : "is-ok");
+    el.textContent = modalMsg.text;
+    el.hidden = !modalMsg.text;
   }
 
   function updateModalPreview() {
@@ -702,7 +723,7 @@
     var m = ensureModal();
     // [FIX-H6] 原先拼出 "wl-msg ok/err" 与 "wl-code"，但 styles.css 定义的是 ".wl-msg.is-ok/.is-err" 与 ".wl-code-out/.wl-import-ta"，导致提示与文本框样式失效
     var msgCls = modalMsg.kind === "err" ? "is-err" : "is-ok";
-    var msgHtml = modalMsg.text ? '<div class="wl-msg ' + msgCls + '">' + esc(modalMsg.text) + "</div>" : "";
+    var msgHtml = '<div id="pf-msg" class="wl-msg ' + msgCls + '"' + (modalMsg.text ? "" : " hidden") + ">" + esc(modalMsg.text) + "</div>";
 
     if (modalMode === "sync") {
       var count = Object.keys(holdings).length;
@@ -787,7 +808,7 @@
   function closeModal() {
     if (!modalEl) return;
     modalEl.hidden = true;
-    document.documentElement.classList.remove("earn-lock");
+    if (!document.querySelector(".earn-modal:not([hidden])")) document.documentElement.classList.remove("earn-lock");
   }
 
   // Global delegated click bindings (safe across re-renders)
