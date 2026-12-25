@@ -1040,9 +1040,23 @@
     if (!items.length) return h + '<p class="muted">该分类下暂无收录的新闻，可切换到“全部”。</p>';
     h += "<div>" + items.map(function (n) {
       var badge = n.auto ? '<span class="src-badge src-auto">Yahoo Finance 自动抓取</span>' : '<span class="src-badge src-curated">已核验原链</span>';
-      return '<div class="news-item"><div class="news-meta"><span>' + esc(n.date) + '</span><span class="tag">' + esc(n.cat) + "</span><span>" + esc(n.source) + "</span>" + badge + "</div>" +
-        '<a class="news-title" href="' + esc(safeUrl(n.url)) + '" target="_blank" rel="noopener noreferrer">' + esc(n.title) + "</a>" +
-        (n.summary ? '<div class="news-sum">' + esc(n.summary) + "</div>" : "") + "</div>";
+      var dispTitle = n.titleZh || n.title;
+      var dispSum = n.summaryZh || n.summary || "";
+      var dispSrc = n.sourceZh || n.source || "";
+      var hasOrig = !!((n.titleZh && n.titleZh !== n.title) || (n.summaryZh && n.summary && n.summaryZh !== n.summary));
+      var untranslated = !n.titleZh && /[A-Za-z]{4,}/.test(n.title || "") && !/[\u4e00-\u9fff]/.test(n.title || "");
+      var origBtn = hasOrig ? '<button type="button" class="td-orig-btn news-orig-btn" data-news-orig="1" aria-expanded="false">看原文</button>' : "";
+      var rawTag = untranslated ? '<span class="td-read-pill">原文 · 待译</span>' : "";
+      var origBox = hasOrig
+        ? '<div class="news-orig-box" lang="en" hidden>' +
+            '<div class="news-orig-t">' + esc(n.title) + "</div>" +
+            (n.summary ? '<div class="news-orig-s">' + esc(n.summary) + "</div>" : "") +
+          "</div>"
+        : "";
+      return '<div class="news-item"><div class="news-meta"><span>' + esc(n.date) + '</span><span class="tag">' + esc(n.cat) + "</span><span>" + esc(dispSrc) + "</span>" + badge + rawTag + origBtn + "</div>" +
+        '<a class="news-title" href="' + esc(safeUrl(n.url)) + '" target="_blank" rel="noopener noreferrer">' + esc(dispTitle) + "</a>" +
+        (dispSum ? '<div class="news-sum">' + esc(dispSum) + "</div>" : "") +
+        origBox + "</div>";
     }).join("") + "</div>";
     return h;
   }
@@ -1390,6 +1404,18 @@
           saveLayout();
           if (parts[1] !== prevSub) window.scrollTo({ top: 0, behavior: "auto" });
           render();
+        }
+        return;
+      }
+      var origBtn = e.target.closest ? e.target.closest("[data-news-orig]") : null;
+      if (origBtn) {
+        var item = origBtn.closest ? origBtn.closest(".news-item") : null;
+        var box = item ? item.querySelector(".news-orig-box") : null;
+        if (box) {
+          var opening = box.hidden;
+          box.hidden = !opening;
+          origBtn.setAttribute("aria-expanded", String(opening));
+          origBtn.textContent = opening ? "收起原文" : "看原文";
         }
         return;
       }

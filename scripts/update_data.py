@@ -25,6 +25,9 @@ from email.utils import parsedate_to_datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from translate_news import translate_news_item, truncate_clean
+
 ROOT = Path(__file__).resolve().parent.parent
 CONFIG_PATH = ROOT / "data" / "config.json"
 STOCKS_PATH = ROOT / "data" / "stocks.json"
@@ -594,7 +597,7 @@ def yahoo_news(tk):
         summ = c.get("summary") or c.get("description") or ""
         items.append({
             "date": date, "cat": categorize(title), "title": title.strip(),
-            "summary": re.sub(r"\s+", " ", summ).strip()[:180],
+            "summary": truncate_clean(summ, 240),
             "source": src, "url": url.strip(), "auto": True,
         })
     return items
@@ -908,6 +911,22 @@ def update_one(cfg, stock, fx_usdkrw, yf, sec_xbrl_ciks, now_iso):
     if fetched:
         fetched = [n for n in fetched if relevant(n, cfg, info)]
         changed |= merge_news(stock, fetched)
+
+    # 双源交叉比对翻译未中译的新闻（失败时诚实保留原文，不编造也不阻断行情更新）
+    tr_ok = tr_fail = 0
+    for item in stock.get("news") or []:
+        try:
+            if translate_news_item(item, online=True):
+                changed = True
+                if (item.get("translationMeta") or {}).get("verified"):
+                    tr_ok += 1
+                elif item.get("translationMeta"):
+                    tr_fail += 1
+        except Exception as e:
+            tr_fail += 1
+            log(f"    [warn] 新闻翻译异常（已保留原文）: {e}")
+    if tr_ok or tr_fail:
+        log(f"    新闻中译完成：通过校验 {tr_ok} 条，保留原文 {tr_fail} 条")
 
     # 统一更新真实来源元数据与 stale 状态
     cik = (stock.get("secFilings") or {}).get("cik")

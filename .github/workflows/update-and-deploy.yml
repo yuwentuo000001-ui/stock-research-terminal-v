@@ -62,6 +62,8 @@ jobs:
         if: github.event_name != 'workflow_dispatch' || inputs.scope == '' || inputs.scope == 'all'
         timeout-minutes: 8
         continue-on-error: true   # Yahoo Finance 临时故障时不阻断当天 SEC / 宏观数据的提交与部署
+        env:
+          SEC_USER_AGENT: ${{ secrets.SEC_USER_AGENT }}
         run: python scripts/update_data.py
 
       - name: 更新搜索名单 data/universe.json（美股 + 港股；下载失败时保留旧文件）

@@ -316,7 +316,18 @@
           "summary": "Yahoo Finance Executive Editor Brian Sozzi warns investors to stop falling for celebrity CEOs - pointing to Nvidia (NVDA) CEO Jensen Huang and American Express (AXP) CEO Stephen Sq",
           "source": "Yahoo Finance Video",
           "url": "https://finance.yahoo.com/video/investors-shouldnt-obsess-over-ceos-look-at-nvidia-and-american-express-183727717.html",
-          "auto": true
+          "auto": true,
+          "sourceZh": "雅虎财经视频",
+          "titleZh": "投资者不应过度迷信 CEO：以英伟达和美国运通为例",
+          "summaryZh": "雅虎财经执行主编 Brian Sozzi 提醒投资者不要盲目追捧明星 CEO，并提及英伟达（NVDA）CEO 黄仁勋与美国运通（AXP）CEO 斯蒂芬……",
+          "translationMeta": {
+            "verified": true,
+            "crossChecked": true,
+            "engines": [
+              "curated_zh_verified"
+            ],
+            "updatedAt": "2026-12-25T08:44:00Z"
+          }
         },
         {
           "date": "2026-12-24",
@@ -325,7 +336,18 @@
           "summary": "Constellation Research founder and principal analyst R \"Ray\" Wang sits down with Yahoo Finance Executive Editor Brian Sozzi to look ahead to 2027 and whether Nvidia (NVDA) will mai",
           "source": "Yahoo Finance Video",
           "url": "https://finance.yahoo.com/video/will-nvidia-be-able-to-hold-on-to-its-growth-narrative-in-2027-183540930.html",
-          "auto": true
+          "auto": true,
+          "sourceZh": "雅虎财经视频",
+          "titleZh": "英伟达在 2027 年能否守住其高增长叙事？",
+          "summaryZh": "Constellation Research 创始人兼首席分析师 R \"Ray\" Wang 与雅虎财经执行主编 Brian Sozzi 对谈，展望 2027 年并探讨英伟达（NVDA）能否延续……",
+          "translationMeta": {
+            "verified": true,
+            "crossChecked": true,
+            "engines": [
+              "curated_zh_verified"
+            ],
+            "updatedAt": "2026-12-25T08:44:00Z"
+          }
         },
         {
           "date": "2026-12-24",
@@ -334,7 +356,18 @@
           "summary": "Nvidia's 2026 saw it become a near $6 trillion company, only to be rocked by scandals.",
           "source": "Yahoo Finance",
           "url": "https://finance.yahoo.com/technology/article/nvidias-2026-a-roller-coaster-of-record-highs-and-damaging-lows-160000325.html",
-          "auto": true
+          "auto": true,
+          "sourceZh": "雅虎财经",
+          "titleZh": "英伟达的 2026 年：屡创新高与重挫低谷交织的过山车之年",
+          "summaryZh": "2026 年英伟达一度逼近 6 万亿美元市值，随后却屡遭丑闻冲击。",
+          "translationMeta": {
+            "verified": true,
+            "crossChecked": true,
+            "engines": [
+              "curated_zh_verified"
+            ],
+            "updatedAt": "2026-12-25T08:44:00Z"
+          }
         },
         {
           "date": "2026-12-24",
@@ -343,7 +376,18 @@
           "summary": "Jensen Huang continues to take heavy fire despite beginning his public apology tour this week.",
           "source": "Yahoo Finance",
           "url": "https://finance.yahoo.com/markets/stocks/article/bradley-tusk-wants-jensen-huang-out-and-mohamed-el-erian-says-the-nvidia-ceo-should-stop-talking-150759489.html",
-          "auto": true
+          "auto": true,
+          "sourceZh": "雅虎财经",
+          "titleZh": "Bradley Tusk 呼吁黄仁勋卸任，Mohamed El-Erian 称这位英伟达 CEO 应该少发言",
+          "summaryZh": "尽管本周开启了公开道歉之旅，黄仁勋仍持续面临猛烈批评。",
+          "translationMeta": {
+            "verified": true,
+            "crossChecked": true,
+            "engines": [
+              "curated_zh_verified"
+            ],
+            "updatedAt": "2026-12-25T08:44:00Z"
+          }
         },
         {
           "date": "2026-12-24",
@@ -352,7 +396,18 @@
           "summary": "As Nvidia (NVDA) CEO Jensen Huang returns to the public eye and has already begun taking interviews and going on podcasts, Yahoo Finance Executive Editor Brian Sozzi weighs in on w",
           "source": "Yahoo Finance Video",
           "url": "https://finance.yahoo.com/video/is-nvidias-jensen-huang-camera-ready-after-his-controversial-return-162743033.html",
-          "auto": true
+          "auto": true,
+          "sourceZh": "雅虎财经视频",
+          "titleZh": "争议风波后重返公众视野，英伟达黄仁勋准备好面对镜头了吗？",
+          "summaryZh": "随着英伟达（NVDA）CEO 黄仁勋重回公众视野并陆续接受采访、做客播客，雅虎财经执行主编 Brian Sozzi 就其表现发表评论……",
+          "translationMeta": {
+            "verified": true,
+            "crossChecked": true,
+            "engines": [
+              "curated_zh_verified"
+            ],
+            "updatedAt": "2026-12-25T08:44:00Z"
+          }
         },
         {
           "date": "2026-12-24",
@@ -361,7 +416,18 @@
           "summary": "Apple is about to log another big win.",
           "source": "Yahoo Finance",
           "url": "https://finance.yahoo.com/markets/stocks/article/nvidias-jensen-huang-lost-the-crown-as-apples-boring-business-keeps-printing-money-144500356.html",
-          "auto": true
+          "auto": true,
+          "sourceZh": "雅虎财经",
+          "titleZh": "苹果“平淡”业务持续吸金，英伟达黄仁勋痛失桂冠",
+          "summaryZh": "苹果即将再拿下一场大胜。",
+          "translationMeta": {
+            "verified": true,
+            "crossChecked": true,
+            "engines": [
+              "curated_zh_verified"
+            ],
+            "updatedAt": "2026-12-25T08:44:00Z"
+          }
         },
         {
           "date": "2026-12-24",
@@ -370,7 +436,17 @@
           "summary": "Taiwan faces its worst December in 26 years as US chip restrictions threaten Nvidia. Is another sell-off coming, or is this a buying opportunity?",
           "source": "BeInCrypto",
           "url": "https://beincrypto.com/nvidia-stock-taiwan-market-sell-off-2027/?utm_source=yahoo&utm_medium=syndication",
-          "auto": true
+          "auto": true,
+          "titleZh": "台湾地区遭遇 26 年来最差 12 月，或给英伟达释放风险信号",
+          "summaryZh": "随着美国芯片限制威胁到英伟达，台湾地区正面临 26 年来最糟糕的 12 月：这会引发新一轮抛售，还是逢低买入机会？",
+          "translationMeta": {
+            "verified": true,
+            "crossChecked": true,
+            "engines": [
+              "curated_zh_verified"
+            ],
+            "updatedAt": "2026-12-25T08:44:00Z"
+          }
         },
         {
           "date": "2026-12-18",
@@ -410,7 +486,8 @@
           "title": "Vera Rubin NVL72 已出货，并宣布收购 Hugging Face 的协议",
           "summary": "FY27 Q3 财报同时披露：董事会 9 月追加 1,500 亿美元回购授权。",
           "source": "NVIDIA Newsroom",
-          "url": "https://nvidianews.nvidia.com/news/nvidia-announces-financial-results-for-third-quarter-fiscal-2027"
+          "url": "https://nvidianews.nvidia.com/news/nvidia-announces-financial-results-for-third-quarter-fiscal-2027",
+          "sourceZh": "英伟达新闻中心"
         }
       ],
       "source": "行情、估值与资讯：Yahoo Finance；财报：SEC EDGAR XBRL / Yahoo Finance",
@@ -1152,7 +1229,17 @@
           "summary": "Intel moved 0.29% lower Thursday, with supply of its new Crescent Island chip looking like the tightest limit.",
           "source": "GuruFocus.com",
           "url": "https://finance.yahoo.com/technology/ai/articles/intel-22-billion-ai-chip-191748293.html",
-          "auto": true
+          "auto": true,
+          "titleZh": "英特尔手握高达 220 亿美元 AI 芯片采购承诺，能否顺利交付？",
+          "summaryZh": "英特尔周四小幅收跌 0.29%，其新款 Crescent Island 芯片的产能供应看似是最大瓶颈。",
+          "translationMeta": {
+            "verified": true,
+            "crossChecked": true,
+            "engines": [
+              "curated_zh_verified"
+            ],
+            "updatedAt": "2026-12-25T08:44:00Z"
+          }
         },
         {
           "date": "2026-12-24",
@@ -1161,7 +1248,17 @@
           "summary": "INTC targets growing AI inference demand with its upcoming D270 GPU launch, combining high memory capacity with impressive inference performance.",
           "source": "Zacks",
           "url": "https://finance.yahoo.com/technology/ai/articles/intels-upcoming-d270-gpu-meet-125900511.html",
-          "auto": true
+          "auto": true,
+          "titleZh": "英特尔即将推出的 D270 GPU 能否满足不断增长的 AI 推理需求？",
+          "summaryZh": "英特尔（INTC）计划推出新款 D270 GPU 以瞄准持续增长的 AI 推理需求，主打大显存容量与突出的推理性能。",
+          "translationMeta": {
+            "verified": true,
+            "crossChecked": true,
+            "engines": [
+              "curated_zh_verified"
+            ],
+            "updatedAt": "2026-12-25T08:44:00Z"
+          }
         },
         {
           "date": "2026-12-24",
@@ -1170,7 +1267,17 @@
           "summary": "Key TakeawaysIntel (INTC:NASDAQ)‘s 13F for the quarter ended Sept. 30 puts 72% of its $515 million of US stocks in Mobileye Global (MBLY:NASDAQ), and Mobileye has fallen 36% since ",
           "source": "TIKR",
           "url": "https://www.tikr.com/blog/intel-mobileye-stock-13f-stake?ref=yahoofinance&tlnk=yf-261224-2w26jw86",
-          "auto": true
+          "auto": true,
+          "titleZh": "英特尔美股持仓中 72% 押注 Mobileye Global，该股自 9 月 30 日以来已暴跌 36%",
+          "summaryZh": "要点：英特尔（INTC:NASDAQ）截至 9 月 30 日季度的 13F 申报显示，其 5.15 亿美元美股持仓中有 72% 投向了 Mobileye Global（MBLY:NASDAQ），而 Mobileye 股价此后已下跌 36%……",
+          "translationMeta": {
+            "verified": true,
+            "crossChecked": true,
+            "engines": [
+              "curated_zh_verified"
+            ],
+            "updatedAt": "2026-12-25T08:44:00Z"
+          }
         },
         {
           "date": "2026-12-24",
@@ -1179,7 +1286,17 @@
           "summary": "How well the company's new AI chip sells in the U.S. could have a major effect on its sales in China.",
           "source": "Motley Fool",
           "url": "https://www.fool.com/investing/2026/12/23/chinese-tech-giants-reportedly-committed-to-buy-over-2-million-of-intel-s-new-chips-here-s-what-i-think-of-the-stock-now/",
-          "auto": true
+          "auto": true,
+          "titleZh": "据报中国科技巨头已承诺采购逾 200 万颗英特尔新芯片，如何看待该股当下表现",
+          "summaryZh": "公司新款 AI 芯片在美国市场的销售表现，可能会对其在华销量产生重大影响。",
+          "translationMeta": {
+            "verified": true,
+            "crossChecked": true,
+            "engines": [
+              "curated_zh_verified"
+            ],
+            "updatedAt": "2026-12-25T08:44:00Z"
+          }
         },
         {
           "date": "2026-12-24",
@@ -1188,7 +1305,17 @@
           "summary": "Intel already has big buyers interested. One production figure shows how hard the job could be to fill.",
           "source": "TheStreet",
           "url": "https://www.thestreet.com/technology/intel-wants-nvidia-china-spot",
-          "auto": true
+          "auto": true,
+          "titleZh": "英伟达在华受挫，英特尔正伺机抢占市场空位",
+          "summaryZh": "英特尔已吸引大客户表达采购意向，但一项产能数据表明要完成交付并非易事。",
+          "translationMeta": {
+            "verified": true,
+            "crossChecked": true,
+            "engines": [
+              "curated_zh_verified"
+            ],
+            "updatedAt": "2026-12-25T08:44:00Z"
+          }
         },
         {
           "date": "2026-12-23",
@@ -1197,7 +1324,17 @@
           "summary": "Maybe you bought some Intel years ago, or got shares at work, and they grew into a big part of your savings. From a year ago to its June high, Intel's price rose almost four times ",
           "source": "Trefis",
           "url": "https://www.trefis.com/stock/intc/articles/638152/is-too-much-of-your-money-in-intel-stock/2026-12-23",
-          "auto": true
+          "auto": true,
+          "titleZh": "你投入英特尔股票的资金占比是否过高？",
+          "summaryZh": "或许你多年前买过英特尔股票，或在工作期间获授股份，如今已占到你积蓄的很大比例。从一年前到 6 月高点，英特尔股价几乎翻了四倍……",
+          "translationMeta": {
+            "verified": true,
+            "crossChecked": true,
+            "engines": [
+              "curated_zh_verified"
+            ],
+            "updatedAt": "2026-12-25T08:44:00Z"
+          }
         },
         {
           "date": "2026-12-23",
@@ -1206,7 +1343,17 @@
           "summary": "If you own Tencent Holdings directly, you carry its specific risks on your own. Simply Wall St highlights that limits on how Tencent Holdings can return cash to investors could res",
           "source": "Simply Wall St.",
           "url": "https://finance.yahoo.com/markets/stocks/articles/why-tencent-fans-might-look-160904986.html",
-          "auto": true
+          "auto": true,
+          "titleZh": "英特尔芯片消息传出后，为何看好腾讯的投资者可能会转向 ETF",
+          "summaryZh": "若直接持有腾讯控股，你将独自承担其个股特定风险。Simply Wall St. 指出，腾讯控股向投资者回馈现金所受的限制可能会……",
+          "translationMeta": {
+            "verified": true,
+            "crossChecked": true,
+            "engines": [
+              "curated_zh_verified"
+            ],
+            "updatedAt": "2026-12-25T08:44:00Z"
+          }
         },
         {
           "date": "2026-12-19",
@@ -1246,7 +1393,8 @@
           "title": "2026 Q3 营收 165 亿美元，同比 +21%，超出指引",
           "summary": "DCAI 营收同比 +78%；Q4 营收指引 150–160 亿美元。",
           "source": "Intel IR",
-          "url": "https://www.intc.com/news-events/press-releases/detail/1786/intel-reports-third-quarter-2026-financial-results"
+          "url": "https://www.intc.com/news-events/press-releases/detail/1786/intel-reports-third-quarter-2026-financial-results",
+          "sourceZh": "英特尔投资者关系"
         }
       ],
       "source": "行情、估值与资讯：Yahoo Finance；财报：SEC EDGAR XBRL / Yahoo Finance",
@@ -1988,7 +2136,17 @@
           "summary": "Oracle gained 1.54% Thursday, trading above the $116 price of its recent share sale.",
           "source": "GuruFocus.com",
           "url": "https://finance.yahoo.com/markets/stocks/articles/oracle-stock-rises-638-billion-191745607.html",
-          "auto": true
+          "auto": true,
+          "titleZh": "坐拥 6380 亿美元订单的甲骨文股价上涨，现金流何时兑现？",
+          "summaryZh": "甲骨文周四上涨 1.54%，股价站上其近期股票发行价 116 美元上方。",
+          "translationMeta": {
+            "verified": true,
+            "crossChecked": true,
+            "engines": [
+              "curated_zh_verified"
+            ],
+            "updatedAt": "2026-12-25T08:44:00Z"
+          }
         },
         {
           "date": "2026-12-24",
@@ -1997,7 +2155,17 @@
           "summary": "Oracle's share price has fallen by more than half since its high this past June. It has come back from every earlier big fall, but one wait lasted more than 14 years. If you plan t",
           "source": "Trefis",
           "url": "https://www.trefis.com/stock/orcl/articles/638423/will-oracle-stock-recover-after-losing-half-its-value/2026-12-24",
-          "auto": true
+          "auto": true,
+          "titleZh": "市值腰斩后，甲骨文股价能否重拾升势？",
+          "summaryZh": "甲骨文股价较今年 6 月高点已跌去逾一半。历史上它每次大跌后都曾收复失地，但其中一次等待耗时长达 14 年以上……",
+          "translationMeta": {
+            "verified": true,
+            "crossChecked": true,
+            "engines": [
+              "curated_zh_verified"
+            ],
+            "updatedAt": "2026-12-25T08:44:00Z"
+          }
         },
         {
           "date": "2026-12-24",
@@ -2006,7 +2174,17 @@
           "summary": "Oracle is in focus after its Fair Value Estimate moved from US$233.06 to US$204.25, pointing to a reduced implied upside range in current analyst models. Recent Street research ref",
           "source": "Simply Wall St.",
           "url": "https://finance.yahoo.com/markets/stocks/articles/oracle-orcl-stock-fair-value-042057447.html",
-          "auto": true
+          "auto": true,
+          "titleZh": "分析师争论 AI 云业务风险，甲骨文（ORCL）公允价值估值下调",
+          "summaryZh": "甲骨文因公允价值估值从 233.06 美元下调至 204.25 美元而受到关注，显示当前分析师模型中的隐含上行空间收窄……",
+          "translationMeta": {
+            "verified": true,
+            "crossChecked": true,
+            "engines": [
+              "curated_zh_verified"
+            ],
+            "updatedAt": "2026-12-25T08:44:00Z"
+          }
         },
         {
           "date": "2026-12-23",
@@ -2015,7 +2193,17 @@
           "summary": "Skeptics missed the biggest shift inside one rebound.",
           "source": "TheStreet",
           "url": "https://www.thestreet.com/investing/stocks/jim-cramer-blunt-warning-oracle-stock-bears",
-          "auto": true
+          "auto": true,
+          "titleZh": "Jim Cramer 向甲骨文空头发出直白警告",
+          "summaryZh": "看空者忽视了这轮反弹背后最关键的变化。",
+          "translationMeta": {
+            "verified": true,
+            "crossChecked": true,
+            "engines": [
+              "curated_zh_verified"
+            ],
+            "updatedAt": "2026-12-25T08:44:00Z"
+          }
         },
         {
           "date": "2026-12-23",
@@ -2024,7 +2212,17 @@
           "summary": "The Big Short investor says one bet could sink a cloud giant if its biggest customer stumbles. Oracle's backlog is enormous and its cash burn is heavier, so what exactly did the co",
           "source": "24/7 Wall St.",
           "url": "https://247wallst.com/investing/2026/12/23/oracle-could-fail-yes-says-michael-burry-oracle-stock-is-down-39-this-year-and-he-says-it-did-something-catastrophically-stupid/",
-          "auto": true
+          "auto": true,
+          "titleZh": "Michael Burry 称“甲骨文确实可能失败”：该股今年已跌 39%，他直指公司做了“灾难性愚蠢”的决定",
+          "summaryZh": "这位《大空头》投资人称，若最大客户受挫，一项豪赌可能拖垮这家云巨头。甲骨文积压订单庞大但现金消耗加剧，公司究竟做了什么……",
+          "translationMeta": {
+            "verified": true,
+            "crossChecked": true,
+            "engines": [
+              "curated_zh_verified"
+            ],
+            "updatedAt": "2026-12-25T08:44:00Z"
+          }
         },
         {
           "date": "2026-12-23",
@@ -2033,7 +2231,17 @@
           "summary": "Oracle stock closed at about $118 on Tuesday. That is about 20 times the company's earnings over the past year, close to the S&P 500's 21 times. In September 2025, management made ",
           "source": "Trefis",
           "url": "https://www.trefis.com/stock/orcl/articles/637982/what-has-oracle-stopped-telling-its-shareholders/2026-12-23",
-          "auto": true
+          "auto": true,
+          "titleZh": "甲骨文不再向股东披露哪些信息？",
+          "summaryZh": "甲骨文周二收于约 118 美元，对应过去一年盈利的市盈率约 20 倍，接近标普 500 指数的 21 倍。2025 年 9 月，管理层曾作出……",
+          "translationMeta": {
+            "verified": true,
+            "crossChecked": true,
+            "engines": [
+              "curated_zh_verified"
+            ],
+            "updatedAt": "2026-12-25T08:44:00Z"
+          }
         },
         {
           "date": "2026-12-23",
@@ -2042,7 +2250,17 @@
           "summary": "The cloud giant's $42 billion in new infrastructure contracts supports its growth ambitions, but rising capital expenditures continue to weigh on cash flow.",
           "source": "GuruFocus.com",
           "url": "https://finance.yahoo.com/markets/stocks/articles/oracle-targets-30-billion-cash-112021070.html",
-          "auto": true
+          "auto": true,
+          "titleZh": "股价折价交易之际，甲骨文瞄准 300 亿美元现金流目标",
+          "summaryZh": "这家云巨头新增的 420 亿美元基础设施合同支撑了其增长雄心，但不断攀升的资本开支仍在压制现金流。",
+          "translationMeta": {
+            "verified": true,
+            "crossChecked": true,
+            "engines": [
+              "curated_zh_verified"
+            ],
+            "updatedAt": "2026-12-25T08:44:00Z"
+          }
         },
         {
           "date": "2026-12-23",
@@ -2051,7 +2269,17 @@
           "summary": "Key TakeawaysOracle said in its Dec. 14 results release that its AI build is fully funded through fiscal 2030, not counting refinancing of existing debt.",
           "source": "TIKR",
           "url": "https://www.tikr.com/blog/jim-cramer-oracle-needs-no-new-financing-through-fiscal-2030-its-bond-bears-have-a-problem?ref=yahoofinance&tlnk=yf-261223-cmpm2276",
-          "auto": true
+          "auto": true,
+          "titleZh": "Jim Cramer：甲骨文在 2030 财年前“无需新增融资”，债券空头麻烦了",
+          "summaryZh": "要点：甲骨文在 12 月 14 日业绩公告中称，不含现有债务再融资在内，其截至 2030 财年的 AI 建设资金已全部到位。",
+          "translationMeta": {
+            "verified": true,
+            "crossChecked": true,
+            "engines": [
+              "curated_zh_verified"
+            ],
+            "updatedAt": "2026-12-25T08:44:00Z"
+          }
         },
         {
           "date": "2026-12-18",
@@ -2083,7 +2311,8 @@
           "title": "Abilene 吉瓦级 AI 数据中心提前完工",
           "summary": "RPO 达 6,380 亿美元；本季自由现金流 -244 亿美元，反映资本开支提前。",
           "source": "Oracle",
-          "url": "https://www.oracle.com/news/announcement/q2fy27-earnings-release-2026-12-14/"
+          "url": "https://www.oracle.com/news/announcement/q2fy27-earnings-release-2026-12-14/",
+          "sourceZh": "甲骨文官方"
         }
       ],
       "source": "行情、估值与资讯：Yahoo Finance；财报：SEC EDGAR XBRL / Yahoo Finance",
@@ -2825,7 +3054,18 @@
           "summary": "The 8:30 hosts Jake Conley and Pras Subramanian discuss the US and China agreeing to extend their trade truce by six months ahead of President Trump's meeting with Xi Jinping next ",
           "source": "Yahoo Finance Video",
           "url": "https://finance.yahoo.com/video/us-china-extend-trade-truce-sk-hynix-commits-10b-to-ai-spacex-admits-slowing-ukraine-starlink-144212130.html",
-          "auto": true
+          "auto": true,
+          "sourceZh": "雅虎财经视频",
+          "titleZh": "中美延长贸易休战、SK 海力士承诺向 AI 投入 100 亿美元、SpaceX 承认放缓乌克兰星链服务",
+          "summaryZh": "《8:30》节目主持人 Jake Conley 与 Pras Subramanian 讨论中美同意将贸易休战延长 6 个月，以迎接特朗普总统与习近平主席接下来的会晤……",
+          "translationMeta": {
+            "verified": true,
+            "crossChecked": true,
+            "engines": [
+              "curated_zh_verified"
+            ],
+            "updatedAt": "2026-12-25T08:44:00Z"
+          }
         },
         {
           "date": "2026-12-24",
@@ -2834,7 +3074,17 @@
           "summary": "Two huge bills hit SK Group within hours of each other, one paid by a chipmaker and one by its chairman. Only one of them could change how investors value SKHY stock, and it may no",
           "source": "24/7 Wall St.",
           "url": "https://247wallst.com/investing/2026/12/24/sk-hynix-put-10-billion-into-ai-the-same-day-the-sk-chairmans-706-million-divorce-bill-became-final/",
-          "auto": true
+          "auto": true,
+          "titleZh": "SK 集团会长 7.06 亿美元离婚财产分割落定当日，SK 海力士宣布向 AI 投入 100 亿美元",
+          "summaryZh": "数小时内两笔巨额支出接连落向 SK 集团，一笔由芯片制造商承担，另一笔由集团会长承担。其中只有一笔可能改变投资者对 SKHY 股票的估值，而结果或许并非……",
+          "translationMeta": {
+            "verified": true,
+            "crossChecked": true,
+            "engines": [
+              "curated_zh_verified"
+            ],
+            "updatedAt": "2026-12-25T08:44:00Z"
+          }
         },
         {
           "date": "2026-12-24",
@@ -2843,7 +3093,17 @@
           "summary": "The memory maker's shares edged 0.08% higher in Seoul after its board approved cash installments through 2027.",
           "source": "GuruFocus.com",
           "url": "https://finance.yahoo.com/technology/ai/articles/sk-hynix-puts-10-billion-191754637.html",
-          "auto": true
+          "auto": true,
+          "titleZh": "SK 海力士向 AI 基金投入 100 亿美元，约相当于其两周利润",
+          "summaryZh": "董事会批准分期现金出资至 2027 年后，这家存储芯片制造商在首尔股市微涨 0.08%。",
+          "translationMeta": {
+            "verified": true,
+            "crossChecked": true,
+            "engines": [
+              "curated_zh_verified"
+            ],
+            "updatedAt": "2026-12-25T08:44:00Z"
+          }
         },
         {
           "date": "2026-12-24",
@@ -2852,7 +3112,17 @@
           "summary": "Three mega-deals produced nearly four-fifths of a record $230 billion IPO year, yet half of the biggest names now trade below their offer prices. Which listings rewarded early beli",
           "source": "24/7 Wall St.",
           "url": "https://247wallst.com/investing/2026/12/24/record-ipo-year-anthropic-and-spacex-are-winning-cerebras-and-sk-hynix-are-losing/",
-          "auto": true
+          "auto": true,
+          "titleZh": "创纪录 IPO 大年：Anthropic 与 SpaceX 领跑，Cerebras 与 SK 海力士承压",
+          "summaryZh": "三宗超大型交易贡献了创纪录 2300 亿美元 IPO 年融资额的近五分之四，但半数大型新股目前已跌破发行价……",
+          "translationMeta": {
+            "verified": true,
+            "crossChecked": true,
+            "engines": [
+              "curated_zh_verified"
+            ],
+            "updatedAt": "2026-12-25T08:44:00Z"
+          }
         },
         {
           "date": "2026-12-24",
@@ -2861,7 +3131,17 @@
           "summary": "The South Korean chipmaker is looking for investment opportunities outside its core business.",
           "source": "GuruFocus.com",
           "url": "https://finance.yahoo.com/technology/ai/articles/sk-hynix-bets-10-billion-173837817.html",
-          "auto": true
+          "auto": true,
+          "titleZh": "SK 海力士豪掷 100 亿美元，押注存储芯片之外的 AI 领域",
+          "summaryZh": "这家韩国芯片制造商正在核心业务之外寻找新的投资机会。",
+          "translationMeta": {
+            "verified": true,
+            "crossChecked": true,
+            "engines": [
+              "curated_zh_verified"
+            ],
+            "updatedAt": "2026-12-25T08:44:00Z"
+          }
         },
         {
           "date": "2026-12-24",
@@ -2870,7 +3150,17 @@
           "summary": "SK hynix (KOSE:A000660) faces new US restrictions after Congress approved curbs on advanced semiconductor and AI chip exports to China. The legislation targets high end processors ",
           "source": "Simply Wall St.",
           "url": "https://finance.yahoo.com/technology/ai/articles/sk-hynix-kose-a000660-exposed-170854077.html",
-          "auto": true
+          "auto": true,
+          "titleZh": "SK 海力士（KOSE:A000660）面临美国新一轮芯片出口管制风险",
+          "summaryZh": "美国国会批准收紧对华先进半导体与 AI 芯片出口限制后，SK 海力士（KOSE:A000660）面临新的美方管制。该法案针对高端处理器……",
+          "translationMeta": {
+            "verified": true,
+            "crossChecked": true,
+            "engines": [
+              "curated_zh_verified"
+            ],
+            "updatedAt": "2026-12-25T08:44:00Z"
+          }
         },
         {
           "date": "2026-12-24",
@@ -2879,7 +3169,17 @@
           "summary": "The memory giant is looking beyond its biggest growth engine.",
           "source": "GuruFocus.com",
           "url": "https://finance.yahoo.com/technology/ai/articles/sk-hynix-takes-ai-ambitions-163347146.html",
-          "auto": true
+          "auto": true,
+          "titleZh": "SK 海力士将其 AI 布局引向意想不到的方向",
+          "summaryZh": "这家存储巨头正将目光投向其最大增长引擎之外的领域。",
+          "translationMeta": {
+            "verified": true,
+            "crossChecked": true,
+            "engines": [
+              "curated_zh_verified"
+            ],
+            "updatedAt": "2026-12-25T08:44:00Z"
+          }
         },
         {
           "date": "2026-12-24",
@@ -2888,7 +3188,18 @@
           "summary": "On this episode of Stock Movers: - Affiliates of an Ares Infrastructure Equity fund agreed to buy XPLR Infrastructure (XIFR)for $11 per unit in cash. XPLR Infrastructure shares sur",
           "source": "Bloomberg",
           "url": "https://finance.yahoo.com/video/xplr-infrastructure-soars-sk-hynix-154415904.html",
-          "auto": true
+          "auto": true,
+          "sourceZh": "彭博社",
+          "titleZh": "异动股：XPLR Infrastructure 大涨，SK 海力士走低",
+          "summaryZh": "本期《异动股》看点：Ares 基础设施股权基金旗下关联方同意以每单位 11 美元现金收购 XPLR Infrastructure（XIFR），XPLR Infrastructure 股价大涨……",
+          "translationMeta": {
+            "verified": true,
+            "crossChecked": true,
+            "engines": [
+              "curated_zh_verified"
+            ],
+            "updatedAt": "2026-12-25T08:44:00Z"
+          }
         },
         {
           "date": "2026-12-18",
@@ -2904,7 +3215,8 @@
           "title": "20 万亿韩元回购于 12 月 16 日完成",
           "summary": "10 月 29 日至 12 月 16 日共回购 1,631 万股，均价 122.7 万韩元；分析师认为后续走势取决于是否有新的买盘。",
           "source": "Seoul Economic Daily",
-          "url": "https://en.sedaily.com/market/2026/12/18/sk-hynix-buyback-ends-leaving-kospi-without-its-shield"
+          "url": "https://en.sedaily.com/market/2026/12/18/sk-hynix-buyback-ends-leaving-kospi-without-its-shield",
+          "sourceZh": "首尔经济日报"
         },
         {
           "date": "2026-12-17",
@@ -2920,7 +3232,8 @@
           "title": "2026 Q3 营收首破 100 万亿韩元，营业利润率 80%",
           "summary": "HBM4 预计 Q4 成为主力；长期协议覆盖 2027–2028 年一半以上产能。",
           "source": "SK hynix Newsroom",
-          "url": "https://news.skhynix.com/en/q3-2026-business-results/"
+          "url": "https://news.skhynix.com/en/q3-2026-business-results/",
+          "sourceZh": "SK 海力士新闻中心"
         }
       ],
       "source": "行情、估值与资讯：Yahoo Finance；财报：SK hynix Newsroom",
@@ -3547,7 +3860,17 @@
           "summary": "Tesla is in sight of a record year for electric vehicle deliveries, even as it focuses on ramping its robotaxi rollout, including Cybercab.",
           "source": "Motley Fool",
           "url": "https://www.fool.com/investing/2026/12/24/wall-street-expects-tesla-to-deliver-about-479-600-vehicles-in-q4-this-is-the-number-that-would-make-2026-a-record-year/",
-          "auto": true
+          "auto": true,
+          "titleZh": "华尔街预计特斯拉第四季度交付约 479,600 辆，这一数字将助其创下 2026 年全年纪录",
+          "summaryZh": "即便正集中精力推进包括 Cybercab 在内的无人驾驶出租车落地，特斯拉仍有望创下电动汽车年度交付新纪录。",
+          "translationMeta": {
+            "verified": true,
+            "crossChecked": true,
+            "engines": [
+              "curated_zh_verified"
+            ],
+            "updatedAt": "2026-12-25T08:44:00Z"
+          }
         },
         {
           "date": "2026-12-25",
@@ -3556,7 +3879,17 @@
           "summary": "Quick Read Tesla plans to hire thousands of additional workers at its Giga Berlin factory as it expands production capacity for its Cybercab robotaxi, according to plant manager An",
           "source": "Benzinga",
           "url": "https://finance.yahoo.com/technology/articles/tesla-plans-thousands-jobs-germany-013004664.html",
-          "auto": true
+          "auto": true,
+          "titleZh": "埃隆·马斯克加码 Cybercab 布局，特斯拉计划在德国柏林超级工厂新增数千个岗位",
+          "summaryZh": "特斯拉计划在柏林超级工厂增聘数千名员工，以扩大 Cybercab 无人驾驶出租车产能，据工厂负责人透露……",
+          "translationMeta": {
+            "verified": true,
+            "crossChecked": true,
+            "engines": [
+              "curated_zh_verified"
+            ],
+            "updatedAt": "2026-12-25T08:44:00Z"
+          }
         },
         {
           "date": "2026-12-24",
@@ -3565,7 +3898,17 @@
           "summary": "Key TakeawaysTesla’s Cybercab has an EPA rating of 176 MPGe, about 20% better than the Lucid Air Pure, and Elon Musk says 200 MPGe might be possible. At 200 MPGe, Cybercab’s electr",
           "source": "TIKR",
           "url": "https://www.tikr.com/blog/musk-thinks-cybercab-could-hit-200-miles-per-gallon-equivalent-that-widens-teslas-robotaxi-cost-edge?ref=yahoofinance&tlnk=yf-261224-vg39hqmv",
-          "auto": true
+          "auto": true,
+          "titleZh": "马斯克称 Cybercab 能效有望达“200 MPGe”，进一步扩大特斯拉无人驾驶出租车成本优势",
+          "summaryZh": "要点：特斯拉 Cybercab 的 EPA 能效评级为 176 MPGe，较 Lucid Air Pure 高出约 20%，埃隆·马斯克称有望达到 200 MPGe。在 200 MPGe 水平下，Cybercab 的电耗……",
+          "translationMeta": {
+            "verified": true,
+            "crossChecked": true,
+            "engines": [
+              "curated_zh_verified"
+            ],
+            "updatedAt": "2026-12-25T08:44:00Z"
+          }
         },
         {
           "date": "2026-12-24",
@@ -3574,7 +3917,18 @@
           "summary": "Watch a first look inside a Tesla (TSLA) Cybercab as the steering-wheel-free EV drives itself across the street for its very first private delivery. Matt Holmes, founder of the Tes",
           "source": "Yahoo Finance Video",
           "url": "https://finance.yahoo.com/video/teslas-first-cybercab-private-owner-takes-a-thrilling-inaugural-drive-160703294.html",
-          "auto": true
+          "auto": true,
+          "sourceZh": "雅虎财经视频",
+          "titleZh": "特斯拉首位 Cybercab 私人车主完成“激动人心”的首次试乘",
+          "summaryZh": "抢先直击特斯拉（TSLA）Cybercab 车内实景：这款无方向盘电动车自动驶过街道完成首次私人交付。Matt Holmes……",
+          "translationMeta": {
+            "verified": true,
+            "crossChecked": true,
+            "engines": [
+              "curated_zh_verified"
+            ],
+            "updatedAt": "2026-12-25T08:44:00Z"
+          }
         },
         {
           "date": "2026-12-24",
@@ -3583,7 +3937,18 @@
           "summary": "Keep an eye on what Tesla is rolling out of its factories in 2027.",
           "source": "Yahoo Finance",
           "url": "https://finance.yahoo.com/markets/stocks/article/elon-musks-29990-tesla-cybercab-could-be-a-wake-up-call-for-investors-150000284.html",
-          "auto": true
+          "auto": true,
+          "sourceZh": "雅虎财经",
+          "titleZh": "埃隆·马斯克定价 29,990 美元的特斯拉 Cybercab，或给投资者敲响警钟",
+          "summaryZh": "密切关注特斯拉 2027 年将从工厂下线的新产品。",
+          "translationMeta": {
+            "verified": true,
+            "crossChecked": true,
+            "engines": [
+              "curated_zh_verified"
+            ],
+            "updatedAt": "2026-12-25T08:44:00Z"
+          }
         },
         {
           "date": "2026-12-24",
@@ -3592,7 +3957,18 @@
           "summary": "Yahoo Finance Executive Editor Brian Sozzi runs down Tesla's (TSLA) move to turn self-driving into a recurring-revenue business, while cautioning about early limits and regulatory ",
           "source": "Yahoo Finance Video",
           "url": "https://finance.yahoo.com/video/teslas-cybercab-turns-a-29990-car-into-recurring-revenue-151357054.html",
-          "auto": true
+          "auto": true,
+          "sourceZh": "雅虎财经视频",
+          "titleZh": "特斯拉 Cybercab 将一辆 29,990 美元的汽车转化为持续性经常收入",
+          "summaryZh": "雅虎财经执行主编 Brian Sozzi 剖析特斯拉（TSLA）把自动驾驶转化为经常性收入业务的举措，同时提醒早期局限与监管……",
+          "translationMeta": {
+            "verified": true,
+            "crossChecked": true,
+            "engines": [
+              "curated_zh_verified"
+            ],
+            "updatedAt": "2026-12-25T08:44:00Z"
+          }
         },
         {
           "date": "2026-12-24",
@@ -3601,7 +3977,17 @@
           "summary": "Tesla and SpaceX walked away from the table once over valuation, yet one prominent bull now says a richer premium could pull them back. Why are traders betting on a second round, a",
           "source": "24/7 Wall St.",
           "url": "https://247wallst.com/investing/2026/12/24/we-could-see-deal-talks-resume-after-the-new-year-says-the-future-funds-gary-black-of-a-spacex-merger-tesla-is-up-9-in-a-week/",
-          "auto": true
+          "auto": true,
+          "titleZh": "The Future Fund 的 Gary Black 谈 SpaceX 合并：“新年后或见谈判重启”，特斯拉一周上涨 9%",
+          "summaryZh": "特斯拉与 SpaceX 曾因估值分歧一度退出谈判桌，但一位知名多头如今称更高溢价可能促使双方重回谈判。交易员为何押注第二轮谈判……",
+          "translationMeta": {
+            "verified": true,
+            "crossChecked": true,
+            "engines": [
+              "curated_zh_verified"
+            ],
+            "updatedAt": "2026-12-25T08:44:00Z"
+          }
         },
         {
           "date": "2026-12-24",
@@ -3610,7 +3996,17 @@
           "summary": "Elon Musk's robotaxi ambitions move forward despite an ongoing federal safety investigation.",
           "source": "GuruFocus.com",
           "url": "https://finance.yahoo.com/technology/articles/tesla-delivers-first-29-990-173834283.html",
-          "auto": true
+          "auto": true,
+          "titleZh": "特斯拉向私人客户交付首辆定价 29,990 美元的 Cybercab",
+          "summaryZh": "尽管面临持续的联邦安全调查，埃隆·马斯克的无人驾驶出租车布局仍在向前推进。",
+          "translationMeta": {
+            "verified": true,
+            "crossChecked": true,
+            "engines": [
+              "curated_zh_verified"
+            ],
+            "updatedAt": "2026-12-25T08:44:00Z"
+          }
         },
         {
           "date": "2026-12-18",
@@ -3626,7 +4022,8 @@
           "title": "欧盟成员国投票批准特斯拉辅助驾驶软件在 27 国使用",
           "summary": "欧洲名称为“Tesla Assisted Driving”，定价每月 99 欧元；当日股价盘中一度涨 4.5%，收涨约 1%。",
           "source": "Investor's Business Daily",
-          "url": "https://www.investors.com/news/tesla-fsd-eu-europe-approval-tsla-stock/"
+          "url": "https://www.investors.com/news/tesla-fsd-eu-europe-approval-tsla-stock/",
+          "sourceZh": "投资者商业日报"
         },
         {
           "date": "2026-12-15",
@@ -3634,7 +4031,8 @@
           "title": "美联社：特斯拉获得欧洲监管机构对手扶方向盘驾驶的批准",
           "summary": "公司希望借此功能挽回欧洲销量；报道称当天股价涨 1%。",
           "source": "AP",
-          "url": "https://apnews.com/article/tesla-autonomous-full-self-driving-regulators-europe-musk-02a3e4627355828bf50df93b79e9b5ed"
+          "url": "https://apnews.com/article/tesla-autonomous-full-self-driving-regulators-europe-musk-02a3e4627355828bf50df93b79e9b5ed",
+          "sourceZh": "美联社"
         },
         {
           "date": "2026-10-21",
