@@ -1083,7 +1083,7 @@
     var active = state.view === s.ticker && (!state.tab || state.tab === "stocks");
     var pinned = isPinned(s.ticker);
     return '<div class="chip chip-dyn' + (pinned ? "" : " chip-preview") + '" data-view="' + esc(s.ticker) + '" role="button" tabindex="0" aria-pressed="' + active + '">' +
-      '<div class="chip-row"><span class="chip-name">' + esc(s.name) + '</span><span class="chip-ticker">' + esc(s.ticker) + "</span></div>" +
+      '<div class="chip-row"><span class="chip-name" title="' + esc(s.name) + '">' + esc(s.name) + '</span><span class="chip-ticker">' + esc(s.ticker) + "</span></div>" +
       '<div class="chip-row"><span class="chip-price">' + (q ? px(q.price, q.currency) : q === null ? "—" : "…") + '</span><span class="chip-pct ' + (q ? cls(q.pct) : "") + '">' + (q ? pctStr(q.pct) : pinned ? "" : "预览") + "</span></div>" +
       (pinned ? '<button type="button" class="chip-x" data-sd-unpin="' + esc(s.ticker) + '" aria-label="从自选移除 ' + esc(s.name) + '" title="从自选移除">×</button>' : "") +
       "</div>";

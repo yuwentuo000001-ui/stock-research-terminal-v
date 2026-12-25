@@ -88,20 +88,20 @@ h1 { font-size: 18px; margin: 0; font-weight: 650; letter-spacing: 0.2px; }
 
 .container { flex: 1 0 auto; width: 100%; max-width: 1280px; margin: 0 auto; padding: 16px 20px 32px; }
 
-.watchlist { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: thin; }
+.watchlist { display: flex; align-items: stretch; gap: 8px; overflow-x: auto; padding: 8px 6px 4px 2px; scrollbar-width: thin; }
 .chip {
-  appearance: none; flex: 1 0 150px; min-width: 150px; text-align: left; cursor: pointer;
+  appearance: none; flex: 1 0 156px; min-width: 156px; max-width: 220px; text-align: left; cursor: pointer;
   background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 12px; padding: 8px 12px;
   transition: border-color 120ms ease, background-color 120ms ease;
 }
 .chip:hover { border-color: var(--border-strong); }
 .chip[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); background: var(--accent-soft); }
-.chip-row { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
-.chip-name { font-weight: 600; }
-.chip-ticker { font-size: 12px; color: var(--text-3); }
-.chip-price { font-variant-numeric: tabular-nums; }
-.chip-pct { font-variant-numeric: tabular-nums; font-size: 13px; }
-.chip-overview { display: flex; align-items: center; justify-content: center; font-weight: 600; flex-basis: 110px; min-width: 110px; }
+.chip-row { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; min-width: 0; }
+.chip-name { font-weight: 600; flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chip-ticker { font-size: 12px; color: var(--text-3); flex-shrink: 0; white-space: nowrap; }
+.chip-price { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.chip-pct { font-variant-numeric: tabular-nums; font-size: 13px; flex-shrink: 0; white-space: nowrap; }
+.chip-overview { display: flex; align-items: center; justify-content: center; font-weight: 600; flex-basis: 110px; min-width: 110px; max-width: none; }
 
 .up { color: var(--up); }
 .down { color: var(--down); }
@@ -259,9 +259,9 @@ html[data-theme="dark"] .mk-hk { color: #fbbf24; background: rgba(251, 191, 36, 
 .chip-dyn { position: relative; cursor: pointer; }
 .chip-dyn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .chip-preview { border-style: dashed; }
-.chip-x { position: absolute; top: -7px; right: -6px; width: 20px; height: 20px; border-radius: 50%; border: 1px solid var(--border-strong); background: var(--surface); color: var(--text-2); font-size: 14px; line-height: 1; cursor: pointer; padding: 0; display: none; }
-.chip-dyn:hover .chip-x, .chip-dyn:focus-within .chip-x { display: block; }
-@media (hover: none) { .chip-x { display: block; } }
+.chip-x { position: absolute; top: -7px; right: -6px; z-index: 2; width: 19px; height: 19px; border-radius: 50%; border: 1px solid var(--border-strong); background: var(--surface); color: var(--text-2); font-size: 13px; line-height: 1; cursor: pointer; padding: 0; display: none; align-items: center; justify-content: center; }
+.chip-dyn:hover .chip-x, .chip-dyn:focus-within .chip-x { display: inline-flex; }
+@media (hover: none) { .chip-x { display: inline-flex; } }
 .pin-btn.pinned { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
 .quote-hero { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 12px; }
 .qh-price { font-size: 28px; font-weight: 700; font-variant-numeric: tabular-nums; }
@@ -658,9 +658,9 @@ html[data-theme="dark"] .fomc-node.cpi-st-low .nd-badge, html[data-theme="dark"]
 .ia-disclosure a { color: var(--accent, #2563eb); }
 
 /* ---- Watchlist Navigation & Manager Modal ---- */
-.chip-nav { flex: 0 0 auto; min-width: 96px; padding: 8px 14px; font-weight: 600; }
+.chip-nav { flex: 0 0 auto; min-width: 96px; max-width: none; padding: 8px 14px; font-weight: 600; }
 .chip-manage {
-  display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; min-width: 104px;
+  display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; min-width: 104px; max-width: none;
   padding: 8px 12px; font-weight: 600; color: var(--text-2); border-style: dashed;
 }
 .chip-manage:hover { color: var(--accent); border-color: var(--accent); }
@@ -1087,7 +1087,8 @@ html[data-theme="dark"] .mc-earn-disclaimer { background: rgba(251, 191, 36, 0.1
   .subtabs { display: flex; width: 100%; }
   .subtab { flex: 1 0 auto; padding: 8px 12px; }
   .sh-price { font-size: 20px; }
-  .stock-selector .chip { flex-basis: 128px; min-width: 128px; }
+  .stock-selector .chip:not(.chip-manage):not(.chip-nav):not(.chip-overview) { flex: 0 0 144px; width: 144px; min-width: 144px; max-width: 144px; padding: 8px 10px; }
+  .stock-selector .chip-manage { flex: 0 0 auto; min-width: 96px; padding: 8px 12px; }
 }
 @media (max-width: 480px) {
   .subtabs-macro { gap: 2px; padding: 3px; }
