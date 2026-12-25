@@ -32,12 +32,15 @@
   function translateUrl(u) { return "https://translate.google.com/translate?sl=en&tl=zh-CN&u=" + encodeURIComponent(u); }
   function nn(v) { return v === null || v === undefined; }
 
-  function load() {
-    if (data) return Promise.resolve(data);
-    if (!loading) loading = fetch("data/cpi.json", { cache: "no-cache" }).then(function (r) {
-      if (!r.ok) throw new Error("HTTP " + r.status);
-      return r.json();
-    }).then(function (d) { data = d; return d; }, function (e) { loading = null; throw e; });
+  function load(force) {
+    if (data && !force) return Promise.resolve(data);
+    if (!loading || force) {
+      var req = SD.fetchJson ? SD.fetchJson("data/cpi.json", { force: !!force }) : fetch("data/cpi.json", { cache: force ? "reload" : "no-cache" }).then(function (r) {
+        if (!r.ok) throw new Error("HTTP " + r.status);
+        return r.json();
+      });
+      loading = req.then(function (d) { data = d; return d; }, function (e) { loading = null; throw e; });
+    }
     return loading;
   }
 
@@ -488,5 +491,5 @@
     });
   };
 
-  window.StockCpi = { reload: function () { data = null; loading = null; return load(); }, open: openModal, close: closeModal, ui: ui, getData: function () { return data; } };
+  window.StockCpi = { reload: function () { data = null; loading = null; return load(true); }, open: openModal, close: closeModal, ui: ui, getData: function () { return data; } };
 })();

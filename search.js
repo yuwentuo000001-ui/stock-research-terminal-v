@@ -31,10 +31,10 @@
     if (U.loaded) return Promise.resolve(U);
     if (U.loading) return U.loading;
     U.error = null;
-    U.loading = fetch("data/universe.json", { cache: "no-cache" }).then(function (r) {
+    U.loading = (SD.fetchJson ? SD.fetchJson("data/universe.json") : fetch("data/universe.json", { cache: "no-cache" }).then(function (r) {
       if (!r.ok) throw new Error("universe HTTP " + r.status);
       return r.json();
-    }).then(function (d) {
+    })).then(function (d) {
       var t = d.t2s || "";
       for (var i = 0; i + 1 < t.length; i += 2) U.t2s[t[i]] = t[i + 1];
       U.aliases = d.aliases || {};

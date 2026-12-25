@@ -90,6 +90,8 @@
   var readMap = {};          // key -> timestamp
   var settingsOpen = false;
   var saveWarn = "";
+  var clearReadArmed = false;
+  var clearReadTimer = null;
 
   function loadPrefs() {
     try {
@@ -284,10 +286,11 @@
     if (secState.loaded || secState.loading) return;
     secState.loading = true;
     secState.error = "";
-    fetch("data/sec_filings.json", { cache: "no-cache" }).then(function (r) {
+    var req = SD.fetchJson ? SD.fetchJson("data/sec_filings.json") : fetch("data/sec_filings.json", { cache: "no-cache" }).then(function (r) {
       if (!r.ok) throw new Error("HTTP " + r.status);
       return r.json();
-    }).then(function (d) {
+    });
+    req.then(function (d) {
       secState.loading = false;
       secState.loaded = true;
       secState.data = d || { ciks: {} };
@@ -457,20 +460,23 @@
     var filterTk = effectiveFeedTicker();
     var all = [];
     var seenUrl = {};
+    var globalRecentCount = 0;
     activeRows.forEach(function (s) {
-      if (filterTk !== "ALL" && s.ticker !== filterTk) return;
       (s.news || []).forEach(function (n) {
         if (!n || !n.title) return;
         var rkey = "news:" + s.ticker + ":" + (n.url || n.title);
         if (seenUrl[rkey]) return;
         seenUrl[rkey] = true;
         var dd = diffDays(todayStr, n.date);
+        var ageDays = isFinite(dd) ? dd : 999;
+        if (ageDays >= -1 && ageDays <= NEWS_RECENT_DAYS) globalRecentCount++;
+        if (filterTk !== "ALL" && s.ticker !== filterTk) return;
         all.push({
           key: rkey,
           ticker: s.ticker,
           stockName: s.name || s.ticker,
           date: n.date || "",
-          ageDays: isFinite(dd) ? dd : 999,
+          ageDays: ageDays,
           cat: n.cat || "",
           title: n.title,
           source: n.source || "",
@@ -492,6 +498,7 @@
       items: visible.slice(0, isRecent ? 10 : 6),
       isRecent: isRecent,
       recentCount: recent.length,
+      globalRecentCount: globalRecentCount,
       readCount: readCount,
       totalInPool: baseList.length
     };
@@ -731,7 +738,7 @@
       var emptyMsg = prefs.moversFilter === "held"
         ? '暂未记录持仓，可前往「总览持仓」录入持仓后在此追踪当日盈亏与异动。'
         : prefs.moversFilter === "alert"
-          ? '当前暂无触发 ≥' + esc(prefs.movePct) + '% 涨跌幅或 52 周极值预警的标的（可在「⚙ 关注设置」中调低阈值）。'
+          ? '当前暂无触发 ≥' + esc(prefs.movePct) + '% 涨跌幅或 52 周极值预警的标的（可在「关注设置」中调低阈值）。'
           : '暂无自选股或持仓记录。';
       return '<section class="card td-section">' + h + '<div class="td-quiet-note" style="margin-bottom:0">' + emptyMsg + '</div></section>';
     }
@@ -775,11 +782,14 @@
         return '<button type="button" class="btn td-fbtn' + (curTk === c.ticker ? " is-active" : "") + '" data-td-fticker="' + esc(c.ticker) + '">' + esc(c.name) + "</button>";
       }).join("");
     var readTotal = Object.keys(readMap).length;
+    var clearBtn = readTotal
+      ? '<button type="button" class="btn td-fbtn' + (clearReadArmed ? " is-danger" : "") + '" data-td-clear-read="1">' + (clearReadArmed ? "再次点击确认清空" : "清空已读") + '</button>'
+      : "";
     return '<div class="td-feed-toolbar">' +
       '<div class="td-filter-bar" role="group" aria-label="按自选股筛选资讯与公告">' + stockBtns + '</div>' +
       '<div class="td-read-ops">' +
         '<button type="button" class="btn td-fbtn' + (prefs.hideRead ? " is-active" : "") + '" data-td-toggle-hideread="1">' + (prefs.hideRead ? "仅看未读：开" : "隐藏已读") + (totalReadCount ? " (" + totalReadCount + ")" : "") + '</button>' +
-        (readTotal ? '<button type="button" class="btn td-fbtn" data-td-clear-read="1">清空已读</button>' : "") +
+        clearBtn +
       '</div>' +
     '</div>';
   }
@@ -908,7 +918,7 @@
         '<button type="button" class="td-kpi-card' + (evData.today.length ? " is-hot" : "") + '" data-td-jump="schedule"><span class="td-kpi-lbl">今日日程</span><b class="td-kpi-num">' + evData.today.length + "</b></button>" +
         '<button type="button" class="td-kpi-card' + (evData.week.length ? " is-hot" : "") + '" data-td-jump="schedule"><span class="td-kpi-lbl">近' + prefs.days + '日日程</span><b class="td-kpi-num">' + evData.week.length + "</b></button>" +
         '<button type="button" class="td-kpi-card' + (movers.alerts.length ? " is-hot" : "") + '" data-td-jump="movers"><span class="td-kpi-lbl">行情异动</span><b class="td-kpi-num">' + movers.alerts.length + "</b></button>" +
-        '<button type="button" class="td-kpi-card' + (newsData.recentCount ? " is-accent" : "") + '" data-td-jump="news"><span class="td-kpi-lbl">近48h资讯</span><b class="td-kpi-num">' + newsData.recentCount + "</b></button>" +
+        '<button type="button" class="td-kpi-card' + (newsData.globalRecentCount ? " is-accent" : "") + '" data-td-jump="news"><span class="td-kpi-lbl">近48h资讯</span><b class="td-kpi-num">' + newsData.globalRecentCount + "</b></button>" +
       "</div>" +
     "</header>";
 
@@ -934,8 +944,14 @@
     hostEl.innerHTML = renderHtml();
   }
 
+  function disarmClearRead() {
+    clearReadArmed = false;
+    if (clearReadTimer) { clearTimeout(clearReadTimer); clearReadTimer = null; }
+  }
+
   function mount(appEl) {
     hostEl = appEl;
+    disarmClearRead();
     triggerLiveData(false);
     ensureMacroEvents();
     ensureSecFilings();
@@ -983,6 +999,10 @@
       "[data-td-sec-top],[data-td-sec-up],[data-td-sec-down],[data-td-mfilter],[data-td-fticker]," +
       "[data-td-refresh-quotes],[data-td-read-toggle],[data-td-toggle-hideread],[data-td-clear-read]"
     ) : null;
+    if (clearReadArmed && (!t || !t.hasAttribute("data-td-clear-read"))) {
+      disarmClearRead();
+      if (!t) { redrawIfActive(); return; }
+    }
     if (!t) return;
 
     if (t.hasAttribute("data-td-jump")) {
@@ -993,7 +1013,11 @@
           redrawIfActive();
         } else {
           var targetBox = hostEl.querySelector('[data-td-sec-box="' + secKey + '"]');
-          if (targetBox && targetBox.scrollIntoView) targetBox.scrollIntoView({ behavior: "smooth", block: "start" });
+          if (targetBox) {
+            var groupEl = targetBox.closest ? targetBox.closest(".td-feed-group") : null;
+            var scrollEl = (groupEl && (groupEl.querySelector("[data-td-sec-box]") === targetBox || window.innerWidth > 900)) ? groupEl : targetBox;
+            if (scrollEl && scrollEl.scrollIntoView) scrollEl.scrollIntoView({ behavior: "smooth", block: "start" });
+          }
         }
       }
       return;
@@ -1065,6 +1089,17 @@
       return;
     }
     if (t.hasAttribute("data-td-clear-read")) {
+      if (!clearReadArmed) {
+        clearReadArmed = true;
+        clearReadTimer = setTimeout(function () {
+          clearReadArmed = false;
+          clearReadTimer = null;
+          redrawIfActive();
+        }, 4000);
+        redrawIfActive();
+        return;
+      }
+      disarmClearRead();
       clearReadMap();
       redrawIfActive();
       return;
@@ -1079,6 +1114,7 @@
       return;
     }
     if (t.hasAttribute("data-td-retry-sec")) {
+      if (SD.invalidateJsonCache) SD.invalidateJsonCache("data/sec_filings.json");
       secState.loaded = false;
       secState.loading = false;
       secState.error = "";
@@ -1110,8 +1146,10 @@
       if (SD.findStock && SD.findStock(tk)) {
         if (SD.openStock) SD.openStock(tk, sub);
       } else if (window.StockDashHooks && window.StockDashHooks.openPreview) {
+        var hMap = window.StockPortfolio && window.StockPortfolio.getAll ? window.StockPortfolio.getAll() : {};
+        var hName = (hMap[tk] && hMap[tk].name) || tk;
         SD.state.stockSub = sub;
-        window.StockDashHooks.openPreview(tk, tk);
+        window.StockDashHooks.openPreview(tk, hName);
       }
       window.scrollTo({ top: 0, behavior: "auto" });
     }
@@ -1163,6 +1201,10 @@
       redrawIfActive();
     }
   });
+  // 异步缓存检查完成后同步刷新「今日关注」顶部的缓存提示条
+  document.addEventListener("stockdash:stalechecked", function () {
+    redrawIfActive();
+  });
 
   window.StockDashHooks = window.StockDashHooks || {};
   window.StockDashHooks.renderToday = mount;
@@ -1170,6 +1212,7 @@
     mount: mount,
     getPrefs: function () { return sanitizePrefs(prefs); },
     refresh: function () {
+      if (SD.invalidateJsonCache) SD.invalidateJsonCache("data/sec_filings.json");
       macroState.loaded = false;
       secState.loaded = false;
       ensureMacroEvents();

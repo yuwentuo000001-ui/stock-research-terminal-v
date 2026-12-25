@@ -188,6 +188,7 @@
 
   // ---------------------------------------------------------------- data loading (lazy on #screener)
   function fetchJson(url) {
+    if (SD && typeof SD.fetchJson === "function") return SD.fetchJson(url);
     return fetch(url, { cache: "no-cache" }).then(function (r) {
       if (!r.ok) throw new Error(url + " HTTP " + r.status);
       return r.json();
