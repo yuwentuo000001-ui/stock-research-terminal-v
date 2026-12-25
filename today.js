@@ -1,5 +1,5 @@
 /* 今日关注（默认首屏）：聚合当天与近期最需要关注的宏观公布、自选财报日程、行情异动、持仓当日盈亏、近 48 小时新闻与 SEC 公告。
- * 纯静态实现，全部基于已有官方/行情数据源，零杜撰；点击任意卡片直达对应详情。 */
+ * 支持：自定义异动阈值与日程预警天数、板块显隐与置顶排序、异动/自选股快捷筛选、手动刷新实时价、资讯/SEC 已读标记（均持久化到 localStorage）。 */
 (function () {
   "use strict";
 
@@ -8,11 +8,24 @@
   var esc = SD.esc;
   var isNum = SD.isNum;
 
-  var MOVE_ALERT_PCT = 3.0;     // 单日涨跌幅 >= 3% 触发重点异动标记
+  var LS_PREFS = "stockdash.today.prefs.v1";
+  var LS_READ = "stockdash.today.read.v1";
+
   var NEAR_52W_RATIO = 0.05;    // 距 52 周高/低点 <= 5% 触发逼近标记
-  var UPCOMING_DAYS = 7;        // 重点日程窗口：未来 7 天
   var NEWS_RECENT_DAYS = 2;     // 近 48 小时新闻窗口（2 个自然日内）
   var SEC_RECENT_DAYS = 14;     // SEC 近期重要公告窗口（14 天内）
+  var READ_TTL_MS = 30 * 86400000;
+  var READ_MAX_ITEMS = 300;
+
+  var ALL_SECTIONS = ["schedule", "movers", "news", "sec"];
+  var SECTION_LABELS = {
+    schedule: "重点日程（宏观与财报）",
+    movers: "自选与持仓今日异动",
+    news: "最新重要资讯",
+    sec: "SEC 近期重要公告"
+  };
+  var MOVE_PRESETS = [1, 2, 3, 5];
+  var DAY_PRESETS = [3, 7, 14, 30];
 
   var FORM_ZH = {
     "10-K": "年报", "10-K/A": "年报修订", "10-KT": "过渡年报",
@@ -35,6 +48,112 @@
     PCE: { label: "美国 PCE", cls: "mc-b-pce", macroSub: "pce" },
     EARNINGS: { label: "预计财报", cls: "mc-b-earn", macroSub: "" }
   };
+
+  function defaultPrefs() {
+    return {
+      movePct: 3,
+      days: 7,
+      order: ALL_SECTIONS.slice(),
+      hidden: {},
+      moversFilter: "all",   // all | held | alert
+      feedTicker: "ALL",     // ALL 或 ticker
+      hideRead: false
+    };
+  }
+
+  function sanitizePrefs(raw) {
+    var d = defaultPrefs();
+    if (!raw || typeof raw !== "object") return d;
+    var mp = Number(raw.movePct);
+    if (isFinite(mp) && mp >= 0.5 && mp <= 20) d.movePct = Math.round(mp * 10) / 10;
+    var dy = Number(raw.days);
+    if (isFinite(dy) && dy >= 1 && dy <= 90) d.days = Math.round(dy);
+    if (Array.isArray(raw.order)) {
+      var ord = raw.order.filter(function (k) { return ALL_SECTIONS.indexOf(k) >= 0; });
+      ALL_SECTIONS.forEach(function (k) { if (ord.indexOf(k) < 0) ord.push(k); });
+      d.order = ord;
+    }
+    if (raw.hidden && typeof raw.hidden === "object") {
+      ALL_SECTIONS.forEach(function (k) { if (raw.hidden[k]) d.hidden[k] = true; });
+    }
+    if (raw.moversFilter === "all" || raw.moversFilter === "held" || raw.moversFilter === "alert") {
+      d.moversFilter = raw.moversFilter;
+    }
+    if (typeof raw.feedTicker === "string" && raw.feedTicker.trim()) {
+      d.feedTicker = raw.feedTicker.trim();
+    }
+    d.hideRead = !!raw.hideRead;
+    return d;
+  }
+
+  var prefs = defaultPrefs();
+  var readMap = {};          // key -> timestamp
+  var settingsOpen = false;
+  var saveWarn = "";
+
+  function loadPrefs() {
+    try {
+      var raw = localStorage.getItem(LS_PREFS);
+      prefs = raw ? sanitizePrefs(JSON.parse(raw)) : defaultPrefs();
+    } catch (e) {
+      prefs = defaultPrefs();
+    }
+  }
+  function savePrefs() {
+    try {
+      localStorage.setItem(LS_PREFS, JSON.stringify(prefs));
+      saveWarn = "";
+      return true;
+    } catch (e) {
+      saveWarn = "本地存储不可用，偏好设置仅在本次会话生效。";
+      return false;
+    }
+  }
+
+  function loadReadMap() {
+    readMap = {};
+    try {
+      var raw = JSON.parse(localStorage.getItem(LS_READ) || "null");
+      if (raw && typeof raw === "object") {
+        var cutoff = Date.now() - READ_TTL_MS;
+        Object.keys(raw).forEach(function (k) {
+          var ts = Number(raw[k]);
+          if (isFinite(ts) && ts >= cutoff) readMap[k] = ts;
+        });
+      }
+    } catch (e) {
+      readMap = {};
+    }
+  }
+  function saveReadMap() {
+    try {
+      var keys = Object.keys(readMap);
+      if (keys.length > READ_MAX_ITEMS) {
+        keys.sort(function (a, b) { return (readMap[b] || 0) - (readMap[a] || 0); });
+        var pruned = {};
+        keys.slice(0, READ_MAX_ITEMS).forEach(function (k) { pruned[k] = readMap[k]; });
+        readMap = pruned;
+      }
+      localStorage.setItem(LS_READ, JSON.stringify(readMap));
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+  function isRead(key) { return !!(key && readMap[key]); }
+  function markRead(key, val) {
+    if (!key) return;
+    if (val) readMap[key] = Date.now();
+    else delete readMap[key];
+    saveReadMap();
+  }
+  function clearReadMap() {
+    readMap = {};
+    saveReadMap();
+  }
+
+  loadPrefs();
+  loadReadMap();
 
   var macroState = { loaded: false, loading: false, events: [], error: "" };
   var secState = { loaded: false, loading: false, data: null, error: "" };
@@ -65,6 +184,17 @@
     var d = new Date(Date.UTC(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2])));
     var w = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"][d.getUTCDay()] || "";
     return Number(parts[0]) + "年" + Number(parts[1]) + "月" + Number(parts[2]) + "日 " + w + "（北京时间）";
+  }
+
+  function fmtBjClock(ts) {
+    if (!ts) return "";
+    try {
+      return new Intl.DateTimeFormat("zh-CN", {
+        timeZone: "Asia/Shanghai", hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false
+      }).format(new Date(ts));
+    } catch (e) {
+      return "";
+    }
   }
 
   function dateDayNum(ymd) {
@@ -163,14 +293,19 @@
       secState.data = d || { ciks: {} };
       redrawIfActive();
     }).catch(function (err) {
-      // 失败不永久锁死，允许切回或点击重试
       secState.loading = false;
       secState.error = (err && err.message) || "加载 SEC 公告快照失败";
       redrawIfActive();
     });
   }
 
-  function triggerLiveData() {
+  function allWatchAndHeldTickers() {
+    var activeRows = (SD.state.stocks || []).filter(function (s) { return !s.preview; });
+    var heldTickers = window.StockPortfolio && window.StockPortfolio.getAll ? Object.keys(window.StockPortfolio.getAll()) : [];
+    return activeRows.map(function (x) { return x.ticker; }).concat(heldTickers);
+  }
+
+  function triggerLiveData(force) {
     var activeRows = (SD.state.stocks || []).filter(function (s) { return !s.preview; });
     var dynRows = activeRows.filter(function (s) { return s.dynamic; });
     if (dynRows.length && window.StockDashHooks && window.StockDashHooks.ensureOverviewData) {
@@ -179,15 +314,20 @@
     if (window.StockPortfolio && window.StockPortfolio.heldNeedingQuotes && window.StockDashHooks && window.StockDashHooks.ensureHeldQuotes) {
       window.StockDashHooks.ensureHeldQuotes(window.StockPortfolio.heldNeedingQuotes());
     }
-    var heldTickers = window.StockPortfolio && window.StockPortfolio.getAll ? Object.keys(window.StockPortfolio.getAll()) : [];
+    var tickers = allWatchAndHeldTickers();
     if (window.StockLiveQuotes) {
-      window.StockLiveQuotes.ensure(activeRows.map(function (x) { return x.ticker; }).concat(heldTickers));
+      if (force && typeof window.StockLiveQuotes.refresh === "function") {
+        window.StockLiveQuotes.refresh(tickers);
+      } else {
+        window.StockLiveQuotes.ensure(tickers);
+      }
     }
   }
 
   // ---------------------------------------------------------------- 数据聚合计算
   function collectEvents(todayStr) {
     var list = macroState.events || [];
+    var winDays = prefs.days;
     var todayEvs = [];
     var weekEvs = [];
     var nextMacro = null;
@@ -199,7 +339,7 @@
       if (!isFinite(dd)) return;
       if (dd === 0) {
         todayEvs.push(ev);
-      } else if (dd > 0 && dd <= UPCOMING_DAYS) {
+      } else if (dd > 0 && dd <= winDays) {
         weekEvs.push(ev);
       }
       if (!ev.published && dd >= 0) {
@@ -225,6 +365,7 @@
   function collectMovers() {
     var activeRows = (SD.state.stocks || []).filter(function (s) { return !s.preview; });
     var holdingsMap = window.StockPortfolio && window.StockPortfolio.getAll ? window.StockPortfolio.getAll() : {};
+    var threshold = prefs.movePct;
     var items = [];
     var seen = {};
 
@@ -239,11 +380,11 @@
       if (isNum(m.dayPct)) {
         var absPct = Math.abs(m.dayPct);
         score += absPct * 10;
-        if (m.dayPct >= MOVE_ALERT_PCT) {
-          tags.push({ text: "大涨 ≥" + MOVE_ALERT_PCT + "%", cls: "td-tag-up" });
+        if (m.dayPct >= threshold) {
+          tags.push({ text: "大涨 ≥" + threshold + "%", cls: "td-tag-up" });
           score += 50;
-        } else if (m.dayPct <= -MOVE_ALERT_PCT) {
-          tags.push({ text: "大跌 ≤-" + MOVE_ALERT_PCT + "%", cls: "td-tag-down" });
+        } else if (m.dayPct <= -threshold) {
+          tags.push({ text: "大跌 ≤-" + threshold + "%", cls: "td-tag-down" });
           score += 50;
         }
       }
@@ -277,7 +418,6 @@
       pushItem(s, !!holdingsMap[s.ticker]);
     });
 
-    // 若有持仓股不在自选，也一并纳入异动监测
     Object.keys(holdingsMap).forEach(function (tk) {
       if (seen[tk]) return;
       var h = holdingsMap[tk];
@@ -293,21 +433,40 @@
     });
 
     var alerts = items.filter(function (x) { return x.hasAlert; });
-    return { all: items, alerts: alerts };
+    var held = items.filter(function (x) { return x.isHeld; });
+    return { all: items, alerts: alerts, held: held };
+  }
+
+  function activeStockChoices() {
+    return (SD.state.stocks || []).filter(function (s) { return !s.preview; }).map(function (s) {
+      return { ticker: s.ticker, name: s.name || s.ticker };
+    });
+  }
+
+  function effectiveFeedTicker() {
+    if (prefs.feedTicker === "ALL") return "ALL";
+    var list = activeStockChoices();
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].ticker === prefs.feedTicker) return prefs.feedTicker;
+    }
+    return "ALL";
   }
 
   function collectNews(todayStr) {
     var activeRows = (SD.state.stocks || []).filter(function (s) { return !s.preview; });
+    var filterTk = effectiveFeedTicker();
     var all = [];
     var seenUrl = {};
     activeRows.forEach(function (s) {
+      if (filterTk !== "ALL" && s.ticker !== filterTk) return;
       (s.news || []).forEach(function (n) {
         if (!n || !n.title) return;
-        var key = (n.url || n.title) + "|" + s.ticker;
-        if (seenUrl[key]) return;
-        seenUrl[key] = true;
-        var dd = diffDays(todayStr, n.date); // 距今天数，0 = 今天，1 = 昨天
+        var rkey = "news:" + s.ticker + ":" + (n.url || n.title);
+        if (seenUrl[rkey]) return;
+        seenUrl[rkey] = true;
+        var dd = diffDays(todayStr, n.date);
         all.push({
+          key: rkey,
           ticker: s.ticker,
           stockName: s.name || s.ticker,
           date: n.date || "",
@@ -315,7 +474,8 @@
           cat: n.cat || "",
           title: n.title,
           source: n.source || "",
-          url: n.url || ""
+          url: n.url || "",
+          read: isRead(rkey)
         });
       });
     });
@@ -324,19 +484,28 @@
       return 0;
     });
     var recent = all.filter(function (x) { return x.ageDays >= -1 && x.ageDays <= NEWS_RECENT_DAYS; });
-    if (recent.length) {
-      return { items: recent.slice(0, 10), isRecent: true, recentCount: recent.length };
-    }
-    return { items: all.slice(0, 6), isRecent: false, recentCount: 0 };
+    var isRecent = recent.length > 0;
+    var baseList = isRecent ? recent : all;
+    var readCount = baseList.filter(function (x) { return x.read; }).length;
+    var visible = prefs.hideRead ? baseList.filter(function (x) { return !x.read; }) : baseList;
+    return {
+      items: visible.slice(0, isRecent ? 10 : 6),
+      isRecent: isRecent,
+      recentCount: recent.length,
+      readCount: readCount,
+      totalInPool: baseList.length
+    };
   }
 
   function collectSecFilings(todayStr) {
     if (!secState.loaded || !secState.data || !secState.data.ciks) {
-      return { items: [], recentCount: 0, fallback: false };
+      return { items: [], recentCount: 0, readCount: 0, fallback: false };
     }
     var activeRows = (SD.state.stocks || []).filter(function (s) { return !s.preview; });
+    var filterTk = effectiveFeedTicker();
     var cikToStock = {};
     activeRows.forEach(function (s) {
+      if (filterTk !== "ALL" && s.ticker !== filterTk) return;
       var cik = s.secFilings && s.secFilings.cik;
       if (cik) cikToStock[String(cik)] = s;
     });
@@ -347,7 +516,6 @@
       var entry = ciksMap[cik];
       if (!entry || !Array.isArray(entry.f)) return;
       entry.f.forEach(function (r) {
-        // r: [form, filed, reportDate, acc, doc, items, desc]
         var form = String(r[0] || "").toUpperCase();
         if (!FORM_ZH[form]) return;
         var filed = String(r[1] || "");
@@ -357,7 +525,9 @@
           it = it.trim();
           return ITEM_ZH[it] ? it + " " + ITEM_ZH[it] : "";
         }).filter(Boolean).slice(0, 2).join(" · ");
+        var rkey = "sec:" + cik + ":" + String(r[3] || (form + ":" + filed));
         all.push({
+          key: rkey,
           ticker: s.ticker,
           stockName: s.name || s.ticker,
           cik: cik,
@@ -367,7 +537,8 @@
           reportDate: String(r[2] || ""),
           ageDays: isFinite(age) ? age : 999,
           itemNotes: itemNotes,
-          url: fmtSecUrl(cik, r[3], r[4])
+          url: fmtSecUrl(cik, r[3], r[4]),
+          read: isRead(rkey)
         });
       });
     });
@@ -376,13 +547,71 @@
       return 0;
     });
     var recent = all.filter(function (x) { return x.ageDays >= -1 && x.ageDays <= SEC_RECENT_DAYS; });
-    if (recent.length) {
-      return { items: recent.slice(0, 8), recentCount: recent.length, fallback: false };
-    }
-    return { items: all.slice(0, 5), recentCount: 0, fallback: true };
+    var fallback = recent.length === 0;
+    var baseList = fallback ? all : recent;
+    var readCount = baseList.filter(function (x) { return x.read; }).length;
+    var visible = prefs.hideRead ? baseList.filter(function (x) { return !x.read; }) : baseList;
+    return {
+      items: visible.slice(0, fallback ? 5 : 8),
+      recentCount: recent.length,
+      readCount: readCount,
+      fallback: fallback
+    };
   }
 
-  // ---------------------------------------------------------------- 视图渲染
+  // ---------------------------------------------------------------- 设置面板渲染
+  function renderSettingsPanel() {
+    if (!settingsOpen) return "";
+    var moveBtns = MOVE_PRESETS.map(function (p) {
+      var on = Math.abs(prefs.movePct - p) < 0.01;
+      return '<button type="button" class="btn td-opt-btn' + (on ? " is-active" : "") + '" data-td-move-preset="' + p + '">' + p + '%</button>';
+    }).join("");
+    var dayBtns = DAY_PRESETS.map(function (d) {
+      var on = prefs.days === d;
+      return '<button type="button" class="btn td-opt-btn' + (on ? " is-active" : "") + '" data-td-day-preset="' + d + '">近 ' + d + ' 天</button>';
+    }).join("");
+
+    var secRows = prefs.order.map(function (id, idx) {
+      var vis = !prefs.hidden[id];
+      return '<div class="td-cfg-sec-row">' +
+        '<label class="td-cfg-chk"><input type="checkbox" data-td-sec-vis="' + esc(id) + '"' + (vis ? " checked" : "") + '><span>' + esc(SECTION_LABELS[id] || id) + '</span></label>' +
+        '<div class="td-cfg-ops">' +
+          '<button type="button" class="btn td-mini-btn" data-td-sec-top="' + esc(id) + '"' + (idx === 0 ? " disabled" : "") + '>置顶</button>' +
+          '<button type="button" class="btn td-mini-btn" data-td-sec-up="' + esc(id) + '"' + (idx === 0 ? " disabled" : "") + ' aria-label="上移">↑</button>' +
+          '<button type="button" class="btn td-mini-btn" data-td-sec-down="' + esc(id) + '"' + (idx === prefs.order.length - 1 ? " disabled" : "") + ' aria-label="下移">↓</button>' +
+        '</div>' +
+      '</div>';
+    }).join("");
+
+    return '<section class="card td-settings" aria-label="今日关注偏好设置">' +
+      '<div class="td-cfg-head">' +
+        '<div><b>关注偏好设置</b><span class="muted small">自动保存在本机浏览器，立即生效</span></div>' +
+        '<div class="td-cfg-head-acts">' +
+          '<button type="button" class="btn td-mini-btn" data-td-reset-prefs="1">恢复默认</button>' +
+          '<button type="button" class="btn td-mini-btn" data-td-toggle-settings="1">收起</button>' +
+        '</div>' +
+      '</div>' +
+      (saveWarn ? '<div class="td-quiet-note">' + esc(saveWarn) + '</div>' : "") +
+      '<div class="td-cfg-grid">' +
+        '<div class="td-cfg-group">' +
+          '<div class="td-cfg-lbl">单日涨跌幅异动阈值</div>' +
+          '<div class="td-cfg-row">' + moveBtns +
+            '<label class="td-cfg-custom">自定义 <input type="number" id="td-move-input" min="0.5" max="20" step="0.5" value="' + esc(prefs.movePct) + '" aria-label="自定义异动百分比">%</label>' +
+          '</div>' +
+        '</div>' +
+        '<div class="td-cfg-group">' +
+          '<div class="td-cfg-lbl">重点日程提前预警窗口</div>' +
+          '<div class="td-cfg-row">' + dayBtns + '</div>' +
+        '</div>' +
+      '</div>' +
+      '<div class="td-cfg-group" style="margin-top:12px">' +
+        '<div class="td-cfg-lbl">板块显示与排序（勾选显隐，可置顶或调整先后顺序）</div>' +
+        '<div class="td-cfg-sec-list">' + secRows + '</div>' +
+      '</div>' +
+    '</section>';
+  }
+
+  // ---------------------------------------------------------------- 各板块渲染
   function eventRowHtml(ev, todayStr, isToday) {
     var tm = TYPE_META[ev.type] || { label: ev.type, cls: "mc-b-fomc", macroSub: "" };
     var dd = diffDays(ev.beijingDate, todayStr);
@@ -417,7 +646,8 @@
   }
 
   function renderScheduleSection(evData, todayStr) {
-    var head = '<div class="td-sec-head"><div><h3>今日与近 7 日重点日程</h3>' +
+    var winDays = prefs.days;
+    var head = '<div class="td-sec-head"><div><h3>今日与近 ' + winDays + ' 日重点日程</h3>' +
       '<span class="muted small">美联储 FOMC · 非农 · CPI · PCE（北京时间）与自选股预计财报日</span></div>' +
       '<button type="button" class="btn td-more-btn" data-td-tab="calendar">完整事件日历 →</button></div>';
 
@@ -434,11 +664,11 @@
       h += '<div class="td-ev-list">' + evData.today.map(function (ev) { return eventRowHtml(ev, todayStr, true); }).join("") + "</div>";
     }
     if (evData.week.length) {
-      h += '<div class="td-sub-lbl" style="margin-top:' + (evData.today.length ? "12px" : "0") + '">未来 7 天日程（' + evData.week.length + " 项）</div>";
+      h += '<div class="td-sub-lbl" style="margin-top:' + (evData.today.length ? "12px" : "0") + '">未来 ' + winDays + ' 天日程（' + evData.week.length + " 项）</div>";
       h += '<div class="td-ev-list">' + evData.week.map(function (ev) { return eventRowHtml(ev, todayStr, false); }).join("") + "</div>";
     }
     if (!evData.today.length && !evData.week.length) {
-      h += '<div class="td-quiet-note">今天与未来 7 天暂无重大宏观公布或自选财报，以下为距离最近的关键节点倒计时：</div>';
+      h += '<div class="td-quiet-note">今天与未来 ' + winDays + ' 天暂无重大宏观公布或自选财报，以下为距离最近的关键节点倒计时：</div>';
       var fallbacks = [];
       if (evData.nextMacro) fallbacks.push(evData.nextMacro);
       if (evData.nextEarn) fallbacks.push(evData.nextEarn);
@@ -448,7 +678,7 @@
         h += '<p class="muted small" style="margin:6px 0 0">暂无待公布的日程记录。</p>';
       }
     } else if (!evData.today.length) {
-      h += '<p class="muted small" style="margin:8px 0 0">今天暂无宏观公布或自选财报，上方已自动展示未来 7 天即将到来的节点。</p>';
+      h += '<p class="muted small" style="margin:8px 0 0">今天暂无宏观公布或自选财报，上方已自动展示未来 ' + winDays + ' 天即将到来的节点。</p>';
     }
     return '<section class="card td-section">' + h + "</section>";
   }
@@ -474,24 +704,45 @@
   }
 
   function renderMoversSection(movers) {
+    var LQ = window.StockLiveQuotes;
+    var loading = LQ && typeof LQ.isLoading === "function" && LQ.isLoading();
+    var lastTs = LQ && typeof LQ.lastUpdatedAt === "function" ? LQ.lastUpdatedAt() : 0;
+    var clockTxt = lastTs ? "最近刷新 " + fmtBjClock(lastTs) : "";
+
     var head = '<div class="td-sec-head"><div><h3>自选与持仓今日异动</h3>' +
-      '<span class="muted small">自动标记单日波动 ≥' + MOVE_ALERT_PCT + '% 或逼近 52 周高/低点的标的；接入腾讯实时报价</span></div>' +
-      '<button type="button" class="btn td-more-btn" data-td-tab="overview">全部对比 →</button></div>';
+      '<span class="muted small">单日波动 ≥' + esc(prefs.movePct) + '% 或逼近 52 周高/低点触发预警' + (clockTxt ? " · " + esc(clockTxt) : "") + '</span></div>' +
+      '<div class="td-head-btns">' +
+        '<button type="button" class="btn td-more-btn" data-td-refresh-quotes="1"' + (loading ? " disabled" : "") + '>' + (loading ? "刷新中…" : "↻ 刷新行情") + '</button>' +
+        '<button type="button" class="btn td-more-btn" data-td-tab="overview">全部对比 →</button>' +
+      '</div></div>';
+
+    var filterBar = '<div class="td-filter-bar" role="group" aria-label="行情异动筛选">' +
+      '<button type="button" class="btn td-fbtn' + (prefs.moversFilter === "all" ? " is-active" : "") + '" data-td-mfilter="all">全部 (' + movers.all.length + ')</button>' +
+      '<button type="button" class="btn td-fbtn' + (prefs.moversFilter === "held" ? " is-active" : "") + '" data-td-mfilter="held">仅持仓 (' + movers.held.length + ')</button>' +
+      '<button type="button" class="btn td-fbtn' + (prefs.moversFilter === "alert" ? " is-active" : "") + '" data-td-mfilter="alert">仅异动 (' + movers.alerts.length + ')</button>' +
+    '</div>';
 
     var pfHtml = renderPortfolioStrip();
-    var h = head + pfHtml;
+    var h = head + pfHtml + filterBar;
 
-    if (!movers.all.length) {
-      return '<section class="card td-section">' + h + '<p class="muted small" style="margin:0">暂无自选股或持仓记录。</p></section>';
+    var list = prefs.moversFilter === "held" ? movers.held : (prefs.moversFilter === "alert" ? movers.alerts : movers.all);
+
+    if (!list.length) {
+      var emptyMsg = prefs.moversFilter === "held"
+        ? '暂未记录持仓，可前往「总览持仓」录入持仓后在此追踪当日盈亏与异动。'
+        : prefs.moversFilter === "alert"
+          ? '当前暂无触发 ≥' + esc(prefs.movePct) + '% 涨跌幅或 52 周极值预警的标的（可在「⚙ 关注设置」中调低阈值）。'
+          : '暂无自选股或持仓记录。';
+      return '<section class="card td-section">' + h + '<div class="td-quiet-note" style="margin-bottom:0">' + emptyMsg + '</div></section>';
     }
 
-    if (!movers.alerts.length) {
-      h += '<div class="td-quiet-note">今日自选与持仓暂无 ≥' + MOVE_ALERT_PCT + '% 大幅异动或 52 周极值触发，以下按当日波动幅度排序速览：</div>';
-    } else {
+    if (prefs.moversFilter === "all" && !movers.alerts.length) {
+      h += '<div class="td-quiet-note">今日自选与持仓暂无 ≥' + esc(prefs.movePct) + '% 大幅异动或 52 周极值触发，以下按当日波动幅度排序速览：</div>';
+    } else if (prefs.moversFilter === "all") {
       h += '<div class="td-sub-lbl">触发异动提醒（' + movers.alerts.length + ' 只） · 其余标的按波动幅度紧随其后</div>';
     }
 
-    var cards = movers.all.map(function (it) {
+    var cards = list.map(function (it) {
       var pCls = isNum(it.dayPct) && SD.pctClass ? SD.pctClass(it.dayPct) : "";
       var priceTxt = SD.fmtPrice ? SD.fmtPrice(it.price, it.currency) : (isNum(it.price) ? String(it.price) : "—");
       var pctTxt = SD.fmtPct ? SD.fmtPct(it.dayPct) : (isNum(it.dayPct) ? it.dayPct.toFixed(2) + "%" : "—");
@@ -516,30 +767,53 @@
     return '<section class="card td-section">' + h + "</section>";
   }
 
-  function renderNewsCard(newsData) {
+  function renderFeedControlsBar(totalReadCount) {
+    var choices = activeStockChoices();
+    var curTk = effectiveFeedTicker();
+    var stockBtns = '<button type="button" class="btn td-fbtn' + (curTk === "ALL" ? " is-active" : "") + '" data-td-fticker="ALL">全部自选</button>' +
+      choices.map(function (c) {
+        return '<button type="button" class="btn td-fbtn' + (curTk === c.ticker ? " is-active" : "") + '" data-td-fticker="' + esc(c.ticker) + '">' + esc(c.name) + "</button>";
+      }).join("");
+    var readTotal = Object.keys(readMap).length;
+    return '<div class="td-feed-toolbar">' +
+      '<div class="td-filter-bar" role="group" aria-label="按自选股筛选资讯与公告">' + stockBtns + '</div>' +
+      '<div class="td-read-ops">' +
+        '<button type="button" class="btn td-fbtn' + (prefs.hideRead ? " is-active" : "") + '" data-td-toggle-hideread="1">' + (prefs.hideRead ? "仅看未读：开" : "隐藏已读") + (totalReadCount ? " (" + totalReadCount + ")" : "") + '</button>' +
+        (readTotal ? '<button type="button" class="btn td-fbtn" data-td-clear-read="1">清空已读</button>' : "") +
+      '</div>' +
+    '</div>';
+  }
+
+  function renderNewsCard(newsData, includeToolbar, totalReadCount) {
     var sub = newsData.isRecent
       ? "近 48 小时内共 " + newsData.recentCount + " 条自选相关更新"
       : "近 48 小时暂无新资讯，以下为最近更新";
     var h = '<div class="td-sec-head"><div><h3>最新重要资讯</h3><span class="muted small">' + esc(sub) + "</span></div></div>";
+    if (includeToolbar) h += renderFeedControlsBar(totalReadCount);
     if (!newsData.items.length) {
-      return '<section class="card td-section">' + h + '<p class="muted small" style="margin:0">暂无自选股新闻数据。</p></section>';
+      var msg = prefs.hideRead && newsData.readCount > 0
+        ? "当前筛选下的资讯已全部标为已读。"
+        : "当前筛选下暂无自选股新闻数据。";
+      return '<section class="card td-section">' + h + '<p class="muted small" style="margin:0">' + esc(msg) + "</p></section>";
     }
     h += '<ul class="td-feed">' + newsData.items.map(function (n) {
       var ageTag = n.ageDays <= 0 ? '<span class="td-pill-now">今日</span>' : (n.ageDays === 1 ? '<span class="td-pill-soft">昨日</span>' : "");
-      return '<li class="td-feed-item">' +
+      return '<li class="td-feed-item' + (n.read ? " is-read" : "") + '">' +
         '<div class="td-feed-meta">' +
           '<button type="button" class="td-stk-chip" data-td-stock="' + esc(n.ticker) + '" data-td-sub="filings">' + esc(n.stockName) + "</button>" +
           ageTag +
           (n.cat ? '<span class="td-cat">' + esc(n.cat) + "</span>" : "") +
+          (n.read ? '<span class="td-read-pill">已读</span>' : "") +
           '<span class="muted small">' + esc(n.date) + (n.source ? " · " + esc(n.source) : "") + "</span>" +
+          '<button type="button" class="td-read-btn" data-td-read-toggle="' + esc(n.key) + '" title="' + (n.read ? "恢复未读" : "标为已读") + '">' + (n.read ? "未读" : "✓ 已读") + "</button>" +
         "</div>" +
-        '<a class="td-feed-title" href="' + esc(safeUrl(n.url)) + '" target="_blank" rel="noopener noreferrer">' + esc(n.title) + " ↗</a>" +
+        '<a class="td-feed-title" data-td-read-link="' + esc(n.key) + '" href="' + esc(safeUrl(n.url)) + '" target="_blank" rel="noopener noreferrer">' + esc(n.title) + " ↗</a>" +
       "</li>";
     }).join("") + "</ul>";
     return '<section class="card td-section">' + h + "</section>";
   }
 
-  function renderSecCard(secData) {
+  function renderSecCard(secData, includeToolbar, totalReadCount) {
     var sub = secState.loading && !secState.loaded
       ? "正在读取 SEC EDGAR 官方公告快照…"
       : secState.error
@@ -548,6 +822,7 @@
           ? "近 " + SEC_RECENT_DAYS + " 天无新提交，以下为自选美股最近披露"
           : "自选美股近 " + SEC_RECENT_DAYS + " 天内共 " + secData.recentCount + " 份重要申报";
     var h = '<div class="td-sec-head"><div><h3>SEC 近期重要公告</h3><span class="muted small">' + esc(sub) + "</span></div></div>";
+    if (includeToolbar) h += renderFeedControlsBar(totalReadCount);
 
     if (secState.loading && !secState.loaded) {
       return '<section class="card td-section">' + h + '<p class="muted small" style="margin:0">加载中…</p></section>';
@@ -556,25 +831,58 @@
       return '<section class="card td-section">' + h + '<div class="search-note">无法加载 data/sec_filings.json（' + esc(secState.error) + '）。<button type="button" class="btn" data-td-retry-sec="1" style="margin-left:8px">重试</button></div></section>';
     }
     if (!secData.items.length) {
-      return '<section class="card td-section">' + h + '<p class="muted small" style="margin:0">当前自选股中暂无 SEC 公告记录（仅美股向 SEC EDGAR 申报）。</p></section>';
+      var msg = prefs.hideRead && secData.readCount > 0
+        ? "当前筛选下的 SEC 公告已全部标为已读。"
+        : "当前筛选下暂无 SEC 公告记录（仅美股向 SEC EDGAR 申报）。";
+      return '<section class="card td-section">' + h + '<p class="muted small" style="margin:0">' + esc(msg) + "</p></section>";
     }
     h += '<ul class="td-feed">' + secData.items.map(function (f) {
       var isNew = f.ageDays <= NEWS_RECENT_DAYS;
-      return '<li class="td-feed-item">' +
+      return '<li class="td-feed-item' + (f.read ? " is-read" : "") + '">' +
         '<div class="td-feed-meta">' +
           '<button type="button" class="td-stk-chip" data-td-stock="' + esc(f.ticker) + '" data-td-sub="filings">' + esc(f.stockName) + "</button>" +
           '<span class="td-form-badge">' + esc(f.form) + " · " + esc(f.formZh) + "</span>" +
           (isNew ? '<span class="td-pill-now">近48h</span>' : "") +
+          (f.read ? '<span class="td-read-pill">已读</span>' : "") +
           '<span class="muted small">提交于 ' + esc(f.filed) + "</span>" +
+          '<button type="button" class="td-read-btn" data-td-read-toggle="' + esc(f.key) + '" title="' + (f.read ? "恢复未读" : "标为已读") + '">' + (f.read ? "未读" : "✓ 已读") + "</button>" +
         "</div>" +
         '<div class="td-sec-line">' +
-          '<a class="td-feed-title" href="' + esc(safeUrl(f.url)) + '" target="_blank" rel="noopener noreferrer">' +
+          '<a class="td-feed-title" data-td-read-link="' + esc(f.key) + '" href="' + esc(safeUrl(f.url)) + '" target="_blank" rel="noopener noreferrer">' +
             esc(f.itemNotes || (f.reportDate ? "报告期截止 " + f.reportDate : "打开 SEC 官方申报原件")) +
           " ↗</a>" +
         "</div>" +
       "</li>";
     }).join("") + "</ul>";
     return '<section class="card td-section">' + h + "</section>";
+  }
+
+  function renderOrderedSections(evData, movers, newsData, secData, todayStr) {
+    var visible = prefs.order.filter(function (k) { return !prefs.hidden[k]; });
+    if (!visible.length) {
+      return '<section class="card td-section"><div class="td-quiet-note" style="margin-bottom:0">你已隐藏全部今日关注板块。<button type="button" class="btn td-mini-btn" data-td-toggle-settings="1" style="margin-left:8px">打开关注设置恢复显示</button></div></section>';
+    }
+    var totalRead = (newsData.readCount || 0) + (secData.readCount || 0);
+    var out = [];
+    var i = 0;
+    while (i < visible.length) {
+      var cur = visible[i];
+      var next = visible[i + 1];
+      // 当「最新资讯」与「SEC 公告」均开启且相邻时，公用顶部筛选条并排双栏展示
+      if ((cur === "news" && next === "sec") || (cur === "sec" && next === "news")) {
+        var firstHtml = cur === "news" ? renderNewsCard(newsData, false, totalRead) : renderSecCard(secData, false, totalRead);
+        var secondHtml = next === "news" ? renderNewsCard(newsData, false, totalRead) : renderSecCard(secData, false, totalRead);
+        out.push('<div class="td-feed-group">' + renderFeedControlsBar(totalRead) + '<div class="td-two-col">' + firstHtml + secondHtml + "</div></div>");
+        i += 2;
+        continue;
+      }
+      if (cur === "schedule") out.push(renderScheduleSection(evData, todayStr));
+      else if (cur === "movers") out.push(renderMoversSection(movers));
+      else if (cur === "news") out.push(renderNewsCard(newsData, true, totalRead));
+      else if (cur === "sec") out.push(renderSecCard(secData, true, totalRead));
+      i += 1;
+    }
+    return out.join("");
   }
 
   function renderHtml() {
@@ -584,22 +892,28 @@
     var newsData = collectNews(todayStr);
     var secData = collectSecFilings(todayStr);
     var staleTxt = SD.staleSummary ? SD.staleSummary() : "";
+    var hiddenCount = ALL_SECTIONS.filter(function (k) { return !!prefs.hidden[k]; }).length;
 
     var hero = '<div class="section-head td-head">' +
       '<div>' +
         '<h2 class="stock-title">今日关注 <span class="n">' + esc(bjHeaderDate(todayStr)) + "</span></h2>" +
         '<div class="td-kpi-bar">' +
           '<span class="td-kpi' + (evData.today.length ? " is-hot" : "") + '">今日日程 <b>' + evData.today.length + "</b></span>" +
-          '<span class="td-kpi">近7日日程 <b>' + evData.week.length + "</b></span>" +
+          '<span class="td-kpi">近' + prefs.days + '日日程 <b>' + evData.week.length + "</b></span>" +
           '<span class="td-kpi' + (movers.alerts.length ? " is-hot" : "") + '">行情异动 <b>' + movers.alerts.length + "</b></span>" +
           '<span class="td-kpi">近48h资讯 <b>' + newsData.recentCount + "</b></span>" +
         "</div>" +
       "</div>" +
       '<div class="toolbar spacer">' +
+        '<button type="button" class="btn' + (settingsOpen ? " is-active" : "") + '" data-td-toggle-settings="1" aria-expanded="' + settingsOpen + '">⚙ 关注设置</button>' +
         '<button type="button" class="btn" data-td-tab="overview">总览持仓</button>' +
         '<button type="button" class="btn" data-td-tab="calendar">事件日历</button>' +
       "</div>" +
     "</div>";
+
+    var hiddenNotice = (!settingsOpen && hiddenCount > 0)
+      ? '<div class="td-hidden-bar">已隐藏 ' + hiddenCount + ' 个板块 <button type="button" class="btn td-mini-btn" data-td-toggle-settings="1">调整显示</button></div>'
+      : "";
 
     var staleBanner = staleTxt
       ? '<div class="stale-banner">缓存提示：' + esc(staleTxt) + '。可点击顶栏「刷新数据」重新同步最新数据。</div>'
@@ -607,13 +921,10 @@
 
     return '<div class="td-wrap">' +
       hero +
+      renderSettingsPanel() +
+      hiddenNotice +
       staleBanner +
-      renderScheduleSection(evData, todayStr) +
-      renderMoversSection(movers) +
-      '<div class="td-two-col">' +
-        renderNewsCard(newsData) +
-        renderSecCard(secData) +
-      "</div>" +
+      renderOrderedSections(evData, movers, newsData, secData, todayStr) +
     "</div>";
   }
 
@@ -624,17 +935,125 @@
 
   function mount(appEl) {
     hostEl = appEl;
-    triggerLiveData();
+    triggerLiveData(false);
     ensureMacroEvents();
     ensureSecFilings();
     appEl.innerHTML = renderHtml();
   }
 
   // ---------------------------------------------------------------- 事件交互
+  function moveSection(id, delta) {
+    var idx = prefs.order.indexOf(id);
+    if (idx < 0) return;
+    var to = idx + delta;
+    if (to < 0 || to >= prefs.order.length) return;
+    var tmp = prefs.order[to];
+    prefs.order[to] = prefs.order[idx];
+    prefs.order[idx] = tmp;
+    savePrefs();
+    redrawIfActive();
+  }
+
+  function pinSectionTop(id) {
+    var idx = prefs.order.indexOf(id);
+    if (idx <= 0) return;
+    prefs.order.splice(idx, 1);
+    prefs.order.unshift(id);
+    savePrefs();
+    redrawIfActive();
+  }
+
   document.addEventListener("click", function (e) {
     if (!isTodayActive()) return;
-    var t = e.target && e.target.closest ? e.target.closest("[data-td-event],[data-td-stock],[data-td-tab],[data-td-retry-macro],[data-td-retry-sec]") : null;
+    var link = e.target && e.target.closest ? e.target.closest("[data-td-read-link]") : null;
+    if (link) {
+      var lkey = link.getAttribute("data-td-read-link");
+      if (lkey && !isRead(lkey)) {
+        markRead(lkey, true);
+        // 延迟一帧重绘，不阻断浏览器新标签页打开链接
+        setTimeout(redrawIfActive, 0);
+      }
+      return;
+    }
+
+    var t = e.target && e.target.closest ? e.target.closest(
+      "[data-td-event],[data-td-stock],[data-td-tab],[data-td-retry-macro],[data-td-retry-sec]," +
+      "[data-td-toggle-settings],[data-td-reset-prefs],[data-td-move-preset],[data-td-day-preset]," +
+      "[data-td-sec-top],[data-td-sec-up],[data-td-sec-down],[data-td-mfilter],[data-td-fticker]," +
+      "[data-td-refresh-quotes],[data-td-read-toggle],[data-td-toggle-hideread],[data-td-clear-read]"
+    ) : null;
     if (!t) return;
+
+    if (t.hasAttribute("data-td-toggle-settings")) {
+      settingsOpen = !settingsOpen;
+      redrawIfActive();
+      return;
+    }
+    if (t.hasAttribute("data-td-reset-prefs")) {
+      prefs = defaultPrefs();
+      savePrefs();
+      redrawIfActive();
+      return;
+    }
+    if (t.hasAttribute("data-td-move-preset")) {
+      var mp = Number(t.getAttribute("data-td-move-preset"));
+      if (isFinite(mp) && mp >= 0.5 && mp <= 20) {
+        prefs.movePct = Math.round(mp * 10) / 10;
+        savePrefs();
+        redrawIfActive();
+      }
+      return;
+    }
+    if (t.hasAttribute("data-td-day-preset")) {
+      var dy = Number(t.getAttribute("data-td-day-preset"));
+      if (isFinite(dy) && dy >= 1 && dy <= 90) {
+        prefs.days = Math.round(dy);
+        savePrefs();
+        redrawIfActive();
+      }
+      return;
+    }
+    if (t.hasAttribute("data-td-sec-top")) { pinSectionTop(t.getAttribute("data-td-sec-top")); return; }
+    if (t.hasAttribute("data-td-sec-up")) { moveSection(t.getAttribute("data-td-sec-up"), -1); return; }
+    if (t.hasAttribute("data-td-sec-down")) { moveSection(t.getAttribute("data-td-sec-down"), 1); return; }
+
+    if (t.hasAttribute("data-td-mfilter")) {
+      var mf = t.getAttribute("data-td-mfilter");
+      if (mf === "all" || mf === "held" || mf === "alert") {
+        prefs.moversFilter = mf;
+        savePrefs();
+        redrawIfActive();
+      }
+      return;
+    }
+    if (t.hasAttribute("data-td-fticker")) {
+      prefs.feedTicker = t.getAttribute("data-td-fticker") || "ALL";
+      savePrefs();
+      redrawIfActive();
+      return;
+    }
+    if (t.hasAttribute("data-td-refresh-quotes")) {
+      triggerLiveData(true);
+      redrawIfActive();
+      return;
+    }
+    if (t.hasAttribute("data-td-read-toggle")) {
+      var rkey = t.getAttribute("data-td-read-toggle");
+      markRead(rkey, !isRead(rkey));
+      redrawIfActive();
+      return;
+    }
+    if (t.hasAttribute("data-td-toggle-hideread")) {
+      prefs.hideRead = !prefs.hideRead;
+      savePrefs();
+      redrawIfActive();
+      return;
+    }
+    if (t.hasAttribute("data-td-clear-read")) {
+      clearReadMap();
+      redrawIfActive();
+      return;
+    }
 
     if (t.hasAttribute("data-td-retry-macro")) {
       macroState.loaded = false;
@@ -683,6 +1102,32 @@
     }
   });
 
+  document.addEventListener("change", function (e) {
+    if (!isTodayActive()) return;
+    var el = e.target;
+    if (!el) return;
+    if (el.hasAttribute && el.hasAttribute("data-td-sec-vis")) {
+      var id = el.getAttribute("data-td-sec-vis");
+      if (ALL_SECTIONS.indexOf(id) >= 0) {
+        if (el.checked) delete prefs.hidden[id];
+        else prefs.hidden[id] = true;
+        savePrefs();
+        redrawIfActive();
+      }
+      return;
+    }
+    if (el.id === "td-move-input") {
+      var v = Number(el.value);
+      if (isFinite(v) && v >= 0.5 && v <= 20) {
+        prefs.movePct = Math.round(v * 10) / 10;
+        savePrefs();
+        redrawIfActive();
+      } else {
+        el.value = String(prefs.movePct);
+      }
+    }
+  });
+
   document.addEventListener("keydown", function (e) {
     if (!isTodayActive()) return;
     if (e.key !== "Enter" && e.key !== " ") return;
@@ -708,11 +1153,13 @@
   window.StockDashHooks.renderToday = mount;
   window.StockToday = {
     mount: mount,
+    getPrefs: function () { return sanitizePrefs(prefs); },
     refresh: function () {
       macroState.loaded = false;
       secState.loaded = false;
       ensureMacroEvents();
       ensureSecFilings();
+      triggerLiveData(true);
       redrawIfActive();
     }
   };
