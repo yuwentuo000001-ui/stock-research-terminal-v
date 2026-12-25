@@ -561,8 +561,12 @@
           date: n.date || "",
           ageDays: ageDays,
           cat: n.cat || "",
-          title: n.title,
-          source: n.source || "",
+          title: n.titleZh || n.title,
+          titleOrig: n.title || "",
+          hasZh: !!(n.titleZh && n.titleZh !== n.title),
+          untranslated: !n.titleZh && /[A-Za-z]{4,}/.test(n.title || "") && !/[\u4e00-\u9fff]/.test(n.title || ""),
+          source: n.sourceZh || n.source || "",
+          sourceOrig: n.source || "",
           url: n.url || "",
           read: isRead(rkey)
         });
@@ -891,16 +895,28 @@
     }
     h += '<ul class="td-feed">' + newsData.items.map(function (n) {
       var ageTag = n.ageDays <= 0 ? '<span class="td-pill-now">今日</span>' : (n.ageDays === 1 ? '<span class="td-pill-soft">昨日</span>' : "");
+      var rawTag = n.untranslated ? '<span class="td-read-pill">原文 · 待译</span>' : "";
+      var origBtn = n.hasZh
+        ? '<button type="button" class="td-orig-btn" data-td-orig-toggle="1" aria-expanded="false">看原文</button>'
+        : "";
+      var origBox = n.hasZh
+        ? '<div class="td-orig-box" lang="en" hidden>' + esc(n.titleOrig) + "</div>"
+        : "";
       return '<li class="td-feed-item' + (n.read ? " is-read" : "") + '">' +
         '<div class="td-feed-meta">' +
           '<button type="button" class="td-stk-chip" data-td-stock="' + esc(n.ticker) + '" data-td-sub="filings">' + esc(n.stockName) + "</button>" +
           ageTag +
           (n.cat ? '<span class="td-cat">' + esc(n.cat) + "</span>" : "") +
           (n.read ? '<span class="td-read-pill">已读</span>' : "") +
+          rawTag +
           '<span class="muted small">' + esc(n.date) + (n.source ? " · " + esc(n.source) : "") + "</span>" +
-          '<button type="button" class="td-read-btn" data-td-read-toggle="' + esc(n.key) + '" title="' + (n.read ? "恢复未读" : "标为已读") + '">' + (n.read ? "未读" : "✓ 已读") + "</button>" +
+          '<span class="td-feed-ops">' +
+            origBtn +
+            '<button type="button" class="td-read-btn" data-td-read-toggle="' + esc(n.key) + '" title="' + (n.read ? "恢复未读" : "标为已读") + '">' + (n.read ? "未读" : "✓ 已读") + "</button>" +
+          "</span>" +
         "</div>" +
         '<a class="td-feed-title" data-td-read-link="' + esc(n.key) + '" href="' + esc(safeUrl(n.url)) + '" target="_blank" rel="noopener noreferrer">' + esc(n.title) + " ↗</a>" +
+        origBox +
       "</li>";
     }).join("") + "</ul>";
     return '<section class="card td-section">' + h + "</section>";
@@ -1083,6 +1099,19 @@
         markRead(lkey, true);
         // 延迟一帧重绘，不阻断浏览器新标签页打开链接
         setTimeout(redrawIfActive, 0);
+      }
+      return;
+    }
+
+    var origBtn = e.target && e.target.closest ? e.target.closest("[data-td-orig-toggle]") : null;
+    if (origBtn) {
+      var li = origBtn.closest ? origBtn.closest(".td-feed-item") : null;
+      var box = li ? li.querySelector(".td-orig-box") : null;
+      if (box) {
+        var opening = box.hidden;
+        box.hidden = !opening;
+        origBtn.setAttribute("aria-expanded", String(opening));
+        origBtn.textContent = opening ? "收起原文" : "看原文";
       }
       return;
     }
