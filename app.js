@@ -685,7 +685,7 @@
       var chipPrice = lqSnap ? lqSnap.price : s.price;
       var chipPct = lqSnap ? lqSnap.dayPct : s.dayPct;
       return '<button type="button" class="chip" data-view="' + esc(s.ticker) + '" aria-pressed="' + active + '">' +
-        '<div class="chip-row"><span class="chip-name">' + esc(s.name || s.ticker) + '</span><span class="chip-ticker">' + esc(s.ticker) + "</span></div>" +
+        '<div class="chip-row"><span class="chip-name" title="' + esc(s.name || s.ticker) + '">' + esc(s.name || s.ticker) + '</span><span class="chip-ticker">' + esc(s.ticker) + "</span></div>" +
         '<div class="chip-row"><span class="chip-price">' + (s.pending ? "待更新" : fmtPrice(chipPrice, s.currency)) + '</span><span class="chip-pct ' + pctClass(chipPct) + '">' + (s.pending ? "" : fmtPct(chipPct)) + "</span></div>" +
         "</button>";
     }).join("");
