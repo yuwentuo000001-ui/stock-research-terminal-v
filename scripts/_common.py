@@ -24,9 +24,10 @@ from zoneinfo import ZoneInfo
 BJ = ZoneInfo("Asia/Shanghai")
 ET = ZoneInfo("America/New_York")
 
-# SEC 要求自动化访问声明身份（名称 + 联系邮箱），且实测带网址括号的 UA 会被 SEC 拒绝；
-# 默认使用仓库维护者的 GitHub noreply 邮箱替代 example.com 占位符，优先读取 SEC_USER_AGENT 环境变量。
-DEFAULT_SEC_UA = "StockResearchTerminal/1.0 (yuwentuo000001-ui@users.noreply.github.com)"
+# [FIX-B3-HOTFIX] 线上实测（Run 51740052978）SEC EDGAR 的 Akamai WAF 会对含 github.com / noreply 的
+# User-Agent 全部返回 403 Forbidden；回退到经线上验证可稳定放行的默认 UA，同时优先读取 SEC_USER_AGENT
+# 环境变量（建议在仓库 Secrets 中配置你自己的非 noreply 真实联系邮箱）。
+DEFAULT_SEC_UA = "StockResearchTerminal/1.0 (yuwentuo000001-ui@example.com)"
 
 BLS_API_V1_URL = "https://api.bls.gov/publicAPI/v1/timeseries/data/"
 BLS_API_V2_URL = "https://api.bls.gov/publicAPI/v2/timeseries/data/"
