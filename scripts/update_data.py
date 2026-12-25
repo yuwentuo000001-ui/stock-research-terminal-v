@@ -401,7 +401,8 @@ def update_quarters(stock, tk, sec_xbrl_ciks=None):
                 "profit": round(profit / div, 3),
                 "profitLabel": fmt_profit_label(round(profit / div, 3), unit),
                 "eps": (f"{eps:.2f}" if eps is not None else "—"),
-                "margin": margin if margin is not None else 0,
+                # [FIX-B4] 缺失利润率保留 None，避免写死 0 与真实 0.0% 混淆
+                "margin": margin,
             }
             existing.append(newq)
             latest_known_d = d

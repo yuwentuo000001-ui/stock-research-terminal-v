@@ -80,7 +80,13 @@
 
   function rerenderIfOverview() {
     var SD = window.StockDash;
-    if (SD && SD.state && (SD.state.tab === "overview" || SD.state.tab === "today") && SD.render) SD.render();
+    if (!SD || !SD.state) return;
+    if ((SD.state.tab === "overview" || SD.state.tab === "today") && SD.render) {
+      SD.render();
+    } else if (SD.state.tab === "stocks" && typeof SD.refreshStockQuoteDom === "function") {
+      // [FIX-B4] 个股研究页实时报价到达后仅局部刷新顶部报价、自选芯片与行情卡片，不整页重绘避免重载 K 线 / TradingView iframe
+      SD.refreshStockQuoteDom();
+    }
   }
 
   function request(tickers) {

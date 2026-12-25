@@ -188,6 +188,8 @@
 
   // ---------------------------------------------------------------- data loading (lazy on #screener)
   function fetchJson(url) {
+    // [FIX-B4] 修复缺少局部变量声明 var SD = window.StockDash 导致 ReferenceError 卡死筛选页的问题
+    var SD = window.StockDash;
     if (SD && typeof SD.fetchJson === "function") return SD.fetchJson(url);
     return fetch(url, { cache: "no-cache" }).then(function (r) {
       if (!r.ok) throw new Error(url + " HTTP " + r.status);
@@ -211,6 +213,7 @@
 
       store.meta = {
         updatedAt: sc.updatedAt || "",
+        universeUpdatedAt: uni.updatedAt || "",
         source: sc.source || "SEC EDGAR 官方 XBRL Frames API",
         sourceUrl: sc.sourceUrl || "https://www.sec.gov/edgar/sec-api-documentation",
         periods: sc.periods || [],
@@ -834,7 +837,7 @@
     var total = rows.length;
     var header = '<div class="sc-res-bar">' +
       '<div class="sc-res-summary">符合条件 <strong>' + total.toLocaleString("en-US") + '</strong> 家美股' +
-        '<span class="muted">（全美股 ' + (store.meta ? store.meta.universeUsCount.toLocaleString("en-US") : "12,064") + ' 家，其中 ' + (store.meta ? store.meta.coveredCount.toLocaleString("en-US") : "—") + ' 家含 SEC 官方财报）</span>' +
+        '<span class="muted">（全美股 ' + (store.meta && store.meta.universeUsCount ? store.meta.universeUsCount.toLocaleString("en-US") : (store.usList && store.usList.length ? store.usList.length.toLocaleString("en-US") : "—")) + ' 家，其中 ' + (store.meta ? store.meta.coveredCount.toLocaleString("en-US") : "—") + ' 家含 SEC 官方财报）</span>' +
       '</div>' +
       '<div class="sc-res-actions">' +
         (total > 0 ? '<button type="button" class="btn" data-sc-batch="6">+ 批量添加前 6 家</button>' : '') +
@@ -970,7 +973,7 @@
 
       boardHtml +
 
-      '<p class="note sc-footnote">数据来源声明：全美股证券名单来自 NASDAQ Trader（NASDAQ / NYSE / AMEX）；所有现金流、营收、利润、资产负债等财务数据均直接提取自美国证监会 <a href="' + esc(safeUrl(m.sourceUrl || "https://www.sec.gov/edgar/sec-api-documentation")) + '" target="_blank" rel="noopener noreferrer">SEC EDGAR 官方 XBRL 接口 ↗</a>（' + esc((m.periods || []).join(" / ")) + '）；主营业务分类与 10-K/20-F 原文链接按需直连 SEC EDGAR Submissions 接口获取。优劣势与风险要点均由已披露财务指标客观计算得出，绝无杜撰；仅供参考，不构成投资建议。</p>';
+      '<p class="note sc-footnote">数据来源声明：全美股证券名单来自 NASDAQ Trader（NASDAQ / NYSE / AMEX' + (m.universeUpdatedAt ? '，同步于 ' + esc(String(m.universeUpdatedAt).slice(0, 10)) : '') + '）；所有现金流、营收、利润、资产负债等财务数据均直接提取自美国证监会 <a href="' + esc(safeUrl(m.sourceUrl || "https://www.sec.gov/edgar/sec-api-documentation")) + '" target="_blank" rel="noopener noreferrer">SEC EDGAR 官方 XBRL 接口 ↗</a>（' + esc((m.periods || []).join(" / ")) + (m.updatedAt ? '；索引同步于 ' + esc(String(m.updatedAt).replace("T", " ").replace("Z", " UTC")) : '') + '）；主营业务分类与 10-K/20-F 原文链接按需直连 SEC EDGAR Submissions 接口获取。优劣势与风险要点均由已披露财务指标客观计算得出，绝无杜撰；仅供参考，不构成投资建议。</p>';
   }
 
   // [FIX-H2] 原先 redraw() 与 bindHost() 未校验当前 Tab，在途 SEC 请求返回或事件冒泡会直接覆写其他 Tab 的 #app
