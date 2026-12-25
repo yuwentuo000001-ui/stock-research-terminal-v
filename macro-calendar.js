@@ -1037,7 +1037,7 @@
   function closeModal() {
     if (!modalEl) return;
     modalEl.hidden = true;
-    document.documentElement.classList.remove("earn-lock");
+    if (!document.querySelector(".earn-modal:not([hidden])")) document.documentElement.classList.remove("earn-lock");
   }
 
   function startCountdownTick() {

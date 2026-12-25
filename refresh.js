@@ -83,12 +83,15 @@
   // ------------------------------------------------------------ data
   function fetchLatest() {
     return api("/actions/workflows/" + WF + "/runs?per_page=5").then(function (res) {
-      if (!res.ok) { latestErr = errText(res, "读取运行记录"); return null; }
+      if (!res.ok) { latestErr = errText(res, "读取运行记录"); return { ok: false, error: latestErr, runs: null, status: res.status }; }
       latestErr = "";
       var runs = (res.data && res.data.workflow_runs) || [];
       latestRun = runs[0] || null;
-      return runs;
-    }, function () { latestErr = "网络请求失败，暂时无法读取 GitHub Actions 运行状态。"; return null; });
+      return { ok: true, error: "", runs: runs, status: res.status };
+    }, function () {
+      latestErr = "网络请求失败，暂时无法读取 GitHub Actions 运行状态。";
+      return { ok: false, error: latestErr, runs: null, status: 0 };
+    });
   }
   function fetchRun(id) {
     return api("/actions/runs/" + id).then(function (res) { return res.ok ? res.data : null; }, function () { return null; });
@@ -98,23 +101,28 @@
   }
 
   // ------------------------------------------------------------ polling
+  var polling = false;
   function stopPoll() { if (pollTimer) { clearTimeout(pollTimer); pollTimer = null; } }
-  function schedulePoll() {
+  function schedulePoll(delayMs) {
     stopPoll();
     if (phase !== "finding" && phase !== "running") return;
     var open = modal && !modal.hidden;
-    var ms = open ? POLL_OPEN_MS : POLL_BG_MS;
-    if (phase === "finding" && open) ms = 4000; // 刚提交后更快找到新建的 Run
+    var ms = typeof delayMs === "number" ? delayMs : (open ? POLL_OPEN_MS : POLL_BG_MS);
+    if (typeof delayMs !== "number" && phase === "finding" && open) ms = 4000; // 刚提交后更快找到新建的 Run
     pollTimer = setTimeout(poll, ms);
   }
   function poll() {
     pollTimer = null;
+    if (polling) return;
     if (phase === "finding") {
-      fetchLatest().then(function (runs) {
+      polling = true;
+      fetchLatest().then(function (r) {
+        polling = false;
         if (phase !== "finding") return;
+        var runs = r && r.ok ? r.runs : [];
         var since = track && track.dispatchedAt ? track.dispatchedAt - 60000 : 0;
-        var found = (runs || []).filter(function (r) { return r.event === "workflow_dispatch" && new Date(r.created_at).getTime() >= since; })[0];
-        if (!found) found = (runs || []).filter(function (r) { return isActive(r) && new Date(r.created_at).getTime() >= since; })[0];
+        var found = (runs || []).filter(function (x) { return x.event === "workflow_dispatch" && new Date(x.created_at).getTime() >= since; })[0];
+        if (!found) found = (runs || []).filter(function (x) { return isActive(x) && new Date(x.created_at).getTime() >= since; })[0];
         if (found) {
           if (notice && notice.kind === "info") notice = null;
           track.id = found.id; track.run = found; saveTrack();
@@ -128,17 +136,19 @@
       return;
     }
     if (phase === "running" && track && track.id) {
+      polling = true;
       fetchRun(track.id).then(function (run) {
-        if (phase !== "running") return;
+        if (phase !== "running") { polling = false; return; }
         if (run && rerunWatch && rerunWatch.id === run.id && run.status === "completed" &&
             (run.run_attempt || 1) <= rerunWatch.attempt && Date.now() - rerunWatch.since < 90000) {
           // 重跑请求刚被接受，GitHub 可能还没把任务状态改回排队中：继续等待，不把上一次的失败当成结果
+          polling = false;
           renderAll(); schedulePoll(); return;
         }
         if (run) { track.run = run; if (latestRun && latestRun.id === run.id) latestRun = run; }
-        if (run && run.status === "completed") { finish(run); return; }
+        if (run && run.status === "completed") { polling = false; finish(run); return; }
         if (run) rerunWatch = null;
-        return fetchJobs(track.id).then(function (j) { if (j) jobs = j; renderAll(); schedulePoll(); });
+        return fetchJobs(track.id).then(function (j) { polling = false; if (j) jobs = j; renderAll(); schedulePoll(); });
       });
     }
   }
@@ -206,8 +216,15 @@
       return;
     }
     busy = true; phase = "dispatching"; notice = { kind: "info", html: "正在检查是否已有刷新任务…" }; renderAll();
-    fetchLatest().then(function (runs) {
-      var active = (runs || []).filter(isActive)[0];
+    fetchLatest().then(function (r) {
+      if (!r || !r.ok) {
+        busy = false; phase = "idle";
+        notice = { kind: "err", html: esc((r && r.error) || "无法读取运行状态，已取消提交刷新。") };
+        if (r && (r.status === 401 || r.status === 403 || r.status === 404)) { if (tokenDetails) tokenDetails.open = true; }
+        renderAll();
+        return;
+      }
+      var active = (r.runs || []).filter(isActive)[0];
       if (active) {
         busy = false;
         notice = { kind: "info", html: "当前已有刷新任务正在运行，已为你展示它的实时进度，未重复触发。" };
@@ -222,7 +239,7 @@
           phase = "finding"; saveTrack();
           notice = { kind: "info", html: "刷新请求已提交，正在等待 GitHub 创建任务…" };
           renderAll();
-          setTimeout(poll, 2500);
+          schedulePoll(2500);
         } else {
           phase = "idle";
           notice = { kind: "err", html: esc(errText(res, "触发刷新")) };
@@ -246,8 +263,15 @@
     }
     busy = true;
     notice = { kind: "info", html: "正在检查是否已有刷新任务…" }; renderAll();
-    fetchLatest().then(function (runs) {
-      var active = (runs || []).filter(isActive)[0];
+    fetchLatest().then(function (r) {
+      if (!r || !r.ok) {
+        busy = false;
+        notice = { kind: "err", html: esc((r && r.error) || "无法确认是否已有任务在运行，本次没有提交只重新部署。") };
+        if (r && (r.status === 401 || r.status === 403 || r.status === 404)) { if (tokenDetails) tokenDetails.open = true; }
+        renderAll();
+        return;
+      }
+      var active = (r.runs || []).filter(isActive)[0];
       if (active) {
         busy = false;
         notice = { kind: "info", html: "当前已有任务正在运行，已为你展示它的实时进度，未重复触发重新部署。" };
@@ -265,7 +289,7 @@
           saveTrack();
           notice = { kind: "info", html: "已提交「只重新部署」：GitHub 只会重跑失败的部署任务，不会重新抓取数据。部署成功后线上会换成仓库中已提交的最新数据。" };
           renderAll();
-          setTimeout(poll, 3000);
+          schedulePoll(3000);
         } else {
           notice = { kind: "err", html: "只重新部署未成功。" + esc(errText(res, "重新运行失败的任务")) };
           if (res.status === 401 || res.status === 403 || res.status === 404) { if (tokenDetails) tokenDetails.open = true; }
@@ -277,7 +301,8 @@
 
   function recheck() {
     notice = null;
-    fetchLatest().then(function (runs) {
+    fetchLatest().then(function (r) {
+      var runs = r && r.ok ? r.runs : [];
       var active = (runs || []).filter(isActive)[0];
       if (active && (phase === "idle" || phase === "done" || phase === "failed")) { notice = { kind: "info", html: "检测到有刷新任务正在运行，正在展示实时进度。" }; startTracking(active); }
       else if (phase === "running" || phase === "finding") poll();
@@ -543,7 +568,8 @@
     var t = document.getElementById("rf-toast"); if (t) t.hidden = true;
     renderModal();
     var c = modal.querySelector(".em-close"); if (c) c.focus();
-    fetchLatest().then(function (runs) {
+    fetchLatest().then(function (r) {
+      var runs = r && r.ok ? r.runs : [];
       var active = (runs || []).filter(isActive)[0];
       if (active && (phase === "idle" || ((phase === "done" || phase === "failed") && (!track || !track.run || track.run.id !== active.id)))) {
         notice = { kind: "info", html: "当前已有刷新任务正在运行，下方为它的实时进度。" };
@@ -555,7 +581,7 @@
   function closeModal() {
     if (!modal || modal.hidden) return;
     modal.hidden = true;
-    document.documentElement.classList.remove("earn-lock");
+    if (!document.querySelector(".earn-modal:not([hidden])")) document.documentElement.classList.remove("earn-lock");
     var inp = modal.querySelector("#rf-token"); if (inp) inp.value = "";
     if (lastFocus && lastFocus.focus) try { lastFocus.focus({ preventScroll: true }); } catch (e) {}
     schedulePoll();
@@ -601,7 +627,8 @@
   // ------------------------------------------------------------ boot
   (function init() {
     var saved = loadTrack();
-    fetchLatest().then(function (runs) {
+    fetchLatest().then(function (r) {
+      var runs = r && r.ok ? r.runs : [];
       var active = (runs || []).filter(isActive)[0];
       if (saved && saved.id) {
         return fetchRun(saved.id).then(function (run) {

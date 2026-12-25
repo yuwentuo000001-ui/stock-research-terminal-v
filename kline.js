@@ -238,8 +238,23 @@
     };
   }
 
+  var FETCH_TIMEOUT_MS = 10000;
+  var CACHE_TTL_MS = 5 * 60 * 1000;
+
+  function fetchWithTimeout(url) {
+    var ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+    var timer = null;
+    var timeout = new Promise(function (_, rej) {
+      timer = setTimeout(function () { if (ctrl) ctrl.abort(); rej(new Error("请求超时")); }, FETCH_TIMEOUT_MS);
+    });
+    var req = fetch(url, ctrl ? { signal: ctrl.signal } : undefined);
+    return Promise.race([req, timeout]).then(
+      function (r) { clearTimeout(timer); return r; },
+      function (e) { clearTimeout(timer); throw e; }
+    );
+  }
   function fetchJson(url) {
-    return fetch(url).then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); });
+    return fetchWithTimeout(url).then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); });
   }
   function tencentBars(url, period) {
     return fetchJson(url).then(function (d) {
@@ -252,7 +267,7 @@
     });
   }
   function usSuffixFromQuote(sym) {
-    return fetch("https://qt.gtimg.cn/q=us" + sym).then(function (r) { return r.arrayBuffer(); }).then(function (b) {
+    return fetchWithTimeout("https://qt.gtimg.cn/q=us" + sym).then(function (r) { return r.arrayBuffer(); }).then(function (b) {
       var t = new TextDecoder("gbk").decode(b);
       var m = /="([^"]*)"/.exec(t);
       if (!m) return null;
@@ -311,7 +326,8 @@
 
   function load(src, period) {
     var ck = src.market + ":" + gtKey(src) + "|" + period;
-    if (cache[ck]) return cache[ck];
+    var hit = cache[ck];
+    if (hit && Date.now() - hit.at < CACHE_TTL_MS) return hit.promise;
     var p;
     if (period === "month" && src.market !== "KR") {
       // 美股/港股月K：直接拉取腾讯真实月K（最多 120 个月），保证 MA20/MA60/BOLL(20)/RSI(24) 有足够历史
@@ -345,8 +361,9 @@
         throw e;
       });
     }
-    cache[ck] = p;
-    p.catch(function () { delete cache[ck]; });
+    var entry = { promise: p, at: Date.now() };
+    cache[ck] = entry;
+    p.catch(function () { if (cache[ck] === entry) delete cache[ck]; });
     return p;
   }
 
@@ -763,9 +780,12 @@
     }
 
     function setActive(i, fromUser) {
+      if (i < 0 || !st.view.length) return;
       i = Math.max(0, Math.min(st.view.length - 1, i));
+      if (i === st.active && st.readoutActive) return;
       var changed = i !== st.active;
       st.active = i;
+      st.readoutActive = true;
       paintActive(i);
       showReadout(i, true);
       if (changed && fromUser) {
@@ -774,13 +794,13 @@
       }
     }
     function clearActive() {
-      st.active = -1; st.pinned = false;
+      st.active = -1; st.pinned = false; st.readoutActive = false;
       paintActive(-1);
       showReadout(-1, false);
     }
 
-    function idxAt(svg, clientX) {
-      var g = st.geom, rect = svg.getBoundingClientRect();
+    function idxAt(svg, clientX, cachedRect) {
+      var g = st.geom, rect = cachedRect || svg.getBoundingClientRect();
       // [FIX-H5] 原先未校验 rect.width > 0，容器未布局或隐藏时产生 NaN 索引导致后续访问 st.view[NaN] 异常
       if (!g || !rect || !rect.width || !isFinite(rect.width) || !g.step) return -1;
       var sx = (clientX - rect.left) * (g.W / rect.width);
@@ -790,19 +810,42 @@
     function bindPlot(svg) {
       if (!svg) return;
       var mouseDown = false;
-      svg.addEventListener("mousemove", function (e) { setActive(idxAt(svg, e.clientX), true); });
-      svg.addEventListener("mousedown", function (e) { mouseDown = true; setActive(idxAt(svg, e.clientX), true); });
+      var hoverRect = null;
+      var rafId = 0;
+      var pendingX = null;
+
+      function cancelRaf() {
+        if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
+        pendingX = null;
+      }
+      function scheduleHover(clientX) {
+        pendingX = clientX;
+        if (rafId) return;
+        rafId = requestAnimationFrame(function () {
+          rafId = 0;
+          if (pendingX === null || !svg.isConnected) return;
+          var x = pendingX;
+          pendingX = null;
+          if (!hoverRect || !hoverRect.width) hoverRect = svg.getBoundingClientRect();
+          setActive(idxAt(svg, x, hoverRect), true);
+        });
+      }
+
+      svg.addEventListener("mouseenter", function () { hoverRect = svg.getBoundingClientRect(); });
+      svg.addEventListener("mousemove", function (e) { scheduleHover(e.clientX); });
+      svg.addEventListener("mousedown", function (e) { mouseDown = true; cancelRaf(); hoverRect = svg.getBoundingClientRect(); setActive(idxAt(svg, e.clientX, hoverRect), true); });
       svg.addEventListener("mouseup", function () { mouseDown = false; st.pinned = true; });
-      svg.addEventListener("mouseleave", function () { mouseDown = false; if (!st.pinned) clearActive(); });
-      svg.addEventListener("dblclick", function () { clearActive(); });
+      svg.addEventListener("mouseleave", function () { mouseDown = false; hoverRect = null; cancelRaf(); if (!st.pinned) clearActive(); });
+      svg.addEventListener("dblclick", function () { cancelRaf(); clearActive(); });
 
       var ts = null;
       svg.addEventListener("touchstart", function (e) {
         if (!e.touches || e.touches.length !== 1) { ts = null; return; }
         var t = e.touches[0];
+        hoverRect = svg.getBoundingClientRect();
         ts = { x: t.clientX, y: t.clientY, mode: "undecided", timer: null };
         ts.timer = setTimeout(function () {
-          if (ts && ts.mode === "undecided") { ts.mode = "scrub"; setActive(idxAt(svg, ts.x), true); }
+          if (ts && ts.mode === "undecided") { ts.mode = "scrub"; setActive(idxAt(svg, ts.x, hoverRect), true); }
         }, 120);
       }, { passive: true });
       svg.addEventListener("touchmove", function (e) {
@@ -815,31 +858,36 @@
         }
         if (ts.mode === "scrub") {
           if (e.cancelable) e.preventDefault();
-          setActive(idxAt(svg, t.clientX), true);
+          scheduleHover(t.clientX);
         }
       }, { passive: false });
       function end(e) {
         if (!ts) return;
         clearTimeout(ts.timer);
+        cancelRaf();
         if (ts.mode === "undecided" && e && e.changedTouches && e.changedTouches[0]) {
-          setActive(idxAt(svg, e.changedTouches[0].clientX), true);
+          setActive(idxAt(svg, e.changedTouches[0].clientX, hoverRect), true);
           ts.mode = "scrub";
         }
         if (ts.mode === "scrub") st.pinned = true;
+        hoverRect = null;
         ts = null;
       }
       svg.addEventListener("touchend", end);
-      svg.addEventListener("touchcancel", function () { if (ts) clearTimeout(ts.timer); ts = null; });
+      svg.addEventListener("touchcancel", function () { if (ts) clearTimeout(ts.timer); cancelRaf(); hoverRect = null; ts = null; });
     }
 
+    if (host._kxRo) { try { host._kxRo.disconnect(); } catch (e) {} host._kxRo = null; }
     var ro = null;
     if (window.ResizeObserver) {
       var lastW = 0;
       ro = new ResizeObserver(function () {
+        if (!plot.isConnected) { ro.disconnect(); return; }
         var w = Math.floor(plot.clientWidth);
         if (st.view.length >= 2 && w && Math.abs(w - lastW) > 1) { lastW = w; draw(); showReadout(st.pinned && st.active >= 0 ? st.active : -1, st.pinned && st.active >= 0); }
       });
       ro.observe(plot);
+      host._kxRo = ro;
     }
     reload();
   }

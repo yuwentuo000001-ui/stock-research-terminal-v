@@ -161,9 +161,18 @@
       return '<button type="button" data-pce-filter="' + key + '" data-val="' + o[0] + '" aria-pressed="' + (ui[key] === o[0]) + '">' + o[1] + "</button>";
     }).join("") + "</div></div>";
   }
+  function yearOptions() {
+    var ys = (data && Array.isArray(data.years) && data.years.length) ? data.years.slice() : [];
+    if (!ys.length && data && Array.isArray(data.releases)) {
+      data.releases.forEach(function (m) { if (m && m.year && ys.indexOf(m.year) < 0) ys.push(m.year); });
+      ys.sort();
+    }
+    if (!ys.length) ys = [2026, 2027];
+    return [["all", "全部"]].concat(ys.map(function (y) { return [String(y), y + " 年"]; }));
+  }
   function filtersHtml() {
     return '<div class="fomc-filters">' +
-      filterGroup("年份", "year", [["all", "全部"], ["2026", "2026 年"], ["2027", "2027 年"]]) +
+      filterGroup("年份", "year", yearOptions()) +
       filterGroup("状态", "status", [["all", "全部"], ["released", "已公布"], ["upcoming", "未公布"]]) +
       filterGroup("核心 PCE 水平", "kind", [["all", "全部"]].concat(BUCKETS)) +
       "</div>";
@@ -431,7 +440,7 @@
     modalState = { id: id, tab: tab || "zh" };
     renderModal();
     modal.hidden = false;
-    document.body.classList.add("em-lock");
+    document.documentElement.classList.add("earn-lock");
     var c = modal.querySelector(".em-close");
     if (c) c.focus();
   }
@@ -439,7 +448,7 @@
     if (!modal || modal.hidden) return;
     modal.hidden = true;
     modalState = null;
-    document.body.classList.remove("em-lock");
+    if (!document.querySelector(".earn-modal:not([hidden])")) document.documentElement.classList.remove("earn-lock");
     if (lastFocus && lastFocus.focus) try { lastFocus.focus(); } catch (e) {}
   }
   function copyText(text, statusEl) {
@@ -502,7 +511,8 @@
       }
       highlight(id);
       document.querySelectorAll(".fomc-node.is-active[data-pce-node]").forEach(function (n) { n.classList.remove("is-active"); });
-      t.classList.add("is-active");
+      var activeNode = (host || document).querySelector('[data-pce-node="' + String(id).replace(/"/g, "") + '"]');
+      if (activeNode) activeNode.classList.add("is-active");
       return;
     }
     openModal(id);

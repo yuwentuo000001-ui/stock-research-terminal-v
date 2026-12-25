@@ -70,6 +70,7 @@
     if (s.market) return s.market;
     if (/\.KS$|\.KQ$/i.test(s.ticker)) return "KR";
     if (/\.HK$/i.test(s.ticker)) return "HK";
+    if (/\.(SS|SZ|T|TW|L)$/i.test(s.ticker)) return "OTHER";
     return "US";
   }
 
@@ -309,7 +310,7 @@
     rows.forEach(function (r) { if (!row && daysBetween(r[0], end) <= 10) row = r; });
     var prev = null;
     if (row) {
-      var target = new Date(row[0]); target.setFullYear(target.getFullYear() - 1);
+      var target = new Date(row[0]); target.setUTCFullYear(target.getUTCFullYear() - 1);
       rows.forEach(function (r) { if (!prev && Math.abs(new Date(r[0]) - target) / 86400000 <= 20) prev = r; });
     }
     return { row: row, prev: prev };
@@ -383,12 +384,12 @@
       if (r.items) chips.push({ label: "事项", value: itemsZh(r.items).map(function (t) { return t.split(" ")[0]; }).join("、") });
     }
     var headline;
-    if (row) {
+    if (sixk) {
+      headline = r.filed + " 提交 6-K 外国公司报告" + (row ? "；最近一期 SEC XBRL 数据（截至 " + row[0] + "）：营收 " + bigZh(row[2], cur) + "，净利润 " + bigZh(row[3], cur) : "") + "。6-K 内容可能是业绩公告，也可能是其他公司公告，请打开原件确认。";
+    } else if (row) {
       headline = (cat === "annual" ? "财年" : "报告期") + "截至 " + row[0] + "：营收 " + bigZh(row[2], cur) + (yoy !== null ? "（同比 " + pctStr(yoy) + "）" : "") + "，净利润 " + bigZh(row[3], cur) + "。";
     } else if (cat === "earnings_release") {
       headline = r.filed + " 提交 " + r.form + "：" + (itemsZh(r.items).join("；") || "重大事件报告") + "。";
-    } else if (sixk) {
-      headline = r.filed + " 提交 6-K 外国公司报告" + (row ? "；最近一期 SEC XBRL 数据（截至 " + row[0] + "）：营收 " + bigZh(row[2], cur) + "，净利润 " + bigZh(row[3], cur) : "") + "。6-K 内容可能是业绩公告，也可能是其他公司公告，请打开原件确认。";
     } else {
       headline = r.filed + " 提交 " + r.form + " " + formZh + (r.end ? "，报告期截至 " + r.end : "") + "。";
     }
@@ -566,7 +567,7 @@
     if (!modal || modal.hidden) return;
     modal.hidden = true;
     modalState = null;
-    document.documentElement.classList.remove("earn-lock");
+    if (!document.querySelector(".earn-modal:not([hidden])")) document.documentElement.classList.remove("earn-lock");
     if (lastFocus && lastFocus.focus) try { lastFocus.focus({ preventScroll: true }); } catch (e) {}
   }
 

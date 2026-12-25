@@ -254,16 +254,35 @@
     while (keys.length > 12) delete c[keys.shift()];
     lsSet(LS_PREVIEW_CACHE, c);
   }
-  // 浏览器前进/后退回到某只预览股票时，若预览已被替换，尝试按缓存恢复
+  // 浏览器前进/后退或冷启动深链打开未自选预览股票时，优先查本地缓存，缺失时立即构建预览并在加载 universe 后补全名称与交易所
   window.StockDashHooks.ensurePreviewFor = function (sym) {
-    if (!sym || isPinned(sym)) return;
+    sym = String(sym || "").trim().toUpperCase();
+    if (!sym || !/^[A-Z0-9][A-Z0-9.\-]{0,11}$/.test(sym) || isPinned(sym)) return;
     if (adhoc && adhoc.symbol === sym) return;
     var bm = SD.baseStockMap ? SD.baseStockMap() : {};
-    if (bm[sym]) adhoc = { symbol: sym, zh: bm[sym].name || sym, en: bm[sym].nameEn || "", ex: "", market: /\.KS$/i.test(sym) ? "KR" : /\.HK$/i.test(sym) ? "HK" : "US", base: true };
-    else {
+    if (bm[sym]) {
+      adhoc = { symbol: sym, zh: bm[sym].name || sym, en: bm[sym].nameEn || "", ex: "", market: /\.K[SQ]$/i.test(sym) ? "KR" : /\.HK$/i.test(sym) ? "HK" : "US", base: true };
+    } else if (U.loaded && U.bySymbol[sym]) {
+      adhoc = metaFromRow(U.bySymbol[sym]);
+      rememberPreview(adhoc);
+    } else {
       var c = lsGet(LS_PREVIEW_CACHE, {});
-      if (c && c[sym] && typeof c[sym] === "object") adhoc = c[sym];
-      else return;
+      if (c && c[sym] && typeof c[sym] === "object") {
+        adhoc = c[sym];
+      } else {
+        adhoc = { symbol: sym, zh: sym, en: "", ex: "", market: /\.K[SQ]$/i.test(sym) ? "KR" : /\.HK$/i.test(sym) ? "HK" : "US" };
+        loadUniverse().then(function () {
+          var row = U.bySymbol[sym];
+          if (!row) return;
+          var enriched = metaFromRow(row);
+          rememberPreview(enriched);
+          if (adhoc && adhoc.symbol === sym) {
+            adhoc = enriched;
+            lsSet(LS_ADHOC, adhoc);
+            if (state.view === sym && (!state.tab || state.tab === "stocks")) SD.render();
+          }
+        }).catch(function () {});
+      }
     }
     lsSet(LS_ADHOC, adhoc);
   };
@@ -512,9 +531,21 @@
     drop = $("#sd-drop");
 
     // 名单改为按需加载：仅在用户与搜索框交互（按下 / 聚焦 / 输入）时才下载 data/universe.json
+    var inputTimer = null;
+    var isComposing = false;
+    function scheduleSearch() {
+      search.q = input.value;
+      if (!search.open) search.open = true;
+      ensureUniverse();
+      if (inputTimer) clearTimeout(inputTimer);
+      if (!search.q.trim()) { updateResults(); return; }
+      inputTimer = setTimeout(function () { inputTimer = null; updateResults(); }, 130);
+    }
     input.addEventListener("pointerdown", function () { ensureUniverse(); });
     input.addEventListener("focus", openDrop);
-    input.addEventListener("input", function () { search.q = input.value; if (!search.open) search.open = true; ensureUniverse(); updateResults(); });
+    input.addEventListener("compositionstart", function () { isComposing = true; });
+    input.addEventListener("compositionend", function () { isComposing = false; scheduleSearch(); });
+    input.addEventListener("input", function () { if (!isComposing) scheduleSearch(); });
     input.addEventListener("keydown", function (e) {
       if (e.key === "ArrowDown" || e.key === "ArrowUp") {
         e.preventDefault();
@@ -1059,9 +1090,14 @@
     var s = SD.findStock(sym);
     if (!s || (!s.dynamic && !s.basePreview)) return;
     if (isPinned(sym)) {
+      var wasViewing = state.view === sym && (!state.tab || state.tab === "stocks");
+      adhoc = s.meta; lsSet(LS_ADHOC, adhoc);
       if (SD.watchlist) SD.watchlist.remove(sym);
       else { pins = pins.filter(function (p) { return p.symbol !== sym; }); savePins(); }
-      adhoc = s.meta; lsSet(LS_ADHOC, adhoc);
+      if (wasViewing) {
+        state.view = sym;
+        state.lastStock = sym;
+      }
     } else {
       if (SD.watchlist) SD.watchlist.add(s.dynamic ? s.meta : s.ticker);
       else { pins.push(s.meta); savePins(); }
