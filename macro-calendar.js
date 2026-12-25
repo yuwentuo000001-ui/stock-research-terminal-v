@@ -288,6 +288,9 @@
   }
 
   function fetchJson(path) {
+    if (window.StockDash && typeof window.StockDash.fetchJson === "function") {
+      return window.StockDash.fetchJson(path);
+    }
     return fetch(path, { cache: "no-cache" }).then(function (r) {
       if (!r.ok) throw new Error(path + " HTTP " + r.status);
       return r.json();

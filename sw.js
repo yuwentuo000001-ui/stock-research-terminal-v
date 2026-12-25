@@ -1,5 +1,6 @@
 /* 股票投研看板 Service Worker — Network-First 离线壳 */
-const CACHE_NAME = "stockdash-shell-v202612250410";
+const ASSET_VER = "202612250435";
+const CACHE_NAME = "stockdash-shell-v" + ASSET_VER;
 const SHELL_URLS = [
   "./",
   "./index.html",
@@ -8,8 +9,24 @@ const SHELL_URLS = [
   "./icons/icon-512.png",
   "./icons/apple-touch-icon.png",
   "./data/stocks.json",
-  "./today.js?v=202612250410",
-  "./refresh.js?v=202612250410"
+  "./data/config.json",
+  "./styles.css?v=" + ASSET_VER,
+  "./kline.js?v=" + ASSET_VER,
+  "./livequote.js?v=" + ASSET_VER,
+  "./portfolio.js?v=" + ASSET_VER,
+  "./app.js?v=" + ASSET_VER,
+  "./search.js?v=" + ASSET_VER,
+  "./sec.js?v=" + ASSET_VER,
+  "./earnings.js?v=" + ASSET_VER,
+  "./fomc.js?v=" + ASSET_VER,
+  "./nfp.js?v=" + ASSET_VER,
+  "./cpi.js?v=" + ASSET_VER,
+  "./pce.js?v=" + ASSET_VER,
+  "./screener.js?v=" + ASSET_VER,
+  "./macro-calendar.js?v=" + ASSET_VER,
+  "./today.js?v=" + ASSET_VER,
+  "./refresh.js?v=" + ASSET_VER,
+  "./macro-refresh.js?v=" + ASSET_VER
 ];
 
 self.addEventListener("install", function (event) {

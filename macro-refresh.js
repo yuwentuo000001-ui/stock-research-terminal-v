@@ -214,6 +214,9 @@
   }
 
   function reloadModule(scope) {
+    if (window.StockDash && typeof window.StockDash.invalidateJsonCache === "function") {
+      window.StockDash.invalidateJsonCache("data/" + scope + ".json");
+    }
     var mod = window[MODS[scope]];
     var p = mod && typeof mod.reload === "function" ? mod.reload() : Promise.resolve();
     p.catch(function () {}).then(function () {

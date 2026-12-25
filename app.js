@@ -93,6 +93,15 @@
       return "数据更新 " + s.replace(/\//g, "-") + "（北京时间）";
     } catch (e) { return "数据更新 " + iso; }
   }
+  function fmtUpdatedShort(iso) {
+    if (!iso) return "更新时间未知";
+    var d = new Date(iso);
+    if (isNaN(d.getTime())) return "更新 " + String(iso).slice(5, 16);
+    try {
+      var s = new Intl.DateTimeFormat("zh-CN", { timeZone: "Asia/Shanghai", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false }).format(d);
+      return "更新 " + s.replace(/\//g, "-");
+    } catch (e) { return "更新 " + String(iso).slice(5, 16); }
+  }
 
   // ---------------------------------------------------------------- persistence
   function loadPriceMode() {
@@ -247,11 +256,29 @@
   }
 
   // ---------------------------------------------------------------- data
-  function fetchJson(url) {
-    return fetch(url, { cache: "no-cache" }).then(function (r) {
+  // 共享内存 JSON 缓存：同会话内合并并发请求并避免重复下载（如宏观 JSON、universe.json）；失败自动清除以允许重试
+  var jsonCache = {};
+  function normJsonKey(url) {
+    return String(url || "").replace(/^\.\//, "");
+  }
+  function fetchJson(url, opts) {
+    var force = !!(opts && opts.force);
+    var key = normJsonKey(url);
+    if (!force && jsonCache[key]) return jsonCache[key];
+    var fetchUrl = force ? (url + (url.indexOf("?") >= 0 ? "&" : "?") + "_r=" + Date.now()) : url;
+    var p = fetch(fetchUrl, { cache: force ? "reload" : "no-cache" }).then(function (r) {
       if (!r.ok) throw new Error(url + " HTTP " + r.status);
       return r.json();
+    }).catch(function (err) {
+      if (jsonCache[key] === p) delete jsonCache[key];
+      throw err;
     });
+    jsonCache[key] = p;
+    return p;
+  }
+  function invalidateJsonCache(url) {
+    if (!url) { jsonCache = {}; return; }
+    delete jsonCache[normJsonKey(url)];
   }
 
   // ---------------------------------------------------------------- unified watchlist (stockdash.watchlist.v1)
@@ -1643,7 +1670,9 @@
     stockHeaderQuote: stockHeaderQuote,
     savePriceMode: savePriceMode,
     theme: currentTheme,
-    staleSummary: staleSummaryText
+    staleSummary: staleSummaryText,
+    fetchJson: fetchJson,
+    invalidateJsonCache: invalidateJsonCache
   };
 
   // ---------------------------------------------------------------- boot
@@ -1716,15 +1745,26 @@
   function renderUpdatedBadge() {
     var badge = $("#updated-badge");
     if (!badge || !state.data) return;
-    var txt = fmtUpdated(state.data.updatedAt) + " · 各市场最新已收盘" + (state.data.stale ? "（部分缓存）" : "");
+    var fullTxt = fmtUpdated(state.data.updatedAt) + " · 各市场最新已收盘" + (state.data.stale ? "（部分缓存）" : "");
+    var shortTxt = fmtUpdatedShort(state.data.updatedAt) + " · 最新收盘" + (state.data.stale ? "（缓存）" : "");
     var sum = staleSummaryText();
-    badge.textContent = txt;
+    badge.textContent = "";
+    var spFull = document.createElement("span");
+    spFull.className = "badge-full";
+    spFull.textContent = fullTxt;
+    var spShort = document.createElement("span");
+    spShort.className = "badge-short";
+    spShort.textContent = shortTxt;
+    badge.appendChild(spFull);
+    badge.appendChild(spShort);
     if (sum) {
       var sp = document.createElement("span");
       sp.className = "badge-stale";
       sp.textContent = " · " + sum;
       badge.appendChild(sp);
-      badge.title = sum + "：对应数据文件最近一次后台更新失败，当前展示的是上一次缓存，详情见各模块页面。";
+      badge.title = fullTxt + " · " + sum + "：对应数据文件最近一次后台更新失败，当前展示的是上一次缓存，详情见各模块页面。";
+    } else {
+      badge.title = fullTxt;
     }
   }
   function checkStaleSources() {

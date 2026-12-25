@@ -43,6 +43,7 @@
   var CUR_ZH = { USD: "美元", EUR: "欧元", CNY: "人民币", TWD: "新台币", JPY: "日元", GBP: "英镑", HKD: "港元", KRW: "韩元", CAD: "加元", BRL: "巴西雷亚尔", INR: "印度卢比" };
 
   function getJson(url) {
+    if (SD && typeof SD.fetchJson === "function") return SD.fetchJson(url);
     return fetch(url, { cache: "no-cache" }).then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); });
   }
   function loadArchive() {
