@@ -69,6 +69,8 @@ jobs:
         if: github.event_name != 'workflow_dispatch' || inputs.scope == '' || inputs.scope == 'all'
         timeout-minutes: 8
         continue-on-error: true
+        env:
+          SEC_USER_AGENT: ${{ secrets.SEC_USER_AGENT }}
         run: python scripts/build_universe.py
 
       - name: 更新 SEC EDGAR 数据（sec_cik.json 代码对照、sec_xbrl_core.json + sec_xbrl_shards/ 官方 XBRL 分片、sec_filings.json 公告快照；下载失败时保留旧文件）
@@ -76,6 +78,8 @@ jobs:
         if: github.event_name != 'workflow_dispatch' || inputs.scope == '' || inputs.scope == 'all'
         timeout-minutes: 10
         continue-on-error: true
+        env:
+          SEC_USER_AGENT: ${{ secrets.SEC_USER_AGENT }}
         run: python scripts/build_sec.py
 
       - name: 更新财报档案 data/earnings_archive.json（基于 SEC EDGAR 官方 XBRL 与公告快照自动生成；失败时保留旧文件）
@@ -83,6 +87,8 @@ jobs:
         if: github.event_name != 'workflow_dispatch' || inputs.scope == '' || inputs.scope == 'all'
         timeout-minutes: 5
         continue-on-error: true
+        env:
+          SEC_USER_AGENT: ${{ secrets.SEC_USER_AGENT }}
         run: python scripts/build_earnings_archive.py
 
       - name: 更新全美股公司筛选索引 data/us_screener.json（基于 SEC EDGAR 官方 XBRL Frames API；失败时保留旧文件）
@@ -90,6 +96,8 @@ jobs:
         if: github.event_name != 'workflow_dispatch' || inputs.scope == '' || inputs.scope == 'all'
         timeout-minutes: 8
         continue-on-error: true
+        env:
+          SEC_USER_AGENT: ${{ secrets.SEC_USER_AGENT }}
         run: python scripts/update_screener.py
 
       - name: 更新美联储 FOMC 会议 data/fomc.json（federalreserve.gov 官方日程与声明；下载失败时保留旧文件）
@@ -104,6 +112,8 @@ jobs:
         if: github.event_name != 'workflow_dispatch' || inputs.scope == '' || inputs.scope == 'all' || inputs.scope == 'nfp'
         timeout-minutes: 10
         continue-on-error: true
+        env:
+          BLS_API_KEY: ${{ secrets.BLS_API_KEY }}
         run: python scripts/update_nfp.py
 
       - name: 更新美国 CPI 通胀数据 data/cpi.json（BLS 公共数据 API、bls.gov 官方 CPI 发布日程与新闻稿；下载失败时保留旧文件）
@@ -111,6 +121,8 @@ jobs:
         if: github.event_name != 'workflow_dispatch' || inputs.scope == '' || inputs.scope == 'all' || inputs.scope == 'cpi'
         timeout-minutes: 12
         continue-on-error: true
+        env:
+          BLS_API_KEY: ${{ secrets.BLS_API_KEY }}
         run: python scripts/update_cpi.py
 
       - name: 更新美国 PCE 通胀数据 data/pce.json（BEA 官方发布日程、Personal Income and Outlays 新闻稿与 NIPA 月度数据表；下载失败时保留旧文件）

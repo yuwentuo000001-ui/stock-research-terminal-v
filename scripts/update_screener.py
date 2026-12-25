@@ -29,6 +29,10 @@ from datetime import date, datetime, timezone
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
+if HERE not in sys.path:
+    sys.path.insert(0, HERE)
+from _common import sec_user_agent  # noqa: E402
+
 DATA = os.path.join(ROOT, "data")
 
 UNIVERSE_PATH = os.path.join(DATA, "universe.json")
@@ -37,7 +41,8 @@ SHARD_DIR = os.path.join(DATA, "sec_xbrl_shards")
 OUT_PATH = os.path.join(DATA, "us_screener.json")
 
 FRAMES_URL = "https://data.sec.gov/api/xbrl/frames/us-gaap/{tag}/USD/{period}.json"
-SEC_UA = os.environ.get("SEC_USER_AGENT") or "StockResearchTerminal/1.0 (yuwentuo000001-ui@example.com)"
+# [FIX-B3] 统一由 _common.sec_user_agent() 提供合规 SEC UA（优先环境变量 SEC_USER_AGENT）
+SEC_UA = sec_user_agent()
 
 # 按优先级排列的官方 US-GAAP 科目（Revenues 总营收排在最前，避免 REIT/银行/保险只取到部分合同收入）
 DURATION_TAGS = {

@@ -36,6 +36,16 @@ import xml.etree.ElementTree as ET
 from decimal import Decimal, ROUND_HALF_UP
 from zoneinfo import ZoneInfo
 
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+if HERE not in sys.path:
+    sys.path.insert(0, HERE)
+from _common import (  # noqa: E402
+    atomic_write_json,
+    mark_stale_file as _mark_stale_file,
+    read_json,
+)
+
 BASE = "https://www.bea.gov"
 SCHED_URL = BASE + "/news/schedule"
 FULL_2026_URL = BASE + "/news/schedule/full"
@@ -45,7 +55,6 @@ NIPA_XLSX_URL = "https://apps.bea.gov/national/Release/XLS/Survey/Section2All_xl
 NIPA_PAGE_URL = "https://apps.bea.gov/iTable/?reqid=19&step=2&isuri=1&categories=survey"
 FRED = {"headline": "PCEPI", "core": "PCEPILFE"}
 FRED_CSV = "https://fred.stlouisfed.org/graph/fredgraph.csv?id=%s"
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "data", "pce.json")
 # 动态滚动年份：至少包含 2026，并始终包含当前年份与下一年（2026 年时为 [2026, 2027]，进入 2027 年后自动包含 2028）
 NOW_YEAR = dt.datetime.now(dt.timezone.utc).year
@@ -168,26 +177,27 @@ def col_idx(ref):
 
 
 def read_xlsx_sheet(blob, sheet_name):
-    z = zipfile.ZipFile(io.BytesIO(blob))
-    wb = ET.fromstring(z.read("xl/workbook.xml"))
-    rels = ET.fromstring(z.read("xl/_rels/workbook.xml.rels"))
-    rmap = {r.get("Id"): r.get("Target") for r in rels}
-    target = None
-    for s in wb.find("m:sheets", NS):
-        if s.get("name") == sheet_name:
-            target = rmap[s.get("{%s}id" % NS["r"])]
-    if not target:
-        raise KeyError(sheet_name)
-    path = target.lstrip("/")
-    if not path.startswith("xl/"):
-        path = "xl/" + path
-    shared = []
-    if "xl/sharedStrings.xml" in z.namelist():
-        ss = ET.fromstring(z.read("xl/sharedStrings.xml"))
-        for si in ss.findall("m:si", NS):
-            shared.append("".join(t.text or "" for t in si.iter("{%s}t" % NS["m"])))
+    with zipfile.ZipFile(io.BytesIO(blob)) as z:
+        wb = ET.fromstring(z.read("xl/workbook.xml"))
+        rels = ET.fromstring(z.read("xl/_rels/workbook.xml.rels"))
+        rmap = {r.get("Id"): r.get("Target") for r in rels}
+        target = None
+        for s in wb.find("m:sheets", NS):
+            if s.get("name") == sheet_name:
+                target = rmap[s.get("{%s}id" % NS["r"])]
+        if not target:
+            raise KeyError(sheet_name)
+        path = target.lstrip("/")
+        if not path.startswith("xl/"):
+            path = "xl/" + path
+        shared = []
+        if "xl/sharedStrings.xml" in z.namelist():
+            ss = ET.fromstring(z.read("xl/sharedStrings.xml"))
+            for si in ss.findall("m:si", NS):
+                shared.append("".join(t.text or "" for t in si.iter("{%s}t" % NS["m"])))
+        sheet_xml = z.read(path)
     rows = []
-    for row in ET.fromstring(z.read(path)).iter("{%s}row" % NS["m"]):
+    for row in ET.fromstring(sheet_xml).iter("{%s}row" % NS["m"]):
         cells = {}
         for c in row.findall("m:c", NS):
             v = c.find("m:v", NS)
@@ -438,19 +448,7 @@ def zh_texts(months):
 
 
 def mark_stale_file(err_msg):
-    if not os.path.exists(OUT):
-        return
-    try:
-        old_data = json.load(open(OUT, encoding="utf-8"))
-        old_data["stale"] = True
-        old_data["lastError"] = str(err_msg)
-        old_data["dataAsOf"] = (old_data.get("dataAsOf") or (old_data.get("updatedAt") or "")[:10] or dt.datetime.now(BJ).date().isoformat())
-        tmp = OUT + ".tmp"
-        with open(tmp, "w", encoding="utf-8") as f:
-            json.dump(old_data, f, ensure_ascii=False, indent=1)
-        os.replace(tmp, OUT)
-    except Exception:
-        pass
+    _mark_stale_file(OUT, err_msg, indent=1)
 
 
 def main():
@@ -458,10 +456,8 @@ def main():
     today_et = now_et.date()
     old = {}
     if os.path.exists(OUT):
-        try:
-            old = {r["id"]: r for r in json.load(open(OUT, encoding="utf-8")).get("releases", [])}
-        except Exception:
-            old = {}
+        old_doc = read_json(OUT, {})
+        old = {r["id"]: r for r in (old_doc.get("releases") if isinstance(old_doc, dict) else []) if isinstance(r, dict) and "id" in r}
     sched, sched_meta = [], {}
     year_to_url = {}
     try:
@@ -647,10 +643,7 @@ def main():
         "fetchNotes": sorted(set(NOTES)),
         "releases": releases,
     }
-    tmp = OUT + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as f:
-        json.dump(data, f, ensure_ascii=False, indent=1)
-    os.replace(tmp, OUT)
+    atomic_write_json(OUT, data, indent=1)
     print("已写入 %s：%s；已公布 %s；最新 %s；下次 %s" % (OUT, counts, data["releasedCounts"], rel[-1]["id"], data["nextReleaseId"]))
     return 0
 

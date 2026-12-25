@@ -24,9 +24,13 @@ import zipfile
 import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-OUT = os.path.join(ROOT, "data", "universe.json")
 HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+if HERE not in sys.path:
+    sys.path.insert(0, HERE)
+from _common import atomic_write_json, http_get_bytes, read_json, sec_user_agent  # noqa: E402
+
+OUT = os.path.join(ROOT, "data", "universe.json")
 
 NASDAQ_LISTED = "https://www.nasdaqtrader.com/dynamic/SymDir/nasdaqlisted.txt"
 OTHER_LISTED = "https://www.nasdaqtrader.com/dynamic/SymDir/otherlisted.txt"
@@ -35,7 +39,8 @@ HKEX_EN = "https://www.hkex.com.hk/eng/services/trading/securities/securitieslis
 HKEX_ZH = "https://www.hkex.com.hk/chi/services/trading/securities/securitieslists/ListOfSecurities_c.xlsx"
 
 UA = "Mozilla/5.0 (compatible; stock-research-terminal/1.0; +https://github.com/yuwentuo000001-ui/stock-research-terminal-v)"
-SEC_UA = "stock-research-terminal dashboard (GitHub Pages; contact: yuwentuo000001-ui)"
+# [FIX-B3] 统一由 _common.sec_user_agent() 提供合规 SEC UA（优先环境变量 SEC_USER_AGENT）
+SEC_UA = sec_user_agent()
 
 
 def log(*a):
@@ -43,9 +48,8 @@ def log(*a):
 
 
 def download(url, ua=UA, timeout=90):
-    req = urllib.request.Request(url, headers={"User-Agent": ua})
-    with urllib.request.urlopen(req, timeout=timeout) as r:
-        return r.read()
+    _, raw = http_get_bytes(url, headers={"User-Agent": ua}, timeout=timeout, tries=3, backoff=1.5)
+    return raw
 
 
 # ---------------------------------------------------------------- 繁 -> 简
@@ -53,23 +57,27 @@ def load_t2s():
     chars, phrases = {}, {}
     p = os.path.join(HERE, "t2s_chars.txt")
     if os.path.exists(p):
-        for line in open(p, encoding="utf-8"):
-            if line.startswith("#") or "\t" not in line:
-                continue
-            k, v = line.rstrip("\n").split("\t", 1)
-            vals = v.split(" ")
-            pick = next((x for x in vals if x != k), vals[0])
-            if pick != k:
-                chars[k] = pick
+        with open(p, encoding="utf-8") as f:
+            for line in f:
+                if line.startswith("#") or "\t" not in line:
+                    continue
+                k, v = line.rstrip("\n").split("\t", 1)
+                vals = v.split(" ")
+                # [FIX-B3] 原先 next((x for x in vals if x != k), vals[0]) 会跳过 OpenCC 刻意保留的首候选 k，
+                # 破坏 895 条 @tofu-risk 缺字保护并把 沈/像/坏 误转为 沉/象/坯；改为严格尊重首候选 vals[0]
+                pick = vals[0]
+                if pick != k:
+                    chars[k] = pick
     p = os.path.join(HERE, "t2s_phrases.txt")
     if os.path.exists(p):
-        for line in open(p, encoding="utf-8"):
-            if line.startswith("#") or "\t" not in line:
-                continue
-            k, v = line.rstrip("\n").split("\t", 1)
-            v = v.split(" ")[0]
-            if v != k:
-                phrases[k] = v
+        with open(p, encoding="utf-8") as f:
+            for line in f:
+                if line.startswith("#") or "\t" not in line:
+                    continue
+                k, v = line.rstrip("\n").split("\t", 1)
+                v = v.split(" ")[0]
+                if v != k:
+                    phrases[k] = v
     return chars, phrases
 
 
@@ -91,6 +99,7 @@ def halfwidth(s):
 
 
 # ---------------------------------------------------------------- 美股中文名（人工整理）
+# [FIX-B3] 清理重复键（原字典重复定义了 MNSO/WB/NIO/XPEV/LI/SPOT）
 US_ZH = {
     "AAPL": "苹果", "MSFT": "微软", "NVDA": "英伟达", "TSLA": "特斯拉", "GOOGL": "谷歌-A", "GOOG": "谷歌-C",
     "AMZN": "亚马逊", "META": "Meta（脸书）", "TSM": "台积电", "AVGO": "博通", "AMD": "超微半导体", "INTC": "英特尔",
@@ -105,11 +114,11 @@ US_ZH = {
     "HCM": "和黄医药", "ONC": "百济神州", "BGNE": "百济神州", "LEGN": "传奇生物", "NOAH": "诺亚控股", "SNP": "中国石化",
     "PTR": "中国石油", "CEO": "中海油", "CHL": "中国移动", "CHA": "中国电信", "LFC": "中国人寿", "ACH": "中国铝业",
     "ZNH": "中国南方航空", "CEA": "中国东方航空", "SHI": "上石化", "HNP": "华能国际", "GSH": "广深铁路",
-    "YRD": "宜人智科", "FINV": "信也科技", "LX": "乐信", "MNSO": "名创优品", "TUYA": "涂鸦智能", "DDL": "叮咚买菜",
+    "YRD": "宜人智科", "FINV": "信也科技", "LX": "乐信", "TUYA": "涂鸦智能", "DDL": "叮咚买菜",
     "GOTU": "高途", "DAO": "网易有道", "MOMO": "挚文集团（陌陌）", "YY": "欢聚集团", "HUYA": "虎牙", "DOYU": "斗鱼",
-    "WB": "微博", "SOHU": "搜狐", "SINA": "新浪", "ATAT": "亚朵", "YSG": "逸仙电商", "CD": "秦淮数据",
-    "WRD": "文远知行", "PONY": "小马智行", "ZK": "极氪", "LOT": "路特斯科技", "ZEEKR": "极氪", "NIO": "蔚来",
-    "XPEV": "小鹏汽车", "LI": "理想汽车", "BYDDY": "比亚迪", "XIACY": "小米集团", "TCEHY": "腾讯控股",
+    "SOHU": "搜狐", "SINA": "新浪", "ATAT": "亚朵", "YSG": "逸仙电商", "CD": "秦淮数据",
+    "WRD": "文远知行", "PONY": "小马智行", "ZK": "极氪", "LOT": "路特斯科技", "ZEEKR": "极氪",
+    "BYDDY": "比亚迪", "XIACY": "小米集团", "TCEHY": "腾讯控股",
     "MPNGY": "美团", "NTDOY": "任天堂", "SONY": "索尼", "TM": "丰田汽车", "HMC": "本田汽车", "SMFG": "三井住友",
     "MUFG": "三菱日联", "SKM": "SK电信", "KB": "KB金融", "PKX": "浦项制铁", "INFY": "印孚瑟斯", "WIT": "维布络",
     "SE": "冬海集团（SEA）", "GRAB": "Grab", "CPNG": "酷澎", "SHOP": "Shopify", "MELI": "MercadoLibre",
@@ -138,7 +147,7 @@ US_ZH = {
     "ASTS": "AST太空移动", "OKLO": "Oklo", "SMR": "NuScale电力", "CEG": "Constellation能源", "VST": "Vistra",
     "NEE": "新纪元能源", "CCJ": "卡梅科", "IONQ": "IonQ", "RGTI": "Rigetti", "QBTS": "D-Wave量子", "SOUN": "SoundHound",
     "AI": "C3.ai", "TEM": "Tempus AI", "NBIS": "Nebius", "CRWV": "CoreWeave", "RDDT": "Reddit", "SNAP": "Snap",
-    "PINS": "Pinterest", "SPOT": "Spotify", "ROKU": "Roku", "ZM": "Zoom", "DOCU": "DocuSign", "EBAY": "eBay",
+    "PINS": "Pinterest", "ROKU": "Roku", "ZM": "Zoom", "DOCU": "DocuSign", "EBAY": "eBay",
     "ETSY": "Etsy", "W": "Wayfair", "CHWY": "Chewy", "CVNA": "Carvana", "DKNG": "DraftKings", "MAR": "万豪国际",
     "HLT": "希尔顿", "BKNG": "Booking", "EXPE": "亿客行", "DAL": "达美航空", "UAL": "美国联合航空", "AAL": "美国航空",
     "LUV": "西南航空", "CCL": "嘉年华邮轮", "RCL": "皇家加勒比", "SPY": "标普500 ETF", "QQQ": "纳指100 ETF",
@@ -159,12 +168,13 @@ US_ALIAS = {
     "BRK.B": ["伯克希尔", "巴菲特"], "BRK.A": ["伯克希尔", "巴菲特"], "TCEHY": ["腾讯"], "MPNGY": ["美团"],
 }
 
+# [FIX-B3] 清理重复键（原字典重复定义了 0981.HK）
 HK_ALIAS = {
     "0700.HK": ["腾讯"], "9988.HK": ["阿里", "阿里巴巴"], "3690.HK": ["美团"], "1810.HK": ["小米"],
     "0981.HK": ["中芯", "中芯国际"], "9618.HK": ["京东"], "9999.HK": ["网易"], "1024.HK": ["快手"],
     "1211.HK": ["比亚迪"], "2015.HK": ["理想", "理想汽车"], "9868.HK": ["小鹏", "小鹏汽车"], "9866.HK": ["蔚来"],
     "0005.HK": ["汇丰", "HSBC"], "0388.HK": ["港交所", "香港交易所"], "0941.HK": ["中移动", "中国移动"],
-    "2318.HK": ["平安", "中国平安"], "1299.HK": ["友邦"], "0883.HK": ["中海油"], "0981.HK": ["中芯", "中芯国际"],
+    "2318.HK": ["平安", "中国平安"], "1299.HK": ["友邦"], "0883.HK": ["中海油"],
 }
 
 
@@ -261,14 +271,14 @@ NS = {"m": "http://schemas.openxmlformats.org/spreadsheetml/2006/main"}
 
 
 def read_xlsx(data):
-    z = zipfile.ZipFile(io.BytesIO(data))
-    shared = []
-    if "xl/sharedStrings.xml" in z.namelist():
-        root = ET.fromstring(z.read("xl/sharedStrings.xml"))
-        for si in root.findall("m:si", NS):
-            shared.append("".join(t.text or "" for t in si.iter("{%s}t" % NS["m"])))
-    sheet = sorted(n for n in z.namelist() if n.startswith("xl/worksheets/sheet"))[0]
-    root = ET.fromstring(z.read(sheet))
+    with zipfile.ZipFile(io.BytesIO(data)) as z:
+        shared = []
+        if "xl/sharedStrings.xml" in z.namelist():
+            root = ET.fromstring(z.read("xl/sharedStrings.xml"))
+            for si in root.findall("m:si", NS):
+                shared.append("".join(t.text or "" for t in si.iter("{%s}t" % NS["m"])))
+        sheet = sorted(n for n in z.namelist() if n.startswith("xl/worksheets/sheet"))[0]
+        root = ET.fromstring(z.read(sheet))
     out = []
     for row in root.iter("{%s}row" % NS["m"]):
         vals = {}
@@ -329,12 +339,7 @@ def compact_t2s():
 
 
 def main():
-    old = None
-    if os.path.exists(OUT):
-        try:
-            old = json.load(open(OUT, encoding="utf-8"))
-        except Exception:
-            old = None
+    old = read_json(OUT, None) if os.path.exists(OUT) else None
     try:
         us = build_us()
         hk = build_hk()
@@ -346,12 +351,9 @@ def main():
         log("no existing universe.json; writing empty placeholder")
         us, hk = [], []
     if not us and not hk:
-        # [FIX-H12] 原先直接 open(OUT, "w") 非原子写入且未关闭文件句柄；改为 with + os.replace 原子写盘
-        tmp = OUT + ".tmp"
-        with open(tmp, "w", encoding="utf-8") as f:
-            json.dump({"updatedAt": None, "fields": ["symbol", "nameZh", "nameEn", "exchange", "market"],
-                       "counts": {"US": 0, "HK": 0}, "rows": []}, f)
-        os.replace(tmp, OUT)
+        # [FIX-H12] 统一使用 _common.atomic_write_json 原子写盘
+        atomic_write_json(OUT, {"updatedAt": None, "fields": ["symbol", "nameZh", "nameEn", "exchange", "market"],
+                                "counts": {"US": 0, "HK": 0}, "rows": []})
         return 0
     us.sort(key=lambda r: r[0])
     hk.sort(key=lambda r: r[0])
@@ -373,10 +375,7 @@ def main():
     except Exception as e:
         log("SEC CIK map update skipped:", e)
 
-    tmp = OUT + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as f:
-        json.dump(out, f, ensure_ascii=False, separators=(",", ":"))
-    os.replace(tmp, OUT)
+    atomic_write_json(OUT, out, separators=(",", ":"))
     log("wrote", OUT, "US=%d HK=%d size=%.0f KB" % (len(us), len(hk), os.path.getsize(OUT) / 1024))
     return 0
 
