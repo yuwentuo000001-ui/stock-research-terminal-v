@@ -1,5 +1,5 @@
 {
- "updatedAt": "2026-12-24T20:01:34Z",
+ "updatedAt": "2026-12-25T01:43:59Z",
  "sourceUrl": "https://www.bls.gov/schedule/news_release/cpi.htm",
  "archiveUrl": "https://www.bls.gov/bls/news-release/cpi.htm",
  "currentReleaseUrl": "https://www.bls.gov/news.release/cpi.nr0.htm",
@@ -25,13 +25,14 @@
  "scheduleArchiveUrl": "https://web.archive.org/web/2026/https://www.bls.gov/schedule/news_release/cpi.htm",
  "archiveIndexVia": "internet_archive",
  "archiveIndexArchiveUrl": "https://web.archive.org/web/2026/https://www.bls.gov/bls/news-release/cpi.htm",
- "currentReleaseVia": null,
- "currentReleaseArchiveUrl": null,
+ "currentReleaseVia": "internet_archive",
+ "currentReleaseArchiveUrl": "https://web.archive.org/web/2026/https://www.bls.gov/news.release/cpi.nr0.htm",
  "stale": false,
  "lastError": null,
  "dataAsOf": "2026-12-25",
  "fetchNotes": [
   "wayback:https://www.bls.gov/bls/news-release/cpi.htm",
+  "wayback:https://www.bls.gov/news.release/cpi.nr0.htm",
   "wayback:https://www.bls.gov/schedule/news_release/cpi.htm"
  ],
  "reusedFromCache": [

@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-25T03:57:12+08:00",
+  "updatedAt": "2026-12-25T09:39:59+08:00",
   "asOfClose": "2026-12-24",
   "fxRates": {
-    "USDKRW": 1333.45,
+    "USDKRW": 1333.06,
     "note": "美元兑韩元（Yahoo Finance KRW=X），用于市值统一折算为美元排序"
   },
   "stocks": [
@@ -11,18 +11,18 @@
       "ticker": "NVDA",
       "name": "英伟达",
       "currency": "USD",
-      "price": 141.83,
-      "dayPct": 0.72,
-      "ytdPct": -23.95,
-      "m1Pct": -8.72,
-      "m3Pct": -36.98,
+      "price": 140.81,
+      "dayPct": 4.36,
+      "ytdPct": -24.5,
+      "m1Pct": -14.69,
+      "m3Pct": -37.3,
       "hi52": 243.37,
       "hi52Date": "2026-10-06",
       "lo52": 118.25,
       "lo52Date": "2026-12-16",
       "marketCap": "3.40 万亿美元",
       "marketCapUsdB": 3403.92,
-      "lastCloseDate": "2026-12-24",
+      "lastCloseDate": "2026-12-23",
       "weekly": [
         {
           "d": "2025-12-12",
@@ -241,8 +241,8 @@
           "c": 141.22
         },
         {
-          "d": "2026-12-24",
-          "c": 141.83
+          "d": "2026-12-23",
+          "c": 140.81
         }
       ],
       "latestQuarter": "FY27 Q3（截至 2026-10-25）",
@@ -303,7 +303,7 @@
         "target": "233.39 美元",
         "consensus": "买入（59 位分析师）",
         "nextEarnings": "2027-02-24（预计）",
-        "asOf": "Yahoo Finance 自动更新于 2026-12-25 03:57 UTC+8",
+        "asOf": "Yahoo Finance 自动更新于 2026-12-25 09:40 UTC+8",
         "fcfStale": true,
         "fcfAsOf": "2026-07-31",
         "nextEarningsSource": "Yahoo Finance"
@@ -531,6 +531,7 @@
         ]
       },
       "ohlcv": [
+        ["2025-11-12", 195.72, 195.89, 191.13, 193.8, 154935300],
         ["2025-11-13", 191.05, 191.44, 183.85, 186.86, 207423100],
         ["2025-11-14", 182.86, 191.01, 180.58, 190.17, 186591900],
         ["2025-11-17", 185.97, 189.0, 184.32, 186.6, 173628900],
@@ -809,8 +810,7 @@
         ["2026-12-18", 137.69, 141.72, 134.57, 141.22, 380771500],
         ["2026-12-21", 145.02, 145.93, 140.19, 141.44, 239648200],
         ["2026-12-22", 134.9, 136.45, 133.89, 134.93, 206874000],
-        ["2026-12-23", 133.91, 141.33, 133.61, 140.81, 200314100],
-        ["2026-12-24", 140.03, 143.57, 139.88, 141.83, 115038005]
+        ["2026-12-23", 133.91, 141.33, 133.61, 140.81, 200314100]
       ],
       "priceStatus": "closed",
       "sources": [
@@ -818,47 +818,47 @@
           "type": "行情与日K线",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/NVDA",
-          "updatedAt": "2026-12-25T03:57:12+08:00"
+          "updatedAt": "2026-12-25T09:39:59+08:00"
         },
         {
           "type": "估值与一致预期",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/NVDA",
-          "updatedAt": "2026-12-25T03:57:12+08:00"
+          "updatedAt": "2026-12-25T09:39:59+08:00"
         },
         {
           "type": "财报与财季截止日",
           "name": "SEC EDGAR XBRL / Yahoo Finance",
           "url": "https://www.sec.gov/edgar/browse/?CIK=0001045810",
-          "updatedAt": "2026-12-25T03:57:12+08:00"
+          "updatedAt": "2026-12-25T09:39:59+08:00"
         },
         {
           "type": "资讯",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/NVDA",
-          "updatedAt": "2026-12-25T03:57:12+08:00"
+          "updatedAt": "2026-12-25T09:39:59+08:00"
         }
       ],
       "stale": false,
       "lastError": null,
-      "dataAsOf": "2026-12-24"
+      "dataAsOf": "2026-12-23"
     },
     {
       "ticker": "INTC",
       "name": "英特尔",
       "currency": "USD",
-      "price": 57.07,
-      "dayPct": -1.6,
-      "ytdPct": 54.66,
-      "m1Pct": 4.14,
-      "m3Pct": -53.6,
+      "price": 58.0,
+      "dayPct": 1.99,
+      "ytdPct": 57.18,
+      "m1Pct": -2.78,
+      "m3Pct": -54.47,
       "hi52": 142.35,
       "hi52Date": "2026-06-30",
-      "lo52": 35.82,
-      "lo52Date": "2025-12-29",
+      "lo52": 34.95,
+      "lo52Date": "2025-12-24",
       "marketCap": "3,033 亿美元",
       "marketCapUsdB": 303.33,
-      "lastCloseDate": "2026-12-24",
+      "lastCloseDate": "2026-12-23",
       "weekly": [
         {
           "d": "2025-12-12",
@@ -1077,8 +1077,8 @@
           "c": 58.8
         },
         {
-          "d": "2026-12-24",
-          "c": 57.07
+          "d": "2026-12-23",
+          "c": 58.0
         }
       ],
       "latestQuarter": "2026 Q3（截至 2026-09-26）",
@@ -1139,7 +1139,7 @@
         "target": "86.81 美元",
         "consensus": "买入（42 位分析师）",
         "nextEarnings": "2027-01-28（预计）",
-        "asOf": "Yahoo Finance 自动更新于 2026-12-25 03:57 UTC+8",
+        "asOf": "Yahoo Finance 自动更新于 2026-12-25 09:40 UTC+8",
         "fcfStale": false,
         "fcfAsOf": "2026-09-30",
         "nextEarningsSource": "Yahoo Finance"
@@ -1367,6 +1367,7 @@
         ]
       },
       "ohlcv": [
+        ["2025-11-12", 38.06, 38.2, 37.35, 37.89, 53876000],
         ["2025-11-13", 37.27, 37.31, 35.45, 35.91, 95593200],
         ["2025-11-14", 35.03, 36.1, 34.62, 35.52, 71716200],
         ["2025-11-17", 35.45, 35.73, 34.23, 34.71, 72580100],
@@ -1645,8 +1646,7 @@
         ["2026-12-18", 57.2, 58.88, 55.8, 58.8, 153728800],
         ["2026-12-21", 58.18, 59.32, 56.35, 59.2, 76375700],
         ["2026-12-22", 57.19, 57.35, 55.44, 56.87, 89336800],
-        ["2026-12-23", 55.95, 58.39, 55.36, 58.0, 64636400],
-        ["2026-12-24", 57.57, 58.18, 56.53, 57.07, 39201122]
+        ["2026-12-23", 55.95, 58.39, 55.36, 58.0, 64636400]
       ],
       "priceStatus": "closed",
       "sources": [
@@ -1654,47 +1654,47 @@
           "type": "行情与日K线",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/INTC",
-          "updatedAt": "2026-12-25T03:57:12+08:00"
+          "updatedAt": "2026-12-25T09:39:59+08:00"
         },
         {
           "type": "估值与一致预期",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/INTC",
-          "updatedAt": "2026-12-25T03:57:12+08:00"
+          "updatedAt": "2026-12-25T09:39:59+08:00"
         },
         {
           "type": "财报与财季截止日",
           "name": "SEC EDGAR XBRL / Yahoo Finance",
           "url": "https://www.sec.gov/edgar/browse/?CIK=0000050863",
-          "updatedAt": "2026-12-25T03:57:12+08:00"
+          "updatedAt": "2026-12-25T09:39:59+08:00"
         },
         {
           "type": "资讯",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/INTC",
-          "updatedAt": "2026-12-25T03:57:12+08:00"
+          "updatedAt": "2026-12-25T09:39:59+08:00"
         }
       ],
       "stale": false,
       "lastError": null,
-      "dataAsOf": "2026-12-24"
+      "dataAsOf": "2026-12-23"
     },
     {
       "ticker": "ORCL",
       "name": "甲骨文",
       "currency": "USD",
-      "price": 120.04,
-      "dayPct": 1.88,
-      "ytdPct": -38.41,
-      "m1Pct": 9.63,
-      "m3Pct": -12.44,
+      "price": 117.82,
+      "dayPct": -0.2,
+      "ytdPct": -39.55,
+      "m1Pct": 3.64,
+      "m3Pct": -15.57,
       "hi52": 250.25,
       "hi52Date": "2026-06-01",
       "lo52": 92.27,
       "lo52Date": "2026-12-07",
       "marketCap": "3,769 亿美元",
       "marketCapUsdB": 376.86,
-      "lastCloseDate": "2026-12-24",
+      "lastCloseDate": "2026-12-23",
       "weekly": [
         {
           "d": "2025-12-12",
@@ -1913,8 +1913,8 @@
           "c": 120.46
         },
         {
-          "d": "2026-12-24",
-          "c": 120.04
+          "d": "2026-12-23",
+          "c": 117.82
         }
       ],
       "latestQuarter": "FY27 Q2（截至 2026-11-30）",
@@ -1975,7 +1975,7 @@
         "target": "204.25 美元",
         "consensus": "强烈买入（41 位分析师）",
         "nextEarnings": "2027-03-11（预计）",
-        "asOf": "Yahoo Finance 自动更新于 2026-12-25 03:57 UTC+8",
+        "asOf": "Yahoo Finance 自动更新于 2026-12-25 09:40 UTC+8",
         "fcfStale": true,
         "fcfAsOf": "2026-08-31",
         "nextEarningsSource": "Yahoo Finance"
@@ -2204,6 +2204,7 @@
         ]
       },
       "ohlcv": [
+        ["2025-11-12", 236.74, 236.81, 226.17, 226.99, 24195000],
         ["2025-11-13", 224.99, 225.16, 215.22, 217.57, 30009000],
         ["2025-11-14", 210.83, 227.05, 210.77, 222.85, 36053800],
         ["2025-11-17", 218.21, 222.8, 215.56, 219.86, 16143800],
@@ -2482,8 +2483,7 @@
         ["2026-12-18", 119.06, 121.47, 118.64, 120.46, 45149800],
         ["2026-12-21", 124.51, 126.0, 120.58, 120.98, 27180300],
         ["2026-12-22", 117.76, 118.88, 116.13, 118.06, 26094200],
-        ["2026-12-23", 117.15, 118.5, 115.61, 117.82, 12619100],
-        ["2026-12-24", 119.51, 120.81, 118.9, 120.04, 8721062]
+        ["2026-12-23", 117.15, 118.5, 115.61, 117.82, 12619100]
       ],
       "priceStatus": "closed",
       "sources": [
@@ -2491,47 +2491,47 @@
           "type": "行情与日K线",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/ORCL",
-          "updatedAt": "2026-12-25T03:57:12+08:00"
+          "updatedAt": "2026-12-25T09:39:59+08:00"
         },
         {
           "type": "估值与一致预期",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/ORCL",
-          "updatedAt": "2026-12-25T03:57:12+08:00"
+          "updatedAt": "2026-12-25T09:39:59+08:00"
         },
         {
           "type": "财报与财季截止日",
           "name": "SEC EDGAR XBRL / Yahoo Finance",
           "url": "https://www.sec.gov/edgar/browse/?CIK=0001341439",
-          "updatedAt": "2026-12-25T03:57:12+08:00"
+          "updatedAt": "2026-12-25T09:39:59+08:00"
         },
         {
           "type": "资讯",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/ORCL",
-          "updatedAt": "2026-12-25T03:57:12+08:00"
+          "updatedAt": "2026-12-25T09:39:59+08:00"
         }
       ],
       "stale": false,
       "lastError": null,
-      "dataAsOf": "2026-12-24"
+      "dataAsOf": "2026-12-23"
     },
     {
       "ticker": "000660.KS",
       "name": "SK 海力士",
       "currency": "KRW",
-      "price": 1177000.0,
-      "dayPct": -0.42,
-      "ytdPct": 80.8,
-      "m1Pct": 1.64,
-      "m3Pct": -36.99,
+      "price": 1178000.0,
+      "dayPct": 0.08,
+      "ytdPct": 80.95,
+      "m1Pct": 14.37,
+      "m3Pct": -35.98,
       "hi52": 2987000,
       "hi52Date": "2026-06-25",
-      "lo52": 584000.0,
-      "lo52Date": "2025-12-24",
+      "lo52": 590000.0,
+      "lo52Date": "2025-12-26",
       "marketCap": "830.69 万亿韩元",
-      "marketCapUsdB": 622.97,
-      "lastCloseDate": "2026-12-23",
+      "marketCapUsdB": 623.15,
+      "lastCloseDate": "2026-12-24",
       "weekly": [
         {
           "d": "2025-12-12",
@@ -2750,8 +2750,8 @@
           "c": 1225000.0
         },
         {
-          "d": "2026-12-23",
-          "c": 1177000.0
+          "d": "2026-12-24",
+          "c": 1178000.0
         }
       ],
       "latestQuarter": "2026 Q3",
@@ -2812,12 +2812,30 @@
         "target": "272.0 万韩元",
         "consensus": "强烈买入（39 位分析师）",
         "nextEarnings": "2027-01-27（预计）",
-        "asOf": "Yahoo Finance 自动更新于 2026-12-25 03:57 UTC+8",
+        "asOf": "Yahoo Finance 自动更新于 2026-12-25 09:40 UTC+8",
         "fcfStale": false,
         "fcfAsOf": "2026-09-30",
         "nextEarningsSource": "Yahoo Finance"
       },
       "news": [
+        {
+          "date": "2026-12-24",
+          "cat": "业务",
+          "title": "US-China extend trade truce, SK Hynix commits $10B to AI, SpaceX admits slowing Ukraine Starlink",
+          "summary": "The 8:30 hosts Jake Conley and Pras Subramanian discuss the US and China agreeing to extend their trade truce by six months ahead of President Trump's meeting with Xi Jinping next ",
+          "source": "Yahoo Finance Video",
+          "url": "https://finance.yahoo.com/video/us-china-extend-trade-truce-sk-hynix-commits-10b-to-ai-spacex-admits-slowing-ukraine-starlink-144212130.html",
+          "auto": true
+        },
+        {
+          "date": "2026-12-24",
+          "cat": "业务",
+          "title": "SK Hynix Put $10 Billion Into AI the Same Day the SK Chairman’s $706 Million Divorce Bill Became Final",
+          "summary": "Two huge bills hit SK Group within hours of each other, one paid by a chipmaker and one by its chairman. Only one of them could change how investors value SKHY stock, and it may no",
+          "source": "24/7 Wall St.",
+          "url": "https://247wallst.com/investing/2026/12/24/sk-hynix-put-10-billion-into-ai-the-same-day-the-sk-chairmans-706-million-divorce-bill-became-final/",
+          "auto": true
+        },
         {
           "date": "2026-12-24",
           "cat": "财报",
@@ -2873,24 +2891,6 @@
           "auto": true
         },
         {
-          "date": "2026-12-24",
-          "cat": "业务",
-          "title": "SK Hynix to invest $10 billion in AI, semiconductor fund",
-          "summary": "Investing.com-- SK Hynix (KS:000660) said on Thursday it would invest 13.4 trillion won ($10 billion) in an artificial intelligence and semiconductor fund in 2027, seeking to capit",
-          "source": "Investing.com",
-          "url": "https://finance.yahoo.com/technology/ai/articles/sk-hynix-invest-10-billion-002820602.html",
-          "auto": true
-        },
-        {
-          "date": "2026-12-23",
-          "cat": "市场",
-          "title": "SK Hynix, Micron, or Sandisk: Which Is the Cheapest Memory Stock?",
-          "summary": "All three memory stocks look cheap right now.",
-          "source": "Motley Fool",
-          "url": "https://www.fool.com/investing/2026/12/23/sk-hynix-micron-or-sandisk-which-is-the-cheapest-memory-stock/",
-          "auto": true
-        },
-        {
           "date": "2026-12-18",
           "cat": "市场",
           "title": "分析师下调目标价，但多认为仍有上行空间",
@@ -2926,7 +2926,6 @@
       "source": "行情、估值与资讯：Yahoo Finance；财报：SK hynix Newsroom",
       "tvSymbol": "KRX:000660",
       "ohlcv": [
-        ["2025-11-04", 611000.0, 614000.0, 583000.0, 586000.0, 5969769],
         ["2025-11-05", 563000.0, 587000.0, 532000.0, 579000.0, 8976222],
         ["2025-11-06", 602000.0, 607000.0, 583000.0, 593000.0, 5321244],
         ["2025-11-07", 577000.0, 599000.0, 565000.0, 580000.0, 4789397],
@@ -3205,7 +3204,8 @@
         ["2026-12-18", 1229000.0, 1267000.0, 1194000.0, 1225000.0, 3786235],
         ["2026-12-21", 1236000.0, 1260000.0, 1202000.0, 1247000.0, 2674815],
         ["2026-12-22", 1228000.0, 1242000.0, 1170000.0, 1182000.0, 1764513],
-        ["2026-12-23", 1188000.0, 1215000.0, 1172000.0, 1177000.0, 1687026]
+        ["2026-12-23", 1188000.0, 1215000.0, 1172000.0, 1177000.0, 1687026],
+        ["2026-12-24", 1201000.0, 1208000.0, 1171000.0, 1178000.0, 1819439]
       ],
       "priceStatus": "closed",
       "sources": [
@@ -3213,47 +3213,47 @@
           "type": "行情与日K线",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/000660.KS",
-          "updatedAt": "2026-12-25T03:57:12+08:00"
+          "updatedAt": "2026-12-25T09:39:59+08:00"
         },
         {
           "type": "估值与一致预期",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/000660.KS",
-          "updatedAt": "2026-12-25T03:57:12+08:00"
+          "updatedAt": "2026-12-25T09:39:59+08:00"
         },
         {
           "type": "季度财报",
           "name": "SK hynix Newsroom",
           "url": "https://news.skhynix.com/en/",
-          "updatedAt": "2026-12-25T03:57:12+08:00"
+          "updatedAt": "2026-12-25T09:39:59+08:00"
         },
         {
           "type": "资讯",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/000660.KS",
-          "updatedAt": "2026-12-25T03:57:12+08:00"
+          "updatedAt": "2026-12-25T09:39:59+08:00"
         }
       ],
       "stale": false,
       "lastError": null,
-      "dataAsOf": "2026-12-23"
+      "dataAsOf": "2026-12-24"
     },
     {
       "ticker": "TSLA",
       "name": "特斯拉",
       "currency": "USD",
-      "price": 393.52,
-      "dayPct": -0.13,
-      "ytdPct": -12.5,
-      "m1Pct": 2.3,
-      "m3Pct": 5.75,
-      "hi52": 489.09,
-      "hi52Date": "2025-12-26",
+      "price": 394.02,
+      "dayPct": 0.47,
+      "ytdPct": -12.39,
+      "m1Pct": 2.22,
+      "m3Pct": 4.25,
+      "hi52": 490.9,
+      "hi52Date": "2025-12-24",
       "lo52": 297.38,
       "lo52Date": "2026-07-29",
       "marketCap": "1.56 万亿美元",
       "marketCapUsdB": 1555.49,
-      "lastCloseDate": "2026-12-24",
+      "lastCloseDate": "2026-12-23",
       "weekly": [
         {
           "d": "2025-12-12",
@@ -3472,8 +3472,8 @@
           "c": 393.33
         },
         {
-          "d": "2026-12-24",
-          "c": 393.52
+          "d": "2026-12-23",
+          "c": 394.02
         }
       ],
       "latestQuarter": "2026 Q3（截至 2026-09-30）",
@@ -3534,12 +3534,21 @@
         "target": "407.37 美元",
         "consensus": "买入（43 位分析师）",
         "nextEarnings": "2027-01-27（预计）",
-        "asOf": "Yahoo Finance 自动更新于 2026-12-25 03:57 UTC+8",
+        "asOf": "Yahoo Finance 自动更新于 2026-12-25 09:40 UTC+8",
         "fcfStale": false,
         "fcfAsOf": "2026-09-30",
         "nextEarningsSource": "Yahoo Finance"
       },
       "news": [
+        {
+          "date": "2026-12-24",
+          "cat": "业务",
+          "title": "Musk Thinks Cybercab Could Hit “200 Miles per Gallon Equivalent.” That Widens Tesla’s Robotaxi Cost Edge",
+          "summary": "Key TakeawaysTesla’s Cybercab has an EPA rating of 176 MPGe, about 20% better than the Lucid Air Pure, and Elon Musk says 200 MPGe might be possible. At 200 MPGe, Cybercab’s electr",
+          "source": "TIKR",
+          "url": "https://www.tikr.com/blog/musk-thinks-cybercab-could-hit-200-miles-per-gallon-equivalent-that-widens-teslas-robotaxi-cost-edge?ref=yahoofinance&tlnk=yf-261224-vg39hqmv",
+          "auto": true
+        },
         {
           "date": "2026-12-24",
           "cat": "业务",
@@ -3601,15 +3610,6 @@
           "summary": "Tesla (TSLA) delivered its first Cybercab to a customer in Austin, Texas. Yahoo Finance Senior Autos Reporter and Senior Business Reporter Brooke DiPalma break down the story.",
           "source": "Yahoo Finance Video",
           "url": "https://finance.yahoo.com/video/tesla-delivers-its-first-cybercab-to-a-private-owner-214717308.html",
-          "auto": true
-        },
-        {
-          "date": "2026-12-23",
-          "cat": "业务",
-          "title": "ARK Sees Tesla Robotaxis Boosting Demand For Musk’s Boring Company Tunnels: Says Traffic Will Worsen Before Improving",
-          "summary": "Ark’s research suggests inexpensive robotaxi service could double vehicle miles traveled on U.S. urban roads by 2040.",
-          "source": "Stocktwits",
-          "url": "https://stocktwits.com/news-articles/markets/equity/ark-sees-tesla-robotaxis-boosting-demand-for-musk-s-boring-company-tunnels-says-traffic-will-worsen-before-improving/cNd1c70Ra7P",
           "auto": true
         },
         {
@@ -3763,6 +3763,7 @@
         ]
       },
       "ohlcv": [
+        ["2025-11-12", 442.15, 442.33, 426.56, 430.6, 58513500],
         ["2025-11-13", 423.13, 424.5, 396.34, 401.99, 118948000],
         ["2025-11-14", 386.3, 412.19, 382.78, 404.35, 105506700],
         ["2025-11-17", 398.74, 423.96, 398.74, 408.92, 102214300],
@@ -4041,8 +4042,7 @@
         ["2026-12-18", 375.5, 393.82, 374.59, 393.33, 57362400],
         ["2026-12-21", 401.61, 406.2, 391.31, 391.54, 27114600],
         ["2026-12-22", 387.29, 393.13, 382.68, 392.16, 18430300],
-        ["2026-12-23", 391.64, 394.99, 385.16, 394.02, 20909500],
-        ["2026-12-24", 399.0, 399.41, 393.0, 393.52, 13664500]
+        ["2026-12-23", 391.64, 394.99, 385.16, 394.02, 20909500]
       ],
       "priceStatus": "closed",
       "sources": [
@@ -4050,30 +4050,30 @@
           "type": "行情与日K线",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/TSLA",
-          "updatedAt": "2026-12-25T03:57:12+08:00"
+          "updatedAt": "2026-12-25T09:39:59+08:00"
         },
         {
           "type": "估值与一致预期",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/TSLA",
-          "updatedAt": "2026-12-25T03:57:12+08:00"
+          "updatedAt": "2026-12-25T09:39:59+08:00"
         },
         {
           "type": "财报与财季截止日",
           "name": "SEC EDGAR XBRL / Yahoo Finance",
           "url": "https://www.sec.gov/edgar/browse/?CIK=0001318605",
-          "updatedAt": "2026-12-25T03:57:12+08:00"
+          "updatedAt": "2026-12-25T09:39:59+08:00"
         },
         {
           "type": "资讯",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/TSLA",
-          "updatedAt": "2026-12-25T03:57:12+08:00"
+          "updatedAt": "2026-12-25T09:39:59+08:00"
         }
       ],
       "stale": false,
       "lastError": null,
-      "dataAsOf": "2026-12-24"
+      "dataAsOf": "2026-12-23"
     }
   ],
   "stale": false,
@@ -4083,22 +4083,22 @@
     "quotes": {
       "name": "Yahoo Finance",
       "url": "https://finance.yahoo.com/",
-      "updatedAt": "2026-12-25T03:57:12+08:00"
+      "updatedAt": "2026-12-25T09:39:59+08:00"
     },
     "usFinancials": {
       "name": "SEC EDGAR XBRL",
       "url": "https://www.sec.gov/edgar/searchedgar/companysearch",
-      "updatedAt": "2026-12-24T01:48:18Z"
+      "updatedAt": "2026-12-24T20:00:06Z"
     },
     "krFinancials": {
       "name": "SK hynix Newsroom",
       "url": "https://news.skhynix.com/en/",
-      "updatedAt": "2026-12-25T03:57:12+08:00"
+      "updatedAt": "2026-12-25T09:39:59+08:00"
     },
     "news": {
       "name": "Yahoo Finance",
       "url": "https://finance.yahoo.com/",
-      "updatedAt": "2026-12-25T03:57:12+08:00"
+      "updatedAt": "2026-12-25T09:39:59+08:00"
     }
   }
 }
