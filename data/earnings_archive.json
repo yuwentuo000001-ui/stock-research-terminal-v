@@ -1,5 +1,5 @@
 {
- "updatedAt": "2026-12-25T06:46:01Z",
+ "updatedAt": "2026-12-25T09:06:21Z",
  "dataAsOf": "2026-12-25",
  "stale": false,
  "lastError": null,
@@ -7,17 +7,17 @@
   "usXbrl": {
    "name": "SEC EDGAR XBRL",
    "url": "https://www.sec.gov/edgar/searchedgar/companysearch",
-   "updatedAt": "2026-12-25T06:45:59Z"
+   "updatedAt": "2026-12-25T09:06:20Z"
   },
   "usFilings": {
    "name": "SEC EDGAR 公告",
    "url": "https://www.sec.gov/edgar/searchedgar/companysearch",
-   "updatedAt": "2026-12-25T06:46:00Z"
+   "updatedAt": "2026-12-25T09:06:21Z"
   },
   "krNewsroom": {
    "name": "SK hynix Newsroom",
    "url": "https://news.skhynix.com/en/",
-   "updatedAt": "2026-12-25T06:46:01Z"
+   "updatedAt": "2026-12-25T09:06:21Z"
   }
  },
  "note": "按公司分类的财报档案。美股季度与全年核心财务数字直接取自 SEC EDGAR 官方 XBRL（data/sec_xbrl.json）与 SEC 公告；SK 海力士数字取自公司官方英文新闻中心（news.skhynix.com）。英文原文摘录附官网原件链接。",
@@ -3505,7 +3505,7 @@
        },
        {
         "label": "营收",
-        "value": "104.6160 万亿韩元",
+        "value": "104.616 万亿韩元",
         "labelEn": "Revenue",
         "valueEn": "104.6155 trillion won"
        },
@@ -3601,7 +3601,7 @@
        },
        {
         "label": "营收",
-        "value": "79.3190 万亿韩元",
+        "value": "79.319 万亿韩元",
         "labelEn": "Revenue",
         "valueEn": "79.3187 trillion won"
        },
@@ -3700,7 +3700,7 @@
        },
        {
         "label": "营收",
-        "value": "52.5760 万亿韩元",
+        "value": "52.576 万亿韩元",
         "labelEn": "Revenue",
         "valueEn": "52.5763 trillion won"
        },
@@ -3893,7 +3893,7 @@
        },
        {
         "label": "营收",
-        "value": "32.8270 万亿韩元",
+        "value": "32.827 万亿韩元",
         "labelEn": "Revenue",
         "valueEn": "32.8267 trillion won"
        },

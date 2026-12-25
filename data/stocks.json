@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-25T14:43:25+08:00",
+  "updatedAt": "2026-12-25T17:04:19+08:00",
   "asOfClose": "2026-12-24",
   "fxRates": {
-    "USDKRW": 1336.09,
+    "USDKRW": 1333.81,
     "note": "美元兑韩元（Yahoo Finance KRW=X），用于市值统一折算为美元排序"
   },
   "stocks": [
@@ -303,12 +303,52 @@
         "target": "233.39 美元",
         "consensus": "买入（59 位分析师）",
         "nextEarnings": "2027-02-24（预计）",
-        "asOf": "Yahoo Finance 自动更新于 2026-12-25 14:43 UTC+8",
+        "asOf": "Yahoo Finance 自动更新于 2026-12-25 17:04 UTC+8",
         "fcfStale": true,
         "fcfAsOf": "2026-07-31",
         "nextEarningsSource": "Yahoo Finance"
       },
       "news": [
+        {
+          "date": "2026-12-25",
+          "cat": "市场",
+          "title": "Michael Burry Just Bought Broadcom Stock and Got Out of Nvidia. Here's What I Think About Broadcom.",
+          "summary": "If the investor is right about artificial intelligence, who's going to fuel the chipmaker's growth?",
+          "source": "Motley Fool",
+          "url": "https://www.fool.com/investing/2026/12/25/michael-burry-just-bought-broadcom-stock-and-got-out-of-nvidia-here-s-what-i-think-about-broadcom/",
+          "auto": true,
+          "titleZh": "迈克尔·伯里 (Michael Burry) 刚刚购买了博通 (Broadcom) 股票并退出了英伟达 (Nvidia)。这是我对博通的看法。",
+          "summaryZh": "如果投资者对人工智能的看法是正确的，那么谁将推动这家芯片制造商的增长？",
+          "translationMeta": {
+            "verified": true,
+            "crossChecked": true,
+            "engines": [
+              "google",
+              "mymemory"
+            ],
+            "updatedAt": "2026-12-25T09:04:23Z"
+          }
+        },
+        {
+          "date": "2026-12-25",
+          "cat": "财报",
+          "title": "Nvidia Stock Down 25% as Revenue Nearly Doubles: Shay Boloor Says Investors Pay '60% Less' Per Revenue Dollar Than at Start of 2026",
+          "summary": "Nvidia Corp. (NASDAQ:NVDA) has bounced from its December low after testing its rising 200-week moving average for the first time since the artificial intelligence bull market began, Futurum Equities’ Shay Boloor noted on Thursday.",
+          "source": "Benzinga",
+          "url": "https://finance.yahoo.com/markets/stocks/articles/nvidia-stock-down-25-revenue-061825046.html",
+          "auto": true,
+          "titleZh": "Nvidia 股价下跌 25%，收入几乎翻倍：Shay Boloor 表示，投资者为每美元收入支付的费用比 2026 年初“减少了 60%”",
+          "summaryZh": "Futurum Equities 的 Shay Boloor 周四指出，自人工智能牛市开始以来，英伟达公司 (NASDAQ:NVDA) 首次测试了其不断上涨的 200 周移动平均线，现已从 12 月低点反弹。",
+          "translationMeta": {
+            "verified": true,
+            "crossChecked": false,
+            "engines": [
+              "google",
+              "mymemory"
+            ],
+            "updatedAt": "2026-12-25T09:04:27Z"
+          }
+        },
         {
           "date": "2026-12-24",
           "cat": "业务",
@@ -400,45 +440,6 @@
           "sourceZh": "雅虎财经视频",
           "titleZh": "争议风波后重返公众视野，英伟达黄仁勋准备好面对镜头了吗？",
           "summaryZh": "随着英伟达（NVDA）CEO 黄仁勋重回公众视野并陆续接受采访、做客播客，雅虎财经执行主编 Brian Sozzi 就其表现发表评论……",
-          "translationMeta": {
-            "verified": true,
-            "crossChecked": true,
-            "engines": [
-              "curated_zh_verified"
-            ],
-            "updatedAt": "2026-12-25T08:44:00Z"
-          }
-        },
-        {
-          "date": "2026-12-24",
-          "cat": "财报",
-          "title": "Nvidia's Jensen Huang lost the crown as Apple's boring business keeps printing money",
-          "summary": "Apple is about to log another big win.",
-          "source": "Yahoo Finance",
-          "url": "https://finance.yahoo.com/markets/stocks/article/nvidias-jensen-huang-lost-the-crown-as-apples-boring-business-keeps-printing-money-144500356.html",
-          "auto": true,
-          "sourceZh": "雅虎财经",
-          "titleZh": "苹果“平淡”业务持续吸金，英伟达黄仁勋痛失桂冠",
-          "summaryZh": "苹果即将再拿下一场大胜。",
-          "translationMeta": {
-            "verified": true,
-            "crossChecked": true,
-            "engines": [
-              "curated_zh_verified"
-            ],
-            "updatedAt": "2026-12-25T08:44:00Z"
-          }
-        },
-        {
-          "date": "2026-12-24",
-          "cat": "业务",
-          "title": "Taiwan’s Worst December in 26 Years Could Signal Trouble for Nvidia",
-          "summary": "Taiwan faces its worst December in 26 years as US chip restrictions threaten Nvidia. Is another sell-off coming, or is this a buying opportunity?",
-          "source": "BeInCrypto",
-          "url": "https://beincrypto.com/nvidia-stock-taiwan-market-sell-off-2027/?utm_source=yahoo&utm_medium=syndication",
-          "auto": true,
-          "titleZh": "台湾地区遭遇 26 年来最差 12 月，或给英伟达释放风险信号",
-          "summaryZh": "随着美国芯片限制威胁到英伟达，台湾地区正面临 26 年来最糟糕的 12 月：这会引发新一轮抛售，还是逢低买入机会？",
           "translationMeta": {
             "verified": true,
             "crossChecked": true,
@@ -895,25 +896,25 @@
           "type": "行情与日K线",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/NVDA",
-          "updatedAt": "2026-12-25T14:43:25+08:00"
+          "updatedAt": "2026-12-25T17:04:19+08:00"
         },
         {
           "type": "估值与一致预期",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/NVDA",
-          "updatedAt": "2026-12-25T14:43:25+08:00"
+          "updatedAt": "2026-12-25T17:04:19+08:00"
         },
         {
           "type": "财报与财季截止日",
           "name": "SEC EDGAR XBRL / Yahoo Finance",
           "url": "https://www.sec.gov/edgar/browse/?CIK=0001045810",
-          "updatedAt": "2026-12-25T14:43:25+08:00"
+          "updatedAt": "2026-12-25T17:04:19+08:00"
         },
         {
           "type": "资讯",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/NVDA",
-          "updatedAt": "2026-12-25T14:43:25+08:00"
+          "updatedAt": "2026-12-25T17:04:19+08:00"
         }
       ],
       "stale": false,
@@ -1216,7 +1217,7 @@
         "target": "86.81 美元",
         "consensus": "买入（42 位分析师）",
         "nextEarnings": "2027-01-28（预计）",
-        "asOf": "Yahoo Finance 自动更新于 2026-12-25 14:43 UTC+8",
+        "asOf": "Yahoo Finance 自动更新于 2026-12-25 17:04 UTC+8",
         "fcfStale": false,
         "fcfAsOf": "2026-09-30",
         "nextEarningsSource": "Yahoo Finance"
@@ -1802,25 +1803,25 @@
           "type": "行情与日K线",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/INTC",
-          "updatedAt": "2026-12-25T14:43:25+08:00"
+          "updatedAt": "2026-12-25T17:04:19+08:00"
         },
         {
           "type": "估值与一致预期",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/INTC",
-          "updatedAt": "2026-12-25T14:43:25+08:00"
+          "updatedAt": "2026-12-25T17:04:19+08:00"
         },
         {
           "type": "财报与财季截止日",
           "name": "SEC EDGAR XBRL / Yahoo Finance",
           "url": "https://www.sec.gov/edgar/browse/?CIK=0000050863",
-          "updatedAt": "2026-12-25T14:43:25+08:00"
+          "updatedAt": "2026-12-25T17:04:19+08:00"
         },
         {
           "type": "资讯",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/INTC",
-          "updatedAt": "2026-12-25T14:43:25+08:00"
+          "updatedAt": "2026-12-25T17:04:19+08:00"
         }
       ],
       "stale": false,
@@ -2123,7 +2124,7 @@
         "target": "204.25 美元",
         "consensus": "强烈买入（41 位分析师）",
         "nextEarnings": "2027-03-11（预计）",
-        "asOf": "Yahoo Finance 自动更新于 2026-12-25 14:43 UTC+8",
+        "asOf": "Yahoo Finance 自动更新于 2026-12-25 17:04 UTC+8",
         "fcfStale": true,
         "fcfAsOf": "2026-08-31",
         "nextEarningsSource": "Yahoo Finance"
@@ -2720,25 +2721,25 @@
           "type": "行情与日K线",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/ORCL",
-          "updatedAt": "2026-12-25T14:43:25+08:00"
+          "updatedAt": "2026-12-25T17:04:19+08:00"
         },
         {
           "type": "估值与一致预期",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/ORCL",
-          "updatedAt": "2026-12-25T14:43:25+08:00"
+          "updatedAt": "2026-12-25T17:04:19+08:00"
         },
         {
           "type": "财报与财季截止日",
           "name": "SEC EDGAR XBRL / Yahoo Finance",
           "url": "https://www.sec.gov/edgar/browse/?CIK=0001341439",
-          "updatedAt": "2026-12-25T14:43:25+08:00"
+          "updatedAt": "2026-12-25T17:04:19+08:00"
         },
         {
           "type": "资讯",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/ORCL",
-          "updatedAt": "2026-12-25T14:43:25+08:00"
+          "updatedAt": "2026-12-25T17:04:19+08:00"
         }
       ],
       "stale": false,
@@ -2759,7 +2760,7 @@
       "lo52": 590000.0,
       "lo52Date": "2025-12-26",
       "marketCap": "830.69 万亿韩元",
-      "marketCapUsdB": 621.74,
+      "marketCapUsdB": 622.8,
       "lastCloseDate": "2026-12-24",
       "weekly": [
         {
@@ -3041,7 +3042,7 @@
         "target": "272.0 万韩元",
         "consensus": "强烈买入（39 位分析师）",
         "nextEarnings": "2027-01-27（预计）",
-        "asOf": "Yahoo Finance 自动更新于 2026-12-25 14:43 UTC+8",
+        "asOf": "Yahoo Finance 自动更新于 2026-12-25 17:04 UTC+8",
         "fcfStale": false,
         "fcfAsOf": "2026-09-30",
         "nextEarningsSource": "Yahoo Finance"
@@ -3526,25 +3527,25 @@
           "type": "行情与日K线",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/000660.KS",
-          "updatedAt": "2026-12-25T14:43:25+08:00"
+          "updatedAt": "2026-12-25T17:04:19+08:00"
         },
         {
           "type": "估值与一致预期",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/000660.KS",
-          "updatedAt": "2026-12-25T14:43:25+08:00"
+          "updatedAt": "2026-12-25T17:04:19+08:00"
         },
         {
           "type": "季度财报",
           "name": "SK hynix Newsroom",
           "url": "https://news.skhynix.com/en/",
-          "updatedAt": "2026-12-25T14:43:25+08:00"
+          "updatedAt": "2026-12-25T17:04:19+08:00"
         },
         {
           "type": "资讯",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/000660.KS",
-          "updatedAt": "2026-12-25T14:43:25+08:00"
+          "updatedAt": "2026-12-25T17:04:19+08:00"
         }
       ],
       "stale": false,
@@ -3847,7 +3848,7 @@
         "target": "407.37 美元",
         "consensus": "买入（43 位分析师）",
         "nextEarnings": "2027-01-27（预计）",
-        "asOf": "Yahoo Finance 自动更新于 2026-12-25 14:43 UTC+8",
+        "asOf": "Yahoo Finance 自动更新于 2026-12-25 17:04 UTC+8",
         "fcfStale": false,
         "fcfAsOf": "2026-09-30",
         "nextEarningsSource": "Yahoo Finance"
@@ -3889,6 +3890,46 @@
               "curated_zh_verified"
             ],
             "updatedAt": "2026-12-25T08:44:00Z"
+          }
+        },
+        {
+          "date": "2026-12-24",
+          "cat": "业务",
+          "title": "Elon Musk Delivers on Major Tesla Promise Before 2027",
+          "summary": "Tesla's latest breakthrough could reshape its long-term revenue model.",
+          "source": "GuruFocus.com",
+          "url": "https://finance.yahoo.com/markets/stocks/articles/elon-musk-delivers-major-tesla-173830009.html",
+          "auto": true,
+          "titleZh": "埃隆·马斯克 (Elon Musk) 在 2027 年之前兑现了特斯拉的主要承诺",
+          "summaryZh": "特斯拉的最新突破可能会重塑其长期收入模式。",
+          "translationMeta": {
+            "verified": true,
+            "crossChecked": true,
+            "engines": [
+              "google",
+              "mymemory"
+            ],
+            "updatedAt": "2026-12-25T09:04:34Z"
+          }
+        },
+        {
+          "date": "2026-12-24",
+          "cat": "市场",
+          "title": "Tesla Sells First Cybercab to a Private Buyer at $29,990 Plus Monthly Fee",
+          "summary": "Tesla rose 0.35% Thursday as a federal safety review of the two-seat vehicle continued.",
+          "source": "GuruFocus.com",
+          "url": "https://finance.yahoo.com/markets/stocks/articles/tesla-sells-first-cybercab-private-172755759.html",
+          "auto": true,
+          "titleZh": "特斯拉以 29,990 美元加月费的价格向私人买家出售第一辆 Cyber​​cab",
+          "summaryZh": "随着联邦对两座汽车的安全审查继续进行，特斯拉周四上涨 0.35%。",
+          "translationMeta": {
+            "verified": true,
+            "crossChecked": true,
+            "engines": [
+              "google",
+              "mymemory"
+            ],
+            "updatedAt": "2026-12-25T09:04:37Z"
           }
         },
         {
@@ -3961,44 +4002,6 @@
           "sourceZh": "雅虎财经视频",
           "titleZh": "特斯拉 Cybercab 将一辆 29,990 美元的汽车转化为持续性经常收入",
           "summaryZh": "雅虎财经执行主编 Brian Sozzi 剖析特斯拉（TSLA）把自动驾驶转化为经常性收入业务的举措，同时提醒早期局限与监管……",
-          "translationMeta": {
-            "verified": true,
-            "crossChecked": true,
-            "engines": [
-              "curated_zh_verified"
-            ],
-            "updatedAt": "2026-12-25T08:44:00Z"
-          }
-        },
-        {
-          "date": "2026-12-24",
-          "cat": "业务",
-          "title": "‘We Could See Deal Talks Resume After the New Year,’ Says The Future Fund’s Gary Black of a SpaceX Merger. Tesla Is Up 9% in a Week",
-          "summary": "Tesla and SpaceX walked away from the table once over valuation, yet one prominent bull now says a richer premium could pull them back. Why are traders betting on a second round, a",
-          "source": "24/7 Wall St.",
-          "url": "https://247wallst.com/investing/2026/12/24/we-could-see-deal-talks-resume-after-the-new-year-says-the-future-funds-gary-black-of-a-spacex-merger-tesla-is-up-9-in-a-week/",
-          "auto": true,
-          "titleZh": "The Future Fund 的 Gary Black 谈 SpaceX 合并：“新年后或见谈判重启”，特斯拉一周上涨 9%",
-          "summaryZh": "特斯拉与 SpaceX 曾因估值分歧一度退出谈判桌，但一位知名多头如今称更高溢价可能促使双方重回谈判。交易员为何押注第二轮谈判……",
-          "translationMeta": {
-            "verified": true,
-            "crossChecked": true,
-            "engines": [
-              "curated_zh_verified"
-            ],
-            "updatedAt": "2026-12-25T08:44:00Z"
-          }
-        },
-        {
-          "date": "2026-12-24",
-          "cat": "业务",
-          "title": "Tesla Delivers First $29,990 Cybercab to Private Customer",
-          "summary": "Elon Musk's robotaxi ambitions move forward despite an ongoing federal safety investigation.",
-          "source": "GuruFocus.com",
-          "url": "https://finance.yahoo.com/technology/articles/tesla-delivers-first-29-990-173834283.html",
-          "auto": true,
-          "titleZh": "特斯拉向私人客户交付首辆定价 29,990 美元的 Cybercab",
-          "summaryZh": "尽管面临持续的联邦安全调查，埃隆·马斯克的无人驾驶出租车布局仍在向前推进。",
           "translationMeta": {
             "verified": true,
             "crossChecked": true,
@@ -4448,25 +4451,25 @@
           "type": "行情与日K线",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/TSLA",
-          "updatedAt": "2026-12-25T14:43:25+08:00"
+          "updatedAt": "2026-12-25T17:04:19+08:00"
         },
         {
           "type": "估值与一致预期",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/TSLA",
-          "updatedAt": "2026-12-25T14:43:25+08:00"
+          "updatedAt": "2026-12-25T17:04:19+08:00"
         },
         {
           "type": "财报与财季截止日",
           "name": "SEC EDGAR XBRL / Yahoo Finance",
           "url": "https://www.sec.gov/edgar/browse/?CIK=0001318605",
-          "updatedAt": "2026-12-25T14:43:25+08:00"
+          "updatedAt": "2026-12-25T17:04:19+08:00"
         },
         {
           "type": "资讯",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/TSLA",
-          "updatedAt": "2026-12-25T14:43:25+08:00"
+          "updatedAt": "2026-12-25T17:04:19+08:00"
         }
       ],
       "stale": false,
@@ -4481,22 +4484,22 @@
     "quotes": {
       "name": "Yahoo Finance",
       "url": "https://finance.yahoo.com/",
-      "updatedAt": "2026-12-25T14:43:25+08:00"
+      "updatedAt": "2026-12-25T17:04:19+08:00"
     },
     "usFinancials": {
       "name": "SEC EDGAR XBRL",
       "url": "https://www.sec.gov/edgar/searchedgar/companysearch",
-      "updatedAt": "2026-12-25T03:36:13Z"
+      "updatedAt": "2026-12-25T06:45:59Z"
     },
     "krFinancials": {
       "name": "SK hynix Newsroom",
       "url": "https://news.skhynix.com/en/",
-      "updatedAt": "2026-12-25T14:43:25+08:00"
+      "updatedAt": "2026-12-25T17:04:19+08:00"
     },
     "news": {
       "name": "Yahoo Finance",
       "url": "https://finance.yahoo.com/",
-      "updatedAt": "2026-12-25T14:43:25+08:00"
+      "updatedAt": "2026-12-25T17:04:19+08:00"
     }
   }
 }
