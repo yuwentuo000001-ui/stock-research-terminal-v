@@ -193,7 +193,7 @@ def clean_source_for_mt(text: str) -> str:
 
 
 def normalize_finance_zh(text: str) -> str:
-    s = (text or "").strip()
+    s = re.sub(r"[\u200b\u200c\u200d\ufeff]", "", text or "").strip()
     for pat, repl in TERM_FIXES:
         s = pat.sub(repl, s)
     return s.strip()

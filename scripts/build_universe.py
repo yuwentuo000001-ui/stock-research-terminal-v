@@ -103,7 +103,7 @@ def halfwidth(s):
 US_ZH = {
     "AAPL": "苹果", "MSFT": "微软", "NVDA": "英伟达", "TSLA": "特斯拉", "GOOGL": "谷歌-A", "GOOG": "谷歌-C",
     "AMZN": "亚马逊", "META": "Meta（脸书）", "TSM": "台积电", "AVGO": "博通", "AMD": "超微半导体", "INTC": "英特尔",
-    "ORCL": "甲骨文", "MU": "美光科技", "QCOM": "高通", "ASML": "阿斯麦", "NFLX": "奈飞", "LLY": "礼来",
+    "ORCL": "甲骨文", "SPCX": "SpaceX", "MU": "美光科技", "QCOM": "高通", "ASML": "阿斯麦", "NFLX": "奈飞", "LLY": "礼来",
     "BRK.A": "伯克希尔-A", "BRK.B": "伯克希尔-B", "PLTR": "帕兰提尔", "COIN": "Coinbase", "BABA": "阿里巴巴",
     "PDD": "拼多多", "JD": "京东", "BIDU": "百度", "NIO": "蔚来", "XPEV": "小鹏汽车", "LI": "理想汽车",
     "BILI": "哔哩哔哩", "TME": "腾讯音乐", "NTES": "网易", "BEKE": "贝壳", "FUTU": "富途控股", "TIGR": "老虎证券",
