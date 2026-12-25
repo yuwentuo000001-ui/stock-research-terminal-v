@@ -1063,10 +1063,23 @@
     return '<button type="button" class="' + (mobile ? "btab" : "ptab") + '" role="tab" data-tab="' + t + '" aria-selected="' + on + '"' + (on ? ' aria-current="page"' : "") + '>' +
       '<span class="tab-ic">' + m.icon + "</span><span class=\"tab-label\">" + (mobile ? m.short : m.label) + "</span></button>";
   }
+  function syncTabBar(bar, mobile) {
+    if (!bar) return;
+    var btns = bar.querySelectorAll("button[data-tab]");
+    if (btns.length !== TABS.length) {
+      bar.innerHTML = TABS.map(function (t) { return tabButton(t, mobile); }).join("");
+      return;
+    }
+    for (var i = 0; i < btns.length; i++) {
+      var on = btns[i].getAttribute("data-tab") === state.tab;
+      btns[i].setAttribute("aria-selected", String(on));
+      if (on) btns[i].setAttribute("aria-current", "page");
+      else btns[i].removeAttribute("aria-current");
+    }
+  }
   function renderTabs() {
-    var top = $("#primary-tabs"), bot = $("#bottom-tabs");
-    if (top) top.innerHTML = TABS.map(function (t) { return tabButton(t, false); }).join("");
-    if (bot) bot.innerHTML = TABS.map(function (t) { return tabButton(t, true); }).join("");
+    syncTabBar($("#primary-tabs"), false);
+    syncTabBar($("#bottom-tabs"), true);
     document.body.setAttribute("data-tab", state.tab);
   }
 
@@ -1366,8 +1379,8 @@
           var changed = nt !== state.tab;
           state.tab = nt;
           saveLayout();
-          render();
           if (changed) window.scrollTo({ top: 0, behavior: "auto" });
+          render();
         } else {
           var parts = tb.getAttribute("data-subtab").split(":");
           var prevSub = parts[0] === "stock" ? state.stockSub : state.macroSub;
@@ -1375,8 +1388,8 @@
           if (parts[0] === "stock" && STOCK_SUBS[parts[1]]) state.stockSub = parts[1];
           else if (parts[0] === "macro" && MACRO_SUBS.indexOf(parts[1]) >= 0) state.macroSub = parts[1];
           saveLayout();
-          render();
           if (parts[1] !== prevSub) window.scrollTo({ top: 0, behavior: "auto" });
+          render();
         }
         return;
       }
