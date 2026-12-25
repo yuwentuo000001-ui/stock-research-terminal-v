@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-25T11:34:20+08:00",
+  "updatedAt": "2026-12-25T14:31:29+08:00",
   "asOfClose": "2026-12-24",
   "fxRates": {
-    "USDKRW": 1333.1,
+    "USDKRW": 1335.67,
     "note": "美元兑韩元（Yahoo Finance KRW=X），用于市值统一折算为美元排序"
   },
   "stocks": [
@@ -293,7 +293,7 @@
         }
       ],
       "valuation": {
-        "peTtm": 15.12,
+        "peTtm": 15.23,
         "peFwd": 8.52,
         "ocfTtm": "1,589 亿美元",
         "fcfTtm": "1,487 亿美元",
@@ -303,7 +303,7 @@
         "target": "233.39 美元",
         "consensus": "买入（59 位分析师）",
         "nextEarnings": "2027-02-24（预计）",
-        "asOf": "Yahoo Finance 自动更新于 2026-12-25 11:34 UTC+8",
+        "asOf": "Yahoo Finance 自动更新于 2026-12-25 14:31 UTC+8",
         "fcfStale": true,
         "fcfAsOf": "2026-07-31",
         "nextEarningsSource": "Yahoo Finance"
@@ -818,25 +818,25 @@
           "type": "行情与日K线",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/NVDA",
-          "updatedAt": "2026-12-25T11:34:20+08:00"
+          "updatedAt": "2026-12-25T14:31:29+08:00"
         },
         {
           "type": "估值与一致预期",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/NVDA",
-          "updatedAt": "2026-12-25T11:34:20+08:00"
+          "updatedAt": "2026-12-25T14:31:29+08:00"
         },
         {
           "type": "财报与财季截止日",
           "name": "SEC EDGAR XBRL / Yahoo Finance",
           "url": "https://www.sec.gov/edgar/browse/?CIK=0001045810",
-          "updatedAt": "2026-12-25T11:34:20+08:00"
+          "updatedAt": "2026-12-25T14:31:29+08:00"
         },
         {
           "type": "资讯",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/NVDA",
-          "updatedAt": "2026-12-25T11:34:20+08:00"
+          "updatedAt": "2026-12-25T14:31:29+08:00"
         }
       ],
       "stale": false,
@@ -1139,7 +1139,7 @@
         "target": "86.81 美元",
         "consensus": "买入（42 位分析师）",
         "nextEarnings": "2027-01-28（预计）",
-        "asOf": "Yahoo Finance 自动更新于 2026-12-25 11:34 UTC+8",
+        "asOf": "Yahoo Finance 自动更新于 2026-12-25 14:31 UTC+8",
         "fcfStale": false,
         "fcfAsOf": "2026-09-30",
         "nextEarningsSource": "Yahoo Finance"
@@ -1654,25 +1654,25 @@
           "type": "行情与日K线",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/INTC",
-          "updatedAt": "2026-12-25T11:34:20+08:00"
+          "updatedAt": "2026-12-25T14:31:29+08:00"
         },
         {
           "type": "估值与一致预期",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/INTC",
-          "updatedAt": "2026-12-25T11:34:20+08:00"
+          "updatedAt": "2026-12-25T14:31:29+08:00"
         },
         {
           "type": "财报与财季截止日",
           "name": "SEC EDGAR XBRL / Yahoo Finance",
           "url": "https://www.sec.gov/edgar/browse/?CIK=0000050863",
-          "updatedAt": "2026-12-25T11:34:20+08:00"
+          "updatedAt": "2026-12-25T14:31:29+08:00"
         },
         {
           "type": "资讯",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/INTC",
-          "updatedAt": "2026-12-25T11:34:20+08:00"
+          "updatedAt": "2026-12-25T14:31:29+08:00"
         }
       ],
       "stale": false,
@@ -1965,7 +1965,7 @@
         }
       ],
       "valuation": {
-        "peTtm": 20.11,
+        "peTtm": 20.48,
         "peFwd": 11.04,
         "ocfTtm": "513 亿美元",
         "fcfTtm": "−432 亿美元",
@@ -1975,7 +1975,7 @@
         "target": "204.25 美元",
         "consensus": "强烈买入（41 位分析师）",
         "nextEarnings": "2027-03-11（预计）",
-        "asOf": "Yahoo Finance 自动更新于 2026-12-25 11:34 UTC+8",
+        "asOf": "Yahoo Finance 自动更新于 2026-12-25 14:31 UTC+8",
         "fcfStale": true,
         "fcfAsOf": "2026-08-31",
         "nextEarningsSource": "Yahoo Finance"
@@ -2491,25 +2491,25 @@
           "type": "行情与日K线",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/ORCL",
-          "updatedAt": "2026-12-25T11:34:20+08:00"
+          "updatedAt": "2026-12-25T14:31:29+08:00"
         },
         {
           "type": "估值与一致预期",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/ORCL",
-          "updatedAt": "2026-12-25T11:34:20+08:00"
+          "updatedAt": "2026-12-25T14:31:29+08:00"
         },
         {
           "type": "财报与财季截止日",
           "name": "SEC EDGAR XBRL / Yahoo Finance",
           "url": "https://www.sec.gov/edgar/browse/?CIK=0001341439",
-          "updatedAt": "2026-12-25T11:34:20+08:00"
+          "updatedAt": "2026-12-25T14:31:29+08:00"
         },
         {
           "type": "资讯",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/ORCL",
-          "updatedAt": "2026-12-25T11:34:20+08:00"
+          "updatedAt": "2026-12-25T14:31:29+08:00"
         }
       ],
       "stale": false,
@@ -2530,7 +2530,7 @@
       "lo52": 590000.0,
       "lo52Date": "2025-12-26",
       "marketCap": "830.69 万亿韩元",
-      "marketCapUsdB": 623.13,
+      "marketCapUsdB": 621.93,
       "lastCloseDate": "2026-12-24",
       "weekly": [
         {
@@ -2812,7 +2812,7 @@
         "target": "272.0 万韩元",
         "consensus": "强烈买入（39 位分析师）",
         "nextEarnings": "2027-01-27（预计）",
-        "asOf": "Yahoo Finance 自动更新于 2026-12-25 11:34 UTC+8",
+        "asOf": "Yahoo Finance 自动更新于 2026-12-25 14:31 UTC+8",
         "fcfStale": false,
         "fcfAsOf": "2026-09-30",
         "nextEarningsSource": "Yahoo Finance"
@@ -3213,25 +3213,25 @@
           "type": "行情与日K线",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/000660.KS",
-          "updatedAt": "2026-12-25T11:34:20+08:00"
+          "updatedAt": "2026-12-25T14:31:29+08:00"
         },
         {
           "type": "估值与一致预期",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/000660.KS",
-          "updatedAt": "2026-12-25T11:34:20+08:00"
+          "updatedAt": "2026-12-25T14:31:29+08:00"
         },
         {
           "type": "季度财报",
           "name": "SK hynix Newsroom",
           "url": "https://news.skhynix.com/en/",
-          "updatedAt": "2026-12-25T11:34:20+08:00"
+          "updatedAt": "2026-12-25T14:31:29+08:00"
         },
         {
           "type": "资讯",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/000660.KS",
-          "updatedAt": "2026-12-25T11:34:20+08:00"
+          "updatedAt": "2026-12-25T14:31:29+08:00"
         }
       ],
       "stale": false,
@@ -3524,8 +3524,8 @@
         }
       ],
       "valuation": {
-        "peTtm": 432.44,
-        "peFwd": 182.16,
+        "peTtm": 437.24,
+        "peFwd": 181.77,
         "ocfTtm": "187 亿美元",
         "fcfTtm": "33 亿美元",
         "cash": "454 亿美元",
@@ -3534,7 +3534,7 @@
         "target": "407.37 美元",
         "consensus": "买入（43 位分析师）",
         "nextEarnings": "2027-01-27（预计）",
-        "asOf": "Yahoo Finance 自动更新于 2026-12-25 11:34 UTC+8",
+        "asOf": "Yahoo Finance 自动更新于 2026-12-25 14:31 UTC+8",
         "fcfStale": false,
         "fcfAsOf": "2026-09-30",
         "nextEarningsSource": "Yahoo Finance"
@@ -4050,25 +4050,25 @@
           "type": "行情与日K线",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/TSLA",
-          "updatedAt": "2026-12-25T11:34:20+08:00"
+          "updatedAt": "2026-12-25T14:31:29+08:00"
         },
         {
           "type": "估值与一致预期",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/TSLA",
-          "updatedAt": "2026-12-25T11:34:20+08:00"
+          "updatedAt": "2026-12-25T14:31:29+08:00"
         },
         {
           "type": "财报与财季截止日",
           "name": "SEC EDGAR XBRL / Yahoo Finance",
           "url": "https://www.sec.gov/edgar/browse/?CIK=0001318605",
-          "updatedAt": "2026-12-25T11:34:20+08:00"
+          "updatedAt": "2026-12-25T14:31:29+08:00"
         },
         {
           "type": "资讯",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/TSLA",
-          "updatedAt": "2026-12-25T11:34:20+08:00"
+          "updatedAt": "2026-12-25T14:31:29+08:00"
         }
       ],
       "stale": false,
@@ -4083,22 +4083,22 @@
     "quotes": {
       "name": "Yahoo Finance",
       "url": "https://finance.yahoo.com/",
-      "updatedAt": "2026-12-25T11:34:20+08:00"
+      "updatedAt": "2026-12-25T14:31:29+08:00"
     },
     "usFinancials": {
       "name": "SEC EDGAR XBRL",
       "url": "https://www.sec.gov/edgar/searchedgar/companysearch",
-      "updatedAt": "2026-12-25T01:43:20Z"
+      "updatedAt": "2026-12-25T03:36:13Z"
     },
     "krFinancials": {
       "name": "SK hynix Newsroom",
       "url": "https://news.skhynix.com/en/",
-      "updatedAt": "2026-12-25T11:34:20+08:00"
+      "updatedAt": "2026-12-25T14:31:29+08:00"
     },
     "news": {
       "name": "Yahoo Finance",
       "url": "https://finance.yahoo.com/",
-      "updatedAt": "2026-12-25T11:34:20+08:00"
+      "updatedAt": "2026-12-25T14:31:29+08:00"
     }
   }
 }

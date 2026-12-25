@@ -1,5 +1,5 @@
 {
- "updatedAt": "2026-12-25T03:36:17Z",
+ "updatedAt": "2026-12-25T06:31:40Z",
  "dataAsOf": "2026-12-25",
  "stale": false,
  "lastError": null,
@@ -12,12 +12,12 @@
   "usFilings": {
    "name": "SEC EDGAR 公告",
    "url": "https://www.sec.gov/edgar/searchedgar/companysearch",
-   "updatedAt": "2026-12-25T03:36:14Z"
+   "updatedAt": "2026-12-25T06:31:40Z"
   },
   "krNewsroom": {
    "name": "SK hynix Newsroom",
    "url": "https://news.skhynix.com/en/",
-   "updatedAt": "2026-12-25T03:36:17Z"
+   "updatedAt": "2026-12-25T06:31:40Z"
   }
  },
  "note": "按公司分类的财报档案。美股季度与全年核心财务数字直接取自 SEC EDGAR 官方 XBRL（data/sec_xbrl.json）与 SEC 公告；SK 海力士数字取自公司官方英文新闻中心（news.skhynix.com）。英文原文摘录附官网原件链接。",
@@ -2019,9 +2019,9 @@
        },
        {
         "label": "稀释每股收益",
-        "value": "$-0.06",
+        "value": "−$0.06",
         "labelEn": "Diluted EPS",
-        "valueEn": "$-0.06"
+        "valueEn": "-$0.06"
        },
        {
         "label": "经营现金流",
@@ -2062,7 +2062,7 @@
        "Intel Form 10-K for the fiscal year ended December 27, 2025.",
        "Full-year revenue was $52.9 billion, flat YoY.",
        "Full-year EPS attributable to Intel was $(0.06); non-GAAP EPS attributable to Intel was $0.42.",
-       "Annual figures from SEC XBRL company facts: revenue $52.9B, net income −$267M, diluted EPS $-0.06."
+       "Annual figures from SEC XBRL company facts: revenue $52.9B, net income −$267M, diluted EPS -$0.06."
       ],
       "originalUrl": "https://www.sec.gov/Archives/edgar/data/50863/000005086326000011/intc-20251227.htm",
       "originalLanguage": "en"
