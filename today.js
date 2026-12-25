@@ -870,20 +870,22 @@
       var next = visible[i + 1];
       // 当「最新资讯」与「SEC 公告」均开启且相邻时，公用顶部筛选条并排双栏展示
       if ((cur === "news" && next === "sec") || (cur === "sec" && next === "news")) {
-        var firstHtml = cur === "news" ? renderNewsCard(newsData, false, totalRead) : renderSecCard(secData, false, totalRead);
-        var secondHtml = next === "news" ? renderNewsCard(newsData, false, totalRead) : renderSecCard(secData, false, totalRead);
+        var firstHtml = cur === "news" ? '<div data-td-sec-box="news">' + renderNewsCard(newsData, false, totalRead) + "</div>" : '<div data-td-sec-box="sec">' + renderSecCard(secData, false, totalRead) + "</div>";
+        var secondHtml = next === "news" ? '<div data-td-sec-box="news">' + renderNewsCard(newsData, false, totalRead) + "</div>" : '<div data-td-sec-box="sec">' + renderSecCard(secData, false, totalRead) + "</div>";
         out.push('<div class="td-feed-group">' + renderFeedControlsBar(totalRead) + '<div class="td-two-col">' + firstHtml + secondHtml + "</div></div>");
         i += 2;
         continue;
       }
-      if (cur === "schedule") out.push(renderScheduleSection(evData, todayStr));
-      else if (cur === "movers") out.push(renderMoversSection(movers));
-      else if (cur === "news") out.push(renderNewsCard(newsData, true, totalRead));
-      else if (cur === "sec") out.push(renderSecCard(secData, true, totalRead));
+      if (cur === "schedule") out.push('<div data-td-sec-box="schedule">' + renderScheduleSection(evData, todayStr) + "</div>");
+      else if (cur === "movers") out.push('<div data-td-sec-box="movers">' + renderMoversSection(movers) + "</div>");
+      else if (cur === "news") out.push('<div data-td-sec-box="news">' + renderNewsCard(newsData, true, totalRead) + "</div>");
+      else if (cur === "sec") out.push('<div data-td-sec-box="sec">' + renderSecCard(secData, true, totalRead) + "</div>");
       i += 1;
     }
     return out.join("");
   }
+
+  var GEAR_SVG = '<svg class="td-ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>';
 
   function renderHtml() {
     var todayStr = bjToday();
@@ -894,22 +896,21 @@
     var staleTxt = SD.staleSummary ? SD.staleSummary() : "";
     var hiddenCount = ALL_SECTIONS.filter(function (k) { return !!prefs.hidden[k]; }).length;
 
-    var hero = '<div class="section-head td-head">' +
-      '<div>' +
-        '<h2 class="stock-title">今日关注 <span class="n">' + esc(bjHeaderDate(todayStr)) + "</span></h2>" +
-        '<div class="td-kpi-bar">' +
-          '<span class="td-kpi' + (evData.today.length ? " is-hot" : "") + '">今日日程 <b>' + evData.today.length + "</b></span>" +
-          '<span class="td-kpi">近' + prefs.days + '日日程 <b>' + evData.week.length + "</b></span>" +
-          '<span class="td-kpi' + (movers.alerts.length ? " is-hot" : "") + '">行情异动 <b>' + movers.alerts.length + "</b></span>" +
-          '<span class="td-kpi">近48h资讯 <b>' + newsData.recentCount + "</b></span>" +
+    var hero = '<header class="td-head">' +
+      '<div class="td-head-top">' +
+        '<div class="td-title-grp">' +
+          '<h2 class="stock-title">今日关注</h2>' +
+          '<span class="td-date">' + esc(bjHeaderDate(todayStr)) + "</span>" +
         "</div>" +
+        '<button type="button" class="btn td-cfg-trigger' + (settingsOpen ? " is-active" : "") + '" data-td-toggle-settings="1" aria-expanded="' + settingsOpen + '">' + GEAR_SVG + '<span>关注设置</span></button>' +
       "</div>" +
-      '<div class="toolbar spacer">' +
-        '<button type="button" class="btn' + (settingsOpen ? " is-active" : "") + '" data-td-toggle-settings="1" aria-expanded="' + settingsOpen + '">⚙ 关注设置</button>' +
-        '<button type="button" class="btn" data-td-tab="overview">总览持仓</button>' +
-        '<button type="button" class="btn" data-td-tab="calendar">事件日历</button>' +
+      '<div class="td-kpi-grid">' +
+        '<button type="button" class="td-kpi-card' + (evData.today.length ? " is-hot" : "") + '" data-td-jump="schedule"><span class="td-kpi-lbl">今日日程</span><b class="td-kpi-num">' + evData.today.length + "</b></button>" +
+        '<button type="button" class="td-kpi-card' + (evData.week.length ? " is-hot" : "") + '" data-td-jump="schedule"><span class="td-kpi-lbl">近' + prefs.days + '日日程</span><b class="td-kpi-num">' + evData.week.length + "</b></button>" +
+        '<button type="button" class="td-kpi-card' + (movers.alerts.length ? " is-hot" : "") + '" data-td-jump="movers"><span class="td-kpi-lbl">行情异动</span><b class="td-kpi-num">' + movers.alerts.length + "</b></button>" +
+        '<button type="button" class="td-kpi-card' + (newsData.recentCount ? " is-accent" : "") + '" data-td-jump="news"><span class="td-kpi-lbl">近48h资讯</span><b class="td-kpi-num">' + newsData.recentCount + "</b></button>" +
       "</div>" +
-    "</div>";
+    "</header>";
 
     var hiddenNotice = (!settingsOpen && hiddenCount > 0)
       ? '<div class="td-hidden-bar">已隐藏 ' + hiddenCount + ' 个板块 <button type="button" class="btn td-mini-btn" data-td-toggle-settings="1">调整显示</button></div>'
@@ -977,12 +978,26 @@
     }
 
     var t = e.target && e.target.closest ? e.target.closest(
-      "[data-td-event],[data-td-stock],[data-td-tab],[data-td-retry-macro],[data-td-retry-sec]," +
+      "[data-td-event],[data-td-stock],[data-td-tab],[data-td-jump],[data-td-retry-macro],[data-td-retry-sec]," +
       "[data-td-toggle-settings],[data-td-reset-prefs],[data-td-move-preset],[data-td-day-preset]," +
       "[data-td-sec-top],[data-td-sec-up],[data-td-sec-down],[data-td-mfilter],[data-td-fticker]," +
       "[data-td-refresh-quotes],[data-td-read-toggle],[data-td-toggle-hideread],[data-td-clear-read]"
     ) : null;
     if (!t) return;
+
+    if (t.hasAttribute("data-td-jump")) {
+      var secKey = t.getAttribute("data-td-jump");
+      if (secKey && hostEl) {
+        if (prefs.hidden[secKey]) {
+          settingsOpen = true;
+          redrawIfActive();
+        } else {
+          var targetBox = hostEl.querySelector('[data-td-sec-box="' + secKey + '"]');
+          if (targetBox && targetBox.scrollIntoView) targetBox.scrollIntoView({ behavior: "smooth", block: "start" });
+        }
+      }
+      return;
+    }
 
     if (t.hasAttribute("data-td-toggle-settings")) {
       settingsOpen = !settingsOpen;
