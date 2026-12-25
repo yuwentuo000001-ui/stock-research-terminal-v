@@ -99,7 +99,11 @@
       lastError = "";
     }, function (e) {
       lastError = (e && e.message) || "请求失败";
-      keys.forEach(function (k) { quotes[keyToTicker[k]] = null; });
+      // 保留之前已成功获取的实时价，仅对从未拿过报价的标的置 null
+      keys.forEach(function (k) {
+        var tk = keyToTicker[k];
+        if (!quotes[tk]) quotes[tk] = null;
+      });
     }).then(function () {
       inflight = null;
       rerenderIfOverview();
@@ -107,12 +111,19 @@
     return inflight;
   }
 
-  // 由总览页渲染时调用：tickers = 当前自选 + 持仓
+  // 由总览页/今日关注渲染时调用：tickers = 当前自选 + 持仓
   function ensure(tickers) {
     tickers = (tickers || []).map(function (t) { return String(t || "").toUpperCase(); }).filter(Boolean);
     if (inflight) return;
     var missing = tickers.some(function (t) { return quotes[t] === undefined; });
     if (!attempted || missing || Date.now() - lastAt > REFRESH_MS) request(tickers);
+  }
+
+  // 手动强制刷新实时报价（绕过 60 秒节流；已有在途请求时直接复用）
+  function refresh(tickers) {
+    tickers = (tickers || []).map(function (t) { return String(t || "").toUpperCase(); }).filter(Boolean);
+    if (inflight) return inflight;
+    return request(tickers);
   }
 
   function get(ticker) {
@@ -122,6 +133,8 @@
   function isPending(ticker) {
     return quotes[String(ticker || "").toUpperCase()] === undefined;
   }
+  function isLoading() { return !!inflight; }
+  function lastUpdatedAt() { return lastAt; }
 
   function snapshotSource(s) {
     var src = s && s.source ? String(s.source) : "";
@@ -147,5 +160,8 @@
     return { live: live, snap: snap, pending: pending, error: lastError, attempted: attempted };
   }
 
-  window.StockLiveQuotes = { ensure: ensure, get: get, isPending: isPending, describe: describe, statusOf: statusOf, keyOf: keyOf, _parse: parseQuotes };
+  window.StockLiveQuotes = {
+    ensure: ensure, refresh: refresh, isLoading: isLoading, lastUpdatedAt: lastUpdatedAt,
+    get: get, isPending: isPending, describe: describe, statusOf: statusOf, keyOf: keyOf, _parse: parseQuotes
+  };
 })();
