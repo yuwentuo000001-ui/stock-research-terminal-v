@@ -120,8 +120,9 @@
     } catch (e) {}
   }
 
+  // [FIX-H7] 原先 save() 吞掉 localStorage.setItem 异常且无返回值，导致存储禁用/满额时界面误报保存成功
   function save() {
-    try { localStorage.setItem(STORE_KEY, JSON.stringify(holdings)); } catch (e) {}
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(holdings)); return true; } catch (e) { return false; }
   }
   load();
 
@@ -138,8 +139,12 @@
     var tk = normTicker(ticker);
     var clean = sanitizeEntry(entry, tk);
     if (!tk || !clean) return false;
+    var prev = holdings[tk];
     holdings[tk] = clean;
-    save();
+    if (!save()) {
+      if (prev) holdings[tk] = prev; else delete holdings[tk];
+      return false;
+    }
     return true;
   }
   function remove(ticker) {
@@ -651,7 +656,12 @@
         var info = resolveStockInfo(tk);
         var prevH = holdings[tk] || {};
         var mkt = (s0market(tk)) || prevH.market || inferMarket(tk);
-        set(tk, { shares: shares, avgCost: avgCost, note: note, currency: info.currency, name: info.name, market: mkt });
+        // [FIX-H7] 校验 localStorage 持久化结果，写入失败时明确报错而非关闭弹窗误报成功
+        if (!set(tk, { shares: shares, avgCost: avgCost, note: note, currency: info.currency, name: info.name, market: mkt })) {
+          modalMsg = { text: "保存失败：浏览器本地存储不可用或空间已满（例如无痕模式受限）。", kind: "err" };
+          renderModal();
+          return;
+        }
         closeModal();
         if (window.StockDash && window.StockDash.render) window.StockDash.render();
       }
@@ -690,7 +700,9 @@
 
   function renderModal(exportedCode) {
     var m = ensureModal();
-    var msgHtml = modalMsg.text ? '<div class="wl-msg ' + esc(modalMsg.kind) + '">' + esc(modalMsg.text) + "</div>" : "";
+    // [FIX-H6] 原先拼出 "wl-msg ok/err" 与 "wl-code"，但 styles.css 定义的是 ".wl-msg.is-ok/.is-err" 与 ".wl-code-out/.wl-import-ta"，导致提示与文本框样式失效
+    var msgCls = modalMsg.kind === "err" ? "is-err" : "is-ok";
+    var msgHtml = modalMsg.text ? '<div class="wl-msg ' + msgCls + '">' + esc(modalMsg.text) + "</div>" : "";
 
     if (modalMode === "sync") {
       var count = Object.keys(holdings).length;
@@ -704,9 +716,9 @@
             msgHtml +
             '<div class="wl-sync">' +
               '<div class="wl-sync-row"><button type="button" class="btn" data-pf-copy-code="1">导出并复制持仓码</button></div>' +
-              '<textarea id="pf-export-out" class="wl-code" rows="3" readonly' + (exportedCode ? "" : " hidden") + ">" + esc(exportedCode || "") + "</textarea>" +
+              '<textarea id="pf-export-out" class="wl-code-out" rows="3" readonly' + (exportedCode ? "" : " hidden") + ">" + esc(exportedCode || "") + "</textarea>" +
               '<div class="wl-sync-row" style="margin-top:10px">' +
-                '<textarea id="pf-import-in" class="wl-code" rows="3" placeholder="在此粘贴持仓配置码（或自选+持仓配置码）…"></textarea>' +
+                '<textarea id="pf-import-in" class="wl-import-ta" rows="3" placeholder="在此粘贴持仓配置码（或自选+持仓配置码）…"></textarea>' +
                 '<button type="button" class="btn" data-pf-import-apply="1">应用导入</button>' +
               "</div>" +
             "</div>" +

@@ -147,7 +147,12 @@ def days_signed_diff(d_new, d_old):
     return (dt1 - dt2).days
 
 
+# [FIX-H10] 统计非 404 的 Frames 拉取失败数，避免上游故障时静默产出残缺索引覆写旧数据
+FRAME_ERRORS = 0
+
+
 def fetch_frame(tag, period, timeout=45):
+    global FRAME_ERRORS
     url = FRAMES_URL.format(tag=tag, period=period)
     req = urllib.request.Request(
         url,
@@ -173,11 +178,14 @@ def fetch_frame(tag, period, timeout=45):
                 log(f"429 backoff: {tag} {period}")
                 time.sleep(1.5)
                 continue
+            FRAME_ERRORS += 1
             log(f"HTTP {e.code} on {tag} {period}: {e}")
             return []
         except Exception as e:
+            FRAME_ERRORS += 1
             log(f"ERR on {tag} {period}: {e}")
             return []
+    FRAME_ERRORS += 1
     return []
 
 
@@ -614,6 +622,22 @@ def build():
         "fields": FIELDS,
         "rows": rows_out,
     }
+
+    # [FIX-H10] 上游 SEC Frames 故障/限流保护：校验 Frames 实际覆盖数与总条数下限，避免用空/残缺数据覆写旧索引
+    frames_hit = len({c for p in dur_store.values() for m in p.values() for t in m.values() for c in t})
+    prev_count = 0
+    if os.path.exists(OUT_PATH):
+        try:
+            with open(OUT_PATH, "r", encoding="utf-8") as f:
+                prev_count = int(json.load(f).get("coveredCount") or 0)
+        except Exception:
+            prev_count = 0
+    if frames_hit == 0 or len(rows_out) < 500 or (FRAME_ERRORS > 0 and prev_count >= 500 and len(rows_out) < int(prev_count * 0.7)):
+        log(
+            f"ABORT overwrite {OUT_PATH}: frames_hit={frames_hit}, rows_out={len(rows_out)}, "
+            f"prev_count={prev_count}, frame_errors={FRAME_ERRORS}; keeping existing file."
+        )
+        return 1
 
     tmp = OUT_PATH + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:

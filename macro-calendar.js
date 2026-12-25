@@ -1055,6 +1055,24 @@
     }, 1000);
   }
 
+  // [FIX-H2] 原先仅判断 state.view === "MACRO"，从日历切到宏观数据/公司筛选时 view 仍为 MACRO，导致异步回调或 8s 定时器覆写其他 Tab 的 #app
+  function isCalendarActive() {
+    var SD = window.StockDash;
+    return !!(SD && SD.state && SD.state.tab === "calendar");
+  }
+
+  function stopTimers() {
+    if (countdownTimer) { clearInterval(countdownTimer); countdownTimer = null; }
+    if (exportStatusTimer) { clearTimeout(exportStatusTimer); exportStatusTimer = null; }
+  }
+
+  // [FIX-H7] 宏观局部刷新后失效日历内存缓存，避免切回日历仍显示旧数据
+  function invalidateCache() {
+    cache.loaded = false;
+    cache.loading = null;
+    cache.error = null;
+  }
+
   function mount(container) {
     if (!container) return;
     if (cache.loaded) {
@@ -1064,8 +1082,7 @@
     }
     container.innerHTML = '<div class="section-head"><h2 class="stock-title">宏观日历 <span class="n">正在加载 FOMC · 非农 · CPI · PCE 官方数据…</span></h2></div><div class="card"><p class="muted" style="margin:0">数据加载中…</p></div>';
     loadAll().then(function () {
-      var SD = window.StockDash;
-      if (SD && SD.state && SD.state.view === "MACRO") {
+      if (isCalendarActive()) {
         var host = document.querySelector("#app");
         if (host) {
           host.innerHTML = renderView();
@@ -1074,22 +1091,31 @@
       }
     }).catch(function (err) {
       var host = document.querySelector("#app");
-      if (host && window.StockDash && window.StockDash.state.view === "MACRO") {
+      if (host && isCalendarActive()) {
         host.innerHTML = '<div class="error"><b>无法加载宏观日历数据</b><p class="secondary">' + esc(err && err.message ? err.message : "请稍后重试") + "</p></div>";
       }
     });
   }
 
   function rerenderIfActive() {
-    var SD = window.StockDash;
-    if (SD && SD.state && SD.state.view === "MACRO") {
+    if (isCalendarActive()) {
       var host = document.querySelector("#app");
       if (host) {
         host.innerHTML = renderView();
         startCountdownTick();
       }
+    } else {
+      stopTimers();
     }
   }
+
+  document.addEventListener("stockdash:macroreloaded", function () {
+    invalidateCache();
+    if (isCalendarActive()) {
+      var host = document.querySelector("#app");
+      if (host) mount(host);
+    }
+  });
 
   document.addEventListener("click", function (e) {
     var y = e.target.closest && e.target.closest("[data-mc-year]");
@@ -1149,6 +1175,7 @@
   window.StockMacroCalendar = {
     mount: mount,
     loadAll: loadAll,
+    reload: function () { invalidateCache(); return loadAll(); },
     openModal: openModal,
     buildIcs: buildIcs,
     getState: function () { return { ui: ui, count: cache.events.length }; }

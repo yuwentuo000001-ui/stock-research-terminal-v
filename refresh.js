@@ -26,8 +26,10 @@
 
   // ------------------------------------------------------------ utils
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  // [FIX-H8] 校验外部链接协议（仅允许 http/https），并让 setToken() 返回持久化是否成功
+  function safeUrl(u) { return /^https?:\/\//i.test(String(u || "")) ? String(u) : "#"; }
   function getToken() { try { return (localStorage.getItem(LS_TOKEN) || "").trim(); } catch (e) { return ""; } }
-  function setToken(t) { try { if (t) localStorage.setItem(LS_TOKEN, t); else localStorage.removeItem(LS_TOKEN); } catch (e) {} }
+  function setToken(t) { try { if (t) localStorage.setItem(LS_TOKEN, t); else localStorage.removeItem(LS_TOKEN); return true; } catch (e) { return false; } }
   function saveTrack() { try { if (track) localStorage.setItem(LS_TRACK, JSON.stringify({ id: track.id || null, dispatchedAt: track.dispatchedAt || null })); else localStorage.removeItem(LS_TRACK); } catch (e) {} }
   function loadTrack() { try { var o = JSON.parse(localStorage.getItem(LS_TRACK) || "null"); return o && (o.id || o.dispatchedAt) ? o : null; } catch (e) { return null; } }
   function fmtBj(iso) {
@@ -237,7 +239,7 @@
     var run = track && track.run;
     if (!run || !deployOnlyFailed()) return;
     if (!getToken()) {
-      notice = { kind: "warn", html: "尚未配置 GitHub Token，无法只重新部署。请在下方「GitHub Token 本地安全配置」中保存 Token 后再试；也可以<a href=\"" + esc(run.html_url) + "\" target=\"_blank\" rel=\"noopener\">前往本次运行页面 ↗</a>，登录 GitHub 后点「Re-run failed jobs」。" };
+      notice = { kind: "warn", html: "尚未配置 GitHub Token，无法只重新部署。请在下方「GitHub Token 本地安全配置」中保存 Token 后再试；也可以<a href=\"" + esc(safeUrl(run.html_url)) + "\" target=\"_blank\" rel=\"noopener noreferrer\">前往本次运行页面 ↗</a>，登录 GitHub 后点「Re-run failed jobs」。" };
       if (tokenDetails) tokenDetails.open = true;
       renderAll();
       return;
@@ -361,8 +363,9 @@
     else if (phase === "failed") { title = "刷新任务未成功：" + statusZh(run); cls = " rf-bad"; }
     else if (run && run.status !== "in_progress") title = "排队中，等待 GitHub 分配运行环境…";
     else title = "刷新任务运行中";
-    var h = '<div class="rf-progress' + cls + '" id="rf-progress" data-phase="' + phase + '">';
-    h += '<div class="rf-progress-head"><b>' + esc(title) + '</b>' + (run ? '<a href="' + esc(run.html_url) + '" target="_blank" rel="noopener">查看本次 Run #' + esc(run.run_number || "") + ' ↗</a>' : "") + '</div>';
+    var h = '<div class="rf-progress' + cls + '" id="rf-progress" data-phase="' + esc(phase) + '">';
+    // [FIX-H8] 所有 GitHub API 返回的 run.html_url 均经 safeUrl() 校验协议并补齐 noopener noreferrer
+    h += '<div class="rf-progress-head"><b>' + esc(title) + '</b>' + (run ? '<a href="' + esc(safeUrl(run.html_url)) + '" target="_blank" rel="noopener noreferrer">查看本次 Run #' + esc(run.run_number || "") + ' ↗</a>' : "") + '</div>';
     h += '<div class="rf-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pct + '"><div class="rf-bar-fill' + (phase === "running" || phase === "finding" ? " rf-anim" : "") + '" style="width:' + pct + '%"></div></div>';
     if (phase === "running" || phase === "finding") {
       h += '<div class="rf-steps-grid">';
@@ -391,11 +394,11 @@
       h += '<li class="bad">部署到 GitHub Pages（deploy-pages）· 失败：线上尚未换成新数据</li>';
       h += '</ul>';
       h += '<p class="rf-done-text"><b>数据已经更新并提交到仓库，但还没有发布到线上，线上仍是上一版。</b>不需要重新抓取全部数据，点击「只重新部署」即可把仓库里已提交的最新数据发布上线（只重跑失败的部署任务）。</p>';
-      h += '<div class="rf-row"><button type="button" class="btn em-btn-primary" data-rf="redeploy">只重新部署</button>' + (run ? '<a class="btn" href="' + esc(run.html_url) + '" target="_blank" rel="noopener">查看失败日志 ↗</a>' : "") + '<button type="button" class="btn" data-rf="reset">返回</button></div>';
+      h += '<div class="rf-row"><button type="button" class="btn em-btn-primary" data-rf="redeploy">只重新部署</button>' + (run ? '<a class="btn" href="' + esc(safeUrl(run.html_url)) + '" target="_blank" rel="noopener noreferrer">查看失败日志 ↗</a>' : "") + '<button type="button" class="btn" data-rf="reset">返回</button></div>';
       if (!getToken()) h += '<p class="rf-hint">「只重新部署」需要先在下方「GitHub Token 本地安全配置」中保存 Token。</p>';
     } else if (phase === "failed") {
       h += '<p class="rf-done-text">本次任务结果为「' + esc(statusZh(run)) + '」。失败的数据步骤通常会保留上一次的数据，可打开日志查看原因，或稍后重新触发。</p>';
-      h += '<div class="rf-row">' + (run ? '<a class="btn" href="' + esc(run.html_url) + '" target="_blank" rel="noopener">查看失败日志 ↗</a>' : "") + '<button type="button" class="btn" data-rf="reset">返回</button></div>';
+      h += '<div class="rf-row">' + (run ? '<a class="btn" href="' + esc(safeUrl(run.html_url)) + '" target="_blank" rel="noopener noreferrer">查看失败日志 ↗</a>' : "") + '<button type="button" class="btn" data-rf="reset">返回</button></div>';
     }
     h += '</div>';
     return h;
@@ -411,7 +414,7 @@
       h += '<div class="rf-kv rf-stale-kv"><span class="rf-k">缓存提示</span><span class="rf-v rf-stale-note">' + esc(staleTxt) + '：对应数据最近一次后台更新失败，当前展示的是上一次保存的缓存，并非最新数据。详情见对应模块页面的缓存说明。</span></div>';
     }
     if (latestRun) {
-      h += '<div class="rf-kv"><span class="rf-k">最近一次 Actions 运行</span><span class="rf-v"><span class="rf-pill ' + statusCls(latestRun) + '">' + esc(statusZh(latestRun)) + '</span> · ' + esc(eventZh(latestRun.event)) + ' · ' + esc(fmtBj(latestRun.updated_at || latestRun.created_at)) + ' · <a href="' + esc(latestRun.html_url) + '" target="_blank" rel="noopener">查看 ↗</a></span></div>';
+      h += '<div class="rf-kv"><span class="rf-k">最近一次 Actions 运行</span><span class="rf-v"><span class="rf-pill ' + statusCls(latestRun) + '">' + esc(statusZh(latestRun)) + '</span> · ' + esc(eventZh(latestRun.event)) + ' · ' + esc(fmtBj(latestRun.updated_at || latestRun.created_at)) + ' · <a href="' + esc(safeUrl(latestRun.html_url)) + '" target="_blank" rel="noopener noreferrer">查看 ↗</a></span></div>';
     } else {
       h += '<div class="rf-kv"><span class="rf-k">最近一次 Actions 运行</span><span class="rf-v">' + esc(latestErr || "读取中…") + '</span></div>';
     }
@@ -574,7 +577,13 @@
       var inp = modal.querySelector("#rf-token");
       var v = inp ? inp.value.trim() : "";
       if (!v) { tokenMsg = { kind: "warn", text: "请先输入 Token。" }; renderToken(); return; }
-      setToken(v); inp.value = "";
+      // [FIX-H8] 原先忽略 setToken 写入异常仍提示保存成功；改为检查返回值并在失败时明确报错
+      if (!setToken(v)) {
+        tokenMsg = { kind: "err", text: "保存失败：浏览器本地存储不可用或空间已满（例如无痕模式受限）。" };
+        renderToken();
+        return;
+      }
+      inp.value = "";
       tokenMsg = { kind: "ok", text: "已保存到本设备浏览器本地。" };
       if (notice && notice.kind === "warn") notice = null;
       renderAll();

@@ -159,7 +159,8 @@
 
   function loadSnap() {
     if (snap) return Promise.resolve(snap);
-    if (!snapLoading) snapLoading = getJson("data/sec_filings.json").then(function (d) { snap = d; return d; }, function () { snap = { ciks: {} }; return snap; });
+    // [FIX-H9] 原先失败时永久缓存空对象 {ciks:{}} 且未清空 snapLoading，导致后续无法重试
+    if (!snapLoading) snapLoading = getJson("data/sec_filings.json").then(function (d) { snap = d; return d; }, function () { snapLoading = null; return { ciks: {}, failed: true }; });
     return snapLoading;
   }
 
@@ -310,7 +311,8 @@
     return h + "</tbody></table></div>";
   }
   function xbrlHtml(cik) {
-    if (!xbrl) return '<p class="muted small">正在加载 SEC XBRL 财报…</p>';
+    // [FIX-H9] 原先 xbrl 为全局单对象，切股瞬间会误将加载中判为“暂无数据”；改用 xbrl.loadedCiks 区分“加载中”与“确实无数据”
+    if (!xbrl || !xbrl.loadedCiks || !xbrl.loadedCiks[cik]) return '<p class="muted small">正在加载 SEC XBRL 财报…</p>';
     var c = xbrl.ciks && xbrl.ciks[cik];
     if (!c) {
       return '<div class="search-note">SEC 官方 XBRL 数据库中暂无该公司的结构化财务数据（部分新上市公司、基金或仅提交纸质/非 XBRL 文件的公司会出现这种情况）。可在 SEC 官网打开该公司的申报文件查看原始财报。</div>' +
@@ -370,9 +372,10 @@
   }
 
   function renderModule(box, ticker) {
-    ++seq;
+    // [FIX-H9] 原先仅执行 ++seq 未保存比对，快切股票存在并发竞态；保存 mySeq 并在回调校验，且 xbrl 按 cik 累积而非覆写
+    var mySeq = ++seq;
     Promise.all([loadSecXbrlForTicker(ticker), loadSnap()]).then(function (res) {
-      if (!box.isConnected || box.getAttribute("data-sec-ticker") !== ticker) return;
+      if (mySeq !== seq || !box.isConnected || box.getAttribute("data-sec-ticker") !== ticker) return;
       var info = res[0];
       var cik = info.cik;
       if (!cik) {
@@ -384,12 +387,14 @@
           '<div class="ext-links">' + extLink("在 SEC EDGAR 搜索", "https://www.sec.gov/edgar/search/#/q=" + encodeURIComponent(ticker)) + "</div>";
         return;
       }
-      xbrl = { updatedAt: info.updatedAt, ciks: {} };
+      if (!xbrl) xbrl = { updatedAt: null, ciks: {}, loadedCiks: {} };
+      if (info.updatedAt) xbrl.updatedAt = info.updatedAt;
+      xbrl.loadedCiks[cik] = true;
       if (info.company) xbrl.ciks[cik] = info.company;
       paint(box, ticker, cik);
       if (filter !== "xbrl") {
         fetchSub(cik, false).then(function () {
-          if (box.isConnected && box.getAttribute("data-sec-ticker") === ticker) paint(box, ticker, cik);
+          if (mySeq === seq && box.isConnected && box.getAttribute("data-sec-ticker") === ticker) paint(box, ticker, cik);
         });
       }
     });

@@ -854,7 +854,9 @@ def update_one(cfg, stock, fx_usdkrw, yf, sec_xbrl_ciks, now_iso):
         changed |= set_if(val, "consensus", f"{rec}（{n_an} 位分析师）" if n_an else rec)
 
     # 下次财报：只使用 Yahoo Finance 实时抓取的未来日程，绝不保留无来源估计文本
+    # [FIX-H10] 区分“接口报错”与“成功返回但官方未公布日程”：抓取异常时保留旧 nextEarnings，避免覆写为暂无日程并误标 changed=True
     next_earn_val = None
+    cal_failed = False
     try:
         cal = tk.calendar or {}
         eds = cal.get("Earnings Date") or []
@@ -864,11 +866,12 @@ def update_one(cfg, stock, fx_usdkrw, yf, sec_xbrl_ciks, now_iso):
             est = "（预计）" if cal.get("Is Earnings Date Estimate") else ""
             next_earn_val = f"{d0.isoformat()}{est}"
     except Exception as e:
+        cal_failed = True
         log(f"    [warn] 财报日历抓取失败: {e}")
     if next_earn_val:
         changed |= set_if(val, "nextEarnings", next_earn_val)
         val["nextEarningsSource"] = "Yahoo Finance"
-    else:
+    elif not cal_failed:
         if val.get("nextEarnings") != "官方未公布 / 暂无权威日程" or val.get("nextEarningsSource") is not None:
             val["nextEarnings"] = "官方未公布 / 暂无权威日程"
             val["nextEarningsSource"] = None
@@ -918,7 +921,8 @@ def update_one(cfg, stock, fx_usdkrw, yf, sec_xbrl_ciks, now_iso):
         stock["stale"] = False
         stock["lastError"] = None
         stock["dataAsOf"] = stock.get("lastCloseDate") or dt.datetime.now(CN_TZ).date().isoformat()
-    return changed or not errors
+    # [FIX-H10] 仅当本次真正拿到行情日线或基本面 info 时才视为更新成功，避免全部接口失败却仍返回 True
+    return bool(daily or info) and (changed or not errors)
 
 
 def fetch_fx():
@@ -988,7 +992,8 @@ def main():
         try:
             if update_one(cfg, stock, fx_usdkrw, yf, sec_xbrl_ciks, now_iso):
                 fetched_ok += 1
-            any_ok = True
+                # [FIX-H10] 原先无条件置 any_ok = True 导致全量失败也覆写文件；改为仅真实成功时置位
+                any_ok = True
         except Exception as e:
             log(f"    [error] {t} 更新失败，保留原数据: {e!r}")
             stock["stale"] = True
@@ -1019,7 +1024,10 @@ def main():
         "krFinancials": {"name": "SK hynix Newsroom", "url": "https://news.skhynix.com/en/", "updatedAt": now_iso},
         "news": {"name": "Yahoo Finance", "url": "https://finance.yahoo.com/", "updatedAt": now_iso},
     }
-    STOCKS_PATH.write_text(dump_stocks(data), encoding="utf-8")
+    # [FIX-H12] 原先直接 STOCKS_PATH.write_text() 非原子写入，中断易留下半截损坏 JSON；改为临时文件 + replace() 原子替换
+    tmp_path = STOCKS_PATH.with_suffix(STOCKS_PATH.suffix + ".tmp")
+    tmp_path.write_text(dump_stocks(data), encoding="utf-8")
+    tmp_path.replace(STOCKS_PATH)
     log(f"已写入 {STOCKS_PATH.relative_to(ROOT)}（{len(new_list)} 只股票）")
     return 0
 

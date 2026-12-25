@@ -130,7 +130,8 @@
     years.forEach(function (y) {
       var ms = data.releases.filter(function (m) { return m.year === y; });
       var relN = ms.filter(isReleased).length;
-      h += '<div class="fomc-tl-year"><div class="fomc-tl-label">' + y + ' 年<span class="muted small">已公布 ' + relN + " / " + ms.length + "</span></div>" +
+      // [FIX-H8] 对 JSON 中的年份 y 及节点 class 补齐 esc() 转义
+      h += '<div class="fomc-tl-year"><div class="fomc-tl-label">' + esc(y) + ' 年<span class="muted small">已公布 ' + relN + " / " + ms.length + "</span></div>" +
         '<div class="fomc-tl" role="list">';
       ms.forEach(function (m) {
         var rel = isReleased(m);
@@ -138,7 +139,7 @@
         var nx = data.nextReleaseId === m.id ? " is-next" : "";
         var mon = Number(m.releaseDate.slice(5, 7)) + "月";
         var refs = (m.refMonths || []).map(function (r) { return r.month; }).join("、");
-        h += '<button type="button" role="listitem" class="fomc-node ' + cls + nx + '" data-pce-node="' + esc(m.id) + '" title="' + esc(m.title + " · " + usText(m) + " · " + bjText(m)) + '">' +
+        h += '<button type="button" role="listitem" class="fomc-node ' + esc(cls) + nx + '" data-pce-node="' + esc(m.id) + '" title="' + esc(m.title + " · " + usText(m) + " · " + bjText(m)) + '">' +
           '<span class="nd-mon">' + mon + "</span>" +
           '<span class="nd-dot"></span>' +
           '<span class="nd-days">' + esc(m.releaseDate.slice(5).replace("-", "/")) + "</span>" +
@@ -261,7 +262,7 @@
     try { return new Date(iso).toLocaleString("zh-CN", { timeZone: "Asia/Shanghai", hour12: false }) + " UTC+8"; } catch (e) { return iso; }
   }
   function iaLink(url, label) {
-    return url ? '（<a href="' + esc(safeUrl(url)) + '" target="_blank" rel="noopener noreferrer">' + label + " ↗</a>）" : "";
+    return url ? '（<a href="' + esc(safeUrl(url)) + '" target="_blank" rel="noopener noreferrer">' + esc(label) + " ↗</a>）" : "";
   }
   function schedIaLinks() {
     var sm = data.scheduleMeta || {}, out = "";
@@ -312,7 +313,7 @@
   }
   function linkBtn(label, url, primary) {
     if (!url) return "";
-    return '<a class="btn' + (primary ? " em-btn-primary" : "") + '" href="' + esc(safeUrl(url)) + '" target="_blank" rel="noopener noreferrer">' + label + " ↗</a>";
+    return '<a class="btn' + (primary ? " em-btn-primary" : "") + '" href="' + esc(safeUrl(url)) + '" target="_blank" rel="noopener noreferrer">' + esc(label) + " ↗</a>";
   }
   var KEYS = [["coreYoy", "核心 PCE 同比（12 个月）", true], ["coreMom", "核心 PCE 环比（季调）", false],
     ["headlineYoy", "PCE 物价指数同比（12 个月）", true], ["headlineMom", "PCE 物价指数环比（季调）", false]];

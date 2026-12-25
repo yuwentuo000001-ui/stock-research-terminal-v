@@ -23,7 +23,8 @@
       return "hk" + c;
     }
     if (/\.KS$|\.KQ$/.test(t)) return "kr" + t.replace(/\.K[SQ]$/, "");
-    if (/\./.test(t)) return null; // 其他市场不请求
+    // [FIX-H1] 原先 /\./.test(t) 会拦截所有含点号代码（误杀 BRK.B、BF.B 等美股）；改为仅排除其他非美股交易所后缀，放行单字母类别后缀美股
+    if (/\./.test(t) && !/^[A-Z0-9]+\.[A-Z]$/.test(t)) return null;
     return "us" + t;
   }
 
@@ -38,12 +39,21 @@
       if (f.length < 35 || !f[3]) { res[tk] = null; return; }
       var price = num(f[3]);
       if (price === null || price <= 0) { res[tk] = null; return; }
-      // 校验返回代码与请求标的一致，避免错配
+      // [FIX-H1] 校验返回代码与请求标的一致：原先非美股直接比对 f[2] === "0700.HK"/"000660.KS"，而腾讯返回的是无后缀代码（如 00700 / 000660），导致港股与韩股行情恒被丢弃
       var suffix = String(f[2] || "").toUpperCase();
       var want = tk.toUpperCase();
       var ok;
-      if (key.indexOf("us") === 0) ok = suffix === want || suffix.indexOf(want + ".") === 0;
-      else ok = suffix === want;
+      if (key.indexOf("us") === 0) {
+        ok = suffix === want || suffix.indexOf(want + ".") === 0;
+      } else if (key.indexOf("hk") === 0) {
+        var hkCode = key.slice(2).toUpperCase();
+        ok = suffix === hkCode || suffix === hkCode.replace(/^0+/, "") || suffix === want;
+      } else if (key.indexOf("kr") === 0) {
+        var krCode = key.slice(2).toUpperCase();
+        ok = suffix === krCode || suffix.indexOf(krCode + ".") === 0 || suffix === want;
+      } else {
+        ok = suffix === want;
+      }
       if (!ok) { res[tk] = null; return; }
       var time = String(f[30] || "").trim();
       if (!/\d{4}[-/]\d{2}[-/]\d{2}/.test(time)) time = ""; // 接口没给时间就不显示，不自行补
@@ -70,7 +80,7 @@
 
   function rerenderIfOverview() {
     var SD = window.StockDash;
-    if (SD && SD.state && SD.state.tab === "overview" && SD.render) SD.render();
+    if (SD && SD.state && (SD.state.tab === "overview" || SD.state.tab === "today") && SD.render) SD.render();
   }
 
   function request(tickers) {

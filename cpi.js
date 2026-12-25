@@ -123,14 +123,15 @@
     years.forEach(function (y) {
       var ms = data.releases.filter(function (m) { return m.year === y; });
       var relN = ms.filter(isReleased).length;
-      h += '<div class="fomc-tl-year"><div class="fomc-tl-label">' + y + ' 年<span class="muted small">已公布 ' + relN + " / " + ms.length + "</span></div>" +
+      // [FIX-H8] 对 JSON 中的年份 y 及节点 class 补齐 esc() 转义
+      h += '<div class="fomc-tl-year"><div class="fomc-tl-label">' + esc(y) + ' 年<span class="muted small">已公布 ' + relN + " / " + ms.length + "</span></div>" +
         '<div class="fomc-tl" role="list">';
       ms.forEach(function (m) {
         var rel = isReleased(m);
         var cls = rel ? "held cpi-st-" + (bucketOf(m) || "na") : "upcoming";
         var nx = data.nextReleaseId === m.id ? " is-next" : "";
         var mon = Number(m.releaseDate.slice(5, 7)) + "月";
-        h += '<button type="button" role="listitem" class="fomc-node ' + cls + nx + '" data-cpi-node="' + esc(m.id) + '" title="' + esc(m.title + " · " + usText(m) + " · " + bjText(m)) + '">' +
+        h += '<button type="button" role="listitem" class="fomc-node ' + esc(cls) + nx + '" data-cpi-node="' + esc(m.id) + '" title="' + esc(m.title + " · " + usText(m) + " · " + bjText(m)) + '">' +
           '<span class="nd-mon">' + mon + "</span>" +
           '<span class="nd-dot"></span>' +
           '<span class="nd-days">' + esc(m.releaseDate.slice(5).replace("-", "/")) + "</span>" +
@@ -244,7 +245,7 @@
     try { return new Date(iso).toLocaleString("zh-CN", { timeZone: "Asia/Shanghai", hour12: false }) + " UTC+8"; } catch (e) { return iso; }
   }
   function iaLink(url, label) {
-    return url ? '（<a href="' + esc(safeUrl(url)) + '" target="_blank" rel="noopener noreferrer">' + label + " ↗</a>）" : "";
+    return url ? '（<a href="' + esc(safeUrl(url)) + '" target="_blank" rel="noopener noreferrer">' + esc(label) + " ↗</a>）" : "";
   }
   function paint(box) {
     var staleHtml = data.stale ? '<div class="stale-banner">数据截至 ' + esc(data.dataAsOf || (data.updatedAt || "").slice(0, 10) || "—") + '，本次自动更新失败，当前展示为历史缓存' + (data.lastError ? "（" + esc(data.lastError) + "）" : "") + "。</div>" : "";
@@ -285,7 +286,7 @@
   }
   function linkBtn(label, url, primary) {
     if (!url) return "";
-    return '<a class="btn' + (primary ? " em-btn-primary" : "") + '" href="' + esc(safeUrl(url)) + '" target="_blank" rel="noopener noreferrer">' + label + " ↗</a>";
+    return '<a class="btn' + (primary ? " em-btn-primary" : "") + '" href="' + esc(safeUrl(url)) + '" target="_blank" rel="noopener noreferrer">' + esc(label) + " ↗</a>";
   }
   function pair(cur, prev) {
     if (nn(cur)) return "—";

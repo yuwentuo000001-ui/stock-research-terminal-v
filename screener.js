@@ -131,18 +131,28 @@
       var raw = sessionStorage.getItem(SS_SUBS);
       if (raw) {
         var obj = JSON.parse(raw);
-        if (obj && typeof obj === "object") store.subs = obj;
+        if (obj && typeof obj === "object") {
+          // [FIX-H4] 原先直接恢复整个 sessionStorage 对象（包含并发期间写入的 status:"loading"），导致刷新页面后对应卡片永久跳过请求并卡在加载中
+          var clean = {};
+          Object.keys(obj).forEach(function (k) {
+            if (obj[k] && obj[k].status === "ok") clean[k] = obj[k];
+          });
+          store.subs = clean;
+        }
       }
     } catch (e) {}
   }
 
   function saveSubsCache() {
     try {
-      var keys = Object.keys(store.subs);
-      if (keys.length > 160) {
-        keys.slice(0, keys.length - 160).forEach(function (k) { delete store.subs[k]; });
-      }
-      sessionStorage.setItem(SS_SUBS, JSON.stringify(store.subs));
+      // [FIX-H4] 仅持久化已完成的 status:"ok" 条目，避免把进行中的 loading 状态序列化到 sessionStorage
+      var persist = {};
+      var okKeys = Object.keys(store.subs).filter(function (k) {
+        return store.subs[k] && store.subs[k].status === "ok";
+      });
+      if (okKeys.length > 160) okKeys = okKeys.slice(okKeys.length - 160);
+      okKeys.forEach(function (k) { persist[k] = store.subs[k]; });
+      sessionStorage.setItem(SS_SUBS, JSON.stringify(persist));
     } catch (e) {}
   }
 
@@ -621,11 +631,13 @@
   function openStockDetail(sym) {
     var item = store.usBySym[sym];
     var displayName = item ? (item.zh || item.en || sym) : sym;
+    // [FIX-H3] 透传交易所代码 item.ex，避免 openPreview 缺失交易所拼出 ":SYMBOL" 导致 TradingView 全部失效
+    var ex = item && item.ex ? item.ex : "";
     if (window.StockDash && window.StockDash.state) {
       window.StockDash.state.stockSub = "market";
     }
     if (window.StockDashHooks && window.StockDashHooks.openPreview) {
-      window.StockDashHooks.openPreview(sym, displayName);
+      window.StockDashHooks.openPreview(sym, displayName, ex);
     }
   }
 
@@ -952,8 +964,14 @@
       '<p class="note sc-footnote">数据来源声明：全美股证券名单来自 NASDAQ Trader（NASDAQ / NYSE / AMEX）；所有现金流、营收、利润、资产负债等财务数据均直接提取自美国证监会 <a href="' + esc(safeUrl(m.sourceUrl || "https://www.sec.gov/edgar/sec-api-documentation")) + '" target="_blank" rel="noopener noreferrer">SEC EDGAR 官方 XBRL 接口 ↗</a>（' + esc((m.periods || []).join(" / ")) + '）；主营业务分类与 10-K/20-F 原文链接按需直连 SEC EDGAR Submissions 接口获取。优劣势与风险要点均由已披露财务指标客观计算得出，绝无杜撰；仅供参考，不构成投资建议。</p>';
   }
 
+  // [FIX-H2] 原先 redraw() 与 bindHost() 未校验当前 Tab，在途 SEC 请求返回或事件冒泡会直接覆写其他 Tab 的 #app
+  function isScreenerActive() {
+    var SD = window.StockDash;
+    return !!(SD && SD.state && SD.state.tab === "screener");
+  }
+
   function redraw() {
-    if (!ui.host) return;
+    if (!ui.host || !isScreenerActive()) return;
     var activeId = document.activeElement && document.activeElement.id;
     var selStart = activeId === "sc-search-input" ? document.activeElement.selectionStart : null;
     ui.host.innerHTML = renderHtml();
@@ -971,6 +989,7 @@
     host._scBound = true;
 
     host.addEventListener("input", function (e) {
+      if (!isScreenerActive()) return;
       if (e.target && e.target.id === "sc-search-input") {
         ui.query = e.target.value;
         ui.searchOpen = true;
@@ -985,6 +1004,7 @@
     });
 
     host.addEventListener("focusin", function (e) {
+      if (!isScreenerActive()) return;
       if (e.target && e.target.id === "sc-search-input" && ui.query.trim()) {
         ui.searchOpen = true;
         var wrap = host.querySelector(".sc-search-wrap");
@@ -996,6 +1016,7 @@
     });
 
     host.addEventListener("change", function (e) {
+      if (!isScreenerActive()) return;
       var sel = e.target && e.target.closest("[data-sc-sort]");
       if (sel) {
         ui.sortBy = sel.value;
@@ -1006,6 +1027,7 @@
     });
 
     host.addEventListener("click", function (e) {
+      if (!isScreenerActive()) return;
       var t = e.target;
 
       var delBtn = t.closest("[data-sc-del]");
@@ -1156,6 +1178,7 @@
     });
 
     host.addEventListener("keydown", function (e) {
+      if (!isScreenerActive()) return;
       if (e.key === "Enter" && e.target && e.target.id === "sc-search-input") {
         var matches = searchUniverse(ui.query);
         if (matches.length) {

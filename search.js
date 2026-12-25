@@ -171,12 +171,20 @@
   }
   function dynStock(meta) {
     var hk = meta.market === "HK";
+    var kr = meta.market === "KR" || /\.K[SQ]$/i.test(meta.symbol || "");
     var name = meta.zh || meta.en || meta.symbol;
+    // [FIX-H3] 原先 meta.ex 为空时拼出 tvSymbol: ":MSFT" 导致 TradingView 全部组件报错，且非默认韩股被误判为美股 USD
+    var ex = String(meta.ex || "").trim();
+    var tvSym = hk
+      ? "HKEX:" + String(parseInt(meta.symbol, 10))
+      : kr
+        ? "KRX:" + String(meta.symbol || "").replace(/\.K[SQ]$/i, "")
+        : (ex ? (ex === "AMEX" ? "AMEX:" : ex + ":") + meta.symbol : meta.symbol);
     return {
       ticker: meta.symbol, dynamic: true, meta: meta, name: name, nameEn: meta.en,
-      currency: hk ? "HKD" : "USD", market: meta.market,
-      exchange: hk ? "HKEX（港交所）" : "美股 " + meta.ex,
-      tvSymbol: hk ? "HKEX:" + String(parseInt(meta.symbol, 10)) : meta.ex === "AMEX" ? "AMEX:" + meta.symbol : meta.ex + ":" + meta.symbol
+      currency: hk ? "HKD" : kr ? "KRW" : "USD", market: kr ? "KR" : meta.market,
+      exchange: hk ? "HKEX（港交所）" : kr ? "KRX（韩国交易所）" : (ex ? "美股 " + ex : "美股"),
+      tvSymbol: tvSym
     };
   }
   function gtSymbol(meta) {
@@ -184,6 +192,9 @@
       var c = meta.symbol.replace(/\.HK$/, "");
       while (c.length < 5) c = "0" + c;
       return "hk" + c;
+    }
+    if (meta.market === "KR" || /\.K[SQ]$/i.test(meta.symbol || "")) {
+      return "kr" + String(meta.symbol || "").replace(/\.K[SQ]$/i, "");
     }
     return "us" + meta.symbol;
   }
@@ -206,7 +217,8 @@
     return null;
   };
   // 供持仓面板 / 日历等入口打开一只不在自选中的股票：复用搜索预览机制（不自动加入自选）
-  window.StockDashHooks.openPreview = function (ticker, name) {
+  // [FIX-H3] 支持传入可选 ex（交易所），并优先从已加载的 universe.bySymbol 补全交易所与中英文名称，避免生成 ":TICKER" 畸形代码
+  window.StockDashHooks.openPreview = function (ticker, name, ex) {
     var sym = String(ticker || "").trim();
     if (!sym) return false;
     if (SD.markNav) SD.markNav();
@@ -216,8 +228,10 @@
         adhoc = { symbol: sym, zh: bm[sym].name || sym, en: bm[sym].nameEn || "", ex: "", market: /\.KS$/i.test(sym) ? "KR" : /\.HK$/i.test(sym) ? "HK" : "US", base: true };
       } else {
         var custom = SD.watchlist && SD.watchlist.getCustom ? SD.watchlist.getCustom() : {};
+        var uHit = U.bySymbol && (U.bySymbol[sym] || U.bySymbol[sym.toUpperCase()]);
         if (custom && custom[sym]) adhoc = custom[sym];
-        else adhoc = { symbol: sym, zh: name || sym, en: "", ex: "", market: /\.HK$/i.test(sym) ? "HK" : /\.K[SQ]$/i.test(sym) ? "KR" : "US" };
+        else if (uHit) adhoc = { symbol: uHit.symbol, zh: uHit.zh || name || uHit.symbol, en: uHit.en || "", ex: uHit.ex || String(ex || ""), market: uHit.market || "US" };
+        else adhoc = { symbol: sym, zh: name || sym, en: "", ex: String(ex || ""), market: /\.HK$/i.test(sym) ? "HK" : /\.K[SQ]$/i.test(sym) ? "KR" : "US" };
       }
       lsSet(LS_ADHOC, adhoc);
       rememberPreview(adhoc);
@@ -545,18 +559,25 @@
 
   // ------------------------------------------------------------ dynamic stock view
   function links(s) {
-    var m = s.meta, hk = m.market === "HK";
+    var m = s.meta, hk = m.market === "HK", kr = m.market === "KR" || /\.K[SQ]$/i.test(m.symbol || "");
     var code5 = hk ? (function () { var c = m.symbol.replace(/\.HK$/, ""); while (c.length < 5) c = "0" + c; return c; })() : "";
-    var codeShort = hk ? String(parseInt(m.symbol, 10)) : m.symbol;
+    var codeShort = hk ? String(parseInt(m.symbol, 10)) : (kr ? m.symbol.replace(/\.K[SQ]$/i, "") : m.symbol);
+    var ex = String(m.ex || "").trim();
+    var tvPath = hk
+      ? "HKEX-" + codeShort
+      : kr
+        ? "KRX-" + codeShort
+        : (ex ? (ex === "AMEX" ? "AMEX" : ex) + "-" : "") + m.symbol.replace(".", "-");
     var L = [];
-    L.push(["TradingView", "https://www.tradingview.com/symbols/" + (hk ? "HKEX-" + codeShort : (m.ex === "AMEX" ? "AMEX" : m.ex) + "-" + m.symbol.replace(".", "-")) + "/"]);
-    L.push(["Yahoo Finance", "https://finance.yahoo.com/quote/" + encodeURIComponent(hk ? (codeShort.length < 4 ? ("0000" + codeShort).slice(-4) : codeShort) + ".HK" : m.symbol.replace(".", "-")) + "/"]);
-    L.push(["雪球", "https://xueqiu.com/S/" + (hk ? code5 : m.symbol.replace(".", "."))]);
+    // [FIX-H3] 原先 m.ex 为空时拼出 /symbols/-MSFT/ 失效链接；改用 tvPath 且补齐韩股 KRX 链接
+    L.push(["TradingView", "https://www.tradingview.com/symbols/" + tvPath + "/"]);
+    L.push(["Yahoo Finance", "https://finance.yahoo.com/quote/" + encodeURIComponent(hk ? (codeShort.length < 4 ? ("0000" + codeShort).slice(-4) : codeShort) + ".HK" : kr ? m.symbol : m.symbol.replace(".", "-")) + "/"]);
+    if (!kr) L.push(["雪球", "https://xueqiu.com/S/" + (hk ? code5 : m.symbol)]);
     if (hk) {
       L.push(["东方财富", "https://quote.eastmoney.com/hk/" + code5 + ".html"]);
       L.push(["披露易（公司公告）", "https://www1.hkexnews.hk/search/titlesearch.xhtml?lang=zh"]);
       L.push(["富途牛牛", "https://www.futunn.com/stock/" + code5 + "-HK"]);
-    } else {
+    } else if (!kr) {
       L.push(["东方财富", "https://quote.eastmoney.com/us/" + m.symbol + ".html"]);
       L.push(["SEC EDGAR 文件", "https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&ticker=" + encodeURIComponent(m.symbol) + "&type=&dateb=&owner=include&count=40"]);
       L.push(["富途牛牛", "https://www.futunn.com/stock/" + m.symbol + "-US"]);
@@ -572,8 +593,9 @@
     return '<button type="button" class="btn pin-btn' + (pinned ? " pinned" : "") + '" data-sd-pin="' + esc(s.ticker) + '">' + (pinned ? "★ 已加自选（点击移除）" : "+ 加入自选") + "</button>";
   }
 
+  // [FIX-H7] 对 stat() 的 value 与 class 参数补齐 esc() 转义，防止外部数据拼入 innerHTML
   function stat(label, value, detail, c) {
-    return '<div class="stat"><div class="l">' + esc(label) + '</div><div class="v ' + (c || "") + '">' + value + "</div>" + (detail ? '<div class="d">' + esc(detail) + "</div>" : "") + "</div>";
+    return '<div class="stat"><div class="l">' + esc(label) + '</div><div class="v ' + esc(c || "") + '">' + esc(value) + "</div>" + (detail ? '<div class="d">' + esc(detail) + "</div>" : "") + "</div>";
   }
 
   function quoteStatsHtml(s, q) {
@@ -823,10 +845,12 @@
     if (mounts.indexOf("info") >= 0) mountTv($("#tv-symbol-info"), "embed-widget-symbol-info.js", Object.assign({ symbol: s.tvSymbol, width: "100%" }, tvCommon()));
     if (mounts.indexOf("kline") >= 0 && window.StockKline) {
       var m = s.meta;
+      var isKr = m.market === "KR" || /\.K[SQ]$/i.test(m.symbol || "");
       var local = null;
+      // [FIX-H3] 补齐非默认韩股的 market/currency 映射，原先统一回落为 US/USD
       window.StockKline.mount($("#kx-host"), {
-        market: m.market === "HK" ? "HK" : "US", symbol: m.symbol, ex: m.ex,
-        currency: m.market === "HK" ? "HKD" : "USD", name: s.name, local: local,
+        market: m.market === "HK" ? "HK" : isKr ? "KR" : "US", symbol: m.symbol, ex: m.ex,
+        currency: m.market === "HK" ? "HKD" : isKr ? "KRW" : "USD", name: s.name, local: local,
         tvUrl: "https://www.tradingview.com/chart/?symbol=" + encodeURIComponent(s.tvSymbol)
       });
     }
