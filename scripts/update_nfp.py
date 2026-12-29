@@ -68,6 +68,7 @@ def _get(url, data=None, headers=None, timeout=45, tries=4):
         h.update(headers)
     last = None
     for i in range(tries):
+        retry_after = None
         try:
             req = urllib.request.Request(url, data=data, headers=h)
             with urllib.request.urlopen(req, timeout=timeout) as r:
@@ -78,10 +79,15 @@ def _get(url, data=None, headers=None, timeout=45, tries=4):
         except urllib.error.HTTPError as e:
             if e.code in (403, 404):
                 raise
+            if e.code == 429 and e.headers:
+                ra = e.headers.get("Retry-After")
+                if ra and str(ra).strip().isdigit():
+                    retry_after = min(30.0, float(int(str(ra).strip())))
             last = e
         except Exception as e:  # 网络/SSL 偶发错误，重试
             last = e
-        time.sleep(2 + 2 * i)
+        if i + 1 < tries:
+            time.sleep(retry_after if retry_after is not None else (2 + 2 * i))
     raise last
 
 
@@ -480,40 +486,60 @@ def mark_stale_file(err_msg):
 
 def main():
     today_et = dt.datetime.now(ET).date()
+    old_doc = {}
     old = {}
     if os.path.exists(OUT):
         old_doc = read_json(OUT, {})
         old = {r["id"]: r for r in (old_doc.get("releases") if isinstance(old_doc, dict) else []) if isinstance(r, dict) and "id" in r}
+    cached_schedule = {}
+    for o0 in old.values():
+        if isinstance(o0, dict) and o0.get("refYear") and o0.get("refMonth") and o0.get("releaseDate"):
+            try:
+                cached_schedule[(int(o0["refYear"]), int(o0["refMonth"]))] = (dt.date.fromisoformat(o0["releaseDate"]), "")
+            except Exception:
+                pass
+    latest_old_id = latest_released_id(old)
+    next_cached_d = next_release_date_after(latest_old_id, old, cached_schedule) if latest_old_id else None
+    cached_years = {d.year for d, _ in cached_schedule.values()}
+    skip_bls_pages = bool(
+        latest_old_id
+        and nfp_cache_complete(old.get(latest_old_id))
+        and next_cached_d is not None
+        and next_cached_d > today_et
+        and all(y in cached_years for y in YEARS)
+    )
+
     schedule, archives = {}, {}
-    via1, sched_arch, via2, arch_arch = None, None, None, None
+    via1 = old_doc.get("scheduleVia") if isinstance(old_doc, dict) else None
+    sched_arch = old_doc.get("scheduleArchiveUrl") if isinstance(old_doc, dict) else None
+    via2 = old_doc.get("archiveIndexVia") if isinstance(old_doc, dict) else None
+    arch_arch = old_doc.get("archiveIndexArchiveUrl") if isinstance(old_doc, dict) else None
     sched_err = arch_err = None
-    try:
-        sched_page, via1, sched_arch = fetch_bls(SCHED_URL)
-        schedule = parse_schedule(sched_page)
-        if not schedule:
-            sched_err = "未能解析 BLS 发布日程"
-    except Exception as e:
-        sched_err = "BLS 发布日程获取失败：%s" % e
-    try:
-        arch_page, via2, arch_arch = fetch_bls(ARCH_URL)
-        archives = parse_archive_index(arch_page)
-    except Exception as e:
-        arch_err = "BLS 存档索引获取失败：%s" % e
-        log("存档索引获取失败：%s（继续，使用缓存月份与按日程日期定位的新闻稿）" % e)
-    if sched_err:
-        log("%s；尝试沿用缓存中的发布日期" % sched_err)
-        # 日程不可用：沿用上次成功生成文件中的发布日期（不编造日期）
-        for rid0, o0 in old.items():
-            if isinstance(o0, dict) and o0.get("refYear") and o0.get("refMonth") and o0.get("releaseDate"):
-                try:
-                    schedule[(int(o0["refYear"]), int(o0["refMonth"]))] = (dt.date.fromisoformat(o0["releaseDate"]), "")
-                except ValueError:
-                    pass
-        if not schedule:
-            if os.path.exists(OUT):
-                mark_stale_file(sched_err)
-                return 0
-            return 1
+    if skip_bls_pages:
+        schedule = dict(cached_schedule)
+        log("最新一期 %s 已完整核实且下一次公布日 %s 尚未到来，跳过 BLS/Wayback 日程页与存档页抓取（仅跑 BLS API 核对修正值）" % (latest_old_id, next_cached_d))
+    else:
+        try:
+            sched_page, via1, sched_arch = fetch_bls(SCHED_URL)
+            schedule = parse_schedule(sched_page)
+            if not schedule:
+                sched_err = "未能解析 BLS 发布日程"
+        except Exception as e:
+            sched_err = "BLS 发布日程获取失败：%s" % e
+        try:
+            arch_page, via2, arch_arch = fetch_bls(ARCH_URL)
+            archives = parse_archive_index(arch_page)
+        except Exception as e:
+            arch_err = "BLS 存档索引获取失败：%s" % e
+            log("存档索引获取失败：%s（继续，使用缓存月份与按日程日期定位的新闻稿）" % e)
+        if sched_err:
+            log("%s；尝试沿用缓存中的发布日期" % sched_err)
+            schedule = dict(cached_schedule)
+            if not schedule:
+                if os.path.exists(OUT):
+                    mark_stale_file(sched_err)
+                    return 0
+                return 1
     api = None
     api_err = None
     try:
@@ -534,7 +560,6 @@ def main():
     for rid0, o0 in old.items():
         if isinstance(o0, dict) and o0.get("status") == "released" and o0.get("refYear") and o0.get("refMonth"):
             refs.add((int(o0["refYear"]), int(o0["refMonth"])))
-    latest_old_id = latest_released_id(old)
     reused_ids = []
 
     releases = []
@@ -631,6 +656,15 @@ def main():
             item["stale"] = True
             item["lastError"] = "本次 BLS 新闻稿获取失败，沿用历史缓存"
             stale_ids.append(rid)
+        elif rel_d <= today_et:
+            item.update({
+                "status": "upcoming",
+                "content": "官方已到公布日，但本次暂未抓取到新闻稿，稍后重试",
+                "releaseUrl": url,
+                "stale": True,
+                "lastError": "已过公布日但本次未能抓取到 BLS 新闻稿",
+            })
+            stale_ids.append(rid)
         else:
             item.update({"status": "upcoming", "content": "暂时未公布数据", "releaseUrl": None})
         releases.append(item)
@@ -663,8 +697,8 @@ def main():
         "scheduleArchiveUrl": sched_arch,
         "archiveIndexVia": via2,
         "archiveIndexArchiveUrl": arch_arch,
-        "stale": bool(stale_ids or api_err),
-        "lastError": ("部分新闻稿回退缓存：" + ", ".join(stale_ids)) if stale_ids else (("BLS API 获取失败：" + api_err) if api_err else (sched_err or None)),
+        "stale": bool(stale_ids or api_err or sched_err),
+        "lastError": ("部分新闻稿回退缓存或待抓取：" + ", ".join(stale_ids)) if stale_ids else (("BLS API 获取失败：" + api_err) if api_err else (sched_err or None)),
         "archiveIndexError": arch_err,
         "reusedFromCache": reused_ids,
         "dataAsOf": dt.datetime.now(BJ).date().isoformat(),

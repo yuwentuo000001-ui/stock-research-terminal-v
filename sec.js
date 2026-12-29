@@ -208,7 +208,18 @@
       if (c) { subs[cik] = { status: "session_cache", data: c, at: c.at }; return Promise.resolve(subs[cik]); }
     }
     var entry = { status: "loading" };
-    entry.promise = fetch("https://data.sec.gov/submissions/CIK" + cik + ".json", { cache: force ? "reload" : "default" }).then(function (r) {
+    var ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+    var timer = null;
+    var timeoutP = new Promise(function (_, rej) {
+      timer = setTimeout(function () { if (ctrl) ctrl.abort(); rej(new Error("请求超时")); }, 10000);
+    });
+    var reqOpts = { cache: force ? "reload" : "default" };
+    if (ctrl) reqOpts.signal = ctrl.signal;
+    entry.promise = Promise.race([
+      fetch("https://data.sec.gov/submissions/CIK" + cik + ".json", reqOpts),
+      timeoutP
+    ]).then(function (r) {
+      clearTimeout(timer);
       if (!r.ok) throw new Error("HTTP " + r.status);
       return r.json();
     }).then(function (d) {
@@ -217,6 +228,7 @@
       subs[cik] = { status: "live", data: c, at: c.at };
       return subs[cik];
     }).catch(function (e) {
+      clearTimeout(timer);
       subs[cik] = { status: "fail", error: e && e.message ? e.message : String(e), at: Date.now() };
       return subs[cik];
     });

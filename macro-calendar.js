@@ -950,7 +950,9 @@
     return '<button type="button" class="btn mc-ics-btn" data-mc-ics="' + esc(ev.id) + '">📅 添加到手机日历 (.ics)</button>';
   };
 
+  var mcLastFocus = null;
   function openEarningsModal(ev) {
+    mcLastFocus = document.activeElement;
     var m = ensureModal();
     var tm = TYPE_META[ev.type];
     var inWl = isInWatchlist(ev.ticker);
@@ -989,12 +991,15 @@
       "</div>";
     m.hidden = false;
     document.documentElement.classList.add("earn-lock");
+    var cls = m.querySelector(".em-close");
+    if (cls) setTimeout(function () { cls.focus(); }, 20);
   }
 
   function openModal(id) {
     var ev = cache.byId[id];
     if (!ev) return;
     if (ev.type === "EARNINGS") { openEarningsModal(ev); return; }
+    mcLastFocus = document.activeElement;
     var m = ensureModal();
     var tm = TYPE_META[ev.type];
     var rows = detailRows(ev);
@@ -1034,12 +1039,16 @@
       "</div>";
     m.hidden = false;
     document.documentElement.classList.add("earn-lock");
+    var cls = m.querySelector(".em-close");
+    if (cls) setTimeout(function () { cls.focus(); }, 20);
   }
 
   function closeModal() {
-    if (!modalEl) return;
+    if (!modalEl || modalEl.hidden) return;
     modalEl.hidden = true;
     if (!document.querySelector(".earn-modal:not([hidden])")) document.documentElement.classList.remove("earn-lock");
+    if (mcLastFocus && mcLastFocus.focus) try { mcLastFocus.focus({ preventScroll: true }); } catch (e) {}
+    mcLastFocus = null;
   }
 
   function startCountdownTick() {

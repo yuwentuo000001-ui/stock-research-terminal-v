@@ -189,7 +189,9 @@ def main():
 
     companies = []
     for sym in ORDER:
-        s = stocks[sym]
+        s = stocks.get(sym)
+        if not s:
+            continue
         if sym == "000660.KS":
             companies.append(build_sk(s, online))
         else:
@@ -687,19 +689,35 @@ def detail_zh(sym, s, q, txt, end, xr, prev, q4_derived=False):
 
 
 def build_annual(sym, zh, en, cik, s, rows, x):
-    a = ANNUAL[sym]
+    a = ANNUAL.get(sym)
+    # 优先检测 SEC 最新 10-K：若已出现比预置 ANNUAL 更新的年报，自动切换并以 SEC XBRL 客观数据生成结构化摘要（不编造观点）
+    k10_rows = [r for r in rows if r and r[0] == "10-K"]
+    k10_rows.sort(key=lambda r: r[1] or "", reverse=True)
+    latest_10k = k10_rows[0] if k10_rows else None
+
     f = None
-    for r in rows:
-        if r[3] == a["acc"]:
-            f = r
+    use_curated = False
+    if a:
+        for r in rows:
+            if r[3] == a["acc"]:
+                f = r
+                use_curated = True
+                break
+    if latest_10k and (not f or (latest_10k[2] or latest_10k[1] or "") > (a["end"] if a else "")):
+        f = latest_10k
+        use_curated = bool(a and f[3] == a["acc"])
     if not f:
         return None
-    xr = xbrl_row(x, a["end"], "a")
+
+    end_date = a["end"] if use_curated else (f[2] or f[1])
+    fy_label = a["fy"] if use_curated else ("FY" + str(end_date)[:4])
+    period_label = a["period"] if use_curated else (str(end_date)[:4] + " 财年（" + fy_label + "）")
+    xr = xbrl_row(x, end_date, "a")
     prev = None
     for r in x.get("a", []):
-        if r[0] < a["end"] and (prev is None or r[0] > prev[0]):
+        if r[0] < end_date and (prev is None or r[0] > prev[0]):
             prev = r
-    t = ANNUAL_TEXT[sym]
+    t = ANNUAL_TEXT[sym] if use_curated and sym in ANNUAL_TEXT else None
     chips = []
     yoy = pct(xr[2], prev[2]) if xr and prev else None
     # [FIX-B3] 原先直接 xr[4] < 0 与 "$%.2f" % xr[4]，当 SEC XBRL 缺失稀释 EPS（None）时抛出 TypeError；
@@ -711,7 +729,7 @@ def build_annual(sym, zh, en, cik, s, rows, x):
         chips.append(metric("全年营收", usd_yi(xr[2]), "同比 " + pct_s(yoy) if yoy is not None else None))
         chips.append(metric("净利润", usd_yi(xr[3])))
         chips.append(metric("稀释 EPS", eps_zh))
-    table = [fin_row("财年", a["period"] + "（截至 " + a["end"] + "）", "Fiscal year", a["fy"] + " (ended " + a["end"] + ")")]
+    table = [fin_row("财年", period_label + "（截至 " + end_date + "）", "Fiscal year", fy_label + " (ended " + end_date + ")")]
     if xr:
         table += [
             fin_row("营收", usd_yi(xr[2]), "Revenue", usd_b(xr[2])),
@@ -728,26 +746,49 @@ def build_annual(sym, zh, en, cik, s, rows, x):
     if xr:
         eps_part = (", diluted EPS %s" % eps_en) if eps_val is not None else ""
         annual_fact_en.append("Annual figures from SEC XBRL company facts: revenue %s, net income %s%s." % (usd_b(xr[2]), usd_b(xr[3]), eps_part))
+    if t:
+        headline_zh = t["headline"]
+        summary_zh = t["summary"]
+        highlights_zh = t["highlights"]
+        segments_zh = t.get("drivers", [])
+        outlook_zh = t.get("outlook", [])
+        key_facts_en = t["en"] + annual_fact_en
+        summary_mode = "curated_zh"
+    else:
+        yoy_part = ("（同比 %s）" % pct_s(yoy)) if yoy is not None else ""
+        headline_zh = ("%s %s 年报：营收 %s%s，净利润 %s" % (zh, fy_label, usd_yi(xr[2]), yoy_part, usd_yi(xr[3]))) if xr else ("%s %s Form 10-K 年报已提交" % (zh, fy_label))
+        summary_zh = ("根据 SEC EDGAR 官方 10-K 及 XBRL 披露，%s 截至 %s 的 %s 全年营收 %s%s，净利润 %s，稀释每股收益 %s，经营现金流 %s。" % (
+            zh, end_date, fy_label, usd_yi(xr[2]), yoy_part, usd_yi(xr[3]), eps_zh, usd_yi(xr[5])
+        )) if xr else ("%s 已于 %s 向 SEC 提交 %s Form 10-K 年报，请点击下方原件查看完整财务报表。" % (zh, f[1], fy_label))
+        highlights_zh = []
+        if xr:
+            highlights_zh.append("全年营收 %s%s。" % (usd_yi(xr[2]), yoy_part))
+            highlights_zh.append("净利润 %s，稀释每股收益 %s。" % (usd_yi(xr[3]), eps_zh))
+            highlights_zh.append("经营现金流 %s，期末现金及等价物 %s。" % (usd_yi(xr[5]), usd_yi(xr[6])))
+        segments_zh = []
+        outlook_zh = []
+        key_facts_en = annual_fact_en or ["Form 10-K filed on %s for period ended %s." % (f[1], end_date)]
+        summary_mode = "auto_sec_xbrl"
     return {
-        "id": "%s-%s-annual" % (sym, a["period"].replace(" ", "")),
+        "id": "%s-%s-annual" % (sym, period_label.replace(" ", "")),
         "symbol": sym, "companyZh": zh, "companyEn": en,
         "category": "annual",
         "form": "10-K",
         "formLabel": "年报 10-K",
-        "period": a["period"],
+        "period": period_label,
         "filingDate": f[1],
-        "periodEnd": a["end"],
-        "summaryMode": "curated_zh",
+        "periodEnd": end_date,
+        "summaryMode": summary_mode,
         "coreMetrics": chips,
-        "headlineZh": t["headline"],
-        "detailZh": {"summary": t["summary"], "highlights": t["highlights"], "segments": t.get("drivers", []),
-                     "segmentsTitle": "业务要点", "guidanceOrOutlook": t.get("outlook", []), "risks": [], "financialTable": table,
-                     "note": "全年数字取自 SEC 官方 XBRL（data/sec_xbrl.json）。"},
+        "headlineZh": headline_zh,
+        "detailZh": {"summary": summary_zh, "highlights": highlights_zh, "segments": segments_zh,
+                     "segmentsTitle": "业务要点", "guidanceOrOutlook": outlook_zh, "risks": [], "financialTable": table,
+                     "note": "全年数字取自 SEC 官方 XBRL（data/sec_xbrl_core.json / data/sec_xbrl_shards/）。"},
         "originalEn": {
-            "title": "%s Form 10-K for the fiscal year ended %s" % (en, a["end"]),
-            "form": "10-K", "filingDate": f[1], "periodEnd": a["end"], "accessionNumber": f[3], "cik": cik,
+            "title": "%s Form 10-K for the fiscal year ended %s" % (en, end_date),
+            "form": "10-K", "filingDate": f[1], "periodEnd": end_date, "accessionNumber": f[3], "cik": cik,
             "sourceLabel": "SEC EDGAR",
-            "keyFactsEn": t["en"] + annual_fact_en,
+            "keyFactsEn": key_facts_en,
             "originalUrl": sec_url(cik, f[3], f[4]),
             "originalLanguage": "en",
         },

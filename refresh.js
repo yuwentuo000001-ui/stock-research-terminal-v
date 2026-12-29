@@ -643,7 +643,7 @@
       '<p id="rf-tier-hint" class="rf-hint"></p>' +
       '<div class="rf-row">' +
       '<button type="button" class="btn" data-rf="reload-cache" title="线上已更新但当前页面仍显示旧数据时使用">清除本机缓存重载</button>' +
-      '<a class="btn" href="' + WF_PAGE + '" target="_blank" rel="noopener">前往 GitHub Actions ↗</a>' +
+      '<a class="btn" href="' + WF_PAGE + '" target="_blank" rel="noopener noreferrer">前往 GitHub Actions ↗</a>' +
       '</div>' +
       '</section>' +
       '<details class="rf-sec rf-token" id="rf-token-details"><summary>GitHub Token 本地安全配置 <span class="rf-pill" id="rf-token-sum-state"></span></summary>' +
@@ -655,7 +655,7 @@
       '<div class="rf-row"><button type="button" class="btn" data-rf="token-test">测试权限 / 连接</button><button type="button" class="btn" data-rf="token-clear">清除 Token</button></div>' +
       '<p id="rf-token-msg" class="rf-msg" role="status"></p>' +
       '<p class="rf-hint">🔒 Token 仅保存在当前设备浏览器本地，绝不会上传或写入代码；公共仓库只需勾选该单仓库的 <code>Actions: Read and write</code> 权限即可。</p>' +
-      '<p class="rf-hint">还没有 Token？<a href="' + TOKEN_PAGE + '" target="_blank" rel="noopener">前往 GitHub 创建 Fine-grained Token ↗</a>（Repository access 选择 Only select repositories → ' + REPO + '；Permissions → Actions 选 Read and write）。</p>' +
+      '<p class="rf-hint">还没有 Token？<a href="' + TOKEN_PAGE + '" target="_blank" rel="noopener noreferrer">前往 GitHub 创建 Fine-grained Token ↗</a>（Repository access 选择 Only select repositories → ' + REPO + '；Permissions → Actions 选 Read and write）。</p>' +
       '</div></details>' +
       '</div></div>';
     document.body.appendChild(modal);

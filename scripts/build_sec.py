@@ -64,7 +64,20 @@ def download(url, timeout=180, tries=3):
     return data
 
 
-def download_to_tempfile(url, timeout=900, suffix=".zip", tries=2):
+def head_bulk_meta(url, timeout=20):
+    """轻量 HEAD 探针获取 companyfacts.zip 的 ETag / Last-Modified，未变时跳过 ~1.5GB 重复下载。"""
+    try:
+        req = urllib.request.Request(url, headers={"User-Agent": SEC_UA}, method="HEAD")
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            return (
+                (r.headers.get("ETag") or "").strip() or None,
+                (r.headers.get("Last-Modified") or "").strip() or None,
+            )
+    except Exception:
+        return None, None
+
+
+def download_to_tempfile(url, timeout=300, suffix=".zip", tries=2):
     """[FIX-B3] 流式分块下载大文件到临时文件，避免将 GB 级 companyfacts.zip 整包读入内存导致 OOM。"""
     last = None
     for i in range(max(1, tries)):
@@ -171,7 +184,7 @@ def split_xbrl(doc, cik_map):
       保证按任意代码首字母都能找到），同样附带该分片内的 tickers 对照。
     """
     ciks = doc.get("ciks") or {}
-    meta = {k: doc[k] for k in ("updatedAt", "source") if k in doc}
+    meta = {k: doc[k] for k in ("updatedAt", "source", "bulkEtag", "bulkLastModified") if k in doc and doc[k]}
     fields = doc.get("fields")
 
     by_cik = {}
@@ -255,11 +268,26 @@ def load_existing_xbrl():
     return doc
 
 
+def _xbrl_shards_intact():
+    if not os.path.exists(XBRL_CORE_OUT):
+        return False
+    return all(os.path.exists(os.path.join(XBRL_SHARD_DIR, k + ".json")) for k in SHARD_KEYS)
+
+
 def build_xbrl(cik_map):
+    etag, last_mod = head_bulk_meta(BULK_URL)
+    if (etag or last_mod) and _xbrl_shards_intact():
+        prev_core = read_json(XBRL_CORE_OUT, {})
+        if isinstance(prev_core, dict):
+            same_etag = bool(etag and prev_core.get("bulkEtag") == etag)
+            same_lm = bool(last_mod and prev_core.get("bulkLastModified") == last_mod)
+            if same_etag or (not etag and same_lm):
+                log("companyfacts.zip unchanged (ETag=%s Last-Modified=%s) -> skip 1.5GB download" % (etag, last_mod))
+                return
     tmp_zip = None
     try:
         # [FIX-B3] 原先 download(BULK_URL) 把 ~1.5GB zip 全量读进内存 io.BytesIO，易在 CI runner 触发 OOM；改为流式写临时文件并用 with 自动关闭
-        tmp_zip = download_to_tempfile(BULK_URL, timeout=900, suffix=".zip")
+        tmp_zip = download_to_tempfile(BULK_URL, timeout=300, suffix=".zip")
         wanted = set(cik_map.values())
         out = {}
         n_err = 0
@@ -293,6 +321,10 @@ def build_xbrl(cik_map):
     doc = {"updatedAt": now_iso(), "source": BULK_URL, "count": len(out),
            "fields": ["end", "start", "revenue", "netIncome", "epsDiluted", "operatingCashFlow", "cash", "form", "filed", "derived"],
            "ciks": out}
+    if etag:
+        doc["bulkEtag"] = etag
+    if last_mod:
+        doc["bulkLastModified"] = last_mod
     log("XBRL extracted companies=%d errors=%d" % (len(out), n_err))
     write_xbrl_split(doc, cik_map)
 
@@ -323,18 +355,19 @@ def build_filings_snapshot(cik_map):
     old_doc = read_json(FILINGS_OUT, {})
     old = (old_doc.get("ciks") if isinstance(old_doc, dict) else None) or {}
     for t in tracked_us():
-        cik = cik_map.get(t)
+        cik = lookup_cik(cik_map, t)
         if not cik:
             continue
         try:
             sub = json.loads(download(SUB_URL % cik).decode("utf-8"))
             snap[cik] = {"n": sub.get("name") or "", "f": slim_filings(sub)}
             fetched_any = True
-            time.sleep(0.2)
         except Exception as e:
             log("submissions failed for", t, e)
             if cik in old:
                 snap[cik] = old[cik]
+        finally:
+            time.sleep(0.2)
     # [FIX-B5] 若全部 submissions 均抓取失败且本地已有旧快照，不空刷 updatedAt 避免误导前端
     if not fetched_any and os.path.exists(FILINGS_OUT):
         log("all submissions failed -> keep existing", FILINGS_OUT)

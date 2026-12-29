@@ -381,10 +381,12 @@
       if (!m) return;
       var key = m[1], f = m[2].split("~");
       if (f.length < 35 || !f[3]) { res[key] = null; return; }
+      var price = num(f[3]);
+      if (price === null || price <= 0) { res[key] = null; return; }
       var hk = key.indexOf("hk") === 0;
       var cn = /^(sh|sz|bj)/.test(key);
       var q = {
-        key: key, name: f[1], price: num(f[3]), prevClose: num(f[4]), open: num(f[5]), volume: num(f[6]),
+        key: key, name: f[1], price: price, prevClose: num(f[4]), open: num(f[5]), volume: num(f[6]),
         time: normQuoteTime(f[30]), change: num(f[31]), pct: num(f[32]), high: num(f[33]), low: num(f[34]),
         hi52: cn ? null : num(f[48]), lo52: cn ? null : num(f[49])
       };
@@ -424,11 +426,13 @@
     });
     return res;
   }
+  var quotesAt = {};
   function fetchQuotes(keys) {
     if (!keys.length) return Promise.resolve({});
     return fetchGbk("https://qt.gtimg.cn/q=" + keys.join(",")).then(function (t) {
       var res = parseQuotes(t);
-      Object.keys(res).forEach(function (k) { quotes[k] = res[k]; });
+      var now = Date.now();
+      Object.keys(res).forEach(function (k) { quotes[k] = res[k]; quotesAt[k] = now; });
       return res;
     });
   }
@@ -793,10 +797,11 @@
   }
   var dynState = { range: "6M", period: "day", chart: "candle" };
 
+  function isNoTvMarket(mk) { return mk === "HK" || mk === "CN" || mk === "KR" || mk === "OTHER"; }
+  function marketZhLabel(mk) { return mk === "HK" ? "港股" : mk === "CN" ? "A 股" : mk === "KR" ? "韩股" : mk === "US" ? "美股" : "海外股票"; }
+
   function dynPrice(s) {
-    var hk = s.market === "HK";
-    var cn = s.market === "CN";
-    var noTv = hk || cn;
+    var noTv = isNoTvMarket(s.market);
     var tv = !noTv && state.priceMode === "tv";
     var h = '<div id="dyn-quote" data-sym="' + esc(s.ticker) + '">' + quoteStatsHtml(s, quotes[gtSymbol(s.meta)]) + "</div>";
     if (!noTv) {
@@ -807,7 +812,12 @@
       h += '<div id="tv-fallback" class="tv-fallback" hidden>TradingView 组件加载失败（可能是网络无法访问 TradingView），可切换到「交互 K 线」。</div>';
     } else {
       h += '<div id="kx-host" class="kx-host"></div>';
-      if (noTv) h += '<p class="note">' + (cn ? "A 股" : "港股") + '行情因交易所授权限制无法在 TradingView 免费嵌入组件中显示，这里使用腾讯证券公开行情绘制前复权 K 线。<a href="https://www.tradingview.com/chart/?symbol=' + encodeURIComponent(s.tvSymbol) + '" target="_blank" rel="noopener noreferrer">在 TradingView 网站查看</a></p>';
+      if (noTv) {
+        var noteBody = s.market === "KR"
+          ? "韩股行情因交易所授权限制无法在 TradingView 免费嵌入组件中显示，且腾讯公开接口未接入韩股实时 K 线，可点击下方链接在 TradingView 查看："
+          : marketZhLabel(s.market) + "行情因交易所授权限制无法在 TradingView 免费嵌入组件中显示，这里使用腾讯证券公开行情绘制前复权 K 线。";
+        h += '<p class="note">' + noteBody + '<a href="https://www.tradingview.com/chart/?symbol=' + encodeURIComponent(s.tvSymbol) + '" target="_blank" rel="noopener noreferrer">在 TradingView 网站查看</a></p>';
+      }
     }
     h += '<p class="note">报价来源：腾讯证券公开行情' + (noTv ? "" : "；K 线由腾讯证券或 TradingView 提供") + "。行情可能有延迟，仅供参考。</p>";
     return { html: h, tv: tv, kline: !tv };
@@ -837,7 +847,7 @@
 
   function dynFinancials(s) {
     var q = quotes[gtSymbol(s.meta)];
-    var noTv = s.market === "HK" || s.market === "CN";
+    var noTv = isNoTvMarket(s.market);
     var h = '<div class="subhead" style="border-top:0;padding-top:0"><div class="h">行情接口基础指标</div></div>';
     h += '<div class="stats" id="dyn-fin-stats">' + finStats(s, q) + "</div>";
     if (!noTv) {
@@ -845,7 +855,7 @@
       h += '<div id="tv-financials" class="tradingview-widget-container tv-fin" aria-label="TradingView 财务数据"></div>';
       h += '<div id="tv-fin-fallback" class="tv-fallback" hidden>TradingView 财务组件加载失败，可使用下方外部链接查看财报。</div>';
     } else {
-      h += '<p class="secondary small" style="margin:0">这是通过搜索打开的' + (s.market === "CN" ? "A 股" : "港股") + '，看板没有为它人工整理逐季财报。可在以下网站查看完整财务报表与业绩公告：</p>';
+      h += '<p class="secondary small" style="margin:0">这是通过搜索打开的' + marketZhLabel(s.market) + '，看板没有为它人工整理逐季财报。可在以下网站查看完整财务报表与业绩公告：</p>';
     }
     h += links(s);
     return h;
@@ -866,8 +876,8 @@
 
   function dynAnalysis(s) {
     if (window.StockDashHooks.analysisHtml) return window.StockDashHooks.analysisHtml(s);
-    var mkName = s.market === "HK" ? "港股" : s.market === "CN" ? "A 股" : "美股";
-    var noTv = s.market === "HK" || s.market === "CN";
+    var mkName = marketZhLabel(s.market);
+    var noTv = isNoTvMarket(s.market);
     var h = '<div class="search-note">通过搜索打开的' + mkName + "：看板只对默认追踪的股票提供人工整理的中文财报分析，这里不做自动生成，以免出现不准确的结论。</div>";
     if (!noTv) {
       h += '<div id="tv-profile" class="tradingview-widget-container tv-profile" aria-label="TradingView 公司资料"></div>';
@@ -878,7 +888,7 @@
 
   function dynValuation(s) {
     var q = quotes[gtSymbol(s.meta)];
-    var noTv = s.market === "HK" || s.market === "CN";
+    var noTv = isNoTvMarket(s.market);
     var h = '<div class="stats" id="dyn-val-stats">' + finStats(s, q) + "</div>";
     h += '<p class="note">市盈率、市净率与市值来自腾讯证券公开行情，口径可能与其他平台不同。</p>';
     if (!noTv) {
@@ -1425,14 +1435,16 @@
   window.StockDashHooks.renderDynamic = function (s) {
     var visible = SD.subModules ? SD.subModules() : state.order.filter(function (m) { return !state.hidden[m]; });
     var m = s.meta;
-    var noTv = s.market === "HK" || s.market === "CN";
+    var noTv = isNoTvMarket(s.market);
     var hq = "";
     if (SD.stockHeaderQuote) hq = '<div class="stock-head-quote" id="stock-head-quote">' + SD.stockHeaderQuote(s) + "</div>";
     var mkBadge = m.market === "HK"
       ? '<span class="mk mk-hk">港股 HKEX</span>'
       : m.market === "CN"
         ? '<span class="mk mk-cn">A股 ' + esc(cnExLabel(m.ex, m.symbol)) + "</span>"
-        : '<span class="mk mk-us">美股 ' + esc(m.ex) + "</span>";
+        : m.market === "KR"
+          ? '<span class="mk mk-kr">韩股 ' + esc(m.ex || "KRX") + "</span>"
+          : '<span class="mk mk-us">美股 ' + esc(m.ex) + "</span>";
     var subEn = m.zh && m.en && m.market !== "CN" ? esc(m.en) + " · " : "";
     var h = '<div class="section-head stock-head"><h2 class="stock-title">' + esc(s.name) + '<span class="t">' + esc(s.ticker) + "</span>" +
       '<span class="n">' + subEn + "</span>" + mkBadge +
@@ -1536,6 +1548,22 @@
     return t;
   }
 
+  function paintActiveDynStockDom() {
+    var cur = state.tab === "stocks" && state.view ? SD.findStock(state.view) : null;
+    if (!cur) return;
+    if (cur.dynamic) {
+      var q = quotes[gtSymbol(cur.meta)];
+      var box = $("#dyn-quote");
+      if (box) box.innerHTML = quoteStatsHtml(cur, q === undefined ? null : q);
+      var hq = $("#stock-head-quote");
+      if (hq && SD.stockHeaderQuote) hq.innerHTML = SD.stockHeaderQuote(cur);
+      var fs = $("#dyn-fin-stats"); if (fs) fs.innerHTML = finStats(cur, q === undefined ? null : q);
+      var vs = $("#dyn-val-stats"); if (vs) vs.innerHTML = finStats(cur, q === undefined ? null : q);
+    } else if (typeof SD.refreshStockQuoteDom === "function") {
+      SD.refreshStockQuoteDom();
+    }
+  }
+
   // ------------------------------------------------------------ after render hook
   window.StockDashHooks.afterRender = function (s, info) {
     updateChipQuotes();
@@ -1564,15 +1592,15 @@
     }
     if (mounts.indexOf("dyn-news") >= 0) loadDynNews(s, false);
 
+    // 若该标的刚刚刷新过（10 秒内）或正在 ensureOverviewData 拉取中，避免重复请求腾讯接口
+    var fresh = quotes[key] !== undefined && quotesAt[key] && (Date.now() - quotesAt[key] < 10000);
+    if (fresh || ovLoading["q|" + key]) {
+      paintActiveDynStockDom();
+      return;
+    }
     fetchQuotes([key]).catch(function () { quotes[key] = null; }).then(function () {
       if (seq !== dynSeq) return;
-      var q = quotes[key];
-      var box = $("#dyn-quote");
-      if (box) box.innerHTML = quoteStatsHtml(s, q === undefined ? null : q);
-      var hq = $("#stock-head-quote");
-      if (hq && SD.stockHeaderQuote) hq.innerHTML = SD.stockHeaderQuote(s);
-      var fs = $("#dyn-fin-stats"); if (fs) fs.innerHTML = finStats(s, q === undefined ? null : q);
-      var vs = $("#dyn-val-stats"); if (vs) vs.innerHTML = finStats(s, q === undefined ? null : q);
+      paintActiveDynStockDom();
       updateChipQuotes();
     });
   };
@@ -1719,7 +1747,8 @@
       });
       if (kPromises.length) {
         Promise.all(kPromises).then(function () {
-          if (state.view === "ALL" || (state.tab === "stocks" && $("#stock-head-quote"))) SD.render();
+          if (state.view === "ALL" || state.tab === "overview" || state.tab === "today") SD.render();
+          else if (state.tab === "stocks") paintActiveDynStockDom();
         });
       }
     }
@@ -1729,7 +1758,8 @@
       }).then(function () {
         needKeys.forEach(function (k) { delete ovLoading["q|" + k]; });
         paintChips();
-        if (state.view === "ALL" || (state.tab === "stocks" && $("#stock-head-quote"))) SD.render();
+        if (state.view === "ALL" || state.tab === "overview" || state.tab === "today") SD.render();
+        else if (state.tab === "stocks") paintActiveDynStockDom();
         fetchMissingKlines();
       });
     } else {
@@ -1885,7 +1915,8 @@
     fetchQuotes(need).catch(function () {}).then(function () {
       need.forEach(function (k) { if (quotes[k] === undefined) heldAttempted[k] = true; });
       need.forEach(function (k) { delete heldLoading[k]; });
-      if (state.view === "ALL" || (state.tab === "stocks" && $("#stock-head-quote"))) SD.render();
+      if (state.view === "ALL" || state.tab === "overview" || state.tab === "today") SD.render();
+      else if (state.tab === "stocks") paintActiveDynStockDom();
     });
   };
 

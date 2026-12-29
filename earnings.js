@@ -305,8 +305,26 @@
       var cached = null;
       try { cached = JSON.parse(sessionStorage.getItem("sec.sub." + cik) || "null"); } catch (e) {}
       var p;
-      if (cached && (cached.rows || (cached.data && cached.data.filings)) && Date.now() - cached.at < 5 * 60 * 1000) p = Promise.resolve(cached.rows ? cached : cached.data);
-      else p = fetch("https://data.sec.gov/submissions/CIK" + cik + ".json").then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); });
+      if (cached && (cached.rows || (cached.data && cached.data.filings)) && Date.now() - cached.at < 5 * 60 * 1000) {
+        p = Promise.resolve(cached.rows ? cached : cached.data);
+      } else {
+        var ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+        var timer = null;
+        var timeoutP = new Promise(function (_, rej) {
+          timer = setTimeout(function () { if (ctrl) ctrl.abort(); rej(new Error("请求超时")); }, 10000);
+        });
+        p = Promise.race([
+          fetch("https://data.sec.gov/submissions/CIK" + cik + ".json", ctrl ? { signal: ctrl.signal } : undefined),
+          timeoutP
+        ]).then(function (r) {
+          clearTimeout(timer);
+          if (!r.ok) throw new Error("HTTP " + r.status);
+          return r.json();
+        }, function (e) {
+          clearTimeout(timer);
+          throw e;
+        });
+      }
       p.then(function (d) {
         dynLoading[ticker] = false;
         dynReports[ticker] = buildDynamic(ticker, name, cik, d, xCompany || xbrl.ciks[cik] || null);
