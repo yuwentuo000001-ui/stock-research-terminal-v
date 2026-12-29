@@ -1,12 +1,12 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-29T17:28:59+08:00",
+  "updatedAt": "2026-12-29T18:13:55+08:00",
   "asOfClose": "2026-12-29",
   "fxRates": {
-    "USDKRW": 1329.53,
+    "USDKRW": 1329.78,
     "note": "美元兑韩元 / 港元 / 人民币（Yahoo Finance KRW=X / HKD=X / CNY=X），用于市值统一折算为美元排序",
-    "USDHKD": 7.8378,
-    "USDCNY": 6.671
+    "USDHKD": 7.8372,
+    "USDCNY": 6.6604
   },
   "stocks": [
     {
@@ -305,12 +305,27 @@
         "target": "233.39 美元",
         "consensus": "买入（59 位分析师）",
         "nextEarnings": "2027-02-24（预计）",
-        "asOf": "Yahoo Finance 自动更新于 2026-12-29 17:29 UTC+8",
+        "asOf": "Yahoo Finance 自动更新于 2026-12-29 18:13 UTC+8",
         "fcfStale": true,
         "fcfAsOf": "2026-07-31",
         "nextEarningsSource": "Yahoo Finance"
       },
       "news": [
+        {
+          "date": "2026-12-29",
+          "cat": "市场",
+          "title": "Nvidia's Moat Is Under Assault. But No Matter Who Wins AI, These 3 Cash-Cow Semiconductor Stocks Are Poised to Benefit",
+          "summary": "These equipment stocks form an oligopoly and will benefit from whichever chipmaker wins the AI race.",
+          "source": "Motley Fool",
+          "url": "https://www.fool.com/investing/2026/12/29/nvidia-s-moat-is-under-assault-but-no-matter-who-wins-ai-these-3-cash-cow-semiconductor-stocks-are-poised-to-benefit/",
+          "auto": true,
+          "summaryZh": "这些设备库存形成寡头垄断，无论哪家芯片制造商赢得人工智能竞赛，都将从中受益。",
+          "translationMeta": {
+            "lastError": "google:missing_or_scale_mismatch:3(3); mymemory:err:HTTPError",
+            "verified": false,
+            "updatedAt": "2026-12-29T10:13:57Z"
+          }
+        },
         {
           "date": "2026-12-29",
           "cat": "业务",
@@ -320,10 +335,15 @@
           "url": "https://www.fool.com/investing/2026/12/29/elon-musk-just-gave-nvidia-and-spacex-investors-great-news-for-2027/",
           "auto": true,
           "translationMeta": {
-            "lastError": "google:err:HTTPError; mymemory:err:HTTPError | summary:google:err:HTTPError; mymemory:err:HTTPError",
-            "verified": false,
-            "updatedAt": "2026-12-29T09:29:02Z"
-          }
+            "verified": true,
+            "updatedAt": "2026-12-29T10:13:59Z",
+            "crossChecked": false,
+            "engines": [
+              "google"
+            ]
+          },
+          "titleZh": "埃隆·马斯克 (Elon Musk) 刚刚向 Nvidia 和 SpaceX 投资者带来了 2027 年的好消息",
+          "summaryZh": "据报道，SpaceX 计划在 2027 年斥资 2500 亿美元购买 Nvidia 芯片。"
         },
         {
           "date": "2026-12-29",
@@ -334,10 +354,15 @@
           "url": "https://stocktwits.com/news-articles/markets/equity/beth-kindig-google-rivaling-nvidia-2027-ai-chip-race-bigger-threat-micron-focus/cNdw1b7Raay",
           "auto": true,
           "translationMeta": {
-            "lastError": "google:err:HTTPError; mymemory:err:HTTPError | summary:google:err:HTTPError; mymemory:err:HTTPError",
-            "verified": false,
-            "updatedAt": "2026-12-29T09:29:03Z"
-          }
+            "verified": true,
+            "updatedAt": "2026-12-29T10:14:00Z",
+            "crossChecked": false,
+            "engines": [
+              "google"
+            ]
+          },
+          "titleZh": "Beth Kindig 认为 Google 在 2027 年 AI 芯片竞赛中将与 Nvidia 抗衡，但也看到美光面临更大的威胁",
+          "summaryZh": "Beth Kindig 表示，谷歌可能会在 2027 年赶上或超过 Nvidia 的 AI 芯片出货量，TPU 数量将达到 1000 万个，而 Rubin GPU 数量将达到 880 万个。"
         },
         {
           "date": "2026-12-28",
@@ -421,27 +446,6 @@
               "mymemory"
             ],
             "updatedAt": "2026-12-28T23:48:19Z"
-          }
-        },
-        {
-          "date": "2026-12-28",
-          "cat": "业务",
-          "title": "Singapore charges Megaspeed over Nvidia chips: Why this probe 'will continue to unravel' in Congress",
-          "summary": "Following Singapore's criminal charges against Megaspeed International over the alleged unlawful transfer of Nvidia (NVDA) H800 chips, an analyst explains why Congress is poised to launch deeper investigations and push a stricter 50%…",
-          "source": "Yahoo Finance Video",
-          "url": "https://finance.yahoo.com/video/singapore-charges-megaspeed-over-nvidia-chips-why-this-probe-will-continue-to-unravel-in-congress-160157936.html",
-          "auto": true,
-          "sourceZh": "雅虎财经视频",
-          "titleZh": "新加坡就 Nvidia 芯片向 Megaspeed 提出指控：为什么这项调查将在国会“继续瓦解”",
-          "summaryZh": "在新加坡对 Megaspeed International 涉嫌非法转让 Nvidia (NVDA) H800 芯片提出刑事指控后，一位分析师解释了为什么国会准备开展更深入的调查并推行更严格的 50% 税率……",
-          "translationMeta": {
-            "verified": true,
-            "crossChecked": true,
-            "engines": [
-              "google",
-              "mymemory"
-            ],
-            "updatedAt": "2026-12-28T23:48:24Z"
           }
         },
         {
@@ -891,25 +895,25 @@
           "type": "行情与日K线",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/NVDA",
-          "updatedAt": "2026-12-29T17:28:59+08:00"
+          "updatedAt": "2026-12-29T18:13:55+08:00"
         },
         {
           "type": "估值与一致预期",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/NVDA",
-          "updatedAt": "2026-12-29T17:28:59+08:00"
+          "updatedAt": "2026-12-29T18:13:55+08:00"
         },
         {
           "type": "财报与财季截止日",
           "name": "SEC EDGAR XBRL / Yahoo Finance",
           "url": "https://www.sec.gov/edgar/browse/?CIK=0001045810",
-          "updatedAt": "2026-12-29T17:28:59+08:00"
+          "updatedAt": "2026-12-29T18:13:55+08:00"
         },
         {
           "type": "资讯",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/NVDA",
-          "updatedAt": "2026-12-29T17:28:59+08:00"
+          "updatedAt": "2026-12-29T18:13:55+08:00"
         }
       ],
       "stale": false,
@@ -1212,7 +1216,7 @@
         "target": "86.81 美元",
         "consensus": "买入（42 位分析师）",
         "nextEarnings": "2027-01-28（预计）",
-        "asOf": "Yahoo Finance 自动更新于 2026-12-29 17:29 UTC+8",
+        "asOf": "Yahoo Finance 自动更新于 2026-12-29 18:14 UTC+8",
         "fcfStale": false,
         "fcfAsOf": "2026-09-30",
         "nextEarningsSource": "Yahoo Finance"
@@ -1804,25 +1808,25 @@
           "type": "行情与日K线",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/INTC",
-          "updatedAt": "2026-12-29T17:28:59+08:00"
+          "updatedAt": "2026-12-29T18:13:55+08:00"
         },
         {
           "type": "估值与一致预期",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/INTC",
-          "updatedAt": "2026-12-29T17:28:59+08:00"
+          "updatedAt": "2026-12-29T18:13:55+08:00"
         },
         {
           "type": "财报与财季截止日",
           "name": "SEC EDGAR XBRL / Yahoo Finance",
           "url": "https://www.sec.gov/edgar/browse/?CIK=0000050863",
-          "updatedAt": "2026-12-29T17:28:59+08:00"
+          "updatedAt": "2026-12-29T18:13:55+08:00"
         },
         {
           "type": "资讯",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/INTC",
-          "updatedAt": "2026-12-29T17:28:59+08:00"
+          "updatedAt": "2026-12-29T18:13:55+08:00"
         }
       ],
       "stale": false,
@@ -2125,7 +2129,7 @@
         "target": "204.25 美元",
         "consensus": "强烈买入（41 位分析师）",
         "nextEarnings": "2027-03-11（预计）",
-        "asOf": "Yahoo Finance 自动更新于 2026-12-29 17:29 UTC+8",
+        "asOf": "Yahoo Finance 自动更新于 2026-12-29 18:14 UTC+8",
         "fcfStale": true,
         "fcfAsOf": "2026-08-31",
         "nextEarningsSource": "Yahoo Finance"
@@ -2730,25 +2734,25 @@
           "type": "行情与日K线",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/ORCL",
-          "updatedAt": "2026-12-29T17:28:59+08:00"
+          "updatedAt": "2026-12-29T18:13:55+08:00"
         },
         {
           "type": "估值与一致预期",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/ORCL",
-          "updatedAt": "2026-12-29T17:28:59+08:00"
+          "updatedAt": "2026-12-29T18:13:55+08:00"
         },
         {
           "type": "财报与财季截止日",
           "name": "SEC EDGAR XBRL / Yahoo Finance",
           "url": "https://www.sec.gov/edgar/browse/?CIK=0001341439",
-          "updatedAt": "2026-12-29T17:28:59+08:00"
+          "updatedAt": "2026-12-29T18:13:55+08:00"
         },
         {
           "type": "资讯",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/ORCL",
-          "updatedAt": "2026-12-29T17:28:59+08:00"
+          "updatedAt": "2026-12-29T18:13:55+08:00"
         }
       ],
       "stale": false,
@@ -2769,7 +2773,7 @@
       "lo52": 634000.0,
       "lo52Date": "2025-12-30",
       "marketCap": "815.89 万亿韩元",
-      "marketCapUsdB": 613.66,
+      "marketCapUsdB": 613.55,
       "lastCloseDate": "2026-12-29",
       "weekly": [
         {
@@ -3051,7 +3055,7 @@
         "target": "272.0 万韩元",
         "consensus": "强烈买入（39 位分析师）",
         "nextEarnings": "2027-01-27（预计）",
-        "asOf": "Yahoo Finance 自动更新于 2026-12-29 17:29 UTC+8",
+        "asOf": "Yahoo Finance 自动更新于 2026-12-29 18:14 UTC+8",
         "fcfStale": false,
         "fcfAsOf": "2026-09-30",
         "nextEarningsSource": "Yahoo Finance"
@@ -3535,7 +3539,7 @@
         ["2026-12-23", 1188000.0, 1215000.0, 1172000.0, 1177000.0, 1687026],
         ["2026-12-24", 1201000.0, 1208000.0, 1171000.0, 1178000.0, 1819439],
         ["2026-12-28", 1148000.0, 1165000.0, 1125000.0, 1134000.0, 2756098],
-        ["2026-12-29", 1154000.0, 1183000.0, 1151000.0, 1157000.0, 2340736]
+        ["2026-12-29", 1154000.0, 1183000.0, 1151000.0, 1157000.0, 2352890]
       ],
       "priceStatus": "closed",
       "sources": [
@@ -3543,25 +3547,25 @@
           "type": "行情与日K线",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/000660.KS",
-          "updatedAt": "2026-12-29T17:28:59+08:00"
+          "updatedAt": "2026-12-29T18:13:55+08:00"
         },
         {
           "type": "估值与一致预期",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/000660.KS",
-          "updatedAt": "2026-12-29T17:28:59+08:00"
+          "updatedAt": "2026-12-29T18:13:55+08:00"
         },
         {
           "type": "季度财报",
           "name": "SK hynix Newsroom",
           "url": "https://news.skhynix.com/en/",
-          "updatedAt": "2026-12-29T17:28:59+08:00"
+          "updatedAt": "2026-12-29T18:13:55+08:00"
         },
         {
           "type": "资讯",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/000660.KS",
-          "updatedAt": "2026-12-29T17:28:59+08:00"
+          "updatedAt": "2026-12-29T18:13:55+08:00"
         }
       ],
       "stale": false,
@@ -3854,8 +3858,8 @@
         }
       ],
       "valuation": {
-        "peTtm": 423.99,
-        "peFwd": 178.6,
+        "peTtm": 428.7,
+        "peFwd": 178.21,
         "ocfTtm": "187 亿美元",
         "fcfTtm": "33 亿美元",
         "cash": "454 亿美元",
@@ -3864,7 +3868,7 @@
         "target": "407.37 美元",
         "consensus": "买入（43 位分析师）",
         "nextEarnings": "2027-01-27（预计）",
-        "asOf": "Yahoo Finance 自动更新于 2026-12-29 17:29 UTC+8",
+        "asOf": "Yahoo Finance 自动更新于 2026-12-29 18:14 UTC+8",
         "fcfStale": false,
         "fcfAsOf": "2026-09-30",
         "nextEarningsSource": "Yahoo Finance"
@@ -3879,10 +3883,15 @@
           "url": "https://finance.yahoo.com/markets/stocks/articles/u-judge-closes-40-million-050806149.html",
           "auto": true,
           "translationMeta": {
-            "lastError": "google:err:HTTPError; mymemory:err:HTTPError | summary:google:err:HTTPError; mymemory:err:HTTPError",
-            "verified": false,
-            "updatedAt": "2026-12-29T09:29:07Z"
-          }
+            "verified": true,
+            "updatedAt": "2026-12-29T10:14:05Z",
+            "crossChecked": false,
+            "engines": [
+              "google"
+            ]
+          },
+          "titleZh": "美国法官关闭马斯克、特斯拉 4000 万美元资金 SEC 和解",
+          "summaryZh": "Investing.com——一名美国联邦法官下令关闭在涉及埃隆·马斯克和特斯拉公司的证券欺诈和解协议后设立的投资者赔偿基金，结束了因......"
         },
         {
           "date": "2026-12-29",
@@ -3893,10 +3902,15 @@
           "url": "https://finance.yahoo.com/energy/articles/tesla-tsla-signaling-uk-energy-042207432.html",
           "auto": true,
           "translationMeta": {
-            "lastError": "google:err:HTTPError; mymemory:err:HTTPError | summary:google:err:HTTPError; mymemory:err:HTTPError",
-            "verified": false,
-            "updatedAt": "2026-12-29T09:29:08Z"
-          }
+            "verified": true,
+            "updatedAt": "2026-12-29T10:14:06Z",
+            "crossChecked": false,
+            "engines": [
+              "google"
+            ]
+          },
+          "titleZh": "特斯拉 (TSLA) 对英国能源关税和半成品交付发出了什么信号？",
+          "summaryZh": "特斯拉（纳斯达克GS：TSLA）计划采用定制关税，推出专注于电动汽车和家用电池所有者的英国家庭能源供应。该公司的目标是通过将住宅客户与特斯拉联系起来，在英国应用其虚拟发电厂模型……"
         },
         {
           "date": "2026-12-29",
@@ -4458,25 +4472,25 @@
           "type": "行情与日K线",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/TSLA",
-          "updatedAt": "2026-12-29T17:28:59+08:00"
+          "updatedAt": "2026-12-29T18:13:55+08:00"
         },
         {
           "type": "估值与一致预期",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/TSLA",
-          "updatedAt": "2026-12-29T17:28:59+08:00"
+          "updatedAt": "2026-12-29T18:13:55+08:00"
         },
         {
           "type": "财报与财季截止日",
           "name": "SEC EDGAR XBRL / Yahoo Finance",
           "url": "https://www.sec.gov/edgar/browse/?CIK=0001318605",
-          "updatedAt": "2026-12-29T17:28:59+08:00"
+          "updatedAt": "2026-12-29T18:13:55+08:00"
         },
         {
           "type": "资讯",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/TSLA",
-          "updatedAt": "2026-12-29T17:28:59+08:00"
+          "updatedAt": "2026-12-29T18:13:55+08:00"
         }
       ],
       "stale": false,
@@ -4670,8 +4684,8 @@
         }
       ],
       "valuation": {
-        "peTtm": 671.61,
-        "peFwd": 46.41,
+        "peTtm": 643.62,
+        "peFwd": 56.33,
         "ocfTtm": "158 亿美元",
         "fcfTtm": "−402 亿美元",
         "fcfStale": false,
@@ -4683,7 +4697,7 @@
         "consensus": "买入（40 位分析师）",
         "nextEarnings": "2027-02-09（预计）",
         "nextEarningsSource": "Yahoo Finance",
-        "asOf": "Yahoo Finance 自动更新于 2026-12-29 17:29 UTC+8"
+        "asOf": "Yahoo Finance 自动更新于 2026-12-29 18:14 UTC+8"
       },
       "news": [
         {
@@ -4695,10 +4709,15 @@
           "url": "https://www.fool.com/investing/2026/12/29/elon-musk-just-gave-nvidia-and-spacex-investors-great-news-for-2027/",
           "auto": true,
           "translationMeta": {
-            "lastError": "google:err:HTTPError; mymemory:err:HTTPError | summary:google:err:HTTPError; mymemory:err:HTTPError",
-            "verified": false,
-            "updatedAt": "2026-12-29T09:29:10Z"
-          }
+            "verified": true,
+            "updatedAt": "2026-12-29T10:14:09Z",
+            "crossChecked": false,
+            "engines": [
+              "google"
+            ]
+          },
+          "titleZh": "埃隆·马斯克 (Elon Musk) 刚刚向 Nvidia 和 SpaceX 投资者带来了 2027 年的好消息",
+          "summaryZh": "据报道，SpaceX 计划在 2027 年斥资 2500 亿美元购买 Nvidia 芯片。"
         },
         {
           "date": "2026-12-29",
@@ -4709,10 +4728,15 @@
           "url": "https://www.fool.com/investing/2026/12/29/prediction-spacex-stock-will-beat-the-s-and-p-500-in-2027-here-s-why/",
           "auto": true,
           "translationMeta": {
-            "lastError": "google:err:HTTPError; mymemory:err:HTTPError | summary:google:err:HTTPError; mymemory:err:HTTPError",
-            "verified": false,
-            "updatedAt": "2026-12-29T09:29:12Z"
-          }
+            "verified": true,
+            "updatedAt": "2026-12-29T10:14:10Z",
+            "crossChecked": false,
+            "engines": [
+              "google"
+            ]
+          },
+          "titleZh": "预测：SpaceX 股票将在 2027 年击败标准普尔 500 指数。原因如下",
+          "summaryZh": "SpaceX 已做好迎接 2027 年强劲发展的准备。"
         },
         {
           "date": "2026-12-29",
@@ -4843,9 +4867,9 @@
           "url": "https://www.tikr.com/blog/musk-admits-spacexs-deeper-grok-looping-code-doesnt-yet-show-confidence-grok-3-6ts-payoff-rides-on-the-fix?ref=yahoofinance&tlnk=yf-261228-3j5ph6h8",
           "auto": true,
           "translationMeta": {
-            "lastError": "google:err:HTTPError; mymemory:err:HTTPError | summary:google:err:HTTPError; mymemory:err:HTTPError",
+            "lastError": "google:missing_or_scale_mismatch:3.6T(3.6e+12),hallucinated_num:3.6(3.6); mymemory:err:HTTPError | summary:google:missing_or_scale_mismatch:3(3),missing_or_scale_mismatch:6T(6e+12),hallucinated_num:3.",
             "verified": false,
-            "updatedAt": "2026-12-29T09:29:13Z"
+            "updatedAt": "2026-12-29T10:14:12Z"
           }
         },
         {
@@ -4915,25 +4939,25 @@
           "type": "行情与日K线",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/SPCX",
-          "updatedAt": "2026-12-29T17:28:59+08:00"
+          "updatedAt": "2026-12-29T18:13:55+08:00"
         },
         {
           "type": "估值与一致预期",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/SPCX",
-          "updatedAt": "2026-12-29T17:28:59+08:00"
+          "updatedAt": "2026-12-29T18:13:55+08:00"
         },
         {
           "type": "财报与财季截止日",
           "name": "SEC EDGAR XBRL / Yahoo Finance",
           "url": "https://www.sec.gov/edgar/browse/?CIK=0001181412",
-          "updatedAt": "2026-12-29T17:28:59+08:00"
+          "updatedAt": "2026-12-29T18:13:55+08:00"
         },
         {
           "type": "资讯",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/SPCX",
-          "updatedAt": "2026-12-29T17:28:59+08:00"
+          "updatedAt": "2026-12-29T18:13:55+08:00"
         }
       ],
       "stale": false,
@@ -5203,22 +5227,22 @@
     "quotes": {
       "name": "Yahoo Finance",
       "url": "https://finance.yahoo.com/",
-      "updatedAt": "2026-12-29T17:28:59+08:00"
+      "updatedAt": "2026-12-29T18:13:55+08:00"
     },
     "usFinancials": {
       "name": "SEC EDGAR XBRL",
       "url": "https://www.sec.gov/edgar/searchedgar/companysearch",
-      "updatedAt": "2026-12-29T03:58:54Z"
+      "updatedAt": "2026-12-29T09:31:07Z"
     },
     "krFinancials": {
       "name": "SK hynix Newsroom",
       "url": "https://news.skhynix.com/en/",
-      "updatedAt": "2026-12-29T17:28:59+08:00"
+      "updatedAt": "2026-12-29T18:13:55+08:00"
     },
     "news": {
       "name": "Yahoo Finance",
       "url": "https://finance.yahoo.com/",
-      "updatedAt": "2026-12-29T17:28:59+08:00"
+      "updatedAt": "2026-12-29T18:13:55+08:00"
     }
   }
 }
