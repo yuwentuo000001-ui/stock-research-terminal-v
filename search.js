@@ -690,8 +690,15 @@
       if (search.open && !wrap.contains(e.target) && path.indexOf(wrap) < 0) closeDrop();
     });
     document.addEventListener("keydown", function (e) {
-      var tag = (document.activeElement && document.activeElement.tagName) || "";
-      if (e.key === "/" && tag !== "INPUT" && tag !== "TEXTAREA" && !e.metaKey && !e.ctrlKey) {
+      var ae = document.activeElement;
+      var tag = (ae && ae.tagName) || "";
+      if (
+        e.key === "/"
+        && tag !== "INPUT" && tag !== "TEXTAREA" && tag !== "SELECT"
+        && !(ae && ae.isContentEditable)
+        && !document.querySelector(".earn-modal:not([hidden])")
+        && !e.metaKey && !e.ctrlKey
+      ) {
         e.preventDefault();
         input.focus();
         input.select();

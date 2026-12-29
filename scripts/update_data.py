@@ -3,7 +3,7 @@
 
 数据源（全部公开可溯源）：
   * 行情、日 K 线、估值、分析师预期与新闻：Yahoo Finance（通过 yfinance）；新闻在 Yahoo 不可用时回退至 Google News RSS。
-  * 美股财季真实截止日：对齐 data/sec_xbrl.json（SEC EDGAR 官方 XBRL）。
+  * 美股财季真实截止日：对齐 data/sec_xbrl_core.json / data/sec_xbrl_shards/（SEC EDGAR 官方 XBRL）。
   * 韩股财报历史明细：SK hynix Newsroom 官方英文新闻稿（由季度更新安全保留）；其后的新季度由 Yahoo Finance quarterly_income_stmt 自动追加并标注来源。
 
 真实性与透明度原则：
@@ -18,6 +18,7 @@ import json
 import math
 import re
 import sys
+import time
 import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
@@ -1082,7 +1083,11 @@ def main():
     if not any_ok:
         log("所有股票都更新失败，标记现有快照为 stale 并退出")
         if STOCKS_PATH.exists():
-            mark_stale_file(str(STOCKS_PATH), "所有标的本次自动更新失败（数据源异常或限流），当前展示上一次缓存快照")
+            mark_stale_file(
+                str(STOCKS_PATH),
+                "所有标的本次自动更新失败（数据源异常或限流），当前展示上一次缓存快照",
+                serializer=dump_stocks,
+            )
         return 1
     if fetched_ok:
         data["updatedAt"] = now_iso

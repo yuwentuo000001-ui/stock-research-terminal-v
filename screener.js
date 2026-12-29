@@ -1283,6 +1283,16 @@
 
     host.addEventListener("keydown", function (e) {
       if (!isScreenerActive()) return;
+      if (e.key === "Escape" && e.target && e.target.id === "sc-search-input") {
+        if (ui.searchOpen) {
+          e.preventDefault();
+          ui.searchOpen = false;
+          var drop = host.querySelector(".sc-drop");
+          if (drop) drop.remove();
+        }
+        e.target.blur();
+        return;
+      }
       if (e.key === "Enter" && e.target && e.target.id === "sc-search-input") {
         var matches = searchUniverse(ui.query);
         if (matches.length) {

@@ -17,14 +17,12 @@
 
 任何网络异常均尽量保留已有有效数据并以非破坏方式退出。
 """
-import gzip
 import json
 import os
 import re
 import sys
 import time
 import urllib.error
-import urllib.request
 from datetime import date, datetime, timezone
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -167,7 +165,7 @@ def fetch_frame(tag, period, timeout=45):
     _LAST_SEC_REQ_TS = time.monotonic()
     url = FRAMES_URL.format(tag=tag, period=period)
     try:
-        raw, _hdrs = http_get_bytes(
+        _status, raw = http_get_bytes(
             url,
             headers={
                 "User-Agent": SEC_UA,
@@ -309,7 +307,6 @@ def build():
             for tag in tags:
                 rows = fetch_frame(tag, p)
                 req_count += 1
-                time.sleep(0.13)
                 target = dur_store[p][metric][tag]
                 for r in rows:
                     c = cik10(r.get("cik"))
@@ -332,7 +329,6 @@ def build():
             for tag in tags:
                 rows = fetch_frame(tag, p)
                 req_count += 1
-                time.sleep(0.13)
                 target = inst_store[p][metric][tag]
                 for r in rows:
                     c = cik10(r.get("cik"))

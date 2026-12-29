@@ -75,6 +75,8 @@ jobs:
             echo "$dt" >"$LOGDIR/${key}.sec"
             if [ "$rc" -eq 0 ]; then
               echo "success" >"$LOGDIR/${key}.outcome"
+            elif [ "$rc" -eq 124 ]; then
+              echo "timeout" >"$LOGDIR/${key}.outcome"
             else
               echo "failure" >"$LOGDIR/${key}.outcome"
             fi
@@ -216,9 +218,10 @@ jobs:
           # 读取数据文件中的 stale 标记：脚本即使以 0 退出，也可能是沿用了旧缓存
           stale_of() {
             if [ ! -f "$1" ]; then echo missing; return; fi
-            jq -r 'if type == "object" and .stale == true then "stale" else "ok" end' "$1" 2>/dev/null || echo missing
+            jq -r 'if type != "object" then "missing" elif .stale == true or ((.stocks // []) | any(.stale == true)) then "stale" else "ok" end' "$1" 2>/dev/null || echo missing
           }
           S_STOCKS=$(stale_of data/stocks.json)
+          S_EARNINGS=$(stale_of data/earnings_archive.json)
           S_FOMC=$(stale_of data/fomc.json)
           S_NFP=$(stale_of data/nfp.json)
           S_CPI=$(stale_of data/cpi.json)
@@ -241,7 +244,7 @@ jobs:
             echo "| update_stocks | scripts/update_data.py | ${R_STOCKS:-skipped} | ${T_STOCKS:-0}s | $(label "$S_STOCKS") |"
             echo "| update_universe | scripts/build_universe.py | ${R_UNIVERSE:-skipped} | ${T_UNIVERSE:-0}s | $(label "") |"
             echo "| update_sec | scripts/build_sec.py | ${R_SEC:-skipped} | ${T_SEC:-0}s | $(label "") |"
-            echo "| update_earnings | scripts/build_earnings_archive.py | ${R_EARNINGS:-skipped} | ${T_EARNINGS:-0}s | $(label "") |"
+            echo "| update_earnings | scripts/build_earnings_archive.py | ${R_EARNINGS:-skipped} | ${T_EARNINGS:-0}s | $(label "$S_EARNINGS") |"
             echo "| update_screener | scripts/update_screener.py | ${R_SCREENER:-skipped} | ${T_SCREENER:-0}s | $(label "") |"
             echo "| update_fomc | scripts/update_fomc.py | ${R_FOMC:-skipped} | ${T_FOMC:-0}s | $(label "$S_FOMC") |"
             echo "| update_nfp | scripts/update_nfp.py | ${R_NFP:-skipped} | ${T_NFP:-0}s | $(label "$S_NFP") |"
@@ -251,8 +254,8 @@ jobs:
             echo "失败的步骤会保留上一次成功生成的数据文件，其余模块照常提交并部署。"
           } >> "$GITHUB_STEP_SUMMARY"
           warn() {
-            if [ "$2" = "failure" ] || [ "$2" = "cancelled" ]; then
-              echo "::warning title=数据更新异常::$1 本次运行结果为 $2（失败或超时熔断），已保留旧数据文件，其余模块继续提交与部署"
+            if [ "$2" = "failure" ] || [ "$2" = "timeout" ] || [ "$2" = "cancelled" ]; then
+              echo "::warning title=数据更新异常::$1 本次运行结果为 $2，已保留旧数据文件，其余模块继续提交与部署"
             fi
           }
           warn "scripts/update_data.py (update_stocks)" "$R_STOCKS"
@@ -265,17 +268,19 @@ jobs:
           warn "scripts/update_cpi.py (update_cpi)" "$R_CPI"
           warn "scripts/update_pce.py (update_pce)" "$R_PCE"
           stale_warn() {
+            if [ "${SCOPE:-all}" != "all" ] && [ "${3:-skipped}" = "skipped" ]; then return; fi
             if [ "$2" = "stale" ]; then
               echo "::warning title=数据过期提示::$1 标记为 stale: true（本次未能完整获取最新数据，沿用上一次缓存），请检查数据源"
             elif [ "$2" = "missing" ]; then
               echo "::warning title=数据过期提示::$1 缺失或无法解析"
             fi
           }
-          stale_warn "data/stocks.json" "$S_STOCKS"
-          stale_warn "data/fomc.json" "$S_FOMC"
-          stale_warn "data/nfp.json" "$S_NFP"
-          stale_warn "data/cpi.json" "$S_CPI"
-          stale_warn "data/pce.json" "$S_PCE"
+          stale_warn "data/stocks.json" "$S_STOCKS" "$R_STOCKS"
+          stale_warn "data/earnings_archive.json" "$S_EARNINGS" "$R_EARNINGS"
+          stale_warn "data/fomc.json" "$S_FOMC" "$R_FOMC"
+          stale_warn "data/nfp.json" "$S_NFP" "$R_NFP"
+          stale_warn "data/cpi.json" "$S_CPI" "$R_CPI"
+          stale_warn "data/pce.json" "$S_PCE" "$R_PCE"
 
   deploy-pages:
     needs: [update-data]

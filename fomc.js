@@ -110,7 +110,7 @@
       var heldN = ms.filter(isHeld).length;
       // [FIX-H8] 对 JSON 中的年份 y 与 m.action 枚举进行转义/白名单校验，防止未转义字段拼入 innerHTML
       h += '<div class="fomc-tl-year"><div class="fomc-tl-label">' + esc(y) + ' 年<span class="muted small">已召开 ' + heldN + " / " + ms.length + "</span></div>" +
-        '<div class="fomc-tl" role="list">';
+        '<div class="fomc-tl" role="group" aria-label="' + esc(y) + ' 年 FOMC 会议时间线">';
       ms.forEach(function (m) {
         var held = isHeld(m);
         var act = (m.action === "hold" || m.action === "hike" || m.action === "cut") ? m.action : "hold";
@@ -118,7 +118,7 @@
         var nx = data.nextMeetingId === m.id ? " is-next" : "";
         var mon = Number(m.decisionDate.slice(5, 7)) + "月";
         var days = m.startDate.slice(8).replace(/^0/, "") + "–" + m.endDate.slice(8).replace(/^0/, "");
-        h += '<button type="button" role="listitem" class="fomc-node ' + esc(cls) + nx + '" data-fomc-node="' + esc(m.id) + '" title="' + esc(m.usDateText + " · " + bjText(m)) + '">' +
+        h += '<button type="button" class="fomc-node ' + esc(cls) + nx + '" data-fomc-node="' + esc(m.id) + '" title="' + esc(m.usDateText + " · " + bjText(m)) + '">' +
           '<span class="nd-mon">' + mon + (m.sep ? '<i class="nd-sep" title="含经济预测摘要（点阵图）">◆</i>' : "") + "</span>" +
           '<span class="nd-dot"></span>' +
           '<span class="nd-days">' + esc(days) + "</span>" +
@@ -229,7 +229,9 @@
 
   function fmtBjTime(iso) {
     if (!iso) return "";
-    try { return new Date(iso).toLocaleString("zh-CN", { timeZone: "Asia/Shanghai", hour12: false }) + " UTC+8"; } catch (e) { return iso; }
+    var d = new Date(iso);
+    if (isNaN(d.getTime())) return String(iso);
+    try { return new Intl.DateTimeFormat("zh-CN", { timeZone: "Asia/Shanghai", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false }).format(d).replace(/\//g, "-") + " UTC+8"; } catch (e) { return String(iso); }
   }
   function paint(box) {
     var staleHtml = data.stale ? '<div class="stale-banner">数据截至 ' + esc(data.dataAsOf || (data.updatedAt || "").slice(0, 10) || "—") + '，本次自动更新失败，当前展示为历史缓存' + (data.lastError ? "（" + esc(data.lastError) + "）" : "") + "。</div>" : "";
@@ -408,7 +410,7 @@
         document.querySelectorAll("[data-fomc]").forEach(function (box) { repaintCards(box); });
       }
       highlight(id);
-      document.querySelectorAll(".fomc-node.is-active").forEach(function (n) { n.classList.remove("is-active"); });
+      document.querySelectorAll(".fomc-node.is-active[data-fomc-node]").forEach(function (n) { n.classList.remove("is-active"); });
       var activeNode = (host || document).querySelector('[data-fomc-node="' + String(id).replace(/"/g, "") + '"]');
       if (activeNode) activeNode.classList.add("is-active");
       return;
