@@ -76,6 +76,7 @@ def _get(url, timeout=30, tries=2, binary=False):
     h = {"User-Agent": UA, "Accept": "*/*", "Accept-Language": "en-US,en;q=0.9"}
     last = None
     for i in range(tries):
+        retry_after = None
         try:
             req = urllib.request.Request(url, headers=h)
             with urllib.request.urlopen(req, timeout=timeout) as r:
@@ -86,10 +87,15 @@ def _get(url, timeout=30, tries=2, binary=False):
         except urllib.error.HTTPError as e:
             if e.code in (403, 404):
                 raise
+            if e.code == 429 and e.headers:
+                ra = e.headers.get("Retry-After")
+                if ra and str(ra).strip().isdigit():
+                    retry_after = min(30.0, float(int(str(ra).strip())))
             last = e
         except Exception as e:  # 网络/SSL 偶发错误，重试
             last = e
-        time.sleep(1.5 + 1.5 * i)
+        if i + 1 < tries:
+            time.sleep(retry_after if retry_after is not None else (1.5 + 1.5 * i))
     raise last
 
 
@@ -115,7 +121,8 @@ def fetch_bea(url, marker):
             last = RuntimeError("快照内容不是预期的 BEA 页面")
         except Exception as e:  # noqa
             last = e
-        time.sleep(2)
+        if i + 1 < 2:
+            time.sleep(2)
     raise RuntimeError("无法获取 %s（%s）" % (url, last))
 
 
@@ -514,14 +521,15 @@ def main():
         old = {r["id"]: r for r in (old_doc.get("releases") if isinstance(old_doc, dict) else []) if isinstance(r, dict) and "id" in r}
     sched, sched_meta = [], {}
     year_to_url = {}
-    try:
-        # [FIX-H11] 并发拉取两年日程并从页面标题/正文动态提取年份
-        with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
-            sched_futs = [
-                (fallback_y, u, pool.submit(fetch_bea, u, "Personal Income and Outlays"))
-                for fallback_y, u in ((NOW_YEAR, FULL_2026_URL), (NOW_YEAR + 1, FULL_2027_URL))
-            ]
-            for fallback_y, u, fut in sched_futs:
+    sched_errs = []
+    # [FIX-H11][FIX-P1] 并发且独立拉取当年与下一年日程：下一年日程尚未公布或失败时仅告警并沿用缓存，绝不阻断当年 PCE 刷新
+    with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+        sched_futs = [
+            (fallback_y, u, pool.submit(fetch_bea, u, "Personal Income and Outlays"))
+            for fallback_y, u in ((NOW_YEAR, FULL_2026_URL), (NOW_YEAR + 1, FULL_2027_URL))
+        ]
+        for fallback_y, u, fut in sched_futs:
+            try:
                 page, via, arch = fut.result()
                 ym = re.search(r"<h1[^>]*>[^<]*?(20\d{2})\s+News\s+Release\s+Schedule", page, re.I) or re.search(r"<title[^>]*>[^<]*?(20\d{2})[^<]*Schedule", page, re.I)
                 y = int(ym.group(1)) if ym else fallback_y
@@ -531,12 +539,35 @@ def main():
                 year_to_url[y] = u
                 sched_meta[str(y)] = {"url": u, "via": via, "archiveUrl": arch, "count": len(rows)}
                 sched.extend(rows)
-    except Exception as e:
-        log("日程获取失败：%s；保留旧文件" % e)
-        if os.path.exists(OUT):
-            mark_stale_file("BEA 发布日程获取失败：%s" % e)
-            return 0
-        return 1
+            except Exception as e:
+                log("%d 年日程获取失败（%s）：%s；尝试沿用缓存日程" % (fallback_y, u, e))
+                sched_errs.append("%d年日程：%s" % (fallback_y, e))
+    if not sched:
+        # 两年日程均失败时尝试从旧缓存恢复日程继续刷新 NIPA，无缓存时才标 stale 退出
+        for o0 in old.values():
+            if not isinstance(o0, dict) or o0.get("year") not in YEARS or not o0.get("releaseDate"):
+                continue
+            try:
+                d0 = dt.date.fromisoformat(o0["releaseDate"])
+                refs0 = [(int(m["year"]), int(m["month"])) for m in (o0.get("refMonths") or []) if "year" in m and "month" in m]
+                if refs0:
+                    sched.append({
+                        "releaseDate": d0,
+                        "timeEt": o0.get("releaseTimeEt") or "08:30",
+                        "title": o0.get("scheduleTitle") or o0.get("releaseTitleEn") or o0.get("title") or "",
+                        "refs": refs0,
+                        "url": o0.get("releaseUrl"),
+                        "year": d0.year,
+                    })
+            except Exception:
+                continue
+        if not sched:
+            err_txt = "；".join(sched_errs) or "BEA 发布日程获取失败"
+            log("日程获取全部失败且无可用缓存：%s；保留旧文件" % err_txt)
+            if os.path.exists(OUT):
+                mark_stale_file("BEA 发布日程获取失败：%s" % err_txt)
+                return 0
+            return 1
 
     # 并发拉取：BEA 机器可读发布日期 + NIPA 月度表 XLSX + FRED 交叉核对
     def _fetch_rd():

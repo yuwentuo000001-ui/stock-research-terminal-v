@@ -390,6 +390,24 @@ def main():
                 "minutesReleased": c["minutesReleased"],
             }
             stmt_url = abs_url(c["statementPath"])
+            o_prev = old.get(mid)
+            if (
+                stmt_url
+                and end <= today
+                and (today - end).days > 14
+                and isinstance(o_prev, dict)
+                and o_prev.get("status") == "held"
+                and not o_prev.get("stale")
+                and o_prev.get("statementEn")
+                and o_prev.get("targetRange")
+            ):
+                reused = dict(o_prev)
+                # 同步最新日程中的纪要/SEP/发布会链接（历史声明本身不可变）
+                for k_sync in ("pressConferenceUrl", "sepUrl", "minutesUrl", "minutesReleased", "sep"):
+                    if item.get(k_sync) is not None:
+                        reused[k_sync] = item[k_sync]
+                meetings.append(reused)
+                continue
             parsed = None
             fetch_err = None
             if stmt_url and end <= today:

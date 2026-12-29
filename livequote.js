@@ -7,13 +7,14 @@
   var REFRESH_MS = 60000; // 停留在总览页时，距上次请求超过 60 秒再重新请求
   var quotes = {};   // ticker -> {price, pct, prevClose, time, currency, key} ；null = 已请求但无有效报价
   var inflight = null;
+  var queuedTickers = [];
   var lastAt = 0;
   var lastError = "";   // 整批请求失败原因
   var attempted = false;
 
   function num(v) { var n = parseFloat(v); return isFinite(n) ? n : null; }
 
-  // 腾讯行情代码：美股 usAAPL；港股 hk00700；韩股 kr000660；A 股 sh600519 / sz000858 / bj835185
+  // 腾讯行情代码：美股 usAAPL；港股 hk00700；A 股 sh600519 / sz000858 / bj835185（腾讯未接入韩股 .KS/.KQ）
   function keyOf(ticker) {
     var t = String(ticker || "").toUpperCase();
     if (!t) return null;
@@ -25,7 +26,7 @@
     if (/\.SS$/.test(t)) return "sh" + t.replace(/\.SS$/, "");
     if (/\.SZ$/.test(t)) return "sz" + t.replace(/\.SZ$/, "");
     if (/\.BJ$/.test(t)) return "bj" + t.replace(/\.BJ$/, "");
-    if (/\.KS$|\.KQ$/.test(t)) return "kr" + t.replace(/\.K[SQ]$/, "");
+    if (/\.KS$|\.KQ$/.test(t)) return null;
     // [FIX-H1] 原先 /\./.test(t) 会拦截所有含点号代码（误杀 BRK.B、BF.B 等美股）；改为仅排除其他非美股交易所后缀，放行单字母类别后缀美股
     if (/\./.test(t) && !/^[A-Z0-9]+\.[A-Z]$/.test(t)) return null;
     return "us" + t;
@@ -64,9 +65,6 @@
       } else if (isCn) {
         var cnCode = key.slice(2).toUpperCase();
         ok = suffix === cnCode || suffix === want;
-      } else if (key.indexOf("kr") === 0) {
-        var krCode = key.slice(2).toUpperCase();
-        ok = suffix === krCode || suffix.indexOf(krCode + ".") === 0 || suffix === want;
       } else {
         ok = suffix === want;
       }
@@ -116,7 +114,11 @@
     if (!keys.length) return Promise.resolve();
     inflight = fetchWithTimeout("https://qt.gtimg.cn/q=" + keys.join(",")).then(function (t) {
       var res = parseQuotes(t, keyToTicker);
-      keys.forEach(function (k) { var tk = keyToTicker[k]; quotes[tk] = res[tk] || null; });
+      keys.forEach(function (k) {
+        var tk = keyToTicker[k];
+        if (res[tk]) quotes[tk] = res[tk];
+        else if (!quotes[tk]) quotes[tk] = null;
+      });
       lastError = "";
     }, function (e) {
       lastError = (e && e.message) || "请求失败";
@@ -128,6 +130,11 @@
     }).then(function () {
       inflight = null;
       rerenderIfOverview();
+      if (queuedTickers.length) {
+        var pending = queuedTickers.filter(function (tk) { return quotes[tk] === undefined; });
+        queuedTickers = [];
+        if (pending.length) request(pending);
+      }
     });
     return inflight;
   }
@@ -135,7 +142,12 @@
   // 由总览页/今日关注渲染时调用：tickers = 当前自选 + 持仓
   function ensure(tickers) {
     tickers = (tickers || []).map(function (t) { return String(t || "").toUpperCase(); }).filter(Boolean);
-    if (inflight) return;
+    if (inflight) {
+      tickers.forEach(function (t) {
+        if (quotes[t] === undefined && queuedTickers.indexOf(t) < 0) queuedTickers.push(t);
+      });
+      return;
+    }
     var missing = tickers.some(function (t) { return quotes[t] === undefined; });
     if (!attempted || missing || Date.now() - lastAt > REFRESH_MS) request(tickers);
   }
@@ -143,7 +155,12 @@
   // 手动强制刷新实时报价（绕过 60 秒节流；已有在途请求时直接复用）
   function refresh(tickers) {
     tickers = (tickers || []).map(function (t) { return String(t || "").toUpperCase(); }).filter(Boolean);
-    if (inflight) return inflight;
+    if (inflight) {
+      tickers.forEach(function (t) {
+        if (quotes[t] === undefined && queuedTickers.indexOf(t) < 0) queuedTickers.push(t);
+      });
+      return inflight;
+    }
     return request(tickers);
   }
 

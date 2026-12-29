@@ -191,8 +191,12 @@
     if (!count && mode !== "replace_empty") {
       return { ok: false, error: "未识别到有效的持仓记录（需包含大于 0 的持股数与成本价）。" };
     }
+    var prev = holdings;
     holdings = next;
-    save();
+    if (!save()) {
+      holdings = prev;
+      return { ok: false, error: "保存失败：浏览器本地存储不可用或空间已满（例如无痕模式受限）。" };
+    }
     return { ok: true, count: Object.keys(holdings).length };
   }
 
@@ -244,7 +248,7 @@
       if (lq) {
         var curOk = !lq.currency || !currency || lq.currency === currency;
         var validOk = baseStock && SD && typeof SD.validateLiveQuote === "function"
-          ? SD.validateLiveQuote(baseStock, lq).ok
+          ? SD.validateLiveQuote(lq, baseStock).ok
           : curOk;
         if (curOk && validOk) {
           lqAccepted = lq;
@@ -790,29 +794,36 @@
     updateModalPreview();
   }
 
+  var pfLastFocus = null;
   function openEditModal(ticker) {
+    pfLastFocus = document.activeElement;
     modalMode = "edit";
     modalTicker = normTicker(ticker);
     modalMsg = { text: "", kind: "" };
     renderModal();
     modalEl.hidden = false;
     document.documentElement.classList.add("earn-lock");
-    var inp = modalEl.querySelector("#pf-in-shares");
+    var inp = modalEl.querySelector("#pf-in-shares") || modalEl.querySelector(".em-close");
     if (inp) setTimeout(function () { inp.focus(); }, 20);
   }
 
   function openSyncModal() {
+    pfLastFocus = document.activeElement;
     modalMode = "sync";
     modalMsg = { text: "", kind: "" };
     renderModal();
     modalEl.hidden = false;
     document.documentElement.classList.add("earn-lock");
+    var cls = modalEl.querySelector(".em-close");
+    if (cls) setTimeout(function () { cls.focus(); }, 20);
   }
 
   function closeModal() {
-    if (!modalEl) return;
+    if (!modalEl || modalEl.hidden) return;
     modalEl.hidden = true;
     if (!document.querySelector(".earn-modal:not([hidden])")) document.documentElement.classList.remove("earn-lock");
+    if (pfLastFocus && pfLastFocus.focus) try { pfLastFocus.focus({ preventScroll: true }); } catch (e) {}
+    pfLastFocus = null;
   }
 
   // Global delegated click bindings (safe across re-renders)

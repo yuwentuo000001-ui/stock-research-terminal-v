@@ -1668,16 +1668,22 @@
     if (newImportEl && prevImportText) newImportEl.value = prevImportText; // 上移/下移/移除后保留已粘贴的配置码
   }
 
+  var wlLastFocus = null;
   function openWatchlistModal() {
+    wlLastFocus = document.activeElement;
     wlMsg = { text: "", kind: "" };
     renderWatchlistModal();
     wlModalEl.hidden = false;
     document.documentElement.classList.add("earn-lock");
+    var cls = $(".em-close", wlModalEl);
+    if (cls) setTimeout(function () { cls.focus(); }, 20);
   }
   function closeWatchlistModal() {
-    if (!wlModalEl) return;
+    if (!wlModalEl || wlModalEl.hidden) return;
     wlModalEl.hidden = true;
     if (!document.querySelector(".earn-modal:not([hidden])")) document.documentElement.classList.remove("earn-lock");
+    if (wlLastFocus && wlLastFocus.focus) try { wlLastFocus.focus({ preventScroll: true }); } catch (e) {}
+    wlLastFocus = null;
   }
 
   // 供 search.js 使用的接口

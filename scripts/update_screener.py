@@ -31,7 +31,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
-from _common import sec_user_agent  # noqa: E402
+from _common import atomic_write_json, http_get_bytes, sec_user_agent  # noqa: E402
 
 DATA = os.path.join(ROOT, "data")
 
@@ -154,44 +154,44 @@ def days_signed_diff(d_new, d_old):
 
 # [FIX-H10] 统计非 404 的 Frames 拉取失败数，避免上游故障时静默产出残缺索引覆写旧数据
 FRAME_ERRORS = 0
+_LAST_SEC_REQ_TS = 0.0
+_MIN_SEC_INTERVAL = 0.13  # 稳定 <= 7.7 req/s，留出 SEC 10 req/s 安全余量
 
 
 def fetch_frame(tag, period, timeout=45):
-    global FRAME_ERRORS
+    global FRAME_ERRORS, _LAST_SEC_REQ_TS
+    now = time.monotonic()
+    wait = _MIN_SEC_INTERVAL - (now - _LAST_SEC_REQ_TS)
+    if wait > 0:
+        time.sleep(wait)
+    _LAST_SEC_REQ_TS = time.monotonic()
     url = FRAMES_URL.format(tag=tag, period=period)
-    req = urllib.request.Request(
-        url,
-        headers={
-            "User-Agent": SEC_UA,
-            "Accept-Encoding": "gzip, deflate",
-            "Accept": "application/json",
-        },
-    )
-    for attempt in range(2):
-        try:
-            with urllib.request.urlopen(req, timeout=timeout) as r:
-                raw = r.read()
-                if r.headers.get("Content-Encoding") == "gzip":
-                    raw = gzip.decompress(raw)
-                obj = json.loads(raw)
-                return obj.get("data", [])
-        except urllib.error.HTTPError as e:
-            if e.code == 404:
-                log(f"404 (skip): {tag} {period}")
-                return []
-            if e.code == 429 and attempt == 0:
-                log(f"429 backoff: {tag} {period}")
-                time.sleep(1.5)
-                continue
-            FRAME_ERRORS += 1
-            log(f"HTTP {e.code} on {tag} {period}: {e}")
+    try:
+        raw, _hdrs = http_get_bytes(
+            url,
+            headers={
+                "User-Agent": SEC_UA,
+                "Accept-Encoding": "gzip, deflate",
+                "Accept": "application/json",
+            },
+            timeout=timeout,
+            tries=3,
+            backoff=1.5,
+            no_retry_codes=(403, 404),
+        )
+        obj = json.loads(raw)
+        return obj.get("data", [])
+    except urllib.error.HTTPError as e:
+        if e.code == 404:
+            log(f"404 (skip): {tag} {period}")
             return []
-        except Exception as e:
-            FRAME_ERRORS += 1
-            log(f"ERR on {tag} {period}: {e}")
-            return []
-    FRAME_ERRORS += 1
-    return []
+        FRAME_ERRORS += 1
+        log(f"HTTP {e.code} on {tag} {period}: {e}")
+        return []
+    except Exception as e:
+        FRAME_ERRORS += 1
+        log(f"ERR on {tag} {period}: {e}")
+        return []
 
 
 def cik10(v):
@@ -648,10 +648,7 @@ def build():
         )
         return 1
 
-    tmp = OUT_PATH + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as f:
-        json.dump(payload, f, ensure_ascii=False, separators=(",", ":"))
-    os.replace(tmp, OUT_PATH)
+    atomic_write_json(OUT_PATH, payload, separators=(",", ":"))
 
     sz = os.path.getsize(OUT_PATH)
     log(

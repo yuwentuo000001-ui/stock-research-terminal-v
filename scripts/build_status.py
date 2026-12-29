@@ -38,7 +38,9 @@ def build_status():
     for key, rel_path, label, check_stale in SOURCES:
         full = os.path.join(ROOT, rel_path)
         if not os.path.exists(full):
-            sources[key] = {"name": label, "exists": False, "stale": False, "updatedAt": None}
+            sources[key] = {"name": label, "exists": False, "stale": bool(check_stale), "updatedAt": None}
+            if check_stale:
+                stale_names.append(label)
             continue
         doc = read_json(full, None)
         if not isinstance(doc, dict):

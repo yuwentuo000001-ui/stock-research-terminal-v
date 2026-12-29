@@ -204,12 +204,10 @@
     store.error = null;
     store.loading = Promise.all([
       fetchJson("data/us_screener.json"),
-      fetchJson("data/universe.json"),
-      fetchJson("data/sec_cik.json").catch(function () { return { map: {} }; })
+      fetchJson("data/universe.json")
     ]).then(function (res) {
       var sc = res[0] || {};
       var uni = res[1] || {};
-      var cik = res[2] || {};
 
       store.meta = {
         updatedAt: sc.updatedAt || "",
@@ -224,7 +222,7 @@
         fcfPositiveCount: sc.fcfPositiveCount || 0,
         fcfNegativeCount: sc.fcfNegativeCount || 0
       };
-      store.cikMap = cik.map || {};
+      store.cikMap = store.cikMap || {};
 
       // 解析全美股名单（universe.json 中 market === "US"）
       var aliases = uni.aliases || {};
@@ -302,6 +300,26 @@
     return store.loading;
   }
 
+  function patchCardEl(sym) {
+    if (!ui.host || !isScreenerActive()) return false;
+    var btn = ui.host.querySelector('.sc-card [data-sc-toggle="' + sym + '"]');
+    var cardEl = btn && btn.closest(".sc-card");
+    if (!cardEl || !cardEl.parentNode) return false;
+    var tmp = document.createElement("div");
+    tmp.innerHTML = renderCard(sym);
+    if (!tmp.firstElementChild) return false;
+    cardEl.parentNode.replaceChild(tmp.firstElementChild, cardEl);
+    return true;
+  }
+
+  function patchCardsByCik(cik) {
+    if (!ui.host || !isScreenerActive()) return;
+    var cards = loadCards();
+    cards.forEach(function (sym) {
+      if (lookupCik(sym) === cik) patchCardEl(sym);
+    });
+  }
+
   // 按需加载本地 SEC XBRL 分片（仅当用户添加了 us_screener.json 未收录的美股时）
   function ensureShardFor(sym) {
     if (store.finBySym[sym] || store.shardData[sym]) return;
@@ -341,9 +359,26 @@
             sourceType: "SEC EDGAR Company Facts"
           };
         });
-        redraw();
-      }).catch(function () {});
+        loadCards().forEach(function (cardSym) {
+          if (store.shardData[cardSym]) patchCardEl(cardSym);
+        });
+      }).catch(function () {
+        delete store.shardLoaded[key];
+      });
     }
+  }
+
+  var cikMapPromise = null;
+  function ensureCikMap() {
+    if (store.cikMapLoaded) return Promise.resolve();
+    if (cikMapPromise) return cikMapPromise;
+    cikMapPromise = fetchJson("data/sec_cik.json").then(function (d) {
+      store.cikMap = (d && d.map) || {};
+      store.cikMapLoaded = true;
+    }).catch(function () {
+      cikMapPromise = null;
+    });
+    return cikMapPromise;
   }
 
   // 按需直连 SEC EDGAR Submissions API 获取官方 SIC 行业/主营业务分类与最新 10-K/20-F 原文链接
@@ -361,9 +396,18 @@
     if (store.subs[cik] && (store.subs[cik].status === "ok" || store.subs[cik].status === "loading")) return;
     store.subs[cik] = { status: "loading" };
     subActive++;
-    fetch("https://data.sec.gov/submissions/CIK" + encodeURIComponent(cik) + ".json", {
-      headers: { Accept: "application/json" }
-    }).then(function (r) {
+    var ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+    var timer = null;
+    var timeoutP = new Promise(function (_, rej) {
+      timer = setTimeout(function () { if (ctrl) ctrl.abort(); rej(new Error("请求超时")); }, 10000);
+    });
+    var reqOpts = { headers: { Accept: "application/json" } };
+    if (ctrl) reqOpts.signal = ctrl.signal;
+    Promise.race([
+      fetch("https://data.sec.gov/submissions/CIK" + encodeURIComponent(cik) + ".json", reqOpts),
+      timeoutP
+    ]).then(function (r) {
+      clearTimeout(timer);
       if (!r.ok) throw new Error("HTTP " + r.status);
       return r.json();
     }).then(function (d) {
@@ -406,21 +450,36 @@
       };
       saveSubsCache();
     }).catch(function () {
+      clearTimeout(timer);
       store.subs[cik] = { status: "err" };
     }).then(function () {
       subActive = Math.max(0, subActive - 1);
       drainSubQueue();
-      redraw();
+      patchCardsByCik(cik);
     });
+  }
+
+  function queueSubFor(cik) {
+    if (cik && (!store.subs[cik] || store.subs[cik].status === "err")) {
+      if (subQueue.indexOf(cik) < 0) subQueue.push(cik);
+      drainSubQueue();
+    }
   }
 
   function enrichCard(sym) {
     var s = String(sym || "").toUpperCase();
     if (!store.finBySym[s]) ensureShardFor(s);
     var cik = lookupCik(s);
-    if (cik && (!store.subs[cik] || store.subs[cik].status === "err")) {
-      if (subQueue.indexOf(cik) < 0) subQueue.push(cik);
-      drainSubQueue();
+    if (cik) {
+      queueSubFor(cik);
+    } else if (!store.cikMapLoaded) {
+      ensureCikMap().then(function () {
+        var c2 = lookupCik(s);
+        if (c2) {
+          patchCardEl(s);
+          queueSubFor(c2);
+        }
+      });
     }
   }
 

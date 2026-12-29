@@ -382,9 +382,10 @@ def cn_exchange_and_suffix(code):
     return None, None
 
 
-def _build_cn_cninfo():
+def _build_cn_cninfo(old_cn=None):
     """主源：中国证监会指定信息披露平台巨潮资讯官方股票字典（单文件 JSON，含拼音首字母）。"""
     seen = {}
+    bj_failed = False
     for url, allow_empty_cat in ((CNINFO_A_STOCKS, False), (CNINFO_BJ_STOCKS, True)):
         try:
             raw = download(url, timeout=45)
@@ -393,6 +394,7 @@ def _build_cn_cninfo():
             log("CNINFO fetch failed:", url, repr(e))
             if not allow_empty_cat:
                 raise
+            bj_failed = True
             continue
         for it in (doc.get("stockList") or []):
             if not isinstance(it, dict):
@@ -411,6 +413,14 @@ def _build_cn_cninfo():
             sym = code + suf
             if sym not in seen:
                 seen[sym] = [sym, name_zh, pinyin, ex, "CN"]
+    if bj_failed and old_cn:
+        restored_bj = 0
+        for r in old_cn:
+            if isinstance(r, list) and len(r) >= 5 and str(r[0]).endswith(".BJ") and r[0] not in seen:
+                seen[r[0]] = r
+                restored_bj += 1
+        if restored_bj:
+            log("CNINFO BJ failed; preserved cached .BJ rows:", restored_bj)
     rows = list(seen.values())
     if len(rows) < 3000:
         raise RuntimeError("CNINFO A-share list too small: %d" % len(rows))
@@ -451,9 +461,9 @@ def _build_cn_eastmoney():
     return rows
 
 
-def build_cn():
+def build_cn(old_cn=None):
     try:
-        return _build_cn_cninfo()
+        return _build_cn_cninfo(old_cn=old_cn)
     except Exception as e:
         log("CNINFO failed, falling back to Eastmoney:", repr(e))
         return _build_cn_eastmoney()
@@ -465,6 +475,7 @@ def compact_t2s():
 
 
 def main():
+    import concurrent.futures
     old = read_json(OUT, None) if os.path.exists(OUT) else None
     old_rows = (old.get("rows") or []) if isinstance(old, dict) else []
     old_by_mk = {"US": [], "HK": [], "CN": []}
@@ -482,9 +493,13 @@ def main():
                 return old_by_mk[name], False
             return [], False
 
-    us, us_ok = fetch_market("US", build_us)
-    hk, hk_ok = fetch_market("HK", build_hk)
-    cn, cn_ok = fetch_market("CN", build_cn)
+    with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
+        f_us = pool.submit(fetch_market, "US", build_us)
+        f_hk = pool.submit(fetch_market, "HK", build_hk)
+        f_cn = pool.submit(fetch_market, "CN", lambda: build_cn(old_cn=old_by_mk["CN"]))
+        us, us_ok = f_us.result()
+        hk, hk_ok = f_hk.result()
+        cn, cn_ok = f_cn.result()
 
     if not us_ok and not hk_ok and not cn_ok:
         if old:

@@ -101,11 +101,11 @@ EN_SCALED_NUM_RE = re.compile(
     re.I,
 )
 
-# 中文数字 + 常见量级词（万亿/千亿/百亿/十亿/亿/千万/百万/万/千）
+# 中文数字 + 常见量级词（万亿/千亿/百亿/十亿/亿/千万/百万/万/千 或保留的 T/B/M/K）
 ZH_SCALED_NUM_RE = re.compile(
     r"(?<![A-Za-z0-9])"
     r"(\d{1,3}(?:,\d{3})+|\d+(?:\.\d+)?)"
-    r"\s*(万亿|兆|千亿|百亿|十亿|亿|千万|百万|万|千)?"
+    r"\s*(万亿|兆|千亿|百亿|十亿|亿|千万|百万|万|千|[TBMK](?![A-Za-z0-9]))?"
 )
 
 # 代码/型号内嵌数字（如 Q4, D270, 13F, KOSE:A000660, 8:30）
@@ -119,15 +119,15 @@ EN_SCALE_MAP = {
 }
 
 ZH_SCALE_MAP = {
-    "万亿": 1e12, "兆": 1e12,
+    "万亿": 1e12, "兆": 1e12, "T": 1e12, "t": 1e12,
     "千亿": 1e11,
     "百亿": 1e10,
-    "十亿": 1e9,
+    "十亿": 1e9, "B": 1e9, "b": 1e9,
     "亿": 1e8,
     "千万": 1e7,
-    "百万": 1e6,
+    "百万": 1e6, "M": 1e6, "m": 1e6,
     "万": 1e4,
-    "千": 1e3,
+    "千": 1e3, "K": 1e3, "k": 1e3,
 }
 
 # 简单中文汉字数字（用于兼容如“第四季度”“一季度”“两周”匹配 Q4 / 2）
@@ -283,7 +283,7 @@ def extract_zh_numbers(zh: str):
     zh_word_vals = set()
     for m in re.finditer(r"第?([一二三四])季度", zh or ""):
         zh_word_vals.add(float(ZH_CHAR_DIGIT[m.group(1)]))
-    for m in re.finditer(r"([一二两三四五六七八九十])(?:个?月|周|年|倍|次|家|项|天|日)", zh or ""):
+    for m in re.finditer(r"([一二两三四五六七八九十])(?:个?月|周|年|倍|次|家|项|天|日|只|股|支|个|笔|款|名|位)", zh or ""):
         zh_word_vals.add(float(ZH_CHAR_DIGIT[m.group(1)]))
     return found, zh_word_vals
 
@@ -364,16 +364,28 @@ def zh_similarity(a: str, b: str) -> float:
     return len(sa & sb) / max(1, len(sa | sb))
 
 
+_MYMEMORY_DISABLED = False
+_MAX_FAIL_RETRIES = 3
+
+
 def _http_get_json(url: str, timeout: int = 12):
+    import gzip
     req = urllib.request.Request(
         url,
         headers={
             "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0 Safari/537.36",
             "Accept": "application/json, text/plain, */*",
+            "Accept-Encoding": "gzip",
         },
     )
     with urllib.request.urlopen(req, timeout=timeout) as resp:
-        return json.loads(resp.read().decode("utf-8", errors="replace"))
+        raw = resp.read()
+        if (resp.headers.get("Content-Encoding") or "").lower() == "gzip" or raw[:2] == b"\x1f\x8b":
+            try:
+                raw = gzip.decompress(raw)
+            except Exception:
+                pass
+        return json.loads(raw.decode("utf-8", errors="replace"))
 
 
 def translate_google(text: str, timeout: int = 12):
@@ -387,6 +399,9 @@ def translate_google(text: str, timeout: int = 12):
 
 
 def translate_mymemory(text: str, timeout: int = 12):
+    global _MYMEMORY_DISABLED
+    if _MYMEMORY_DISABLED:
+        return None
     src_lang = "ko" if KO_RE.search(text or "") else "en"
     params = {"q": text, "langpair": f"{src_lang}|zh-CN"}
     # 若环境中有联系人邮箱（如 SEC_USER_AGENT 中的邮箱），附带 de 参数可提升 MyMemory 每日免费配额
@@ -395,12 +410,23 @@ def translate_mymemory(text: str, timeout: int = 12):
     if m:
         params["de"] = m.group(0)
     url = "https://api.mymemory.translated.net/get?" + urllib.parse.urlencode(params)
-    data = _http_get_json(url, timeout=timeout)
+    try:
+        data = _http_get_json(url, timeout=timeout)
+    except urllib.error.HTTPError as e:
+        if e.code == 429:
+            _MYMEMORY_DISABLED = True
+        raise
     if not isinstance(data, dict):
+        return None
+    if data.get("responseStatus") in (429, "429"):
+        _MYMEMORY_DISABLED = True
         return None
     if data.get("responseStatus") not in (200, "200"):
         return None
     out = ((data.get("responseData") or {}).get("translatedText") or "").strip()
+    if "MYMEMORY WARNING" in out.upper():
+        _MYMEMORY_DISABLED = True
+        return None
     return normalize_finance_zh(out) if out else None
 
 
@@ -427,6 +453,9 @@ def cross_translate_text(text: str, online: bool = True, pause_sec: float = 0.25
 
     cands = []
     for name, fn in (("google", translate_google), ("mymemory", translate_mymemory)):
+        if name == "mymemory" and _MYMEMORY_DISABLED:
+            cands.append((name, None, False, ["rate_limited_skip"]))
+            continue
         try:
             zh = fn(cleaned)
         except Exception as e:
@@ -476,6 +505,11 @@ def cross_translate_text(text: str, online: bool = True, pause_sec: float = 0.25
     }
 
 
+def _source_hash(title: str, summary: str) -> str:
+    import hashlib
+    return hashlib.sha1((title + "\n" + summary).encode("utf-8", errors="ignore")).hexdigest()[:12]
+
+
 def translate_news_item(item: dict, online: bool = True, force: bool = False) -> bool:
     """原位为单条新闻补充 titleZh / summaryZh / sourceZh / translationMeta。
 
@@ -499,16 +533,23 @@ def translate_news_item(item: dict, online: bool = True, force: bool = False) ->
     if not needs_translation(title) and not needs_translation(summary):
         return changed
 
-    need_t = needs_translation(title) and (force or not (item.get("titleZh") and (item.get("translationMeta") or {}).get("verified")))
-    need_s = needs_translation(summary) and (force or not (item.get("summaryZh") and (item.get("translationMeta") or {}).get("verified")))
+    meta = dict(item.get("translationMeta") or {})
+    src_hash = _source_hash(title, summary)
+    src_changed = bool(meta.get("srcHash") and meta.get("srcHash") != src_hash)
+
+    # 同一原文连续失败达到冷却上限后不再每次全量重打翻译接口；原文改动时自动解除冷却
+    if not force and not src_changed and int(meta.get("failCount") or 0) >= _MAX_FAIL_RETRIES:
+        return changed
+
+    need_t = needs_translation(title) and (force or src_changed or not (item.get("titleZh") and meta.get("verified")))
+    need_s = needs_translation(summary) and (force or src_changed or not (item.get("summaryZh") and meta.get("verified")))
     if not need_t and not need_s:
         return changed
 
-    meta = dict(item.get("translationMeta") or {})
-    engines = set(meta.get("engines") or [])
+    engines = set(meta.get("engines") or []) if not src_changed else set()
     t_ok = bool(item.get("titleZh")) if not need_t else False
     s_ok = (not needs_translation(summary)) or bool(item.get("summaryZh")) if not need_s else False
-    cross_checked = bool(meta.get("crossChecked"))
+    cross_checked = bool(meta.get("crossChecked")) if not src_changed else False
 
     if need_t:
         res_t = cross_translate_text(title, online=online)
@@ -539,16 +580,21 @@ def translate_news_item(item: dict, online: bool = True, force: bool = False) ->
             meta["lastError"] = (prev_err + " | " + add_err).strip(" |")[:200]
             changed = True
 
+    meta["srcHash"] = src_hash
     if t_ok:
         meta["verified"] = True
         meta["crossChecked"] = bool(cross_checked)
         meta["engines"] = sorted(engines)
         meta["updatedAt"] = now_utc_iso()
-        if s_ok and "lastError" in meta:
+        if s_ok:
             meta.pop("lastError", None)
+            meta["failCount"] = 0
+        else:
+            meta["failCount"] = int(meta.get("failCount") or 0) + 1
         item["translationMeta"] = meta
     elif meta:
         meta["verified"] = False
+        meta["failCount"] = int(meta.get("failCount") or 0) + 1
         meta["updatedAt"] = now_utc_iso()
         item["translationMeta"] = meta
 

@@ -73,6 +73,7 @@ def _get(url, data=None, headers=None, timeout=45, tries=4):
         h.update(headers)
     last = None
     for i in range(tries):
+        retry_after = None
         try:
             req = urllib.request.Request(url, data=data, headers=h)
             with urllib.request.urlopen(req, timeout=timeout) as r:
@@ -83,10 +84,15 @@ def _get(url, data=None, headers=None, timeout=45, tries=4):
         except urllib.error.HTTPError as e:
             if e.code in (403, 404):
                 raise
+            if e.code == 429 and e.headers:
+                ra = e.headers.get("Retry-After")
+                if ra and str(ra).strip().isdigit():
+                    retry_after = min(30.0, float(int(str(ra).strip())))
             last = e
         except Exception as e:  # 网络/SSL 偶发错误，重试
             last = e
-        time.sleep(2 + 2 * i)
+        if i + 1 < tries:
+            time.sleep(retry_after if retry_after is not None else (2 + 2 * i))
     raise last
 
 

@@ -770,7 +770,7 @@ def update_one(cfg, stock, fx_usdkrw, yf, sec_xbrl_ciks, now_iso):
 
     info = {}
     try:
-        info = tk.info or {}
+        info = _retry_call(lambda: tk.info or {}, tries=2, delay=1.0)
     except Exception as e:
         errors.append(f"Yahoo info 抓取失败: {e}")
         log(f"    [warn] info 抓取失败: {e}")
@@ -779,7 +779,7 @@ def update_one(cfg, stock, fx_usdkrw, yf, sec_xbrl_ciks, now_iso):
     daily = []
     price_status = "closed"
     try:
-        daily, price_status = fetch_daily(tk, ticker, info)
+        daily, price_status = _retry_call(lambda: fetch_daily(tk, ticker, info), tries=2, delay=1.2)
     except Exception as e:
         errors.append(f"Yahoo 行情抓取失败: {e}")
         log(f"    [warn] 行情抓取失败: {e}")
@@ -946,8 +946,20 @@ def update_one(cfg, stock, fx_usdkrw, yf, sec_xbrl_ciks, now_iso):
     return bool(daily or info) and (changed or not errors)
 
 
+def _retry_call(fn, tries: int = 3, delay: float = 1.2):
+    last = None
+    for i in range(tries):
+        try:
+            return fn()
+        except Exception as e:
+            last = e
+            if i + 1 < tries:
+                time.sleep(delay * (i + 1))
+    raise last
+
+
 def fetch_fx():
-    """抓取 USD 兑 KRW / HKD / CNY 最近收盘汇率（Yahoo Finance）。"""
+    """抓取 USD 兑 KRW / HKD / CNY 最近收盘汇率（Yahoo Finance，带重试）。"""
     out = {}
     try:
         import yfinance as yf
@@ -957,7 +969,7 @@ def fetch_fx():
     pairs = [("USDKRW", "KRW=X", 2), ("USDHKD", "HKD=X", 4), ("USDCNY", "CNY=X", 4)]
     for key, sym, dec in pairs:
         try:
-            h = yf.Ticker(sym).history(period="10d", interval="1d")
+            h = _retry_call(lambda s=sym: yf.Ticker(s).history(period="10d", interval="1d"), tries=2, delay=1.0)
             closes = [num(x) for x in h["Close"].tolist()]
             closes = [c for c in closes if c and c > 0]
             if closes:
@@ -983,6 +995,13 @@ def main():
         log("缺少 yfinance，请先 pip install -r requirements.txt")
         return 1
 
+    import concurrent.futures
+
+    here = str(Path(__file__).resolve().parent)
+    if here not in sys.path:
+        sys.path.insert(0, here)
+    from _common import atomic_write_text, mark_stale_file
+
     config = load_json(CONFIG_PATH, {})
     watch = config.get("watchlist") or []
     if not watch:
@@ -1004,29 +1023,23 @@ def main():
     if fx:
         for k, v in fx.items():
             fxr[k] = v
+        fxr["updatedAt"] = now_iso
         fxr["note"] = "美元兑韩元 / 港元 / 人民币（Yahoo Finance KRW=X / HKD=X / CNY=X），用于市值统一折算为美元排序"
     fx_usdkrw = num(fxr.get("USDKRW"))
 
-    any_ok = False
-    fetched_ok = 0
-    stale_tickers = []
-    last_dates = []
-    new_list = []
-    for cfg in watch:
-        t = cfg.get("ticker")
-        if not t:
-            continue
+    valid_cfgs = [cfg for cfg in watch if cfg.get("ticker")]
+
+    def _run_one(cfg):
+        t = cfg["ticker"]
         stock = by_ticker.get(t) or blank_stock(cfg)
         for k in ("name", "currency"):
             if cfg.get(k):
                 stock[k] = cfg[k]
         stock["tvSymbol"] = tv_symbol(cfg)
         log(f"[{t}] 更新中…")
+        ok = False
         try:
-            if update_one(cfg, stock, fx_usdkrw, yf, sec_xbrl_ciks, now_iso):
-                fetched_ok += 1
-                # [FIX-H10] 原先无条件置 any_ok = True 导致全量失败也覆写文件；改为仅真实成功时置位
-                any_ok = True
+            ok = bool(update_one(cfg, stock, fx_usdkrw, yf, sec_xbrl_ciks, now_iso))
         except Exception as e:
             log(f"    [error] {t} 更新失败，保留原数据: {e!r}")
             stock["stale"] = True
@@ -1046,6 +1059,19 @@ def main():
                     "updatedAt": sec_filings_ts or now_iso,
                     "filings": new_filings,
                 }
+        return t, stock, ok
+
+    any_ok = False
+    fetched_ok = 0
+    stale_tickers = []
+    last_dates = []
+    new_list = []
+    with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
+        results = list(pool.map(_run_one, valid_cfgs))
+    for t, stock, ok in results:
+        if ok:
+            fetched_ok += 1
+            any_ok = True
         if stock.get("stale"):
             stale_tickers.append(t)
         if stock.get("lastCloseDate"):
@@ -1054,7 +1080,9 @@ def main():
 
     data["stocks"] = new_list
     if not any_ok:
-        log("所有股票都更新失败，不写入文件")
+        log("所有股票都更新失败，标记现有快照为 stale 并退出")
+        if STOCKS_PATH.exists():
+            mark_stale_file(str(STOCKS_PATH), "所有标的本次自动更新失败（数据源异常或限流），当前展示上一次缓存快照")
         return 1
     if fetched_ok:
         data["updatedAt"] = now_iso
@@ -1072,10 +1100,6 @@ def main():
         "news": {"name": "Yahoo Finance", "url": "https://finance.yahoo.com/", "updatedAt": now_iso},
     }
     # [FIX-H12] 统一使用 _common.atomic_write_text 原子写盘（异常自动清理临时文件）
-    here = str(Path(__file__).resolve().parent)
-    if here not in sys.path:
-        sys.path.insert(0, here)
-    from _common import atomic_write_text
     atomic_write_text(str(STOCKS_PATH), dump_stocks(data))
     log(f"已写入 {STOCKS_PATH.relative_to(ROOT)}（{len(new_list)} 只股票）")
     return 0
