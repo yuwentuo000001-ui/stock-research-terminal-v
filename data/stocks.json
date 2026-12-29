@@ -1,31 +1,31 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-29T22:39:58+08:00",
+  "updatedAt": "2026-12-30T05:13:33+08:00",
   "asOfClose": "2026-12-29",
   "fxRates": {
-    "USDKRW": 1330.55,
+    "USDKRW": 1331.74,
     "note": "美元兑韩元 / 港元 / 人民币（Yahoo Finance KRW=X / HKD=X / CNY=X），用于市值统一折算为美元排序",
     "USDHKD": 7.837,
-    "USDCNY": 6.6611,
-    "updatedAt": "2026-12-29T22:39:58+08:00"
+    "USDCNY": 6.6705,
+    "updatedAt": "2026-12-30T05:13:33+08:00"
   },
   "stocks": [
     {
       "ticker": "NVDA",
       "name": "英伟达",
       "currency": "USD",
-      "price": 141.85,
-      "dayPct": 0.01,
-      "ytdPct": -23.94,
-      "m1Pct": -4.99,
-      "m3Pct": -38.02,
+      "price": 140.11,
+      "dayPct": -1.23,
+      "ytdPct": -24.87,
+      "m1Pct": -6.9,
+      "m3Pct": -38.33,
       "hi52": 243.37,
       "hi52Date": "2026-10-06",
       "lo52": 118.25,
       "lo52Date": "2026-12-16",
-      "marketCap": "3.41 万亿美元",
-      "marketCapUsdB": 3407.52,
-      "lastCloseDate": "2026-12-28",
+      "marketCap": "3.36 万亿美元",
+      "marketCapUsdB": 3362.64,
+      "lastCloseDate": "2026-12-29",
       "weekly": [
         {
           "d": "2025-12-19",
@@ -244,8 +244,8 @@
           "c": 141.83
         },
         {
-          "d": "2026-12-28",
-          "c": 141.85
+          "d": "2026-12-29",
+          "c": 140.11
         }
       ],
       "latestQuarter": "FY27 Q3（截至 2026-10-25）",
@@ -296,8 +296,8 @@
         }
       ],
       "valuation": {
-        "peTtm": 15.25,
-        "peFwd": 8.53,
+        "peTtm": 15.05,
+        "peFwd": 8.42,
         "ocfTtm": "1,589 亿美元",
         "fcfTtm": "1,487 亿美元",
         "cash": "767 亿美元",
@@ -306,12 +306,35 @@
         "target": "233.39 美元",
         "consensus": "买入（59 位分析师）",
         "nextEarnings": "2027-02-24（预计）",
-        "asOf": "Yahoo Finance 自动更新于 2026-12-29 22:39 UTC+8",
+        "asOf": "Yahoo Finance 自动更新于 2026-12-30 05:13 UTC+8",
         "fcfStale": true,
         "fcfAsOf": "2026-07-31",
         "nextEarningsSource": "Yahoo Finance"
       },
       "news": [
+        {
+          "date": "2026-12-29",
+          "cat": "市场",
+          "title": "Cracker Barrel stock survived a logo fight, then ran circles around Nvidia in 2026",
+          "summary": "Sit-down chains had a far better year than Nvidia, and investors are paying up for their stocks.",
+          "source": "Yahoo Finance",
+          "url": "https://finance.yahoo.com/markets/article/cracker-barrel-stock-survived-a-logo-fight-then-ran-circles-around-nvidia-in-2026-175855992.html",
+          "auto": true,
+          "sourceZh": "雅虎财经",
+          "titleZh": "Cracker Barrel 股票在一场标志之争中幸存下来，然后在 2026 年绕着 Nvidia 转了一圈",
+          "summaryZh": "坐下来的连锁店今年的表现比英伟达好得多，投资者正在为他们的股票付出代价。",
+          "translationMeta": {
+            "srcHash": "40cfd324ff16",
+            "verified": true,
+            "crossChecked": true,
+            "engines": [
+              "google",
+              "mymemory"
+            ],
+            "updatedAt": "2026-12-29T21:13:37Z",
+            "failCount": 0
+          }
+        },
         {
           "date": "2026-12-29",
           "cat": "业务",
@@ -434,27 +457,6 @@
           },
           "titleZh": "Beth Kindig 认为 Google 在 2027 年 AI 芯片竞赛中将与 Nvidia 抗衡，但也看到美光面临更大的威胁",
           "summaryZh": "Beth Kindig 表示，谷歌可能会在 2027 年赶上或超过 Nvidia 的 AI 芯片出货量，TPU 数量将达到 1000 万个，而 Rubin GPU 数量将达到 880 万个。"
-        },
-        {
-          "date": "2026-12-28",
-          "cat": "业务",
-          "title": "Nvidia, TSMC flat as Taiwan 'just became a riskier bet' for the AI boom",
-          "summary": "Despite Taiwan becoming 'a riskier bet' for the AI boom amid tougher US chip export controls and escalating rhetoric, Wall Street is barely reacting — leaving TSMC (TSM) and Nvidia (NVDA) basically flat.",
-          "source": "Yahoo Finance Video",
-          "url": "https://finance.yahoo.com/video/nvidia-tsmc-flat-as-taiwan-just-became-a-riskier-bet-for-the-ai-boom-211619804.html",
-          "auto": true,
-          "sourceZh": "雅虎财经视频",
-          "titleZh": "英伟达、台积电持平，因为台湾“刚刚成为人工智能热潮的一个风险更高的赌注”",
-          "summaryZh": "尽管由于美国加强芯片出口管制和不断升级的言论，台湾成为人工智能繁荣的“风险更大的赌注”，但华尔街几乎没有做出反应——台积电（TSM）和英伟达（NVDA）基本持平。",
-          "translationMeta": {
-            "verified": true,
-            "crossChecked": true,
-            "engines": [
-              "google",
-              "mymemory"
-            ],
-            "updatedAt": "2026-12-28T23:48:07Z"
-          }
         },
         {
           "date": "2026-12-18",
@@ -616,7 +618,6 @@
         ]
       },
       "ohlcv": [
-        ["2025-11-14", 182.86, 191.01, 180.58, 190.17, 186591900],
         ["2025-11-17", 185.97, 189.0, 184.32, 186.6, 173628900],
         ["2025-11-18", 183.38, 184.8, 179.65, 181.36, 213598900],
         ["2025-11-19", 184.79, 187.86, 182.83, 186.52, 247246400],
@@ -895,7 +896,8 @@
         ["2026-12-22", 134.9, 136.45, 133.89, 134.93, 206874000],
         ["2026-12-23", 133.91, 141.33, 133.61, 140.81, 200314100],
         ["2026-12-24", 140.02, 143.57, 139.88, 141.83, 116821500],
-        ["2026-12-28", 138.66, 142.29, 137.71, 141.85, 140549200]
+        ["2026-12-28", 138.66, 142.29, 137.71, 141.85, 141822800],
+        ["2026-12-29", 141.85, 143.15, 139.33, 140.11, 130758351]
       ],
       "priceStatus": "closed",
       "sources": [
@@ -903,47 +905,47 @@
           "type": "行情与日K线",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/NVDA",
-          "updatedAt": "2026-12-29T22:39:58+08:00"
+          "updatedAt": "2026-12-30T05:13:33+08:00"
         },
         {
           "type": "估值与一致预期",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/NVDA",
-          "updatedAt": "2026-12-29T22:39:58+08:00"
+          "updatedAt": "2026-12-30T05:13:33+08:00"
         },
         {
           "type": "财报与财季截止日",
           "name": "SEC EDGAR XBRL / Yahoo Finance",
           "url": "https://www.sec.gov/edgar/browse/?CIK=0001045810",
-          "updatedAt": "2026-12-29T22:39:58+08:00"
+          "updatedAt": "2026-12-30T05:13:33+08:00"
         },
         {
           "type": "资讯",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/NVDA",
-          "updatedAt": "2026-12-29T22:39:58+08:00"
+          "updatedAt": "2026-12-30T05:13:33+08:00"
         }
       ],
       "stale": false,
       "lastError": null,
-      "dataAsOf": "2026-12-28"
+      "dataAsOf": "2026-12-29"
     },
     {
       "ticker": "INTC",
       "name": "英特尔",
       "currency": "USD",
-      "price": 58.44,
-      "dayPct": 2.4,
-      "ytdPct": 58.37,
-      "m1Pct": 7.29,
-      "m3Pct": -49.63,
+      "price": 57.5,
+      "dayPct": -1.61,
+      "ytdPct": 55.83,
+      "m1Pct": 0.17,
+      "m3Pct": -50.4,
       "hi52": 142.35,
       "hi52Date": "2026-06-30",
-      "lo52": 35.82,
-      "lo52Date": "2025-12-29",
-      "marketCap": "3,071 亿美元",
-      "marketCapUsdB": 307.14,
-      "lastCloseDate": "2026-12-28",
+      "lo52": 36.82,
+      "lo52Date": "2025-12-30",
+      "marketCap": "3,056 亿美元",
+      "marketCapUsdB": 305.61,
+      "lastCloseDate": "2026-12-29",
       "weekly": [
         {
           "d": "2025-12-19",
@@ -1162,8 +1164,8 @@
           "c": 57.07
         },
         {
-          "d": "2026-12-28",
-          "c": 58.44
+          "d": "2026-12-29",
+          "c": 57.5
         }
       ],
       "latestQuarter": "2026 Q3（截至 2026-09-26）",
@@ -1215,7 +1217,7 @@
       ],
       "valuation": {
         "peTtm": null,
-        "peFwd": 32.21,
+        "peFwd": 32.05,
         "ocfTtm": "175 亿美元",
         "fcfTtm": "38 亿美元",
         "cash": "540 亿美元",
@@ -1224,12 +1226,57 @@
         "target": "86.81 美元",
         "consensus": "买入（42 位分析师）",
         "nextEarnings": "2027-01-28（预计）",
-        "asOf": "Yahoo Finance 自动更新于 2026-12-29 22:39 UTC+8",
+        "asOf": "Yahoo Finance 自动更新于 2026-12-30 05:13 UTC+8",
         "fcfStale": false,
         "fcfAsOf": "2026-09-30",
         "nextEarningsSource": "Yahoo Finance"
       },
       "news": [
+        {
+          "date": "2026-12-29",
+          "cat": "业务",
+          "title": "Why Intel could be 'the most important American company' if China moves on Taiwan",
+          "summary": "Yahoo Finance's Brian Sozzi and his panel of experts weigh in on Taiwan and the potential risks to chip supply chains and the market should a conflict with China emerge.",
+          "source": "Yahoo Finance Video",
+          "url": "https://finance.yahoo.com/video/why-intel-could-be-the-most-important-american-company-if-china-moves-on-taiwan-175846701.html",
+          "auto": true,
+          "sourceZh": "雅虎财经视频",
+          "titleZh": "如果中国对台湾采取行动，为什么英特尔可能成为“最重要的美国公司”",
+          "summaryZh": "雅虎财经的布莱恩·索齐 (Brian Sozzi) 和他的专家小组对台湾以及与中国发生冲突时芯片供应链和市场的潜在风险发表了看法。",
+          "translationMeta": {
+            "srcHash": "575cd5059bbf",
+            "verified": true,
+            "crossChecked": true,
+            "engines": [
+              "google",
+              "mymemory"
+            ],
+            "updatedAt": "2026-12-29T21:13:37Z",
+            "failCount": 0
+          }
+        },
+        {
+          "date": "2026-12-29",
+          "cat": "财报",
+          "title": "CBRS Cloud Business Fuels Revenue Growth: Can It Outpace INTC & NVDA?",
+          "summary": "Cerebras Systems posts record Q3 core cloud and other services revenue and is adding data center capacity to meet rising demand for AI inference.",
+          "source": "Zacks",
+          "url": "https://finance.yahoo.com/technology/ai/articles/cbrs-cloud-business-fuels-revenue-141400836.html",
+          "auto": true,
+          "titleZh": "CBRS 云业务推动收入增长：能否超越 INTC 和 NVDA？",
+          "summaryZh": "Cerebras Systems 第三季度核心云和其他服务收入创历史新高，并正在增加数据中心容量，以满足不断增长的人工智能推理需求。",
+          "translationMeta": {
+            "srcHash": "e125d864269b",
+            "verified": true,
+            "crossChecked": true,
+            "engines": [
+              "google",
+              "mymemory"
+            ],
+            "updatedAt": "2026-12-29T21:13:42Z",
+            "failCount": 0
+          }
+        },
         {
           "date": "2026-12-29",
           "cat": "业务",
@@ -1240,16 +1287,17 @@
           "auto": true,
           "titleZh": "英特尔的现金储备足以支撑长达一年的个人电脑市场低迷",
           "translationMeta": {
-            "lastError": "summary:google:err:HTTPError; mymemory:missing_or_scale_mismatch:2027(2027)",
             "srcHash": "c68c081c8ed4",
             "verified": true,
-            "crossChecked": false,
+            "crossChecked": true,
             "engines": [
+              "google",
               "mymemory"
             ],
-            "updatedAt": "2026-12-29T14:40:03Z",
-            "failCount": 1
-          }
+            "updatedAt": "2026-12-29T21:13:43Z",
+            "failCount": 0
+          },
+          "summaryZh": "自 9 月下旬以来，英特尔股价已下跌约一半，现在担心的是 PC 市场的低迷将持续到 2027 年。这会造成伤害，因为 PC 芯片仍然是英特尔最大的业务。"
         },
         {
           "date": "2026-12-29",
@@ -1332,45 +1380,6 @@
               "mymemory"
             ],
             "updatedAt": "2026-12-28T23:48:35Z"
-          }
-        },
-        {
-          "date": "2026-12-25",
-          "cat": "业务",
-          "title": "The Brutal Choice Between Intel and Broadcom: Burn $20B in Concrete or Print $45.3B in Cash",
-          "summary": "Both chipmakers just reported earnings, and both are riding the AI boom. One is flush with cash while the other can barely build fast enough to meet demand. Which strategy wins 2027, and what single event could change the verdict?",
-          "source": "24/7 Wall St.",
-          "url": "https://247wallst.com/investing/2026/12/25/the-brutal-choice-between-intel-and-broadcom-burn-20b-in-concrete-or-print-45-3b-in-cash/",
-          "auto": true,
-          "translationMeta": {
-            "verified": true,
-            "updatedAt": "2026-12-26T01:33:48Z",
-            "crossChecked": false,
-            "engines": [
-              "google",
-              "mymemory"
-            ]
-          },
-          "titleZh": "英特尔与博通之间的残酷抉择：烧掉200亿美元的混凝土，还是印出453亿美元的现金",
-          "summaryZh": "两家芯片制造商刚刚公布了财报，并且都在人工智能的蓬勃发展中受益。其中一个拥有充足的现金，而另一个则几乎无法以足够快的速度满足需求。哪种策略会赢得 2027 年的胜利，什么单一事件可以改变判决？"
-        },
-        {
-          "date": "2026-12-24",
-          "cat": "业务",
-          "title": "Intel Has Up to $22 Billion in AI Chip Commitments. Can It Deliver?",
-          "summary": "Intel moved 0.29% lower Thursday, with supply of its new Crescent Island chip looking like the tightest limit.",
-          "source": "GuruFocus.com",
-          "url": "https://finance.yahoo.com/technology/ai/articles/intel-22-billion-ai-chip-191748293.html",
-          "auto": true,
-          "titleZh": "英特尔手握高达 220 亿美元 AI 芯片采购承诺，能否顺利交付？",
-          "summaryZh": "英特尔周四小幅收跌 0.29%，其新款 Crescent Island 芯片的产能供应看似是最大瓶颈。",
-          "translationMeta": {
-            "verified": true,
-            "crossChecked": true,
-            "engines": [
-              "curated_zh_verified"
-            ],
-            "updatedAt": "2026-12-25T08:44:00Z"
           }
         },
         {
@@ -1533,7 +1542,6 @@
         ]
       },
       "ohlcv": [
-        ["2025-11-14", 35.03, 36.1, 34.62, 35.52, 71716200],
         ["2025-11-17", 35.45, 35.73, 34.23, 34.71, 72580100],
         ["2025-11-18", 34.25, 34.76, 33.57, 34.33, 61504800],
         ["2025-11-19", 34.33, 35.75, 34.25, 35.11, 67115500],
@@ -1812,7 +1820,8 @@
         ["2026-12-22", 57.19, 57.35, 55.44, 56.87, 89336800],
         ["2026-12-23", 55.95, 58.39, 55.36, 58.0, 64636400],
         ["2026-12-24", 57.61, 58.18, 56.53, 57.07, 39582200],
-        ["2026-12-28", 55.99, 58.74, 55.91, 58.44, 70555700]
+        ["2026-12-28", 55.99, 58.74, 55.91, 58.44, 70811900],
+        ["2026-12-29", 57.57, 58.21, 57.26, 57.5, 54326773]
       ],
       "priceStatus": "closed",
       "sources": [
@@ -1820,47 +1829,47 @@
           "type": "行情与日K线",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/INTC",
-          "updatedAt": "2026-12-29T22:39:58+08:00"
+          "updatedAt": "2026-12-30T05:13:33+08:00"
         },
         {
           "type": "估值与一致预期",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/INTC",
-          "updatedAt": "2026-12-29T22:39:58+08:00"
+          "updatedAt": "2026-12-30T05:13:33+08:00"
         },
         {
           "type": "财报与财季截止日",
           "name": "SEC EDGAR XBRL / Yahoo Finance",
           "url": "https://www.sec.gov/edgar/browse/?CIK=0000050863",
-          "updatedAt": "2026-12-29T22:39:58+08:00"
+          "updatedAt": "2026-12-30T05:13:33+08:00"
         },
         {
           "type": "资讯",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/INTC",
-          "updatedAt": "2026-12-29T22:39:58+08:00"
+          "updatedAt": "2026-12-30T05:13:33+08:00"
         }
       ],
       "stale": false,
       "lastError": null,
-      "dataAsOf": "2026-12-28"
+      "dataAsOf": "2026-12-29"
     },
     {
       "ticker": "ORCL",
       "name": "甲骨文",
       "currency": "USD",
-      "price": 117.71,
-      "dayPct": -1.94,
-      "ytdPct": -39.61,
-      "m1Pct": 13.31,
-      "m3Pct": -11.23,
+      "price": 115.26,
+      "dayPct": -2.08,
+      "ytdPct": -40.87,
+      "m1Pct": 7.59,
+      "m3Pct": -16.35,
       "hi52": 250.25,
       "hi52Date": "2026-06-01",
       "lo52": 92.27,
       "lo52Date": "2026-12-07",
-      "marketCap": "3,700 亿美元",
-      "marketCapUsdB": 369.95,
-      "lastCloseDate": "2026-12-28",
+      "marketCap": "3,619 亿美元",
+      "marketCapUsdB": 361.85,
+      "lastCloseDate": "2026-12-29",
       "weekly": [
         {
           "d": "2025-12-19",
@@ -2079,8 +2088,8 @@
           "c": 120.04
         },
         {
-          "d": "2026-12-28",
-          "c": 117.71
+          "d": "2026-12-29",
+          "c": 115.26
         }
       ],
       "latestQuarter": "FY27 Q2（截至 2026-11-30）",
@@ -2131,8 +2140,8 @@
         }
       ],
       "valuation": {
-        "peTtm": 20.11,
-        "peFwd": 10.84,
+        "peTtm": 19.67,
+        "peFwd": 10.61,
         "ocfTtm": "513 亿美元",
         "fcfTtm": "−432 亿美元",
         "cash": "347 亿美元",
@@ -2141,12 +2150,145 @@
         "target": "204.25 美元",
         "consensus": "强烈买入（41 位分析师）",
         "nextEarnings": "2027-03-11（预计）",
-        "asOf": "Yahoo Finance 自动更新于 2026-12-29 22:39 UTC+8",
+        "asOf": "Yahoo Finance 自动更新于 2026-12-30 05:13 UTC+8",
         "fcfStale": true,
         "fcfAsOf": "2026-08-31",
         "nextEarningsSource": "Yahoo Finance"
       },
       "news": [
+        {
+          "date": "2026-12-29",
+          "cat": "业务",
+          "title": "Can Oracle survive its massive AI bet?",
+          "summary": "Yahoo Finance's Brian Sozzi and his panel of experts take a deep dive into Oracle's (ORCL) balance sheet to assess the company's financial health and whether it can deliver on its AI ambitions or is headed for serious financial trouble.",
+          "source": "Yahoo Finance Video",
+          "url": "https://finance.yahoo.com/video/can-oracle-survive-its-massive-ai-bet-184309596.html",
+          "auto": true,
+          "sourceZh": "雅虎财经视频",
+          "titleZh": "甲骨文能否在其大规模的人工智能赌注中生存下来？",
+          "summaryZh": "雅虎财经的布莱恩·索齐 (Brian Sozzi) 和他的专家小组深入研究了甲骨文 (ORCL) 的资产负债表，以评估该公司的财务状况，以及该公司是否能够实现其人工智能雄心，或者是否正面临严重的财务困境。",
+          "translationMeta": {
+            "srcHash": "a9fd50d7ffa5",
+            "verified": true,
+            "crossChecked": true,
+            "engines": [
+              "google",
+              "mymemory"
+            ],
+            "updatedAt": "2026-12-29T21:13:37Z",
+            "failCount": 0
+          }
+        },
+        {
+          "date": "2026-12-29",
+          "cat": "市场",
+          "title": "Oracle Stock: OpenAI's Reported Miss Puts a $638 Billion Backlog in Focus",
+          "summary": "Shares move lower 0.77% as Oracle's own filing shows how much it must build before most of that contracted money arrives.",
+          "source": "GuruFocus.com",
+          "url": "https://finance.yahoo.com/markets/stocks/articles/oracle-stock-openais-reported-miss-204952233.html",
+          "auto": true,
+          "titleZh": "甲骨文股票：OpenAI 报告的失误将 6380 亿美元的积压订单置于焦点",
+          "summaryZh": "甲骨文自己的文件显示，在大部分合同资金到位之前，它必须建设多少资金，股价下跌 0.77%。",
+          "translationMeta": {
+            "srcHash": "5255f78cfff2",
+            "verified": true,
+            "crossChecked": true,
+            "engines": [
+              "google",
+              "mymemory"
+            ],
+            "updatedAt": "2026-12-29T21:13:41Z",
+            "failCount": 0
+          }
+        },
+        {
+          "date": "2026-12-29",
+          "cat": "业务",
+          "title": "Wall Street Sees 74% Upside for Oracle Despite OpenAI Concerns",
+          "summary": "The software giant's ability to turn its massive AI backlog into profits remains a key concern for investors.",
+          "source": "GuruFocus.com",
+          "url": "https://finance.yahoo.com/markets/stocks/articles/wall-street-sees-74-upside-182610274.html",
+          "auto": true,
+          "titleZh": "尽管 OpenAI 存在担忧，但华尔街仍认为 Oracle 仍有 74% 的上涨空间",
+          "summaryZh": "这家软件巨头将其大量人工智能积压订单转化为利润的能力仍然是投资者关注的一个主要问题。",
+          "translationMeta": {
+            "srcHash": "9f2c694c64fb",
+            "verified": true,
+            "crossChecked": true,
+            "engines": [
+              "google",
+              "mymemory"
+            ],
+            "updatedAt": "2026-12-29T21:13:44Z",
+            "failCount": 0
+          }
+        },
+        {
+          "date": "2026-12-29",
+          "cat": "市场",
+          "title": "Oracle Will Be Hit By Tax Loss Selling",
+          "summary": "Oracle's slide looks like a perfect tax-loss candidate, and Wall Street sees a January rebound. But a massive spending plan, costly debt, and shaky AI demand could turn the usual December playbook upside down.",
+          "source": "24/7 Wall St.",
+          "url": "https://247wallst.com/investing/2026/12/29/oracle-will-be-hit-by-tax-loss-selling/",
+          "auto": true,
+          "titleZh": "甲骨文将受到税收损失销售的打击",
+          "summaryZh": "甲骨文的下滑看起来像是一个完美的减税候选者，华尔街也看到了 1 月份的反弹。但大规模的支出计划、昂贵的债务和不稳定的人工智能需求可能会颠覆 12 月的惯例。",
+          "translationMeta": {
+            "srcHash": "4f4dfe4e64c2",
+            "verified": true,
+            "crossChecked": true,
+            "engines": [
+              "google",
+              "mymemory"
+            ],
+            "updatedAt": "2026-12-29T21:13:50Z",
+            "failCount": 0
+          }
+        },
+        {
+          "date": "2026-12-29",
+          "cat": "业务",
+          "title": "Oracle’s Larry Ellison and LVMH tycoon Bernard Arnault are among 2026’s biggest billionaire losers, shedding a combined $169 billion in wealth",
+          "summary": "Concerns over AI spending and a luxury-market slump have taken a multibillion-dollar toll on the founders, while Elon Musk and Jeff Bezos watched their fortunes climb.",
+          "source": "Fortune",
+          "url": "https://finance.yahoo.com/markets/stocks/articles/oracle-larry-ellison-lvmh-tycoon-165010345.html",
+          "auto": true,
+          "titleZh": "甲骨文公司（Oracle）的拉里·埃里森（Larry Ellison）和路威酩轩集团（LVMH）大亨伯纳德·阿诺特（Bernard Arnault）跻身2026年最大的亿万富翁损失者之列，财富总计损失1690亿美元",
+          "summaryZh": "对人工智能支出和奢侈品市场低迷的担忧给创始人带来了数十亿美元的损失，而埃隆·马斯克和杰夫·贝佐斯则眼睁睁地看着自己的财富不断攀升。",
+          "translationMeta": {
+            "srcHash": "7c3ab307c884",
+            "verified": true,
+            "crossChecked": true,
+            "engines": [
+              "google",
+              "mymemory"
+            ],
+            "updatedAt": "2026-12-29T21:13:55Z",
+            "failCount": 0
+          }
+        },
+        {
+          "date": "2026-12-29",
+          "cat": "财报",
+          "title": "Oracle Stock Is 3 Days From Its Longest Run of Losing Quarters Since the 1986 IPO",
+          "summary": "Oracle is booking record cloud growth and a backlog north of $600 billion, yet its shareholders keep losing money. A year-end deadline, one dominant customer, and a cash burn problem will decide whether the stock makes history for the…",
+          "source": "24/7 Wall St.",
+          "url": "https://247wallst.com/investing/2026/12/29/oracle-stock-is-3-days-from-its-longest-run-of-losing-quarters-since-the-1986-ipo/",
+          "auto": true,
+          "titleZh": "甲骨文股价自 1986 年 IPO 以来最长连续下跌季度已过去 3 天",
+          "summaryZh": "甲骨文的云业务增长创纪录，积压金额超过 6000 亿美元，但其股东却持续亏损。年底的最后期限、一个主要客户和烧钱问题将决定该股票是否创造历史......",
+          "translationMeta": {
+            "srcHash": "f8f7267d483e",
+            "verified": true,
+            "crossChecked": true,
+            "engines": [
+              "google",
+              "mymemory"
+            ],
+            "updatedAt": "2026-12-29T21:13:58Z",
+            "failCount": 0
+          }
+        },
         {
           "date": "2026-12-29",
           "cat": "市场",
@@ -2157,16 +2299,17 @@
           "auto": true,
           "titleZh": "观点：摩根士丹利表示，要警惕“人工智能投资周期的突然结束”。甲骨文的债券将率先抛售",
           "translationMeta": {
-            "lastError": "summary:google:err:HTTPError; mymemory:missing_or_scale_mismatch:$187(187),hallucinated_num:1870亿(1.87e+11)",
             "srcHash": "893379ba04ae",
             "verified": true,
             "crossChecked": false,
             "engines": [
+              "google",
               "mymemory"
             ],
-            "updatedAt": "2026-12-29T14:40:03Z",
-            "failCount": 1
-          }
+            "updatedAt": "2026-12-29T21:14:00Z",
+            "failCount": 0
+          },
+          "summaryZh": "要点：摩根士丹利的 Serena Tang 表示，“人工智能投资周期的突然结束”将损害股市，信贷也会随之遭到抛售。甲骨文的债券看起来风险最大，为 187 美元。"
         },
         {
           "date": "2026-12-29",
@@ -2188,127 +2331,6 @@
             "updatedAt": "2026-12-29T14:40:06Z",
             "failCount": 0
           }
-        },
-        {
-          "date": "2026-12-29",
-          "cat": "市场",
-          "title": "Michael Burry Warned Oracle ‘Could Fail’ if OpenAI Did. Sam Altman’s OpenAI Reportedly Just Missed Its Own Targets. Here’s What It Means for a Retiree With 1,000 Shares",
-          "summary": "Michael Burry said Oracle \"could fail\" if OpenAI went under. A week later the Financial Times reported OpenAI missed its own targets. Here is the arithmetic for a retiree holding 1,000 shares.",
-          "source": "24/7 Wall St.",
-          "url": "https://247wallst.com/investing/2026/12/29/michael-burry-warned-oracle-could-fail-if-openai-did-sam-altmans-openai-reportedly-just-missed-its-own-targets-heres-what-it-means-for-a-retiree-with-1000-shares/",
-          "auto": true,
-          "titleZh": "迈克尔·伯里警告称，如果OpenAI失败，甲骨文“也可能失败”。据报道，萨姆·阿尔特曼的OpenAI刚刚未能实现自己的目标。这对持有 1,000 股的退休人员意味着什么",
-          "summaryZh": "迈克尔·伯里表示，如果 OpenAI 倒闭，甲骨文“可能会失败”。一周后，《金融时报》报道称，OpenAI 未能实现自己的目标。以下是一位持有 1,000 股的退休人士的算术。",
-          "translationMeta": {
-            "srcHash": "bb66b24d6369",
-            "verified": true,
-            "crossChecked": false,
-            "engines": [
-              "mymemory"
-            ],
-            "updatedAt": "2026-12-29T14:40:09Z",
-            "failCount": 0
-          }
-        },
-        {
-          "date": "2026-12-28",
-          "cat": "业务",
-          "title": "Oracle Says It Replaced Contracts a Chip Rule Removed From Its $638 Billion Backlog",
-          "summary": "Shares fall 3.16% to $116.25 premarket as investors weigh new export legislation and news about a major customer.",
-          "source": "GuruFocus.com",
-          "url": "https://finance.yahoo.com/markets/stocks/articles/oracle-says-replaced-contracts-chip-203804080.html",
-          "auto": true,
-          "titleZh": "甲骨文称已更换了芯片规则从其 6380 亿美元积压订单中删除的合同",
-          "summaryZh": "由于投资者权衡新的出口立法和有关主要客户的消息，盘前股价下跌 3.16% 至 116.25 美元。",
-          "translationMeta": {
-            "verified": true,
-            "crossChecked": true,
-            "engines": [
-              "google",
-              "mymemory"
-            ],
-            "updatedAt": "2026-12-28T23:48:41Z"
-          }
-        },
-        {
-          "date": "2026-12-28",
-          "cat": "业务",
-          "title": "Bad News for Oracle: OpenAI “Must Go Public Next Year,” and It Reportedly Just Missed Its Q4 Target",
-          "summary": "Key TakeawaysOracle, CoreWeave and Nebius fell in premarket trading Monday after the Financial Times reported that OpenAI’s fourth-quarter results fell short of internal targets and that it burned $13. 5 billion of cash last quarter.",
-          "source": "TIKR",
-          "url": "https://www.tikr.com/blog/bad-news-for-oracle-openai-must-go-public-next-year-and-it-reportedly-just-missed-its-q4-target?ref=yahoofinance&tlnk=yf-261228-v2pjhpjq",
-          "auto": true,
-          "titleZh": "甲骨文的坏消息：OpenAI“明年必须上市”，据报道它刚刚错过了第四季度的目标",
-          "summaryZh": "主要要点：在英国《金融时报》报道 OpenAI 第四季度业绩未达到内部目标且亏损 13 美元后，甲骨文、CoreWeave 和 Nebius 在周一盘前交易中下跌。上季度现金50亿。",
-          "translationMeta": {
-            "verified": true,
-            "crossChecked": false,
-            "engines": [
-              "google",
-              "mymemory"
-            ],
-            "updatedAt": "2026-12-28T23:48:45Z"
-          }
-        },
-        {
-          "date": "2026-12-28",
-          "cat": "市场",
-          "title": "MDB vs. ORCL: Which Stock Is a Better Bet on AI-Driven Database Growth?",
-          "summary": "MongoDB and Oracle are gaining from AI-driven database demand, but earnings growth, capital spending and valuation set their investment cases apart.",
-          "source": "Zacks",
-          "url": "https://finance.yahoo.com/markets/stocks/articles/mdb-vs-orcl-stock-better-155800342.html",
-          "auto": true,
-          "titleZh": "MDB 与 ORCL：哪只股票更适合人工智能驱动的数据库增长？",
-          "summaryZh": "MongoDB 和 Oracle 正在从人工智能驱动的数据库需求中获益，但盈利增长、资本支出和估值使他们的投资案例与众不同。",
-          "translationMeta": {
-            "verified": true,
-            "crossChecked": true,
-            "engines": [
-              "google",
-              "mymemory"
-            ],
-            "updatedAt": "2026-12-28T23:48:51Z"
-          }
-        },
-        {
-          "date": "2026-12-28",
-          "cat": "业务",
-          "title": "SNOW Rides on Strong Agentic AI Solutions: Can It Beat AVGO and ORCL?",
-          "summary": "Snowflake is gaining traction in agentic AI as customers adopt CoCo and CoWork, while a deeper Microsoft partnership extends its reach.",
-          "source": "Zacks",
-          "url": "https://finance.yahoo.com/technology/ai/articles/snow-rides-strong-agentic-ai-153300309.html",
-          "auto": true,
-          "titleZh": "SNOW 依靠强大的代理 AI 解决方案：它能击败 AVGO 和 ORCL吗？",
-          "summaryZh": "随着客户采用 CoCo 和 CoWork，Snowflake 在代理人工智能领域越来越受欢迎，而与微软更深入的合作伙伴关系也扩大了其影响范围。",
-          "translationMeta": {
-            "verified": true,
-            "crossChecked": true,
-            "engines": [
-              "google",
-              "mymemory"
-            ],
-            "updatedAt": "2026-12-28T23:48:54Z"
-          }
-        },
-        {
-          "date": "2026-12-25",
-          "cat": "市场",
-          "title": "Oracle Is Down 38% This Year While Michael Burry Issues a ‘Could Fail’ Warning. What Would It Take to Get ORCL Stock Back to $150?",
-          "summary": "Oracle posted a blowout quarter and a $638 billion backlog, yet one famous short seller says the company did something catastrophically stupid. Can the bulls prove the AI spending spree pays off before the bills come due?",
-          "source": "24/7 Wall St.",
-          "url": "https://247wallst.com/investing/2026/12/25/oracle-is-down-38-this-year-while-michael-burry-issues-a-could-fail-warning-what-would-it-take-to-get-orcl-stock-back-to-150/",
-          "auto": true,
-          "translationMeta": {
-            "verified": true,
-            "updatedAt": "2026-12-26T01:33:54Z",
-            "crossChecked": true,
-            "engines": [
-              "google",
-              "mymemory"
-            ]
-          },
-          "titleZh": "迈克尔·伯里 (Michael Burry) 发出“可能失败”警告，甲骨文 (Oracle) 今年股价下跌 38%。怎样才能让 ORCL 股票回到 150 美元？",
-          "summaryZh": "甲骨文公布了井喷式的季度业绩和 6,380 亿美元的积压订单，但一位著名的卖空者表示，该公司做了一些灾难性的愚蠢事情。看多者能否在账单到期之前证明人工智能支出热潮得到回报？"
         },
         {
           "date": "2026-12-18",
@@ -2462,7 +2484,6 @@
         ]
       },
       "ohlcv": [
-        ["2025-11-14", 210.83, 227.05, 210.77, 222.85, 36053800],
         ["2025-11-17", 218.21, 222.8, 215.56, 219.86, 16143800],
         ["2025-11-18", 216.21, 223.7, 214.5, 220.49, 21098300],
         ["2025-11-19", 219.06, 228.15, 217.31, 225.53, 21679500],
@@ -2741,7 +2762,8 @@
         ["2026-12-22", 117.76, 118.88, 116.13, 118.06, 26094200],
         ["2026-12-23", 117.15, 118.5, 115.61, 117.82, 12619100],
         ["2026-12-24", 119.51, 120.81, 118.9, 120.04, 9224700],
-        ["2026-12-28", 117.1, 117.85, 115.45, 117.71, 15560900]
+        ["2026-12-28", 117.1, 117.85, 115.45, 117.71, 15622700],
+        ["2026-12-29", 118.15, 118.97, 114.79, 115.26, 13187820]
       ],
       "priceStatus": "closed",
       "sources": [
@@ -2749,47 +2771,47 @@
           "type": "行情与日K线",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/ORCL",
-          "updatedAt": "2026-12-29T22:39:58+08:00"
+          "updatedAt": "2026-12-30T05:13:33+08:00"
         },
         {
           "type": "估值与一致预期",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/ORCL",
-          "updatedAt": "2026-12-29T22:39:58+08:00"
+          "updatedAt": "2026-12-30T05:13:33+08:00"
         },
         {
           "type": "财报与财季截止日",
           "name": "SEC EDGAR XBRL / Yahoo Finance",
           "url": "https://www.sec.gov/edgar/browse/?CIK=0001341439",
-          "updatedAt": "2026-12-29T22:39:58+08:00"
+          "updatedAt": "2026-12-30T05:13:33+08:00"
         },
         {
           "type": "资讯",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/ORCL",
-          "updatedAt": "2026-12-29T22:39:58+08:00"
+          "updatedAt": "2026-12-30T05:13:33+08:00"
         }
       ],
       "stale": false,
       "lastError": null,
-      "dataAsOf": "2026-12-28"
+      "dataAsOf": "2026-12-29"
     },
     {
       "ticker": "000660.KS",
       "name": "SK 海力士",
       "currency": "KRW",
-      "price": 1157000.0,
-      "dayPct": 2.03,
-      "ytdPct": 77.73,
-      "m1Pct": 4.23,
-      "m3Pct": -34.56,
+      "price": 1134000.0,
+      "dayPct": -3.74,
+      "ytdPct": 74.19,
+      "m1Pct": 7.69,
+      "m3Pct": -39.1,
       "hi52": 2987000,
       "hi52Date": "2026-06-25",
-      "lo52": 634000.0,
-      "lo52Date": "2025-12-30",
+      "lo52": 625000.0,
+      "lo52Date": "2025-12-29",
       "marketCap": "815.89 万亿韩元",
-      "marketCapUsdB": 613.19,
-      "lastCloseDate": "2026-12-29",
+      "marketCapUsdB": 612.65,
+      "lastCloseDate": "2026-12-28",
       "weekly": [
         {
           "d": "2025-12-19",
@@ -3008,8 +3030,8 @@
           "c": 1178000.0
         },
         {
-          "d": "2026-12-29",
-          "c": 1157000.0
+          "d": "2026-12-28",
+          "c": 1134000.0
         }
       ],
       "latestQuarter": "2026 Q3",
@@ -3070,12 +3092,34 @@
         "target": "272.0 万韩元",
         "consensus": "强烈买入（39 位分析师）",
         "nextEarnings": "2027-01-27（预计）",
-        "asOf": "Yahoo Finance 自动更新于 2026-12-29 22:40 UTC+8",
+        "asOf": "Yahoo Finance 自动更新于 2026-12-30 05:13 UTC+8",
         "fcfStale": false,
         "fcfAsOf": "2026-09-30",
         "nextEarningsSource": "Yahoo Finance"
       },
       "news": [
+        {
+          "date": "2026-12-29",
+          "cat": "业务",
+          "title": "SK hynix Expands AI Ambitions With New U.S.-Based Venture",
+          "summary": "SKHY plans a $10 billion U.S. AI venture to pursue investments and partnerships as it expands beyond memory chips into AI solutions.",
+          "source": "Zacks",
+          "url": "https://finance.yahoo.com/technology/ai/articles/sk-hynix-expands-ai-ambitions-160100120.html",
+          "auto": true,
+          "titleZh": "SK 海力士在美国成立新公司，扩大人工智能野心",
+          "summaryZh": "SKHY 计划在美国成立一家 100 亿美元的人工智能企业，以寻求投资和合作伙伴关系，将业务从存储芯片扩展到人工智能解决方案。",
+          "translationMeta": {
+            "srcHash": "f50f7d4ecf18",
+            "verified": true,
+            "crossChecked": true,
+            "engines": [
+              "google",
+              "mymemory"
+            ],
+            "updatedAt": "2026-12-29T21:13:42Z",
+            "failCount": 0
+          }
+        },
         {
           "date": "2026-12-29",
           "cat": "业务",
@@ -3219,26 +3263,6 @@
           }
         },
         {
-          "date": "2026-12-25",
-          "cat": "市场",
-          "title": "SK Hynix’s Buyback Is Done. Next: $10 Billion for an AI Fund With No Named Targets. Bad Sign for Holders?",
-          "summary": "Key TakeawaysSK hynix will put 13. 4 trillion won ($10 billion) into an outside AI and chip fund in 2027, days after finishing its 20 trillion won (about $15 billion) buyback six weeks early.",
-          "source": "TIKR",
-          "url": "https://www.tikr.com/blog/sk-hynixs-buyback-is-done-next-10-billion-for-an-ai-fund-with-no-named-targets-bad-sign-for-holders?ref=yahoofinance&tlnk=yf-261225-h888j96q",
-          "auto": true,
-          "translationMeta": {
-            "verified": true,
-            "updatedAt": "2026-12-26T01:34:19Z",
-            "crossChecked": false,
-            "engines": [
-              "google",
-              "mymemory"
-            ]
-          },
-          "titleZh": "SK 海力士回购完成。下一篇： 100 亿美元设立一个没有指定目标的人工智能基金。对持有者来说是个坏兆头？",
-          "summaryZh": "主要要点：SK 海力士将在 2027 年向外部人工智能和芯片基金投入 13. 4 万亿韩元（约合 100 亿美元），几天前，他们提前六周完成了 20 万亿韩元（约合 150 亿美元）的回购。"
-        },
-        {
           "date": "2026-12-18",
           "cat": "市场",
           "title": "分析师下调目标价，但多认为仍有上行空间",
@@ -3276,6 +3300,7 @@
       "source": "行情、估值与资讯：Yahoo Finance；财报：SK hynix Newsroom",
       "tvSymbol": "KRX:000660",
       "ohlcv": [
+        ["2025-11-06", 602000.0, 607000.0, 583000.0, 593000.0, 5321244],
         ["2025-11-07", 577000.0, 599000.0, 565000.0, 580000.0, 4789397],
         ["2025-11-10", 584000.0, 615000.0, 581000.0, 606000.0, 4893645],
         ["2025-11-11", 622000.0, 646000.0, 604000.0, 619000.0, 5508697],
@@ -3554,8 +3579,7 @@
         ["2026-12-22", 1228000.0, 1242000.0, 1170000.0, 1182000.0, 1764513],
         ["2026-12-23", 1188000.0, 1215000.0, 1172000.0, 1177000.0, 1687026],
         ["2026-12-24", 1201000.0, 1208000.0, 1171000.0, 1178000.0, 1819439],
-        ["2026-12-28", 1148000.0, 1165000.0, 1125000.0, 1134000.0, 2756098],
-        ["2026-12-29", 1154000.0, 1183000.0, 1151000.0, 1157000.0, 2372119]
+        ["2026-12-28", 1148000.0, 1165000.0, 1125000.0, 1134000.0, 2756098]
       ],
       "priceStatus": "closed",
       "sources": [
@@ -3563,47 +3587,47 @@
           "type": "行情与日K线",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/000660.KS",
-          "updatedAt": "2026-12-29T22:39:58+08:00"
+          "updatedAt": "2026-12-30T05:13:33+08:00"
         },
         {
           "type": "估值与一致预期",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/000660.KS",
-          "updatedAt": "2026-12-29T22:39:58+08:00"
+          "updatedAt": "2026-12-30T05:13:33+08:00"
         },
         {
           "type": "季度财报",
           "name": "SK hynix Newsroom",
           "url": "https://news.skhynix.com/en/",
-          "updatedAt": "2026-12-29T22:39:58+08:00"
+          "updatedAt": "2026-12-30T05:13:33+08:00"
         },
         {
           "type": "资讯",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/000660.KS",
-          "updatedAt": "2026-12-29T22:39:58+08:00"
+          "updatedAt": "2026-12-30T05:13:33+08:00"
         }
       ],
       "stale": false,
       "lastError": null,
-      "dataAsOf": "2026-12-29"
+      "dataAsOf": "2026-12-28"
     },
     {
       "ticker": "TSLA",
       "name": "特斯拉",
       "currency": "USD",
-      "price": 385.83,
-      "dayPct": -1.95,
-      "ytdPct": -14.21,
-      "m1Pct": 1.5,
-      "m3Pct": 7.94,
-      "hi52": 469.4,
-      "hi52Date": "2025-12-29",
+      "price": 384.24,
+      "dayPct": -0.41,
+      "ytdPct": -14.56,
+      "m1Pct": -3.94,
+      "m3Pct": 8.9,
+      "hi52": 463.12,
+      "hi52Date": "2025-12-30",
       "lo52": 297.38,
       "lo52Date": "2026-07-29",
-      "marketCap": "1.53 万亿美元",
-      "marketCapUsdB": 1534.66,
-      "lastCloseDate": "2026-12-28",
+      "marketCap": "1.52 万亿美元",
+      "marketCapUsdB": 1518.81,
+      "lastCloseDate": "2026-12-29",
       "weekly": [
         {
           "d": "2025-12-19",
@@ -3822,8 +3846,8 @@
           "c": 393.52
         },
         {
-          "d": "2026-12-28",
-          "c": 385.83
+          "d": "2026-12-29",
+          "c": 384.24
         }
       ],
       "latestQuarter": "2026 Q3（截至 2026-09-30）",
@@ -3874,8 +3898,8 @@
         }
       ],
       "valuation": {
-        "peTtm": 426.65,
-        "peFwd": 179.72,
+        "peTtm": 422.24,
+        "peFwd": 177.86,
         "ocfTtm": "187 亿美元",
         "fcfTtm": "33 亿美元",
         "cash": "454 亿美元",
@@ -3884,12 +3908,144 @@
         "target": "407.37 美元",
         "consensus": "买入（43 位分析师）",
         "nextEarnings": "2027-01-27（预计）",
-        "asOf": "Yahoo Finance 自动更新于 2026-12-29 22:40 UTC+8",
+        "asOf": "Yahoo Finance 自动更新于 2026-12-30 05:13 UTC+8",
         "fcfStale": false,
         "fcfAsOf": "2026-09-30",
         "nextEarningsSource": "Yahoo Finance"
       },
       "news": [
+        {
+          "date": "2026-12-29",
+          "cat": "业务",
+          "title": "Tesla's Optimus vs. Agility's Digit: Only 1 Humanoid Robot Has Paying Customers Today",
+          "summary": "Agility secured commercial customers before Tesla, but does that make it the better investment?",
+          "source": "Motley Fool",
+          "url": "https://www.fool.com/investing/2026/12/29/teslas-optimus-vs-agilitys-digit-only-1-humanoid-robot-has-paying-customers-today/",
+          "auto": true,
+          "titleZh": "特斯拉的 Optimus 与 Agility 的 Digit：如今只有一款人形机器人拥有付费客户",
+          "summaryZh": "Agility 在特斯拉之前就获得了商业客户，但这是否意味着它是更好的投资呢？",
+          "translationMeta": {
+            "srcHash": "5dee97f1f23a",
+            "verified": true,
+            "crossChecked": true,
+            "engines": [
+              "google",
+              "mymemory"
+            ],
+            "updatedAt": "2026-12-29T21:13:45Z",
+            "failCount": 0
+          }
+        },
+        {
+          "date": "2026-12-29",
+          "cat": "业务",
+          "title": "Musk: Grok 4.8 Is “Just Beta Testing Within SpaceX, Tesla and Trusted Partners.” Anthropic Gets a Little More Time",
+          "summary": "Key TakeawaysElon Musk said SpaceX’s Grok 4. 8 is being tested only inside SpaceX and Tesla and with trusted partners, days after promising at least a beta version shortly after Christmas.",
+          "source": "TIKR",
+          "url": "https://www.tikr.com/blog/musk-grok-4-8-is-just-beta-testing-within-spacex-tesla-and-trusted-partners-anthropic-gets-a-little-more-time?ref=yahoofinance&tlnk=yf-261229-wghg6v27",
+          "auto": true,
+          "titleZh": "马斯克：Grok 4.8“只是 SpaceX、特斯拉和值得信赖的合作伙伴内部的 Beta 测试”。人择得到了更多的时间",
+          "summaryZh": "要点：埃隆·马斯克 (Elon Musk) 表示，SpaceX 的 Grok 4. 8 仅在 SpaceX 和 Tesla 内部并与值得信赖的合作伙伴进行测试，几天前，他承诺在圣诞节后不久至少推出一个测试版。",
+          "translationMeta": {
+            "srcHash": "206c202164cd",
+            "verified": true,
+            "crossChecked": false,
+            "engines": [
+              "google",
+              "mymemory"
+            ],
+            "updatedAt": "2026-12-29T21:13:52Z",
+            "failCount": 0
+          }
+        },
+        {
+          "date": "2026-12-29",
+          "cat": "市场",
+          "title": "Tesla Stock Dips as NHTSA Expands Door Handle Probe to 3.7 Million Vehicles",
+          "summary": "U.S. Safety Agency Broadens Tesla Investigation More Than 21-Fold, Putting Millions of Vehicles Under Scrutiny",
+          "source": "GuruFocus.com",
+          "url": "https://finance.yahoo.com/markets/stocks/articles/tesla-stock-dips-nhtsa-expands-202906963.html",
+          "auto": true,
+          "titleZh": "NHTSA 将门把手调查范围扩大到 370 万辆汽车，特斯拉股价下跌",
+          "summaryZh": "美国安全局将特斯拉调查范围扩大超过 21 倍，对数百万辆汽车进行审查",
+          "translationMeta": {
+            "srcHash": "02614f2fa51e",
+            "verified": true,
+            "crossChecked": true,
+            "engines": [
+              "google",
+              "mymemory"
+            ],
+            "updatedAt": "2026-12-29T21:13:55Z",
+            "failCount": 0
+          }
+        },
+        {
+          "date": "2026-12-29",
+          "cat": "市场",
+          "title": "Tesla Stock Faces a Fresh Multimillion-Vehicle Recall Risk",
+          "summary": "Tesla's signature vehicle design faces mounting regulatory scrutiny.",
+          "source": "GuruFocus.com",
+          "url": "https://finance.yahoo.com/markets/stocks/articles/tesla-stock-faces-fresh-multimillion-202124166.html",
+          "auto": true,
+          "titleZh": "特斯拉股票面临新的数百万辆汽车召回风险",
+          "summaryZh": "特斯拉标志性的汽车设计面临着越来越严格的监管审查。",
+          "translationMeta": {
+            "srcHash": "8ed309111010",
+            "verified": true,
+            "crossChecked": true,
+            "engines": [
+              "google",
+              "mymemory"
+            ],
+            "updatedAt": "2026-12-29T21:13:58Z",
+            "failCount": 0
+          }
+        },
+        {
+          "date": "2026-12-29",
+          "cat": "市场",
+          "title": "Opinion: A Tesla-SpaceX Combination Would Be “the Best Positioned AI Company, Period,” per Gene Munster. Time to Buy Tesla?",
+          "summary": "Key TakeawaysTesla (TSLA) and SpaceX (SPCX) terminated merger discussions on December 7, though Gene Munster expects negotiations to resume in 2027.",
+          "source": "TIKR",
+          "url": "https://www.tikr.com/blog/opinion-a-tesla-spacex-combination-would-be-the-best-positioned-ai-company-period-per-gene-munster-time-to-buy-tesla?ref=yahoofinance&tlnk=yf-261229-v69v2mjc",
+          "auto": true,
+          "titleZh": "观点：根据吉恩·蒙斯特 (Gene Munster) 的说法，特斯拉和 SpaceX 的组合将成为“时期内定位最好的人工智能公司”。是时候购买特斯拉了吗？",
+          "summaryZh": "主要要点：特斯拉 (TSLA) 和 SpaceX (SPCX) 于 12 月 7 日终止了合并讨论，但吉恩·蒙斯特 (Gene Munster) 预计谈判将于 2027 年恢复。",
+          "translationMeta": {
+            "srcHash": "404b6dcc372b",
+            "verified": true,
+            "crossChecked": true,
+            "engines": [
+              "google",
+              "mymemory"
+            ],
+            "updatedAt": "2026-12-29T21:14:02Z",
+            "failCount": 0
+          }
+        },
+        {
+          "date": "2026-12-29",
+          "cat": "业务",
+          "title": "Tesla Door-Handle Probe Grows to 3.7 Million Vehicles From 174,000",
+          "summary": "Shares edge 0.13% higher as U.S. safety regulators move to a deeper review that could lead to a recall request.",
+          "source": "GuruFocus.com",
+          "url": "https://finance.yahoo.com/markets/stocks/articles/tesla-door-handle-probe-grows-185759121.html",
+          "auto": true,
+          "titleZh": "Tesla 门把手探测器数量从 174,000 辆增至 370 万辆",
+          "summaryZh": "随着美国安全监管机构进行更深入的审查，可能会导致召回请求，股价小幅上涨 0.13%。",
+          "translationMeta": {
+            "srcHash": "e179e1e94817",
+            "verified": true,
+            "crossChecked": true,
+            "engines": [
+              "google",
+              "mymemory"
+            ],
+            "updatedAt": "2026-12-29T21:14:05Z",
+            "failCount": 0
+          }
+        },
         {
           "date": "2026-12-29",
           "cat": "业务",
@@ -3932,128 +4088,6 @@
             "updatedAt": "2026-12-29T14:40:17Z",
             "failCount": 0
           }
-        },
-        {
-          "date": "2026-12-29",
-          "cat": "市场",
-          "title": "The Dates That Matter Most For Tesla Stock",
-          "summary": "Tesla stock closed at about $386 on Monday, about 20% lower than a year ago. Management has said its costs will keep rising until new products such as the Optimus robot and the Semi truck go on sale.",
-          "source": "Trefis",
-          "url": "https://www.trefis.com/stock/tsla/articles/639831/the-dates-that-matter-most-for-tesla-stock/2026-12-29",
-          "auto": true,
-          "titleZh": "对特斯拉股票最重要的日期",
-          "summaryZh": "周一，特斯拉股价收于约386美元，比一年前低约20%。管理层表示，在Optimus机器人和Semi卡车等新产品上市之前，公司的成本将持续上升。",
-          "translationMeta": {
-            "srcHash": "a67f093464cf",
-            "verified": true,
-            "crossChecked": false,
-            "engines": [
-              "mymemory"
-            ],
-            "updatedAt": "2026-12-29T14:40:20Z",
-            "failCount": 0
-          }
-        },
-        {
-          "date": "2026-12-29",
-          "cat": "业务",
-          "title": "Tesla faces possible US recall as door probe reaches five models",
-          "summary": "US safety regulators have expanded their investigation into Tesla Inc (NASDAQ:TSLA) electronic door handles to cover all five models, bringing 3.7 million vehicles under scrutiny.",
-          "source": "Proactive",
-          "url": "https://www.proactiveinvestors.com/companies/news/1104122/tesla-faces-possible-us-recall-as-door-probe-reaches-five-models-1104122.html",
-          "auto": true,
-          "titleZh": "随着对五款车型的车门调查展开，特斯拉可能面临在美国召回的局面",
-          "summaryZh": "美国安全监管机构已将对特斯拉公司（纳斯达克股票代码：TSLA）电子门把手的调查范围扩大至所有五个车型，使370万辆汽车受到审查。",
-          "translationMeta": {
-            "srcHash": "0067f5545b04",
-            "verified": true,
-            "crossChecked": false,
-            "engines": [
-              "mymemory"
-            ],
-            "updatedAt": "2026-12-29T14:40:24Z",
-            "failCount": 0
-          }
-        },
-        {
-          "date": "2026-12-29",
-          "cat": "业务",
-          "title": "Here's What $10,000 in Tesla Could Be Worth by 2035 if Optimus Becomes Its Biggest Business",
-          "summary": "How profitable could Optimus become?",
-          "source": "Motley Fool",
-          "url": "https://www.fool.com/investing/2026/12/29/heres-what-10000-in-tesla-could-be-worth-by-2035-if-optimus-becomes-its-biggest-business/",
-          "auto": true,
-          "titleZh": "如果Optimus成为特斯拉最大的业务，到2035年，1万美元的特斯拉股票可能值多少钱？",
-          "summaryZh": "Optimus 能赚多少钱？",
-          "translationMeta": {
-            "srcHash": "feaa591bc764",
-            "verified": true,
-            "crossChecked": false,
-            "engines": [
-              "mymemory"
-            ],
-            "updatedAt": "2026-12-29T14:40:27Z",
-            "failCount": 0
-          }
-        },
-        {
-          "date": "2026-12-29",
-          "cat": "市场",
-          "title": "Your $500,000 Of Tesla Stock Is Now $394,000. Sell It, Give It Or Leave It?",
-          "summary": "Say you put $500,000 into Tesla stock at its record close. That was December 16, 2025. You hold the shares in a regular brokerage account.",
-          "source": "Trefis",
-          "url": "https://www.trefis.com/stock/tsla/articles/639497/your-500-000-of-tesla-stock-is-now-394-000-sell-it-give-it-or-leave-it/2026-12-29",
-          "auto": true,
-          "titleZh": "您持有的价值50万美元的特斯拉股票现在价值39.4万美元。卖掉、送人还是持有？",
-          "summaryZh": "假设您在特斯拉股价创历史新高时投入了 50 万美元。那是在2025年12月16日。您将股票持有在普通经纪账户中。",
-          "translationMeta": {
-            "srcHash": "f3900f0d65a2",
-            "verified": true,
-            "crossChecked": false,
-            "engines": [
-              "mymemory"
-            ],
-            "updatedAt": "2026-12-29T14:40:30Z",
-            "failCount": 0
-          }
-        },
-        {
-          "date": "2026-12-29",
-          "cat": "业务",
-          "title": "U.S. judge closes $40 million fund from Musk, Tesla SEC settlement",
-          "summary": "Investing.com -- A U.S. federal judge has ordered the closure of an investor compensation fund established following a securities fraud settlement involving Elon Musk and Tesla Inc., bringing an end to a case stemming from the…",
-          "source": "Investing.com",
-          "url": "https://finance.yahoo.com/markets/stocks/articles/u-judge-closes-40-million-050806149.html",
-          "auto": true,
-          "translationMeta": {
-            "verified": true,
-            "updatedAt": "2026-12-29T10:14:05Z",
-            "crossChecked": false,
-            "engines": [
-              "google"
-            ]
-          },
-          "titleZh": "美国法官关闭马斯克、特斯拉 4000 万美元资金 SEC 和解",
-          "summaryZh": "Investing.com——一名美国联邦法官下令关闭在涉及埃隆·马斯克和特斯拉公司的证券欺诈和解协议后设立的投资者赔偿基金，结束了因......"
-        },
-        {
-          "date": "2026-12-29",
-          "cat": "业务",
-          "title": "What Is Tesla (TSLA) Signaling With UK Energy Tariffs And Semi Deliveries?",
-          "summary": "Tesla (NasdaqGS:TSLA) plans to launch a UK household energy supply focused on EV and home battery owners, using tailored tariffs. The firm aims to apply its virtual power plant model in the UK by linking residential customers with Tesla…",
-          "source": "Simply Wall St.",
-          "url": "https://finance.yahoo.com/energy/articles/tesla-tsla-signaling-uk-energy-042207432.html",
-          "auto": true,
-          "translationMeta": {
-            "verified": true,
-            "updatedAt": "2026-12-29T10:14:06Z",
-            "crossChecked": false,
-            "engines": [
-              "google"
-            ]
-          },
-          "titleZh": "特斯拉 (TSLA) 对英国能源关税和半成品交付发出了什么信号？",
-          "summaryZh": "特斯拉（纳斯达克GS：TSLA）计划采用定制关税，推出专注于电动汽车和家用电池所有者的英国家庭能源供应。该公司的目标是通过将住宅客户与特斯拉联系起来，在英国应用其虚拟发电厂模型……"
         },
         {
           "date": "2026-12-18",
@@ -4208,7 +4242,6 @@
         ]
       },
       "ohlcv": [
-        ["2025-11-14", 386.3, 412.19, 382.78, 404.35, 105506700],
         ["2025-11-17", 398.74, 423.96, 398.74, 408.92, 102214300],
         ["2025-11-18", 405.38, 408.9, 393.71, 401.25, 80688600],
         ["2025-11-19", 406.18, 411.78, 398.5, 403.99, 72047700],
@@ -4487,7 +4520,8 @@
         ["2026-12-22", 387.29, 393.13, 382.68, 392.16, 18430300],
         ["2026-12-23", 391.64, 394.99, 385.16, 394.02, 20909500],
         ["2026-12-24", 399.25, 399.5, 393.0, 393.52, 13762900],
-        ["2026-12-28", 389.03, 391.25, 379.78, 385.83, 21882400]
+        ["2026-12-28", 389.03, 391.25, 379.78, 385.83, 21959000],
+        ["2026-12-29", 385.7, 389.6, 382.97, 384.24, 15097924]
       ],
       "priceStatus": "closed",
       "sources": [
@@ -4495,48 +4529,48 @@
           "type": "行情与日K线",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/TSLA",
-          "updatedAt": "2026-12-29T22:39:58+08:00"
+          "updatedAt": "2026-12-30T05:13:33+08:00"
         },
         {
           "type": "估值与一致预期",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/TSLA",
-          "updatedAt": "2026-12-29T22:39:58+08:00"
+          "updatedAt": "2026-12-30T05:13:33+08:00"
         },
         {
           "type": "财报与财季截止日",
           "name": "SEC EDGAR XBRL / Yahoo Finance",
           "url": "https://www.sec.gov/edgar/browse/?CIK=0001318605",
-          "updatedAt": "2026-12-29T22:39:58+08:00"
+          "updatedAt": "2026-12-30T05:13:33+08:00"
         },
         {
           "type": "资讯",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/TSLA",
-          "updatedAt": "2026-12-29T22:39:58+08:00"
+          "updatedAt": "2026-12-30T05:13:33+08:00"
         }
       ],
       "stale": false,
       "lastError": null,
-      "dataAsOf": "2026-12-28"
+      "dataAsOf": "2026-12-29"
     },
     {
       "ticker": "SPCX",
       "name": "SpaceX",
       "currency": "USD",
-      "price": 154.47,
+      "price": 154.5,
       "priceStatus": "closed",
-      "dayPct": -0.44,
+      "dayPct": 0.02,
       "ytdPct": null,
-      "m1Pct": 21.21,
-      "m3Pct": 6.19,
+      "m1Pct": 15.65,
+      "m3Pct": 3.52,
       "hi52": 225.64,
       "hi52Date": "2026-06-16",
       "lo52": 104.83,
       "lo52Date": "2026-08-03",
-      "marketCap": "2.09 万亿美元",
-      "marketCapUsdB": 2090.8,
-      "lastCloseDate": "2026-12-28",
+      "marketCap": "2.10 万亿美元",
+      "marketCapUsdB": 2098.27,
+      "lastCloseDate": "2026-12-29",
       "weekly": [
         {
           "d": "2026-06-12",
@@ -4655,8 +4689,8 @@
           "c": 155.15
         },
         {
-          "d": "2026-12-28",
-          "c": 154.47
+          "d": "2026-12-29",
+          "c": 154.5
         }
       ],
       "latestQuarter": "2026 Q3（截至 2026-09-30）",
@@ -4707,8 +4741,8 @@
         }
       ],
       "valuation": {
-        "peTtm": 669.35,
-        "peFwd": 46.25,
+        "peTtm": 671.74,
+        "peFwd": 46.42,
         "ocfTtm": "158 亿美元",
         "fcfTtm": "−402 亿美元",
         "fcfStale": false,
@@ -4716,13 +4750,147 @@
         "cash": "899 亿美元",
         "debt": "392 亿美元",
         "netCash": "净现金 506 亿美元",
-        "target": "254.10 美元",
+        "target": "251.71 美元",
         "consensus": "买入（40 位分析师）",
         "nextEarnings": "2027-02-09（预计）",
         "nextEarningsSource": "Yahoo Finance",
-        "asOf": "Yahoo Finance 自动更新于 2026-12-29 22:40 UTC+8"
+        "asOf": "Yahoo Finance 自动更新于 2026-12-30 05:13 UTC+8"
       },
       "news": [
+        {
+          "date": "2026-12-29",
+          "cat": "市场",
+          "title": "SpaceX stock rises after seeking approval to bring Starlink-like network to the moon",
+          "summary": "SpaceX (SPCX) stock jumped more than 2% Tuesday after news that the rocket company is seeking permission from the FCC to launch a network of 605 satellites to bring high-speed internet to the moon.",
+          "source": "Yahoo Finance",
+          "url": "https://finance.yahoo.com/technology/article/spacex-stock-rises-after-seeking-approval-to-bring-starlink-like-network-to-the-moon-161004502.html",
+          "auto": true,
+          "sourceZh": "雅虎财经",
+          "titleZh": "SpaceX 寻求批准将类似星链的网络带上月球后股价上涨",
+          "summaryZh": "SpaceX (SPCX) 股价周二上涨逾 2%，此前有消息称，该火箭公司正在寻求 FCC 的许可，发射由 605 颗卫星组成的网络，为月球带来高速互联网。",
+          "translationMeta": {
+            "srcHash": "fc93f063888e",
+            "verified": true,
+            "crossChecked": true,
+            "engines": [
+              "google",
+              "mymemory"
+            ],
+            "updatedAt": "2026-12-29T21:13:52Z",
+            "failCount": 0
+          }
+        },
+        {
+          "date": "2026-12-29",
+          "cat": "业务",
+          "title": "Did Elon Musk just unlock a secret weapon for SpaceX in the AI arms race?",
+          "summary": "Elon Musk's SpaceX (SPCX) is reportedly receiving major discounts from Nvidia (NVDA) — which Musk himself denies any special pricing is taking place — as the space venture plans to spend nearly $250 billion on Nvidia chips in 2027.",
+          "source": "Yahoo Finance Video",
+          "url": "https://finance.yahoo.com/video/did-elon-musk-just-unlock-a-secret-weapon-for-spacex-in-the-ai-arms-race-150534994.html",
+          "auto": true,
+          "sourceZh": "雅虎财经视频",
+          "titleZh": "埃隆·马斯克刚刚为 SpaceX 在人工智能军备竞赛中解锁了秘密武器吗？",
+          "summaryZh": "据报道，埃隆·马斯克 (Elon Musk) 旗下的 SpaceX (SPCX) 正从 Nvidia (NVDA) 获得大幅折扣——马斯克本人否认有任何特殊定价——因为这家太空企业计划在 2027 年斥资近 2500 亿美元购买 Nvidia 芯片。",
+          "translationMeta": {
+            "srcHash": "74529c016ab3",
+            "verified": true,
+            "crossChecked": true,
+            "engines": [
+              "google",
+              "mymemory"
+            ],
+            "updatedAt": "2026-12-29T21:13:56Z",
+            "failCount": 0
+          }
+        },
+        {
+          "date": "2026-12-29",
+          "cat": "业务",
+          "title": "Jefferies Says SpaceX Could Add 10 Gigawatts of AI Capacity in 2027",
+          "summary": "Shares rise 1.93% as the target implies nearly six times the computing power SpaceX had installed at the end of September.",
+          "source": "GuruFocus.com",
+          "url": "https://finance.yahoo.com/technology/ai/articles/jefferies-says-spacex-could-add-204425099.html",
+          "auto": true,
+          "titleZh": "杰富瑞表示 SpaceX 可能在 2027 年增加 10 吉瓦的人工智能产能",
+          "summaryZh": "股价上涨 1.93%，因为该目标意味着 SpaceX 在 9 月底安装的计算能力接近六倍。",
+          "translationMeta": {
+            "srcHash": "4d877426a29a",
+            "verified": true,
+            "crossChecked": true,
+            "engines": [
+              "google",
+              "mymemory"
+            ],
+            "updatedAt": "2026-12-29T21:13:59Z",
+            "failCount": 0
+          }
+        },
+        {
+          "date": "2026-12-29",
+          "cat": "业务",
+          "title": "Musk: Grok 4.8 Is “Just Beta Testing Within SpaceX, Tesla and Trusted Partners.” Anthropic Gets a Little More Time",
+          "summary": "Key TakeawaysElon Musk said SpaceX’s Grok 4. 8 is being tested only inside SpaceX and Tesla and with trusted partners, days after promising at least a beta version shortly after Christmas.",
+          "source": "TIKR",
+          "url": "https://www.tikr.com/blog/musk-grok-4-8-is-just-beta-testing-within-spacex-tesla-and-trusted-partners-anthropic-gets-a-little-more-time?ref=yahoofinance&tlnk=yf-261229-wghg6v27",
+          "auto": true,
+          "titleZh": "马斯克：Grok 4.8“只是 SpaceX、特斯拉和值得信赖的合作伙伴内部的 Beta 测试”。人择得到了更多的时间",
+          "summaryZh": "要点：埃隆·马斯克 (Elon Musk) 表示，SpaceX 的 Grok 4. 8 仅在 SpaceX 和 Tesla 内部并与值得信赖的合作伙伴进行测试，几天前，他承诺在圣诞节后不久至少推出一个测试版。",
+          "translationMeta": {
+            "srcHash": "206c202164cd",
+            "verified": true,
+            "crossChecked": false,
+            "engines": [
+              "google",
+              "mymemory"
+            ],
+            "updatedAt": "2026-12-29T21:14:02Z",
+            "failCount": 0
+          }
+        },
+        {
+          "date": "2026-12-29",
+          "cat": "业务",
+          "title": "SpaceX Seeks FCC Approval for 605 Satellite \"Lunarlink\" Network Around the Moon",
+          "summary": "SpaceX (NASDAQ: $SPCX) has asked the Federal Communications Commission for permission to launch 605 satellites for ...",
+          "source": "CryptoProwl",
+          "url": "https://www.cryptoprowl.com/releases/spacex-seeks-fcc-approval-for-605-satellite-lunarlink-network-around-the-moon-8563",
+          "auto": true,
+          "titleZh": "SpaceX 寻求 FCC 批准围绕月球建立 605 颗卫星“Lunarlink”网络",
+          "summaryZh": "SpaceX（纳斯达克股票代码：$SPCX）已请求联邦通信委员会批准发射 605 颗卫星......",
+          "translationMeta": {
+            "srcHash": "d3387eaca15a",
+            "verified": true,
+            "crossChecked": true,
+            "engines": [
+              "google",
+              "mymemory"
+            ],
+            "updatedAt": "2026-12-29T21:14:05Z",
+            "failCount": 0
+          }
+        },
+        {
+          "date": "2026-12-29",
+          "cat": "市场",
+          "title": "Jim Cramer drops stunning verdict on SpaceX, Anthropic stocks",
+          "summary": "Two massive rookies just joined his Charitable Trust.",
+          "source": "TheStreet",
+          "url": "https://www.thestreet.com/investing/stocks/jim-cramer-stunning-verdict-spacex-anthropic-stocks",
+          "auto": true,
+          "titleZh": "Jim Cramer 对 SpaceX 和 Anthropic 股票做出了令人震惊的裁决",
+          "summaryZh": "两名新秀刚刚加入他的慈善信托基金。",
+          "translationMeta": {
+            "srcHash": "fb13014e43f3",
+            "verified": true,
+            "crossChecked": true,
+            "engines": [
+              "google",
+              "mymemory"
+            ],
+            "updatedAt": "2026-12-29T21:14:08Z",
+            "failCount": 0
+          }
+        },
         {
           "date": "2026-12-29",
           "cat": "业务",
@@ -4849,124 +5017,6 @@
             "updatedAt": "2026-12-29T14:40:30Z",
             "failCount": 0
           }
-        },
-        {
-          "date": "2026-12-29",
-          "cat": "业务",
-          "title": "Elon Musk Just Gave Nvidia and SpaceX Investors Great News for 2027",
-          "summary": "According to reports, SpaceX is set to spend $250 billion on Nvidia chips in 2027.",
-          "source": "Motley Fool",
-          "url": "https://www.fool.com/investing/2026/12/29/elon-musk-just-gave-nvidia-and-spacex-investors-great-news-for-2027/",
-          "auto": true,
-          "translationMeta": {
-            "verified": true,
-            "updatedAt": "2026-12-29T10:14:09Z",
-            "crossChecked": false,
-            "engines": [
-              "google"
-            ]
-          },
-          "titleZh": "埃隆·马斯克 (Elon Musk) 刚刚向 Nvidia 和 SpaceX 投资者带来了 2027 年的好消息",
-          "summaryZh": "据报道，SpaceX 计划在 2027 年斥资 2500 亿美元购买 Nvidia 芯片。"
-        },
-        {
-          "date": "2026-12-29",
-          "cat": "市场",
-          "title": "Prediction: SpaceX Stock Will Beat the S&P 500 in 2027. Here's Why",
-          "summary": "SpaceX is set up for a strong 2027.",
-          "source": "Motley Fool",
-          "url": "https://www.fool.com/investing/2026/12/29/prediction-spacex-stock-will-beat-the-s-and-p-500-in-2027-here-s-why/",
-          "auto": true,
-          "translationMeta": {
-            "verified": true,
-            "updatedAt": "2026-12-29T10:14:10Z",
-            "crossChecked": false,
-            "engines": [
-              "google"
-            ]
-          },
-          "titleZh": "预测：SpaceX 股票将在 2027 年击败标准普尔 500 指数。原因如下",
-          "summaryZh": "SpaceX 已做好迎接 2027 年强劲发展的准备。"
-        },
-        {
-          "date": "2026-12-29",
-          "cat": "业务",
-          "title": "SpaceX uncovers troubling details behind its Starlink limits",
-          "summary": "Musk’s company says it discovered widespread unauthorized use after imposing speed restrictions.",
-          "source": "TheStreet",
-          "url": "https://www.thestreet.com/investing/stocks/spcx-elon-musk-spacex-reveals-why-it-slowed-starlink-speeds-in-ukraine",
-          "auto": true,
-          "titleZh": "SpaceX 揭露其星链限制背后令人不安的细节",
-          "summaryZh": "马斯克的公司表示，在实施速度限制后，他们发现了普遍存在的未经授权使用行为。",
-          "translationMeta": {
-            "verified": true,
-            "crossChecked": false,
-            "engines": [
-              "google",
-              "mymemory"
-            ],
-            "updatedAt": "2026-12-29T02:54:35Z"
-          }
-        },
-        {
-          "date": "2026-12-29",
-          "cat": "市场",
-          "title": "6 Space Stocks, Ranked From Best to Worst for 2027",
-          "summary": "SpaceX remains the most popular space stock -- but analysts see better places to invest your space money.",
-          "source": "Motley Fool",
-          "url": "https://www.fool.com/investing/2026/12/28/6-space-stocks-ranked-from-best-to-worst-for-2027/",
-          "auto": true,
-          "titleZh": "2027 年 6 只太空股从最佳到最差排名",
-          "summaryZh": "SpaceX 仍然是最受欢迎的太空股票，但分析师认为投资太空资金有更好的地方。",
-          "translationMeta": {
-            "verified": true,
-            "crossChecked": true,
-            "engines": [
-              "google",
-              "mymemory"
-            ],
-            "updatedAt": "2026-12-29T02:54:39Z"
-          }
-        },
-        {
-          "date": "2026-12-29",
-          "cat": "业务",
-          "title": "Musk: Superintelligence “Will Exceed Almost All (Maybe All) Humans” in 2027. SpaceX’s Chip Bill Depends on It",
-          "summary": "Key TakeawaysElon Musk wrote on Christmas Day that digital superintelligence will beat almost all humans at everything in 2027. SpaceX is reportedly set to buy about $250 billion of Nvidia chips in 2027, and that bill only pays off if AI…",
-          "source": "TIKR",
-          "url": "https://www.tikr.com/blog/musk-superintelligence-will-exceed-almost-all-maybe-all-humans-in-2027-spacexs-chip-bill-depends-on-it?ref=yahoofinance&tlnk=yf-261228-hjpx87wq",
-          "auto": true,
-          "titleZh": "马斯克：2027年超级智能“将超越几乎所有（也许是所有）人类”。SpaceX的芯片账单就靠它了",
-          "summaryZh": "要点：埃隆·马斯克 (Elon Musk) 在圣诞节那天写道，到 2027 年，数字超级智能将在所有方面击败几乎所有人类。据报道，SpaceX 将在 2027 年购买约 2500 亿美元的 Nvidia 芯片，而只有当人工智能……",
-          "translationMeta": {
-            "verified": true,
-            "crossChecked": true,
-            "engines": [
-              "google",
-              "mymemory"
-            ],
-            "updatedAt": "2026-12-29T02:54:43Z"
-          }
-        },
-        {
-          "date": "2026-12-29",
-          "cat": "业务",
-          "title": "Musk: Looped Grok Models Let SpaceX “Set Effort Levels Easily.” That Makes Their Higher Serving Cost Easier to Charge For",
-          "summary": "Key TakeawaysElon Musk admitted that looped Grok models cost more to run, but said they let SpaceX set effort levels easily by choosing how many loops a model runs. SpaceX picked a looped 1.",
-          "source": "TIKR",
-          "url": "https://www.tikr.com/blog/musk-looped-grok-models-let-spacex-set-effort-levels-easily-that-makes-their-higher-serving-cost-easier-to-charge-for?ref=yahoofinance&tlnk=yf-261228-652rc9m8",
-          "auto": true,
-          "titleZh": "马斯克：环形 Grok 模型让 SpaceX “轻松设定努力水平”。这使得他们的服务成本更高，更容易收费",
-          "summaryZh": "要点：Elon Musk 承认循环 Grok 模型的运行成本更高，但他表示，他们让 SpaceX 通过选择模型运行的循环次数来轻松设定工作量水平。 SpaceX 选择了环形 1。",
-          "translationMeta": {
-            "verified": true,
-            "crossChecked": true,
-            "engines": [
-              "google",
-              "mymemory"
-            ],
-            "updatedAt": "2026-12-29T02:54:48Z"
-          }
         }
       ],
       "source": "行情、估值与资讯：Yahoo Finance；财报：SEC EDGAR XBRL / Yahoo Finance",
@@ -4975,30 +5025,30 @@
           "type": "行情与日K线",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/SPCX",
-          "updatedAt": "2026-12-29T22:39:58+08:00"
+          "updatedAt": "2026-12-30T05:13:33+08:00"
         },
         {
           "type": "估值与一致预期",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/SPCX",
-          "updatedAt": "2026-12-29T22:39:58+08:00"
+          "updatedAt": "2026-12-30T05:13:33+08:00"
         },
         {
           "type": "财报与财季截止日",
           "name": "SEC EDGAR XBRL / Yahoo Finance",
           "url": "https://www.sec.gov/edgar/browse/?CIK=0001181412",
-          "updatedAt": "2026-12-29T22:39:58+08:00"
+          "updatedAt": "2026-12-30T05:13:33+08:00"
         },
         {
           "type": "资讯",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/SPCX",
-          "updatedAt": "2026-12-29T22:39:58+08:00"
+          "updatedAt": "2026-12-30T05:13:33+08:00"
         }
       ],
       "stale": false,
       "lastError": null,
-      "dataAsOf": "2026-12-28",
+      "dataAsOf": "2026-12-29",
       "tvSymbol": "NASDAQ:SPCX",
       "ohlcv": [
         ["2026-06-12", 150.0, 176.52, 149.34, 160.95, 519234800],
@@ -5137,7 +5187,8 @@
         ["2026-12-22", 151.1, 152.6, 146.95, 150.35, 86981800],
         ["2026-12-23", 153.94, 159.9, 152.01, 154.91, 112813100],
         ["2026-12-24", 156.47, 157.2, 154.9, 155.15, 44347500],
-        ["2026-12-28", 155.31, 156.75, 152.48, 154.47, 62560000]
+        ["2026-12-28", 155.31, 156.75, 152.48, 154.47, 62772400],
+        ["2026-12-29", 154.4, 159.05, 152.91, 154.5, 77676792]
       ],
       "secFilings": {
         "cik": "0001181412",
@@ -5263,22 +5314,22 @@
     "quotes": {
       "name": "Yahoo Finance",
       "url": "https://finance.yahoo.com/",
-      "updatedAt": "2026-12-29T22:39:58+08:00"
+      "updatedAt": "2026-12-30T05:13:33+08:00"
     },
     "usFinancials": {
       "name": "SEC EDGAR XBRL",
       "url": "https://www.sec.gov/edgar/searchedgar/companysearch",
-      "updatedAt": "2026-12-29T09:31:07Z"
+      "updatedAt": "2026-12-29T21:13:31Z"
     },
     "krFinancials": {
       "name": "SK hynix Newsroom",
       "url": "https://news.skhynix.com/en/",
-      "updatedAt": "2026-12-29T22:39:58+08:00"
+      "updatedAt": "2026-12-30T05:13:33+08:00"
     },
     "news": {
       "name": "Yahoo Finance",
       "url": "https://finance.yahoo.com/",
-      "updatedAt": "2026-12-29T22:39:58+08:00"
+      "updatedAt": "2026-12-30T05:13:33+08:00"
     }
   }
 }
