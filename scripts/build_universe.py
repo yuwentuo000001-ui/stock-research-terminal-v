@@ -514,13 +514,14 @@ def main():
         "t2s": compact_t2s(),
         "rows": all_rows,
     }
-    # SEC EDGAR：同步生成美股代码 -> CIK 对照表 data/sec_cik.json（失败时保留旧文件，不影响本脚本）
-    try:
-        sys.path.insert(0, HERE)
-        import build_sec
-        build_sec.build_cik()
-    except Exception as e:
-        log("SEC CIK map update skipped:", e)
+    # SEC EDGAR：同步生成美股代码 -> CIK 对照表 data/sec_cik.json（并发全量流程中由 build_sec.py 负责时可设 SKIP_SEC_CIK=1 跳过）
+    if not os.environ.get("SKIP_SEC_CIK"):
+        try:
+            sys.path.insert(0, HERE)
+            import build_sec
+            build_sec.build_cik()
+        except Exception as e:
+            log("SEC CIK map update skipped:", e)
 
     atomic_write_json(OUT, out, separators=(",", ":"))
     log("wrote", OUT, "US=%d HK=%d CN=%d size=%.0f KB" % (len(us), len(hk), len(cn), os.path.getsize(OUT) / 1024))

@@ -1870,6 +1870,41 @@
     if (adhoc && state.view === adhoc.symbol && !isPinned(adhoc.symbol)) return;
   };
 
+  window.StockDashHooks.refreshLiveNow = function () {
+    chipFetchAt = 0;
+    heldAttempted = {};
+    var list = allDynStocks();
+    var keys = [];
+    list.forEach(function (s) {
+      var k = gtSymbol(s.meta);
+      if (keys.indexOf(k) < 0) keys.push(k);
+    });
+    var cur = state.tab === "stocks" && state.view ? SD.findStock(state.view) : null;
+    if (cur && cur.dynamic) {
+      var ck = gtSymbol(cur.meta);
+      if (keys.indexOf(ck) < 0) keys.push(ck);
+      if ($("#dyn-news-host")) loadDynNews(cur, true);
+    }
+    if (!keys.length) return Promise.resolve({ count: 0 });
+    return fetchQuotes(keys).then(function (res) {
+      paintChips();
+      if (cur && cur.dynamic) {
+        var q = quotes[gtSymbol(cur.meta)];
+        var box = $("#dyn-quote");
+        if (box) box.innerHTML = quoteStatsHtml(cur, q === undefined ? null : q);
+        var hq = $("#stock-head-quote");
+        if (hq && SD.stockHeaderQuote) hq.innerHTML = SD.stockHeaderQuote(cur);
+        var fs = $("#dyn-fin-stats"); if (fs) fs.innerHTML = finStats(cur, q === undefined ? null : q);
+        var vs = $("#dyn-val-stats"); if (vs) vs.innerHTML = finStats(cur, q === undefined ? null : q);
+      }
+      var okCnt = Object.keys(res || {}).filter(function (k) { return !!res[k]; }).length;
+      return { count: okCnt };
+    }, function () {
+      paintChips();
+      return { count: 0 };
+    });
+  };
+
   loadPins();
   buildSearchDom();
   // 不再在空闲时预下载 data/universe.json（约 905 KB / 压缩约 235 KB），手机首屏不加载搜索名单
