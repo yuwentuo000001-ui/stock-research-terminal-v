@@ -1720,6 +1720,8 @@
     savePriceMode: savePriceMode,
     theme: currentTheme,
     staleSummary: staleSummaryText,
+    staleItems: getStaleItems,
+    refreshLiveNow: refreshLiveNow,
     fetchJson: fetchJson,
     invalidateJsonCache: invalidateJsonCache
   };
@@ -1781,19 +1783,29 @@
 
   // 汇总提示：任一宏观 / 行情 / 财报数据文件 stale: true 时，在顶栏与刷新中心标明「沿用缓存」，不把缓存说成最新
   var STALE_SOURCES = [
-    { file: "data/cpi.json", name: "CPI" },
-    { file: "data/fomc.json", name: "FOMC" },
-    { file: "data/nfp.json", name: "非农" },
-    { file: "data/pce.json", name: "PCE" },
-    { file: "data/earnings_archive.json", name: "财报档案" }
+    { file: "data/cpi.json", key: "cpi", name: "CPI", scope: "cpi" },
+    { file: "data/fomc.json", key: "fomc", name: "FOMC", scope: "fomc" },
+    { file: "data/nfp.json", key: "nfp", name: "非农", scope: "nfp" },
+    { file: "data/pce.json", key: "pce", name: "PCE", scope: "pce" },
+    { file: "data/earnings_archive.json", key: "earnings_archive", name: "财报档案", scope: "all" }
   ];
   state.staleNames = [];
+  state.staleItems = [];
   state.staleChecked = false;
+  function getStaleItems() {
+    var out = [], seen = {};
+    if (state.data && (state.data.stale || (state.data.stocks || []).some(function (x) { return x && x.stale; }))) {
+      out.push({ key: "stocks", name: "行情", scope: "quick" });
+      seen.stocks = true;
+    }
+    (state.staleItems || []).forEach(function (it) {
+      if (it && !seen[it.key]) { out.push(it); seen[it.key] = true; }
+    });
+    return out;
+  }
   function staleSummaryText() {
-    var names = [];
-    if (state.data && (state.data.stale || (state.data.stocks || []).some(function (x) { return x && x.stale; }))) names.push("行情");
-    (state.staleNames || []).forEach(function (n) { if (names.indexOf(n) < 0) names.push(n); });
-    return names.length ? names.join("、") + " 沿用缓存（非最新）" : "";
+    var items = getStaleItems();
+    return items.length ? items.map(function (it) { return it.name; }).join("、") + " 沿用缓存（非最新）" : "";
   }
   function renderUpdatedBadge() {
     var badge = $("#updated-badge");
@@ -1825,22 +1837,61 @@
     // 优先读轻量汇总 data/status.json（<1KB），仅当文件缺失或格式异常时才回退逐个拉取
     fetchJson("data/status.json").then(function (st) {
       if (!st || typeof st !== "object" || !st.sources || typeof st.sources !== "object") throw new Error("invalid status.json");
-      var names = [];
+      var items = [];
       STALE_SOURCES.forEach(function (src) {
-        var key = src.file.replace(/^data\//, "").replace(/\.json$/, "");
-        var info = st.sources[key];
-        if (info && info.stale === true) names.push(src.name);
+        var info = st.sources[src.key];
+        if (info && info.stale === true) items.push({ key: src.key, name: src.name, scope: src.scope });
       });
-      return names;
+      return items;
     }).catch(function () {
       return Promise.all(STALE_SOURCES.map(function (src) {
-        return fetchJson(src.file).then(function (d) { return d && d.stale === true ? src.name : ""; }, function () { return ""; });
-      })).then(function (names) { return names.filter(Boolean); });
-    }).then(function (names) {
-      state.staleNames = names;
+        return fetchJson(src.file).then(function (d) { return d && d.stale === true ? { key: src.key, name: src.name, scope: src.scope } : null; }, function () { return null; });
+      })).then(function (items) { return items.filter(Boolean); });
+    }).then(function (items) {
+      state.staleItems = items;
+      state.staleNames = items.map(function (x) { return x.name; });
       state.staleChecked = true;
       renderUpdatedBadge();
       try { document.dispatchEvent(new CustomEvent("stockdash:stalechecked")); } catch (e) {}
+    });
+  }
+  function refreshLiveNow() {
+    var t0 = Date.now();
+    var ts = String(t0);
+    invalidateJsonCache("data/stocks.json");
+    invalidateJsonCache("data/status.json");
+    var baseTickers = ((state.data && state.data.stocks) || []).map(function (s) { return s && s.ticker; }).filter(Boolean);
+    var pBase = window.StockLiveQuotes && typeof window.StockLiveQuotes.refresh === "function" && baseTickers.length
+      ? Promise.resolve(window.StockLiveQuotes.refresh(baseTickers)).catch(function () {})
+      : Promise.resolve();
+    var pDyn = window.StockDashHooks && typeof window.StockDashHooks.refreshLiveNow === "function"
+      ? Promise.resolve(window.StockDashHooks.refreshLiveNow()).catch(function () { return { count: 0 }; })
+      : Promise.resolve({ count: 0 });
+    var pSnap = fetch("data/stocks.json?_t=" + ts, { cache: "no-store" }).then(function (r) {
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      return r.json();
+    }).then(function (d) {
+      if (d && Array.isArray(d.stocks)) {
+        state.data = d;
+        state.stocks = buildStocks();
+        renderUpdatedBadge();
+      }
+      return true;
+    }).catch(function () { return false; });
+    return Promise.all([pBase, pDyn, pSnap]).then(function (res) {
+      var dynCount = (res[1] && res[1].count) || 0;
+      var baseLive = window.StockLiveQuotes && typeof window.StockLiveQuotes.statusOf === "function"
+        ? window.StockLiveQuotes.statusOf(baseTickers).live.length
+        : 0;
+      checkStaleSources();
+      render();
+      return {
+        ok: true,
+        snapOk: !!res[2],
+        liveCount: baseLive + dynCount,
+        updatedAt: (state.data && state.data.updatedAt) || "",
+        ms: Date.now() - t0
+      };
     });
   }
 
@@ -1850,9 +1901,10 @@
     var d = ev && ev.detail;
     var src = d && STALE_SOURCES.filter(function (x) { return x.file === "data/" + d.scope + ".json"; })[0];
     if (!src || !state.staleChecked) { checkStaleSources(); return; }
-    var names = (state.staleNames || []).filter(function (n) { return n !== src.name; });
-    if (d.stale === true) names.push(src.name);
-    state.staleNames = names;
+    var items = (state.staleItems || []).filter(function (x) { return x.key !== src.key; });
+    if (d.stale === true) items.push({ key: src.key, name: src.name, scope: src.scope });
+    state.staleItems = items;
+    state.staleNames = items.map(function (x) { return x.name; });
     renderUpdatedBadge();
     try { document.dispatchEvent(new CustomEvent("stockdash:stalechecked")); } catch (e) {}
   });

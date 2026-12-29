@@ -13,14 +13,37 @@
   var btn = document.getElementById("refresh-open");
   if (!btn) return;
 
+  var SCOPE_META = {
+    quick: { name: "极速刷新核心股与新闻", short: "极速刷新", eta: "约 40–50 秒", desc: "核心股收盘数据、中文新闻与实时汇率" },
+    all:   { name: "全量并发刷新", short: "全量刷新", eta: "约 2–3 分钟", desc: "核心股、全市场名单、SEC 财报、筛选索引与全部宏观" },
+    macro: { name: "刷新全部宏观数据", short: "宏观刷新", eta: "约 1 分钟", desc: "FOMC、非农、CPI、PCE 并发更新" },
+    fomc:  { name: "单独重刷 FOMC", short: "FOMC 刷新", eta: "约 30 秒", desc: "美联储议息日程与声明" },
+    nfp:   { name: "单独重刷非农", short: "非农刷新", eta: "约 45 秒", desc: "美国非农就业报告" },
+    cpi:   { name: "单独重刷 CPI", short: "CPI 刷新", eta: "约 30 秒", desc: "美国 CPI 通胀数据" },
+    pce:   { name: "单独重刷 PCE", short: "PCE 刷新", eta: "约 30 秒", desc: "美国 PCE 通胀数据" }
+  };
+  function scopeOf(s) { return SCOPE_META[s] ? s : "all"; }
+  function inferScopeFromRun(run) {
+    var nm = String((run && (run.display_title || run.name)) || "");
+    var m = /scope=([a-z]+)/i.exec(nm);
+    if (m && SCOPE_META[m[1].toLowerCase()]) return m[1].toLowerCase();
+    return null;
+  }
+  function activeScope() {
+    if (track && track.scope && SCOPE_META[track.scope]) return track.scope;
+    var inf = inferScopeFromRun(track && track.run);
+    return inf || "all";
+  }
+
   var modal = null, tokenDetails = null, lastFocus = null;
   var latestRun = null;          // 最新一次运行（任意状态）
   var latestErr = "";
-  var track = null;              // { id, dispatchedAt, run }
+  var track = null;              // { id, dispatchedAt, run, scope }
   var phase = "idle";            // idle | dispatching | finding | running | done | failed
   var notice = null;             // { kind: info|ok|warn|err, html }
   var jobs = null;
   var pollTimer = null, tickTimer = null, busy = false;
+  var liveBusy = false, liveMsg = null;
   var rerunWatch = null;         // 只重新部署：{ id, attempt, since }，等待重跑真正开始
   var tokenMsg = null;
 
@@ -30,7 +53,7 @@
   function safeUrl(u) { return /^https?:\/\//i.test(String(u || "")) ? String(u) : "#"; }
   function getToken() { try { return (localStorage.getItem(LS_TOKEN) || "").trim(); } catch (e) { return ""; } }
   function setToken(t) { try { if (t) localStorage.setItem(LS_TOKEN, t); else localStorage.removeItem(LS_TOKEN); return true; } catch (e) { return false; } }
-  function saveTrack() { try { if (track) localStorage.setItem(LS_TRACK, JSON.stringify({ id: track.id || null, dispatchedAt: track.dispatchedAt || null })); else localStorage.removeItem(LS_TRACK); } catch (e) {} }
+  function saveTrack() { try { if (track) localStorage.setItem(LS_TRACK, JSON.stringify({ id: track.id || null, dispatchedAt: track.dispatchedAt || null, scope: track.scope || null })); else localStorage.removeItem(LS_TRACK); } catch (e) {} }
   function loadTrack() { try { var o = JSON.parse(localStorage.getItem(LS_TRACK) || "null"); return o && (o.id || o.dispatchedAt) ? o : null; } catch (e) { return null; } }
   function fmtBj(iso) {
     if (!iso) return "—";
@@ -196,8 +219,8 @@
     });
   }
 
-  function startTracking(run) {
-    track = { id: run.id, dispatchedAt: null, run: run };
+  function startTracking(run, scope) {
+    track = { id: run.id, dispatchedAt: null, run: run, scope: scope || inferScopeFromRun(run) || (track && track.scope) || "all" };
     jobs = null;
     if (run.status === "completed") { finish(run); return; }
     phase = "running";
@@ -206,10 +229,36 @@
   }
 
   // ------------------------------------------------------------ actions
-  function trigger() {
+  function runLiveNow() {
+    if (liveBusy) return;
+    liveBusy = true;
+    liveMsg = { kind: "info", text: "正在直连行情接口刷新实时报价并同步最新线上快照…" };
+    renderModal();
+    var p = window.StockDash && typeof window.StockDash.refreshLiveNow === "function"
+      ? window.StockDash.refreshLiveNow()
+      : Promise.reject(new Error("当前页面尚未就绪"));
+    p.then(function (r) {
+      liveBusy = false;
+      var sec = r && r.ms ? (r.ms / 1000).toFixed(1) : "0.0";
+      var cnt = r && r.liveCount ? r.liveCount : 0;
+      liveMsg = {
+        kind: "ok",
+        text: "✓ 已刷新" + (cnt ? " " + cnt + " 只实时报价" : "实时行情") + (r && r.snapOk ? "并同步最新线上快照" : "") + "（耗时 " + sec + " 秒）"
+      };
+      renderModal();
+    }, function (e) {
+      liveBusy = false;
+      liveMsg = { kind: "err", text: "实时刷新失败：" + ((e && e.message) || "网络异常，请稍后重试") };
+      renderModal();
+    });
+  }
+
+  function trigger(scope) {
+    scope = scopeOf(scope || "quick");
+    var meta = SCOPE_META[scope];
     if (busy) return;
     if (!getToken()) {
-      notice = { kind: "warn", html: "尚未配置 GitHub Token。请在下方「GitHub Token 本地安全配置」中保存 Token 后再触发；也可以<a href=\"" + WF_PAGE + "\" target=\"_blank\" rel=\"noopener\">前往 GitHub Actions 手动刷新 ↗</a>。" };
+      notice = { kind: "warn", html: "尚未配置 GitHub Token。请在下方「GitHub Token 本地安全配置」中保存 Token 后再触发「" + esc(meta.name) + "」；也可以<a href=\"" + WF_PAGE + "\" target=\"_blank\" rel=\"noopener\">前往 GitHub Actions 手动刷新 ↗</a>。" };
       if (tokenDetails) tokenDetails.open = true;
       renderAll();
       var inp = modal && modal.querySelector("#rf-token"); if (inp) inp.focus();
@@ -231,13 +280,13 @@
         startTracking(active);
         return;
       }
-      notice = { kind: "info", html: "正在向 GitHub Actions 提交全量刷新请求…" }; renderAll();
-      return api("/actions/workflows/" + WF + "/dispatches", { method: "POST", body: { ref: "main" } }).then(function (res) {
+      notice = { kind: "info", html: "正在向 GitHub Actions 提交「" + esc(meta.name) + "」（" + esc(meta.eta) + "）…" }; renderAll();
+      return api("/actions/workflows/" + WF + "/dispatches", { method: "POST", body: { ref: "main", inputs: { scope: scope } } }).then(function (res) {
         busy = false;
         if (res.status === 204 || res.ok) {
-          track = { id: null, dispatchedAt: Date.now(), run: null }; jobs = null;
+          track = { id: null, dispatchedAt: Date.now(), run: null, scope: scope }; jobs = null;
           phase = "finding"; saveTrack();
-          notice = { kind: "info", html: "刷新请求已提交，正在等待 GitHub 创建任务…" };
+          notice = { kind: "info", html: "「" + esc(meta.name) + "」请求已提交，正在等待 GitHub 创建任务…" };
           renderAll();
           schedulePoll(2500);
         } else {
@@ -373,6 +422,8 @@
 
   function progressHtml() {
     var run = track && track.run;
+    var sc = activeScope();
+    var meta = SCOPE_META[sc] || SCOPE_META.all;
     var si = stageInfo();
     var started = run ? new Date(run.run_started_at || run.created_at).getTime() : (track && track.dispatchedAt) || Date.now();
     var endT = run && run.status === "completed" && run.updated_at ? new Date(run.updated_at).getTime() : Date.now();
@@ -381,13 +432,13 @@
     else if (si.total) pct = Math.max(4, Math.min(96, Math.round(si.done / si.total * 100)));
     else pct = 4;
     var title, cls = "";
-    if (phase === "finding" || phase === "dispatching") title = "已提交，等待 GitHub 创建任务…";
-    else if (phase === "done") title = "全量刷新并部署完成！";
+    if (phase === "finding" || phase === "dispatching") title = "已提交「" + meta.short + "」，等待 GitHub 创建任务…";
+    else if (phase === "done") title = meta.short + "并部署完成！";
     else if (phase === "checking") title = "任务已结束，正在确认数据更新与部署结果…";
     else if (phase === "failed" && deployOnlyFailed()) { title = "数据已更新，但部署失败"; cls = " rf-bad"; }
-    else if (phase === "failed") { title = "刷新任务未成功：" + statusZh(run); cls = " rf-bad"; }
-    else if (run && run.status !== "in_progress") title = "排队中，等待 GitHub 分配运行环境…";
-    else title = "刷新任务运行中";
+    else if (phase === "failed") { title = meta.short + "未成功：" + statusZh(run); cls = " rf-bad"; }
+    else if (run && run.status !== "in_progress") title = "排队中（" + meta.short + "），等待分配运行环境…";
+    else title = meta.short + "运行中";
     var h = '<div class="rf-progress' + cls + '" id="rf-progress" data-phase="' + esc(phase) + '">';
     // [FIX-H8] 所有 GitHub API 返回的 run.html_url 均经 safeUrl() 校验协议并补齐 noopener noreferrer
     h += '<div class="rf-progress-head"><b>' + esc(title) + '</b>' + (run ? '<a href="' + esc(safeUrl(run.html_url)) + '" target="_blank" rel="noopener noreferrer">查看本次 Run #' + esc(run.run_number || "") + ' ↗</a>' : "") + '</div>';
@@ -402,15 +453,15 @@
       if (si.jobs.length) {
         h += '<ol class="rf-joblist">';
         si.jobs.forEach(function (j) {
-          var nm = /update-data/.test(j.name) ? "拉取最新行情与财报" : (/deploy/.test(j.name) ? "部署到 GitHub Pages" : j.name);
+          var nm = /update-data/.test(j.name) ? "拉取最新数据（" + meta.short + "）" : (/deploy/.test(j.name) ? "部署到 GitHub Pages" : j.name);
           h += '<li class="' + (j.status === "completed" ? (j.conclusion === "success" ? "ok" : "bad") : (j.status === "in_progress" ? "run" : "")) + '">' + esc(nm) + ' · ' + esc(statusZh(j)) + '</li>';
         });
         h += '</ol>';
       }
-      h += '<p class="rf-hint">全量刷新通常需要 5–10 分钟。关闭弹窗不影响后台任务，顶栏按钮会继续显示「刷新中…」。</p>';
+      h += '<p class="rf-hint">' + esc(meta.name) + "预计需要 " + esc(meta.eta) + "。关闭弹窗不影响后台任务，顶栏按钮会继续显示「刷新中…」。</p>";
     }
     if (phase === "done") {
-      h += '<p class="rf-done-text">GitHub Actions 已完成数据更新并部署到线上（耗时 ' + fmtDur(endT - started) + '）。点击下方按钮重新加载页面即可看到最新数据。</p>';
+      h += '<p class="rf-done-text">GitHub Actions 已完成「' + esc(meta.name) + '」并部署到线上（耗时 ' + fmtDur(endT - started) + '）。点击下方按钮即可加载最新数据。</p>';
       h += '<div class="rf-row"><button type="button" class="btn em-btn-primary" data-rf="reload">重载最新数据</button></div>';
     }
     if (phase === "failed" && deployOnlyFailed()) {
@@ -433,10 +484,27 @@
     var box = modal.querySelector("#rf-status");
     if (!box) return;
     var badge = document.getElementById("updated-badge");
-    var h = '<div class="rf-kv"><span class="rf-k">当前页面数据</span><span class="rf-v">' + esc(badge ? badge.textContent : "—") + '</span></div>';
+    var badgeFull = badge && badge.querySelector(".badge-full");
+    var curTxt = badgeFull ? badgeFull.textContent : (badge ? badge.textContent : "—");
+    var h = '<div class="rf-kv"><span class="rf-k">当前页面数据</span><span class="rf-v">' + esc(curTxt) + '</span></div>';
     var staleTxt = window.StockDash && typeof window.StockDash.staleSummary === "function" ? window.StockDash.staleSummary() : "";
+    var staleItems = window.StockDash && typeof window.StockDash.staleItems === "function" ? window.StockDash.staleItems() : [];
+    var running = phase === "running" || phase === "finding" || phase === "dispatching" || phase === "checking";
     if (staleTxt) {
-      h += '<div class="rf-kv rf-stale-kv"><span class="rf-k">缓存提示</span><span class="rf-v rf-stale-note">' + esc(staleTxt) + '：对应数据最近一次后台更新失败，当前展示的是上一次保存的缓存，并非最新数据。详情见对应模块页面的缓存说明。</span></div>';
+      var btns = "";
+      if (staleItems && staleItems.length) {
+        var seenSc = {};
+        var chips = [];
+        staleItems.forEach(function (it) {
+          var sc = scopeOf(it.scope);
+          if (seenSc[sc]) return;
+          seenSc[sc] = true;
+          var eta = (SCOPE_META[sc] && SCOPE_META[sc].eta) || "约 30 秒";
+          chips.push('<button type="button" class="btn rf-stale-btn" data-rf="trigger" data-scope="' + esc(sc) + '"' + (running ? " disabled" : "") + '>单独重刷 ' + esc(it.name) + "（" + esc(eta) + "）</button>");
+        });
+        if (chips.length) btns = '<div class="rf-stale-acts">' + chips.join("") + "</div>";
+      }
+      h += '<div class="rf-kv rf-stale-kv"><span class="rf-k">缓存提示</span><span class="rf-v rf-stale-note">' + esc(staleTxt) + '：对应数据最近一次后台更新失败，当前展示的是上一次保存的缓存。可直接点下方按钮单独重刷，无需跑全量。' + btns + '</span></div>';
     }
     if (latestRun) {
       h += '<div class="rf-kv"><span class="rf-k">最近一次 Actions 运行</span><span class="rf-v"><span class="rf-pill ' + statusCls(latestRun) + '">' + esc(statusZh(latestRun)) + '</span> · ' + esc(eventZh(latestRun.event)) + ' · ' + esc(fmtBj(latestRun.updated_at || latestRun.created_at)) + ' · <a href="' + esc(safeUrl(latestRun.html_url)) + '" target="_blank" rel="noopener noreferrer">查看 ↗</a></span></div>';
@@ -469,10 +537,30 @@
     var showP = phase === "finding" || phase === "running" || phase === "done" || phase === "failed" || phase === "dispatching" || phase === "checking";
     pb.hidden = !showP;
     pb.innerHTML = showP ? progressHtml() : "";
-    var tb = modal.querySelector('[data-rf="trigger"]');
+
+    var lb = modal.querySelector('[data-rf="live-now"]');
+    if (lb) {
+      lb.disabled = liveBusy;
+      lb.textContent = liveBusy ? "⚡ 正在秒刷实时行情与资讯…" : "⚡ 秒刷实时行情与资讯（1–3 秒）";
+    }
+    var lm = modal.querySelector("#rf-live-msg");
+    if (lm) {
+      lm.className = "rf-msg" + (liveMsg ? " rf-m-" + liveMsg.kind : "");
+      lm.textContent = liveMsg ? liveMsg.text : "";
+    }
+
     var running = phase === "running" || phase === "finding" || phase === "dispatching" || phase === "checking";
-    tb.disabled = running;
-    tb.textContent = running ? "刷新进行中…" : (getToken() ? "触发全量数据刷新（5–10 分钟）" : "触发全量数据刷新（需先配置 Token）");
+    var hasTok = !!getToken();
+    var triggers = modal.querySelectorAll('[data-rf="trigger"]');
+    for (var i = 0; i < triggers.length; i++) {
+      triggers[i].disabled = running;
+    }
+    var tierHint = modal.querySelector("#rf-tier-hint");
+    if (tierHint) {
+      tierHint.textContent = hasTok
+        ? "日常刷新收盘价、中文新闻和汇率点「极速更新（约 45 秒）」即可；全量已改为并发执行，约 2–3 分钟完成。"
+        : "后台更新需先在下方保存 GitHub Token；顶部的「秒刷实时行情与资讯」无需 Token 随时可用。";
+    }
     renderToken();
   }
 
@@ -486,7 +574,7 @@
     btn.classList.toggle("is-failed", phase === "failed" && !partial);
     btn.classList.toggle("is-partial", partial);
     if (running) { f = "刷新中…"; s = "刷新中"; label = "数据刷新中，点击查看进度"; }
-    else if (phase === "done") { f = "刷新完成"; s = "完成"; label = "全量刷新并部署完成，点击查看"; }
+    else if (phase === "done") { f = "刷新完成"; s = "完成"; label = "后台刷新并部署完成，点击查看"; }
     else if (partial) { f = "已更新·未部署"; s = "未部署"; label = "数据已更新但部署失败，线上仍是上一版，点击查看"; }
     else if (phase === "failed") { f = "刷新失败"; s = "失败"; label = "刷新任务未成功，点击查看"; }
     if (full) full.textContent = f;
@@ -528,19 +616,27 @@
     modal.hidden = true;
     modal.innerHTML = '<div class="em-backdrop" data-rf="close"></div>' +
       '<div class="em-dialog rf-dialog" role="dialog" aria-modal="true" aria-labelledby="rf-title">' +
-      '<div class="em-head"><div class="em-titles"><div class="em-company" id="rf-title">数据刷新中心</div><div class="em-sub">通过 GitHub Actions 重新抓取行情、财报与宏观数据并部署上线</div></div>' +
+      '<div class="em-head"><div class="em-titles"><div class="em-company" id="rf-title">数据刷新中心</div><div class="em-sub">支持 1–3 秒原地秒刷实时行情，或按需触发后台并发更新</div></div>' +
       '<button type="button" class="em-close" data-rf="close" aria-label="关闭">×</button></div>' +
       '<div class="em-body">' +
       '<section class="rf-sec"><h4>当前数据状态 <button type="button" class="rf-linkbtn" data-rf="recheck">重新检查状态</button></h4><div id="rf-status"></div></section>' +
       '<div id="rf-notice" class="rf-notice" role="status" hidden></div>' +
       '<div id="rf-progress-wrap" hidden></div>' +
       '<section class="rf-sec rf-actions">' +
-      '<button type="button" class="btn em-btn-primary rf-main" data-rf="trigger">触发全量数据刷新（5–10 分钟）</button>' +
-      '<div class="rf-row">' +
-      '<button type="button" class="btn" data-rf="reload-cache" title="线上已更新但当前页面仍显示旧数据时使用">仅重新拉取线上缓存</button>' +
-      '<a class="btn" href="' + WF_PAGE + '" target="_blank" rel="noopener">前往 GitHub Actions 手动刷新 ↗</a>' +
+      '<button type="button" class="btn em-btn-primary rf-main" data-rf="live-now">⚡ 秒刷实时行情与资讯（1–3 秒）</button>' +
+      '<p id="rf-live-msg" class="rf-msg" role="status"></p>' +
+      '<p class="rf-hint">无需等待后台任务：直接刷新全部美/港/A 股实时报价、动态股新闻并拉取最新线上快照。</p>' +
+      '<div class="rf-tier-label">后台更新与部署（GitHub Actions 并发加速）</div>' +
+      '<div class="rf-tier-grid">' +
+      '<button type="button" class="btn rf-tier-btn is-primary-tier" data-rf="trigger" data-scope="quick"><span class="rf-tb-t">🚀 极速更新核心股与新闻</span><span class="rf-tb-d">约 45 秒 · 收盘/中译新闻/汇率</span></button>' +
+      '<button type="button" class="btn rf-tier-btn" data-rf="trigger" data-scope="macro"><span class="rf-tb-t">📊 仅刷新全部宏观</span><span class="rf-tb-d">约 1 分钟 · FOMC/非农/CPI/PCE</span></button>' +
+      '<button type="button" class="btn rf-tier-btn rf-tier-wide" data-rf="trigger" data-scope="all"><span class="rf-tb-t">🔄 全量并发更新</span><span class="rf-tb-d">约 2–3 分钟 · 含 2.1 万只搜索名单、SEC 财报、美股筛选与全部宏观</span></button>' +
       '</div>' +
-      '<p class="rf-hint">「仅重新拉取线上缓存」不会触发后台任务，只清除本机缓存并重新加载页面；「前往 GitHub Actions」无需 Token，登录 GitHub 后点 Run workflow 即可。</p>' +
+      '<p id="rf-tier-hint" class="rf-hint"></p>' +
+      '<div class="rf-row">' +
+      '<button type="button" class="btn" data-rf="reload-cache" title="线上已更新但当前页面仍显示旧数据时使用">清除本机缓存重载</button>' +
+      '<a class="btn" href="' + WF_PAGE + '" target="_blank" rel="noopener">前往 GitHub Actions ↗</a>' +
+      '</div>' +
       '</section>' +
       '<details class="rf-sec rf-token" id="rf-token-details"><summary>GitHub Token 本地安全配置 <span class="rf-pill" id="rf-token-sum-state"></span></summary>' +
       '<div class="rf-token-body">' +
@@ -593,7 +689,8 @@
     if (t.id === "refresh-open") { openModal(); return; }
     var a = t.getAttribute("data-rf");
     if (a === "close") closeModal();
-    else if (a === "trigger") trigger();
+    else if (a === "live-now") runLiveNow();
+    else if (a === "trigger") trigger(t.getAttribute("data-scope") || "quick");
     else if (a === "redeploy") redeploy();
     else if (a === "recheck") recheck();
     else if (a === "reload" || a === "reload-cache") reloadFresh();
@@ -632,14 +729,14 @@
       var active = (runs || []).filter(isActive)[0];
       if (saved && saved.id) {
         return fetchRun(saved.id).then(function (run) {
-          if (run && isActive(run)) startTracking(run);
-          else if (run && run.status === "completed") { track = { id: run.id, run: run }; finish(run); }
+          if (run && isActive(run)) startTracking(run, saved.scope);
+          else if (run && run.status === "completed") { track = { id: run.id, run: run, scope: saved.scope || inferScopeFromRun(run) || "all" }; finish(run); }
           else { track = null; saveTrack(); if (active) startTracking(active); }
           renderAll();
         });
       }
       if (saved && saved.dispatchedAt && Date.now() - saved.dispatchedAt < 20 * 60000) {
-        track = { id: null, dispatchedAt: saved.dispatchedAt, run: null }; phase = "finding"; poll();
+        track = { id: null, dispatchedAt: saved.dispatchedAt, run: null, scope: saved.scope || "all" }; phase = "finding"; poll();
       } else if (saved) { saveTrack(); }
       if (active && phase === "idle") startTracking(active);
       renderAll();

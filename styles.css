@@ -1403,6 +1403,17 @@ html[data-theme="dark"] .rf-joblist li.ok { color: #4ade80; }
 .rf-row .btn, .rf-actions .btn { text-decoration: none; display: inline-flex; align-items: center; }
 .rf-main { width: 100%; justify-content: center; padding: 9px 14px; font-size: 14px; font-weight: 600; }
 .rf-main:disabled { opacity: .6; cursor: default; }
+.rf-tier-label { margin: 12px 0 6px; font-size: 12px; color: var(--text-3); font-weight: 600; }
+.rf-tier-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.rf-actions .rf-tier-btn { display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: 3px; text-align: left; padding: 9px 11px; border-radius: 10px; line-height: 1.38; width: 100%; box-sizing: border-box; white-space: normal; overflow-wrap: anywhere; }
+.rf-actions .rf-tier-btn.rf-tier-wide { grid-column: 1 / -1; }
+.rf-tier-btn .rf-tb-t { font-size: 13px; font-weight: 600; color: var(--text); }
+.rf-tier-btn .rf-tb-d { font-size: 11.5px; color: var(--text-3); font-weight: 400; max-width: 100%; }
+.rf-actions .rf-tier-btn.is-primary-tier { border-color: var(--accent); background: var(--accent-soft); }
+.rf-actions .rf-tier-btn:disabled { opacity: .55; cursor: default; }
+.rf-stale-acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.rf-stale-btn { font-size: 12px; padding: 3px 9px; border-radius: 999px; border-color: #d97706; color: #b45309; background: rgba(217, 119, 6, 0.08); }
+html[data-theme="dark"] .rf-stale-btn { border-color: #fbbf24; color: #fbbf24; background: rgba(251, 191, 36, 0.12); }
 .rf-hint { margin: 8px 0 0; font-size: 12px; color: var(--text-3); line-height: 1.55; }
 .rf-token { border: 1px solid var(--border); border-radius: 10px; padding: 8px 12px; }
 .rf-token summary { cursor: pointer; font-weight: 600; font-size: 13.5px; display: flex; align-items: center; gap: 8px; }

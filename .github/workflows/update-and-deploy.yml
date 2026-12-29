@@ -6,14 +6,14 @@ on:
     - cron: "30 21 * * 1-5"
     # 每周一至周五 14:15 UTC = 北京时间 22:15（冬令时美东 08:30 公布非农/CPI/PCE 后 45 分钟；夏令时为公布后 1 小时 45 分钟）
     - cron: "15 14 * * 1-5"
-  workflow_dispatch: # 在 Actions 页面手动一键刷新
+  workflow_dispatch: # 在 Actions 页面或前端「数据刷新中心」手动触发
     inputs:
       scope:
-        description: "刷新范围：all = 全量；fomc / nfp / cpi / pce = 只刷新对应的宏观数据 Tab"
+        description: "刷新范围：quick = 核心股/新闻/汇率（~45秒）；all = 全量并发（~2-3分钟）；macro = 全部宏观；fomc / nfp / cpi / pce = 单项宏观"
         type: choice
         required: false
         default: all
-        options: [all, fomc, nfp, cpi, pce]
+        options: [quick, all, macro, fomc, nfp, cpi, pce]
   push:
     branches: [main]
 
@@ -33,7 +33,7 @@ jobs:
   update-data:
     if: github.event_name != 'push'
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 30
     steps:
       - name: 检出代码
         uses: actions/checkout@v7
@@ -43,7 +43,7 @@ jobs:
           SCOPE: ${{ inputs.scope || 'all' }}
         run: |
           case "$SCOPE" in
-            all|fomc|nfp|cpi|pce) echo "本次刷新范围：$SCOPE" ;;
+            quick|all|macro|fomc|nfp|cpi|pce) echo "本次刷新范围：$SCOPE" ;;
             *) echo "::error::未知的刷新范围 $SCOPE"; exit 1 ;;
           esac
           echo "SCOPE=$SCOPE" >> "$GITHUB_ENV"
@@ -54,85 +54,90 @@ jobs:
           python-version: "3.11"
           cache: pip
 
-      - name: 安装依赖
+      - name: 安装依赖（仅行情/全量需要）
+        if: env.SCOPE == 'all' || env.SCOPE == 'quick'
         run: pip install -r requirements.txt
 
-      - name: 更新 data/stocks.json
-        id: update_stocks
-        if: github.event_name != 'workflow_dispatch' || inputs.scope == '' || inputs.scope == 'all'
-        timeout-minutes: 8
-        continue-on-error: true   # Yahoo Finance 临时故障时不阻断当天 SEC / 宏观数据的提交与部署
+      - name: 运行数据更新脚本（按范围并发加速）
         env:
           SEC_USER_AGENT: ${{ secrets.SEC_USER_AGENT }}
-        run: python scripts/update_data.py
-
-      - name: 更新搜索名单 data/universe.json（美股 + 港股；下载失败时保留旧文件）
-        id: update_universe
-        if: github.event_name != 'workflow_dispatch' || inputs.scope == '' || inputs.scope == 'all'
-        timeout-minutes: 8
-        continue-on-error: true
-        env:
-          SEC_USER_AGENT: ${{ secrets.SEC_USER_AGENT }}
-        run: python scripts/build_universe.py
-
-      - name: 更新 SEC EDGAR 数据（sec_cik.json 代码对照、sec_xbrl_core.json + sec_xbrl_shards/ 官方 XBRL 分片、sec_filings.json 公告快照；下载失败时保留旧文件）
-        id: update_sec
-        if: github.event_name != 'workflow_dispatch' || inputs.scope == '' || inputs.scope == 'all'
-        timeout-minutes: 10
-        continue-on-error: true
-        env:
-          SEC_USER_AGENT: ${{ secrets.SEC_USER_AGENT }}
-        run: python scripts/build_sec.py
-
-      - name: 更新财报档案 data/earnings_archive.json（基于 SEC EDGAR 官方 XBRL 与公告快照自动生成；失败时保留旧文件）
-        id: update_earnings
-        if: github.event_name != 'workflow_dispatch' || inputs.scope == '' || inputs.scope == 'all'
-        timeout-minutes: 5
-        continue-on-error: true
-        env:
-          SEC_USER_AGENT: ${{ secrets.SEC_USER_AGENT }}
-        run: python scripts/build_earnings_archive.py
-
-      - name: 更新全美股公司筛选索引 data/us_screener.json（基于 SEC EDGAR 官方 XBRL Frames API；失败时保留旧文件）
-        id: update_screener
-        if: github.event_name != 'workflow_dispatch' || inputs.scope == '' || inputs.scope == 'all'
-        timeout-minutes: 8
-        continue-on-error: true
-        env:
-          SEC_USER_AGENT: ${{ secrets.SEC_USER_AGENT }}
-        run: python scripts/update_screener.py
-
-      - name: 更新美联储 FOMC 会议 data/fomc.json（federalreserve.gov 官方日程与声明；下载失败时保留旧文件）
-        id: update_fomc
-        if: github.event_name != 'workflow_dispatch' || inputs.scope == '' || inputs.scope == 'all' || inputs.scope == 'fomc'
-        timeout-minutes: 8
-        continue-on-error: true
-        run: python scripts/update_fomc.py
-
-      - name: 更新美国非农数据 data/nfp.json（bls.gov 官方发布日程、Employment Situation 新闻稿与 BLS 公共数据 API；下载失败时保留旧文件）
-        id: update_nfp
-        if: github.event_name != 'workflow_dispatch' || inputs.scope == '' || inputs.scope == 'all' || inputs.scope == 'nfp'
-        timeout-minutes: 10
-        continue-on-error: true
-        env:
           BLS_API_KEY: ${{ secrets.BLS_API_KEY }}
-        run: python scripts/update_nfp.py
+        run: |
+          set +e
+          LOGDIR="/tmp/upd_logs"
+          rm -rf "$LOGDIR" && mkdir -p "$LOGDIR"
 
-      - name: 更新美国 CPI 通胀数据 data/cpi.json（BLS 公共数据 API、bls.gov 官方 CPI 发布日程与新闻稿；下载失败时保留旧文件）
-        id: update_cpi
-        if: github.event_name != 'workflow_dispatch' || inputs.scope == '' || inputs.scope == 'all' || inputs.scope == 'cpi'
-        timeout-minutes: 12
-        continue-on-error: true
-        env:
-          BLS_API_KEY: ${{ secrets.BLS_API_KEY }}
-        run: python scripts/update_cpi.py
+          run_task() {
+            local key="$1" sec="$2" cmd="$3"
+            local t0=$(date +%s)
+            timeout "${sec}" bash -c "$cmd" >"$LOGDIR/${key}.log" 2>&1
+            local rc=$?
+            local dt=$(( $(date +%s) - t0 ))
+            echo "$dt" >"$LOGDIR/${key}.sec"
+            if [ "$rc" -eq 0 ]; then
+              echo "success" >"$LOGDIR/${key}.outcome"
+            else
+              echo "failure" >"$LOGDIR/${key}.outcome"
+            fi
+          }
 
-      - name: 更新美国 PCE 通胀数据 data/pce.json（BEA 官方发布日程、Personal Income and Outlays 新闻稿与 NIPA 月度数据表；下载失败时保留旧文件）
-        id: update_pce
-        if: github.event_name != 'workflow_dispatch' || inputs.scope == '' || inputs.scope == 'all' || inputs.scope == 'pce'
-        timeout-minutes: 8
-        continue-on-error: true
-        run: python scripts/update_pce.py
+          PIDS=()
+          case "$SCOPE" in
+            quick)
+              run_task stocks 480 "python scripts/update_data.py" & PIDS+=($!)
+              ;;
+            macro)
+              run_task fomc 480 "python scripts/update_fomc.py" & PIDS+=($!)
+              run_task nfp  600 "python scripts/update_nfp.py"  & PIDS+=($!)
+              run_task cpi  720 "python scripts/update_cpi.py"  & PIDS+=($!)
+              run_task pce  480 "python scripts/update_pce.py"  & PIDS+=($!)
+              ;;
+            fomc)
+              run_task fomc 480 "python scripts/update_fomc.py" & PIDS+=($!)
+              ;;
+            nfp)
+              run_task nfp  600 "python scripts/update_nfp.py"  & PIDS+=($!)
+              ;;
+            cpi)
+              run_task cpi  720 "python scripts/update_cpi.py"  & PIDS+=($!)
+              ;;
+            pce)
+              run_task pce  480 "python scripts/update_pce.py"  & PIDS+=($!)
+              ;;
+            all)
+              run_task stocks   480 "python scripts/update_data.py" & PIDS+=($!)
+              run_task universe 480 "SKIP_SEC_CIK=1 python scripts/build_universe.py" & PIDS+=($!)
+              (
+                run_task sec      600 "python scripts/build_sec.py"
+                run_task earnings 300 "python scripts/build_earnings_archive.py"
+              ) & PIDS+=($!)
+              run_task screener 480 "python scripts/update_screener.py" & PIDS+=($!)
+              run_task fomc     480 "python scripts/update_fomc.py" & PIDS+=($!)
+              run_task nfp      600 "python scripts/update_nfp.py"  & PIDS+=($!)
+              run_task cpi      720 "python scripts/update_cpi.py"  & PIDS+=($!)
+              run_task pce      480 "python scripts/update_pce.py"  & PIDS+=($!)
+              ;;
+          esac
+
+          for pid in "${PIDS[@]}"; do
+            wait "$pid"
+          done
+
+          for key in stocks universe sec earnings screener fomc nfp cpi pce; do
+            out="skipped"
+            sec="0"
+            if [ -f "$LOGDIR/${key}.outcome" ]; then
+              out="$(cat "$LOGDIR/${key}.outcome")"
+              sec="$(cat "$LOGDIR/${key}.sec" 2>/dev/null || echo 0)"
+              echo "::group::[${key}] outcome=${out} (${sec}s)"
+              cat "$LOGDIR/${key}.log"
+              echo "::endgroup::"
+            fi
+            upper="$(echo "$key" | tr '[:lower:]' '[:upper:]')"
+            echo "R_${upper}=${out}" >> "$GITHUB_ENV"
+            echo "T_${upper}=${sec}" >> "$GITHUB_ENV"
+          done
+          exit 0
 
       - name: 生成轻量状态汇总 data/status.json
         continue-on-error: true
@@ -150,6 +155,10 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           SCOPE="${SCOPE:-all}"
           case "$SCOPE" in
+            quick)
+              git add -A -- data/stocks.json data/status.json ;;
+            macro)
+              git add -A -- data/fomc.json data/nfp.json data/cpi.json data/pce.json data/status.json ;;
             fomc|nfp|cpi|pce)
               # 局部刷新：只提交本 Tab 对应的数据文件及轻量 status.json，其余数据文件即使有变化也不提交
               git add -A -- "data/$SCOPE.json" data/status.json ;;
@@ -169,16 +178,6 @@ jobs:
 
       - name: 汇总各数据更新步骤状态
         if: always()
-        env:
-          R_STOCKS: ${{ steps.update_stocks.outcome }}
-          R_UNIVERSE: ${{ steps.update_universe.outcome }}
-          R_SEC: ${{ steps.update_sec.outcome }}
-          R_EARNINGS: ${{ steps.update_earnings.outcome }}
-          R_SCREENER: ${{ steps.update_screener.outcome }}
-          R_FOMC: ${{ steps.update_fomc.outcome }}
-          R_NFP: ${{ steps.update_nfp.outcome }}
-          R_CPI: ${{ steps.update_cpi.outcome }}
-          R_PCE: ${{ steps.update_pce.outcome }}
         run: |
           # 读取数据文件中的 stale 标记：脚本即使以 0 退出，也可能是沿用了旧缓存
           stale_of() {
@@ -201,19 +200,19 @@ jobs:
           {
             echo "## 数据更新状态汇总"
             echo ""
-            echo "刷新范围：${SCOPE:-all}（局部范围只运行对应的宏观脚本，只提交对应的数据文件）"
+            echo "刷新范围：${SCOPE:-all}（并发执行，局部范围只提交对应的数据文件）"
             echo ""
-            echo "| 步骤 | 脚本 | 结果 | 数据状态 |"
-            echo "| --- | --- | --- | --- |"
-            echo "| update_stocks | scripts/update_data.py | ${R_STOCKS:-skipped} | $(label "$S_STOCKS") |"
-            echo "| update_universe | scripts/build_universe.py | ${R_UNIVERSE:-skipped} | $(label "") |"
-            echo "| update_sec | scripts/build_sec.py | ${R_SEC:-skipped} | $(label "") |"
-            echo "| update_earnings | scripts/build_earnings_archive.py | ${R_EARNINGS:-skipped} | $(label "") |"
-            echo "| update_screener | scripts/update_screener.py | ${R_SCREENER:-skipped} | $(label "") |"
-            echo "| update_fomc | scripts/update_fomc.py | ${R_FOMC:-skipped} | $(label "$S_FOMC") |"
-            echo "| update_nfp | scripts/update_nfp.py | ${R_NFP:-skipped} | $(label "$S_NFP") |"
-            echo "| update_cpi | scripts/update_cpi.py | ${R_CPI:-skipped} | $(label "$S_CPI") |"
-            echo "| update_pce | scripts/update_pce.py | ${R_PCE:-skipped} | $(label "$S_PCE") |"
+            echo "| 步骤 | 脚本 | 结果 | 耗时 | 数据状态 |"
+            echo "| --- | --- | --- | ---: | --- |"
+            echo "| update_stocks | scripts/update_data.py | ${R_STOCKS:-skipped} | ${T_STOCKS:-0}s | $(label "$S_STOCKS") |"
+            echo "| update_universe | scripts/build_universe.py | ${R_UNIVERSE:-skipped} | ${T_UNIVERSE:-0}s | $(label "") |"
+            echo "| update_sec | scripts/build_sec.py | ${R_SEC:-skipped} | ${T_SEC:-0}s | $(label "") |"
+            echo "| update_earnings | scripts/build_earnings_archive.py | ${R_EARNINGS:-skipped} | ${T_EARNINGS:-0}s | $(label "") |"
+            echo "| update_screener | scripts/update_screener.py | ${R_SCREENER:-skipped} | ${T_SCREENER:-0}s | $(label "") |"
+            echo "| update_fomc | scripts/update_fomc.py | ${R_FOMC:-skipped} | ${T_FOMC:-0}s | $(label "$S_FOMC") |"
+            echo "| update_nfp | scripts/update_nfp.py | ${R_NFP:-skipped} | ${T_NFP:-0}s | $(label "$S_NFP") |"
+            echo "| update_cpi | scripts/update_cpi.py | ${R_CPI:-skipped} | ${T_CPI:-0}s | $(label "$S_CPI") |"
+            echo "| update_pce | scripts/update_pce.py | ${R_PCE:-skipped} | ${T_PCE:-0}s | $(label "$S_PCE") |"
             echo ""
             echo "失败的步骤会保留上一次成功生成的数据文件，其余模块照常提交并部署。"
           } >> "$GITHUB_STEP_SUMMARY"

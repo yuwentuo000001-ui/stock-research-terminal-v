@@ -19,6 +19,7 @@ bea.gov 网页若对自动抓取返回 403，则改读 Internet Archive 保存�
 
 仅使用 Python 标准库。关键数据获取失败时保留已有 data/pce.json（标记 stale）并以 0 退出。
 """
+import concurrent.futures
 import datetime as dt
 import gzip
 import html
@@ -71,7 +72,7 @@ def log(*a):
     print(*a, file=sys.stderr)
 
 
-def _get(url, timeout=60, tries=3, binary=False):
+def _get(url, timeout=30, tries=2, binary=False):
     h = {"User-Agent": UA, "Accept": "*/*", "Accept-Language": "en-US,en;q=0.9"}
     last = None
     for i in range(tries):
@@ -88,14 +89,14 @@ def _get(url, timeout=60, tries=3, binary=False):
             last = e
         except Exception as e:  # 网络/SSL 偶发错误，重试
             last = e
-        time.sleep(2 + 2 * i)
+        time.sleep(1.5 + 1.5 * i)
     raise last
 
 
 def fetch_bea(url, marker):
     """先直接访问 bea.gov；失败时读取 Internet Archive 上同一官方页面的快照。返回 (text, via, archive_url)。"""
     try:
-        st, txt = _get(url)
+        st, txt = _get(url, timeout=25, tries=2)
         if st == 200 and marker.lower() in txt.lower():
             return txt, "bea.gov", None
     except Exception as e:  # noqa
@@ -104,16 +105,16 @@ def fetch_bea(url, marker):
     snap_raw = "https://web.archive.org/web/%did_/" % NOW_YEAR + url
     snap_view = "https://web.archive.org/web/%d/" % NOW_YEAR + url
     last = None
-    for i in range(3):
+    for i in range(2):
         try:
-            st, txt = _get(snap_raw, timeout=90, tries=2)
+            st, txt = _get(snap_raw, timeout=35, tries=1)
             if st == 200 and marker.lower() in txt.lower():
                 NOTES.append("wayback:" + url)
                 return txt, "internet_archive", snap_view
             last = RuntimeError("快照内容不是预期的 BEA 页面")
         except Exception as e:  # noqa
             last = e
-        time.sleep(3)
+        time.sleep(2)
     raise RuntimeError("无法获取 %s（%s）" % (url, last))
 
 
@@ -259,32 +260,44 @@ def fetch_nipa():
             "headlineYoyTbl": yoy["BPCERO"], "coreYoyTbl": yoy["BPCCRO"], "meta": meta}
 
 
-def fetch_fred():
-    """FRED 交叉核对（可选）。FRED 对部分客户端返回 403，失败时返回 None 并记录。"""
-    out = {}
-    for key, sid in FRED.items():
-        url = FRED_CSV % sid
-        txt = None
+def _fetch_fred_one(sid):
+    url = FRED_CSV % sid
+    txt = None
+    try:
+        st, txt = _get(url, timeout=20, tries=1)
+    except Exception:
         try:
-            st, txt = _get(url, timeout=40, tries=2)
+            p = subprocess.run(["curl", "-s", "--http1.1", "-A", "curl/8.0", "--max-time", "25", url],
+                               capture_output=True, timeout=30)
+            if p.returncode == 0:
+                txt = p.stdout.decode("utf-8", "replace")
         except Exception:
+            txt = None
+    if not txt or not txt.startswith("observation_date"):
+        return None
+    m = {}
+    for line in txt.splitlines()[1:]:
+        parts = line.split(",")
+        if len(parts) < 2:
+            continue
+        y, mo, _ = parts[0].split("-")
+        m[(int(y), int(mo))] = num(parts[1])
+    return m
+
+
+def fetch_fred():
+    """FRED 交叉核对（可选，并发抓取）。FRED 对部分客户端返回 403，失败时返回 None 并记录。"""
+    out = {}
+    with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+        futs = {key: pool.submit(_fetch_fred_one, sid) for key, sid in FRED.items()}
+        for key, fut in futs.items():
             try:
-                p = subprocess.run(["curl", "-s", "--http1.1", "-A", "curl/8.0", "--max-time", "60", url],
-                                   capture_output=True, timeout=70)
-                if p.returncode == 0:
-                    txt = p.stdout.decode("utf-8", "replace")
+                res = fut.result()
             except Exception:
-                txt = None
-        if not txt or not txt.startswith("observation_date"):
-            return None
-        m = {}
-        for line in txt.splitlines()[1:]:
-            parts = line.split(",")
-            if len(parts) < 2:
-                continue
-            y, mo, _ = parts[0].split("-")
-            m[(int(y), int(mo))] = num(parts[1])
-        out[key] = m
+                res = None
+            if res is None:
+                return None
+            out[key] = res
     return out
 
 
@@ -451,6 +464,46 @@ def mark_stale_file(err_msg):
     _mark_stale_file(OUT, err_msg, indent=1)
 
 
+def _reuse_cached_release(cached, url, refs, release_date, today_et):
+    """历史已发布且超过 14 天的 BEA 新闻稿原文与首次公布值不可变，可直接复用（最新修正值仍由每次新鲜拉取的 NIPA 表重算）。"""
+    if not isinstance(cached, dict) or cached.get("status") != "released" or cached.get("stale"):
+        return None
+    if not url or cached.get("releaseUrl") != url:
+        return None
+    if (today_et - release_date).days <= 14:
+        return None
+    if not cached.get("excerptEn") or not cached.get("releaseTitleEn"):
+        return None
+    old_months = cached.get("months")
+    if not isinstance(old_months, list) or not old_months:
+        return None
+    initial = {}
+    cached_refs = []
+    for mo in old_months:
+        if not isinstance(mo, dict) or "refYear" not in mo or "refMonth" not in mo:
+            return None
+        key = (int(mo["refYear"]), int(mo["refMonth"]))
+        cached_refs.append(key)
+        if isinstance(mo.get("initial"), dict):
+            initial[key] = mo["initial"]
+    if sorted(cached_refs) != sorted(refs):
+        return None
+    parsed = {
+        "title": cached.get("releaseTitleEn"),
+        "refs": cached_refs,
+        "releaseDate": cached.get("releaseDate"),
+        "releaseTime": cached.get("releaseTimeEt"),
+        "embargo": cached.get("embargoEn"),
+        "excerpt": cached.get("excerptEn"),
+        "initial": initial,
+        "notes": cached.get("releaseNotesEn") or [],
+        "xlsxUrl": cached.get("histXlsxUrl"),
+        "pdfUrl": cached.get("pdfUrl"),
+        "lead": "",
+    }
+    return parsed, cached.get("sourceVia") or "bea.gov", cached.get("archiveSnapshotUrl")
+
+
 def main():
     now_et = dt.datetime.now(ET_TZ)
     today_et = now_et.date()
@@ -461,47 +514,65 @@ def main():
     sched, sched_meta = [], {}
     year_to_url = {}
     try:
-        # [FIX-H11] 原先写死 ((2026, FULL_2026_URL), (2027, FULL_2027_URL))，2027 年 BEA 日程滚动后会把全年日期年份错位 1 年；改为从页面标题/正文动态提取年份并兜底 NOW_YEAR / NOW_YEAR+1
-        for fallback_y, u in ((NOW_YEAR, FULL_2026_URL), (NOW_YEAR + 1, FULL_2027_URL)):
-            page, via, arch = fetch_bea(u, "Personal Income and Outlays")
-            ym = re.search(r"<h1[^>]*>[^<]*?(20\d{2})\s+News\s+Release\s+Schedule", page, re.I) or re.search(r"<title[^>]*>[^<]*?(20\d{2})[^<]*Schedule", page, re.I)
-            y = int(ym.group(1)) if ym else fallback_y
-            rows = parse_schedule(page, y)
-            if not rows:
-                raise RuntimeError("%d 年日程未解析到 Personal Income and Outlays" % y)
-            year_to_url[y] = u
-            sched_meta[str(y)] = {"url": u, "via": via, "archiveUrl": arch, "count": len(rows)}
-            sched.extend(rows)
+        # [FIX-H11] 并发拉取两年日程并从页面标题/正文动态提取年份
+        with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+            sched_futs = [
+                (fallback_y, u, pool.submit(fetch_bea, u, "Personal Income and Outlays"))
+                for fallback_y, u in ((NOW_YEAR, FULL_2026_URL), (NOW_YEAR + 1, FULL_2027_URL))
+            ]
+            for fallback_y, u, fut in sched_futs:
+                page, via, arch = fut.result()
+                ym = re.search(r"<h1[^>]*>[^<]*?(20\d{2})\s+News\s+Release\s+Schedule", page, re.I) or re.search(r"<title[^>]*>[^<]*?(20\d{2})[^<]*Schedule", page, re.I)
+                y = int(ym.group(1)) if ym else fallback_y
+                rows = parse_schedule(page, y)
+                if not rows:
+                    raise RuntimeError("%d 年日程未解析到 Personal Income and Outlays" % y)
+                year_to_url[y] = u
+                sched_meta[str(y)] = {"url": u, "via": via, "archiveUrl": arch, "count": len(rows)}
+                sched.extend(rows)
     except Exception as e:
         log("日程获取失败：%s；保留旧文件" % e)
         if os.path.exists(OUT):
             mark_stale_file("BEA 发布日程获取失败：%s" % e)
             return 0
         return 1
-    # 机器可读发布日期交叉核对
-    rd_check = {"url": RD_JSON_URL, "ok": None, "note": None}
-    try:
-        st, txt = _get(RD_JSON_URL)
-        rd = json.loads(txt).get("Personal Income and Outlays", {}).get("release_dates", [])
-        rd_dates = sorted({dt.datetime.fromisoformat(x).astimezone(ET_TZ).date().isoformat() for x in rd})
-        mine = sorted(s["releaseDate"].isoformat() for s in sched)
-        rd_in = [d for d in rd_dates if int(d[:4]) in YEARS]
-        rd_check["ok"] = rd_in == mine
-        rd_check["dates"] = rd_in
-        if not rd_check["ok"]:
-            rd_check["note"] = "BEA 机器可读发布日期与日程页不一致：日程页 %s；机器可读 %s" % (mine, rd_in)
-            log(rd_check["note"])
-    except Exception as e:
-        rd_check["note"] = "BEA 机器可读发布日期获取失败：%s" % e
-    try:
-        nipa = fetch_nipa()
-    except Exception as e:
-        log("BEA NIPA 数据表获取失败：%s；保留旧文件" % e)
-        if os.path.exists(OUT):
-            mark_stale_file("BEA NIPA 月度数据表（Table 2.8.4）获取失败：%s" % e)
-            return 0
-        return 1
-    fred = fetch_fred()
+
+    # 并发拉取：BEA 机器可读发布日期 + NIPA 月度表 XLSX + FRED 交叉核对
+    def _fetch_rd():
+        st, txt = _get(RD_JSON_URL, timeout=25, tries=2)
+        return json.loads(txt)
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
+        fut_rd = pool.submit(_fetch_rd)
+        fut_nipa = pool.submit(fetch_nipa)
+        fut_fred = pool.submit(fetch_fred)
+
+        rd_check = {"url": RD_JSON_URL, "ok": None, "note": None}
+        try:
+            rd = fut_rd.result().get("Personal Income and Outlays", {}).get("release_dates", [])
+            rd_dates = sorted({dt.datetime.fromisoformat(x).astimezone(ET_TZ).date().isoformat() for x in rd})
+            mine = sorted(s["releaseDate"].isoformat() for s in sched)
+            rd_in = [d for d in rd_dates if int(d[:4]) in YEARS]
+            rd_check["ok"] = rd_in == mine
+            rd_check["dates"] = rd_in
+            if not rd_check["ok"]:
+                rd_check["note"] = "BEA 机器可读发布日期与日程页不一致：日程页 %s；机器可读 %s" % (mine, rd_in)
+                log(rd_check["note"])
+        except Exception as e:
+            rd_check["note"] = "BEA 机器可读发布日期获取失败：%s" % e
+        try:
+            nipa = fut_nipa.result()
+        except Exception as e:
+            log("BEA NIPA 数据表获取失败：%s；保留旧文件" % e)
+            if os.path.exists(OUT):
+                mark_stale_file("BEA NIPA 月度数据表（Table 2.8.4）获取失败：%s" % e)
+                return 0
+            return 1
+        try:
+            fred = fut_fred.result()
+        except Exception:
+            fred = None
+
     fred_status = {"checked": fred is not None, "mismatches": []}
     if fred is None:
         fred_status["note"] = "本次 FRED CSV 获取失败（FRED 对自动访问偶发返回 403 或超时），未做 FRED 交叉核对；指数水平以 BEA 官方 Table 2.8.4 为准。"
@@ -516,6 +587,38 @@ def main():
 
     releases, stale_ids = [], []
     sched.sort(key=lambda s: s["releaseDate"])
+
+    # 先筛选可复用的历史不可变新闻稿，其余新发布/近14天/缺失项并发抓取
+    prefetched = {}
+    to_fetch = []
+    reused_cnt = 0
+    for s in sched:
+        d = s["releaseDate"]
+        rid = "pce-" + d.strftime("%Y%m%d")
+        release_dt = dt.datetime(d.year, d.month, d.day, int(s["timeEt"][:2]), int(s["timeEt"][3:]), tzinfo=ET_TZ)
+        if now_et < release_dt or not s["url"]:
+            continue
+        hit = _reuse_cached_release(old.get(rid), s["url"], s["refs"], d, today_et)
+        if hit is not None:
+            prefetched[rid] = hit
+            reused_cnt += 1
+        else:
+            to_fetch.append((rid, s["url"], s["refs"]))
+
+    if to_fetch:
+        def _dl_one(url, refs):
+            page, rel_via, rel_arch = fetch_bea(url, "Personal Income and Outlays")
+            return parse_release(page, refs), rel_via, rel_arch
+
+        with concurrent.futures.ThreadPoolExecutor(max_workers=min(4, len(to_fetch))) as pool:
+            fmap = {rid: (url, pool.submit(_dl_one, url, refs)) for rid, url, refs in to_fetch}
+            for rid, (url, fut) in fmap.items():
+                try:
+                    prefetched[rid] = fut.result()
+                except Exception as e:
+                    log("新闻稿获取失败 %s: %s" % (url, e))
+    log("PCE 新闻稿：复用历史缓存 %d 篇，本次并发拉取 %d 篇" % (reused_cnt, len(to_fetch)))
+
     for s in sched:
         d = s["releaseDate"]
         rid = "pce-" + d.strftime("%Y%m%d")
@@ -527,14 +630,8 @@ def main():
                 "scheduleUrl": year_to_url.get(d.year, FULL_2026_URL if d.year == NOW_YEAR else FULL_2027_URL)}
         release_dt = dt.datetime(d.year, d.month, d.day, int(s["timeEt"][:2]), int(s["timeEt"][3:]), tzinfo=ET_TZ)
         due = now_et >= release_dt
-        parsed, rel_via, rel_arch = None, None, None
+        parsed, rel_via, rel_arch = prefetched.get(rid, (None, None, None))
         url = s["url"]
-        if due and url:
-            try:
-                page, rel_via, rel_arch = fetch_bea(url, "Personal Income and Outlays")
-                parsed = parse_release(page, refs)
-            except Exception as e:
-                log("新闻稿获取失败 %s: %s" % (url, e))
         if due and parsed is None and not url:
             # 日程页未附链接时，按 BEA 新闻稿 URL 规则尝试
             pass
