@@ -241,9 +241,11 @@ html[data-theme="dark"] .sd-drop { box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5); }
 .mk { font-size: 11px; border-radius: 4px; padding: 1px 6px; white-space: nowrap; flex-shrink: 0; border: 1px solid transparent; }
 .mk-us { color: #1d4ed8; background: rgba(37, 99, 235, 0.10); }
 .mk-hk { color: #b45309; background: rgba(217, 119, 6, 0.12); }
+.mk-cn { color: #b91c1c; background: rgba(220, 38, 38, 0.10); }
 .mk-search { color: var(--text-2); background: var(--surface-2); border-color: var(--border); }
 html[data-theme="dark"] .mk-us { color: #93c5fd; background: rgba(96, 165, 250, 0.14); }
 html[data-theme="dark"] .mk-hk { color: #fbbf24; background: rgba(251, 191, 36, 0.14); }
+html[data-theme="dark"] .mk-cn { color: #fca5a5; background: rgba(248, 113, 113, 0.16); }
 .stock-title .mk { margin-left: 8px; vertical-align: middle; font-weight: 500; }
 .sd-empty { padding: 14px 10px; color: var(--text-2); font-size: 13px; }
 .sd-foot { display: flex; justify-content: space-between; gap: 8px; padding: 6px 8px 2px; border-top: 1px solid var(--border); margin-top: 4px; }

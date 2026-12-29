@@ -10,11 +10,12 @@
   if (!SD) return;
   var state = SD.state;
   var esc = SD.esc, isNum = SD.isNum;
+  var safeUrl = SD.safeUrl || function (u) { return /^https?:\/\//i.test(u || "") ? u : "#"; };
   var LS_PINS = "stockdash.pins.v1";
   var LS_ADHOC = "stockdash.adhoc.v1";
   var LS_RECENT = "stockdash.recentSearch.v1";
 
-  var U = { loaded: false, loading: null, rows: [], t2s: {}, aliases: {}, counts: { US: 0, HK: 0 }, updatedAt: null, error: null };
+  var U = { loaded: false, loading: null, rows: [], t2s: {}, aliases: {}, counts: { US: 0, HK: 0, CN: 0 }, updatedAt: null, error: null };
   var pins = [];
   var adhoc = null;          // 当前打开但未加入自选的搜索股票
   var quotes = {};           // gtSymbol -> quote
@@ -25,6 +26,21 @@
   function $(s, r) { return (r || document).querySelector(s); }
   function lsGet(k, d) { try { var v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }
   function lsSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+  function inferMarketFromSym(sym) {
+    var s = String(sym || "").toUpperCase();
+    if (/\.HK$/.test(s)) return "HK";
+    if (/\.(SS|SZ|BJ)$/.test(s)) return "CN";
+    if (/\.K[SQ]$/.test(s)) return "KR";
+    return "US";
+  }
+  function cnExLabel(ex, sym) {
+    var e = String(ex || "").toUpperCase();
+    var s = String(sym || "").toUpperCase();
+    if (e === "SSE" || /\.SS$/.test(s)) return "上交所";
+    if (e === "SZSE" || /\.SZ$/.test(s)) return "深交所";
+    if (e === "BSE" || /\.BJ$/.test(s)) return "北交所";
+    return "沪深京";
+  }
 
   // ------------------------------------------------------------ universe
   function loadUniverse() {
@@ -38,11 +54,12 @@
       var t = d.t2s || "";
       for (var i = 0; i + 1 < t.length; i += 2) U.t2s[t[i]] = t[i + 1];
       U.aliases = d.aliases || {};
-      U.counts = d.counts || U.counts;
+      var dc = d.counts || {};
+      U.counts = { US: dc.US || 0, HK: dc.HK || 0, CN: dc.CN || 0 };
       U.updatedAt = d.updatedAt;
       U.rows = (d.rows || []).map(function (r, idx) {
         var sym = r[0], market = r[4];
-        var code = market === "HK" ? sym.replace(/\.HK$/, "") : sym;
+        var code = market === "HK" ? sym.replace(/\.HK$/, "") : market === "CN" ? sym.replace(/\.(SS|SZ|BJ)$/i, "") : sym;
         var row = {
           symbol: sym, zh: r[1] || "", en: r[2] || "", ex: r[3] || "", market: market,
           code: code, codeNum: market === "HK" ? String(parseInt(code, 10)) : "",
@@ -77,7 +94,7 @@
 
   // ------------------------------------------------------------ matching
   function codeForms(q) {
-    // 输入若是港股代码，返回去零后的数字形式
+    // 输入若是港股代码（1~5位数字），返回去零后的数字形式；6位数字留给 A 股精确匹配
     var m = /^(\d{1,5})(HK)?$/.exec(q);
     if (!m) return null;
     return String(parseInt(m[1], 10));
@@ -89,6 +106,9 @@
         if (r.codeNum === qCode) return 1000;
         if (r.code.indexOf(q) === 0 || r.codeNum.indexOf(qCode) === 0) best = Math.max(best, 700 - r.code.length);
       }
+    } else if (r.market === "CN") {
+      if (r.code === q || r.symN === q) return 1000;
+      if (r.code.indexOf(q) === 0) best = Math.max(best, 740 - r.code.length);
     } else {
       if (r.symN === q) return 1000;
       if (r.symN.indexOf(q) === 0) best = Math.max(best, 760 - r.symN.length);
@@ -111,7 +131,7 @@
         if (p > 0) best = Math.max(best, 520 - p - r.enN.length * 0.1);
       }
     }
-    if (r.market !== "HK" && q.length >= 2 && best < 500 && r.symN.indexOf(q) > 0) best = Math.max(best, 450);
+    if (r.market !== "HK" && r.market !== "CN" && q.length >= 2 && best < 500 && r.symN.indexOf(q) > 0) best = Math.max(best, 450);
     return best;
   }
   function popularity(r) {
@@ -146,7 +166,7 @@
     return pins.some(function (p) { return p.symbol === sym; });
   }
   function trackedFor(row) {
-    // 是否属于看板原本追踪的 5 只股票（有本地整理数据，即使曾从自选移除也能检索并重新加入）
+    // 是否属于看板追踪股票（有本地整理数据，即使曾从自选移除也能检索并重新加入）
     var map = SD.baseStockMap ? SD.baseStockMap() : null;
     if (map) {
       if (map[row.symbol]) return map[row.symbol];
@@ -170,33 +190,51 @@
     return { symbol: r.symbol, zh: r.zh, en: r.en, ex: r.ex, market: r.market };
   }
   function dynStock(meta) {
-    var hk = meta.market === "HK";
-    var kr = meta.market === "KR" || /\.K[SQ]$/i.test(meta.symbol || "");
+    var mk = meta.market || inferMarketFromSym(meta.symbol);
+    var hk = mk === "HK";
+    var cn = mk === "CN" || /\.(SS|SZ|BJ)$/i.test(meta.symbol || "");
+    var kr = mk === "KR" || /\.K[SQ]$/i.test(meta.symbol || "");
     var name = meta.zh || meta.en || meta.symbol;
     // [FIX-H3] 原先 meta.ex 为空时拼出 tvSymbol: ":MSFT" 导致 TradingView 全部组件报错，且非默认韩股被误判为美股 USD
     var ex = String(meta.ex || "").trim();
+    var cnCode = cn ? String(meta.symbol || "").replace(/\.(SS|SZ|BJ)$/i, "") : "";
+    var cnEx = cn ? (ex || (/\.SS$/i.test(meta.symbol) ? "SSE" : /\.BJ$/i.test(meta.symbol) ? "BSE" : "SZSE")) : "";
     var tvSym = hk
       ? "HKEX:" + String(parseInt(meta.symbol, 10))
-      : kr
-        ? "KRX:" + String(meta.symbol || "").replace(/\.K[SQ]$/i, "")
-        : (ex ? (ex === "AMEX" ? "AMEX:" : ex + ":") + meta.symbol : meta.symbol);
+      : cn
+        ? cnEx + ":" + cnCode
+        : kr
+          ? "KRX:" + String(meta.symbol || "").replace(/\.K[SQ]$/i, "")
+          : (ex ? (ex === "AMEX" ? "AMEX:" : ex + ":") + meta.symbol : meta.symbol);
     return {
-      ticker: meta.symbol, dynamic: true, meta: meta, name: name, nameEn: meta.en,
-      currency: hk ? "HKD" : kr ? "KRW" : "USD", market: kr ? "KR" : meta.market,
-      exchange: hk ? "HKEX（港交所）" : kr ? "KRX（韩国交易所）" : (ex ? "美股 " + ex : "美股"),
+      ticker: meta.symbol, dynamic: true, meta: Object.assign({}, meta, { market: cn ? "CN" : kr ? "KR" : hk ? "HK" : "US", ex: cn ? cnEx : ex }),
+      name: name, nameEn: cn ? "" : meta.en,
+      currency: hk ? "HKD" : cn ? "CNY" : kr ? "KRW" : "USD",
+      market: cn ? "CN" : kr ? "KR" : hk ? "HK" : "US",
+      exchange: hk ? "HKEX（港交所）" : cn ? ("A股 " + cnExLabel(cnEx, meta.symbol)) : kr ? "KRX（韩国交易所）" : (ex ? "美股 " + ex : "美股"),
       tvSymbol: tvSym
     };
   }
   function gtSymbol(meta) {
-    if (meta.market === "HK") {
-      var c = meta.symbol.replace(/\.HK$/, "");
+    var sym = String((meta && meta.symbol) || "").toUpperCase();
+    var mk = (meta && meta.market) || inferMarketFromSym(sym);
+    if (mk === "HK") {
+      var c = sym.replace(/\.HK$/, "");
       while (c.length < 5) c = "0" + c;
       return "hk" + c;
     }
-    if (meta.market === "KR" || /\.K[SQ]$/i.test(meta.symbol || "")) {
-      return "kr" + String(meta.symbol || "").replace(/\.K[SQ]$/i, "");
+    if (mk === "CN" || /\.(SS|SZ|BJ)$/.test(sym)) {
+      if (/\.SS$/.test(sym)) return "sh" + sym.replace(/\.SS$/, "");
+      if (/\.SZ$/.test(sym)) return "sz" + sym.replace(/\.SZ$/, "");
+      if (/\.BJ$/.test(sym)) return "bj" + sym.replace(/\.BJ$/, "");
+      var code6 = sym.replace(/\D/g, "");
+      var pfx = (meta && meta.ex === "SSE") || /^6/.test(code6) ? "sh" : ((meta && meta.ex === "BSE") || /^[489]/.test(code6) ? "bj" : "sz");
+      return pfx + code6;
     }
-    return "us" + meta.symbol;
+    if (mk === "KR" || /\.K[SQ]$/.test(sym)) {
+      return "kr" + sym.replace(/\.K[SQ]$/, "");
+    }
+    return "us" + sym;
   }
 
   window.StockDashHooks.makeDynStock = dynStock;
@@ -225,13 +263,13 @@
     if (!isPinned(sym)) {
       var bm = SD.baseStockMap ? SD.baseStockMap() : {};
       if (bm[sym]) {
-        adhoc = { symbol: sym, zh: bm[sym].name || sym, en: bm[sym].nameEn || "", ex: "", market: /\.KS$/i.test(sym) ? "KR" : /\.HK$/i.test(sym) ? "HK" : "US", base: true };
+        adhoc = { symbol: sym, zh: bm[sym].name || sym, en: bm[sym].nameEn || "", ex: "", market: inferMarketFromSym(sym), base: true };
       } else {
         var custom = SD.watchlist && SD.watchlist.getCustom ? SD.watchlist.getCustom() : {};
         var uHit = U.bySymbol && (U.bySymbol[sym] || U.bySymbol[sym.toUpperCase()]);
         if (custom && custom[sym]) adhoc = custom[sym];
-        else if (uHit) adhoc = { symbol: uHit.symbol, zh: uHit.zh || name || uHit.symbol, en: uHit.en || "", ex: uHit.ex || String(ex || ""), market: uHit.market || "US" };
-        else adhoc = { symbol: sym, zh: name || sym, en: "", ex: String(ex || ""), market: /\.HK$/i.test(sym) ? "HK" : /\.K[SQ]$/i.test(sym) ? "KR" : "US" };
+        else if (uHit) adhoc = { symbol: uHit.symbol, zh: uHit.zh || name || uHit.symbol, en: uHit.en || "", ex: uHit.ex || String(ex || ""), market: uHit.market || inferMarketFromSym(uHit.symbol) };
+        else adhoc = { symbol: sym, zh: name || sym, en: "", ex: String(ex || ""), market: inferMarketFromSym(sym) };
       }
       lsSet(LS_ADHOC, adhoc);
       rememberPreview(adhoc);
@@ -261,7 +299,7 @@
     if (adhoc && adhoc.symbol === sym) return;
     var bm = SD.baseStockMap ? SD.baseStockMap() : {};
     if (bm[sym]) {
-      adhoc = { symbol: sym, zh: bm[sym].name || sym, en: bm[sym].nameEn || "", ex: "", market: /\.K[SQ]$/i.test(sym) ? "KR" : /\.HK$/i.test(sym) ? "HK" : "US", base: true };
+      adhoc = { symbol: sym, zh: bm[sym].name || sym, en: bm[sym].nameEn || "", ex: "", market: inferMarketFromSym(sym), base: true };
     } else if (U.loaded && U.bySymbol[sym]) {
       adhoc = metaFromRow(U.bySymbol[sym]);
       rememberPreview(adhoc);
@@ -270,7 +308,7 @@
       if (c && c[sym] && typeof c[sym] === "object") {
         adhoc = c[sym];
       } else {
-        adhoc = { symbol: sym, zh: sym, en: "", ex: "", market: /\.K[SQ]$/i.test(sym) ? "KR" : /\.HK$/i.test(sym) ? "HK" : "US" };
+        adhoc = { symbol: sym, zh: sym, en: "", ex: "", market: inferMarketFromSym(sym) };
         loadUniverse().then(function () {
           var row = U.bySymbol[sym];
           if (!row) return;
@@ -323,6 +361,13 @@
     }).then(function (b) { return new TextDecoder("gbk").decode(b); });
   }
   function num(v) { var n = parseFloat(v); return isFinite(n) ? n : null; }
+  function normQuoteTime(raw) {
+    var s = String(raw || "").trim();
+    if (/^\d{14}$/.test(s)) {
+      return s.slice(0, 4) + "-" + s.slice(4, 6) + "-" + s.slice(6, 8) + " " + s.slice(8, 10) + ":" + s.slice(10, 12) + ":" + s.slice(12, 14);
+    }
+    return s;
+  }
   function parseQuotes(text) {
     var res = {};
     text.split(";").forEach(function (line) {
@@ -331,12 +376,25 @@
       var key = m[1], f = m[2].split("~");
       if (f.length < 35 || !f[3]) { res[key] = null; return; }
       var hk = key.indexOf("hk") === 0;
+      var cn = /^(sh|sz|bj)/.test(key);
       var q = {
         key: key, name: f[1], price: num(f[3]), prevClose: num(f[4]), open: num(f[5]), volume: num(f[6]),
-        time: f[30], change: num(f[31]), pct: num(f[32]), high: num(f[33]), low: num(f[34]),
-        hi52: num(f[48]), lo52: num(f[49])
+        time: normQuoteTime(f[30]), change: num(f[31]), pct: num(f[32]), high: num(f[33]), low: num(f[34]),
+        hi52: cn ? null : num(f[48]), lo52: cn ? null : num(f[49])
       };
-      if (hk) {
+      if (cn) {
+        q.currency = "CNY";
+        q.turnoverWan = num(f[37]); // A 股成交额单位为万元
+        q.turnoverRate = num(f[38]);
+        q.pe = num(f[39]);
+        q.amplitude = num(f[43]);
+        q.floatMcap = num(f[44]);
+        q.mcap = num(f[45]);
+        q.pb = num(f[46]);
+        q.limitUp = num(f[47]);
+        q.limitDown = num(f[48]);
+        q.suffix = f[2];
+      } else if (hk) {
         q.currency = f[75] || "HKD";
         q.turnover = num(f[37]);
         q.pe = num(f[39]); q.pb = num(f[47]); q.amplitude = num(f[43]);
@@ -380,23 +438,37 @@
     // [FIX-B4] 原先 klines 会话内永不过期且 fetch 无超时；补齐 5 分钟 TTL 与 10 秒超时
     if (klines[ck] && klinesAt[ck] && (Date.now() - klinesAt[ck] < KLINE_TTL_MS)) return Promise.resolve(klines[ck]);
     var n = period === "day" ? 320 : 160;
-    var url;
+    var urls;
     if (meta.market === "HK") {
-      url = "https://web.ifzq.gtimg.cn/appstock/app/hkfqkline/get?param=" + key + "," + period + ",,," + n + ",qfq";
+      urls = ["https://web.ifzq.gtimg.cn/appstock/app/hkfqkline/get?param=" + key + "," + period + ",,," + n + ",qfq"];
+    } else if (meta.market === "CN") {
+      urls = [
+        "https://web.ifzq.gtimg.cn/appstock/app/newfqkline/get?param=" + key + "," + period + ",,," + n + ",qfq",
+        "https://web.ifzq.gtimg.cn/appstock/app/fqkline/get?param=" + key + "," + period + ",,," + n + ",qfq"
+      ];
     } else {
       var suf = q && q.suffix && /\./.test(q.suffix) ? q.suffix : meta.symbol + (meta.ex === "NYSE" ? ".N" : meta.ex === "AMEX" ? ".AM" : ".OQ");
-      url = "https://web.ifzq.gtimg.cn/appstock/app/usfqkline/get?param=us" + suf + "," + period + ",,," + n + ",qfq";
+      urls = ["https://web.ifzq.gtimg.cn/appstock/app/usfqkline/get?param=us" + suf + "," + period + ",,," + n + ",qfq"];
     }
-    return fetchWithTimeout(url).then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); }).then(function (d) {
-      var data = d && d.data ? d.data[Object.keys(d.data)[0]] : null;
-      if (!data) throw new Error("无 K 线数据");
-      var arr = data["qfq" + period] || data[period] || data.qfqday || data.day;
-      var bars = parseBars(arr);
-      if (!bars.length) throw new Error("无 K 线数据");
-      klines[ck] = bars;
-      klinesAt[ck] = Date.now();
-      return bars;
-    });
+    var idx = 0;
+    function tryNext(lastErr) {
+      if (idx >= urls.length) return Promise.reject(lastErr || new Error("无 K 线数据"));
+      var url = urls[idx++];
+      return fetchWithTimeout(url).then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); }).then(function (d) {
+        var data = d && d.data ? d.data[Object.keys(d.data)[0]] : null;
+        if (!data) throw new Error("无 K 线数据");
+        var arr = data["qfq" + period] || data[period] || data.qfqday || data.day;
+        var bars = parseBars(arr);
+        if (!bars.length) throw new Error("无 K 线数据");
+        klines[ck] = bars;
+        klinesAt[ck] = Date.now();
+        return bars;
+      }).catch(function (err) {
+        if (idx < urls.length) return tryNext(err);
+        throw err;
+      });
+    }
+    return tryNext();
   }
 
   // ------------------------------------------------------------ formatting
@@ -423,6 +495,11 @@
     if (v >= 1e4) return (v / 1e4).toFixed(1) + " 万";
     return String(Math.round(v));
   }
+  function bigTurnoverWan(v) {
+    if (!isNum(v) || v < 0) return "—";
+    if (v >= 10000) return (v / 10000).toFixed(2) + " 亿元";
+    return v.toFixed(v >= 100 ? 0 : 1) + " 万元";
+  }
   function chgStr(v, cur) {
     if (!isNum(v)) return "";
     return (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v).toFixed(2);
@@ -432,6 +509,7 @@
   var input, drop, wrap;
   function marketBadge(r) {
     if (r.market === "HK") return '<span class="mk mk-hk">港股 HKEX</span>';
+    if (r.market === "CN") return '<span class="mk mk-cn">A股 ' + esc(cnExLabel(r.ex, r.symbol)) + "</span>";
     return '<span class="mk mk-us">美股 ' + esc(r.ex) + "</span>";
   }
   function renderDropdown() {
@@ -439,13 +517,18 @@
     if (!search.open) { drop.hidden = true; input.setAttribute("aria-expanded", "false"); return; }
     drop.hidden = false;
     input.setAttribute("aria-expanded", "true");
-    var h = '<div class="sd-filters" role="group" aria-label="市场筛选">' + [["ALL", "全部"], ["US", "美股"], ["HK", "港股"]].map(function (o) {
+    var countText = "";
+    if (U.loaded) {
+      countText = "美股 " + U.counts.US.toLocaleString("en-US") + " · 港股 " + U.counts.HK.toLocaleString("en-US");
+      if (U.counts.CN) countText += " · A 股 " + U.counts.CN.toLocaleString("en-US");
+    }
+    var h = '<div class="sd-filters" role="group" aria-label="市场筛选">' + [["ALL", "全部"], ["US", "美股"], ["HK", "港股"], ["CN", "A 股"]].map(function (o) {
       return '<button type="button" data-sd-market="' + o[0] + '" aria-pressed="' + (search.market === o[0]) + '">' + o[1] + "</button>";
-    }).join("") + '<span class="sd-count muted small">' + (U.loaded ? "美股 " + U.counts.US.toLocaleString("en-US") + " · 港股 " + U.counts.HK.toLocaleString("en-US") : "") + "</span></div>";
+    }).join("") + '<span class="sd-count muted small">' + countText + "</span></div>";
     if (U.error) {
       h += '<div class="sd-empty">股票名单加载失败（' + esc(U.error) + "）。请检查网络后重试。</div>";
     } else if (!U.loaded) {
-      h += '<div class="sd-empty">正在加载美股 / 港股搜索名单…</div>';
+      h += '<div class="sd-empty">正在加载美股 / 港股 / A 股搜索名单…</div>';
     } else if (!search.q.trim()) {
       var recent = lsGet(LS_RECENT, []);
       var recRows = (Array.isArray(recent) ? recent : []).map(function (s) { return U.bySymbol[s]; }).filter(Boolean);
@@ -453,15 +536,15 @@
         h += '<div class="sd-sec muted small">最近查看</div>' + recRows.map(function (r, i) { return resultHtml(r, i); }).join("");
         search.results = recRows;
       } else {
-        h += '<div class="sd-empty">输入股票代码、中文名或英文名，例如 <b>AAPL</b>、<b>苹果</b>、<b>0700</b>、<b>腾讯</b>。<br>支持简体 / 繁体中文，共收录美股 ' + U.counts.US.toLocaleString("en-US") + " 只、港股 " + U.counts.HK.toLocaleString("en-US") + " 只。</div>";
+        h += '<div class="sd-empty">输入股票代码、中文名、拼音或英文名，例如 <b>AAPL</b>、<b>0700</b>、<b>腾讯</b>、<b>600519</b>、<b>茅台</b>。<br>支持简体 / 繁体中文与拼音首字母，共收录美股 ' + U.counts.US.toLocaleString("en-US") + " 只、港股 " + U.counts.HK.toLocaleString("en-US") + " 只" + (U.counts.CN ? "、A 股 " + U.counts.CN.toLocaleString("en-US") + " 只" : "") + "。</div>";
         search.results = [];
       }
     } else if (!search.results.length) {
-      h += '<div class="sd-empty">没有找到与 “' + esc(search.q) + '” 匹配的' + (search.market === "US" ? "美股" : search.market === "HK" ? "港股" : "股票") + "。</div>";
+      h += '<div class="sd-empty">没有找到与 “' + esc(search.q) + '” 匹配的' + (search.market === "US" ? "美股" : search.market === "HK" ? "港股" : search.market === "CN" ? "A 股" : "股票") + "。</div>";
     } else {
       h += search.results.map(function (r, i) { return resultHtml(r, i); }).join("");
     }
-    h += '<div class="sd-foot muted small"><span>↑↓ 选择 · Enter 打开 · Esc 关闭</span><span>名单来源：NASDAQ Trader / 港交所</span></div>';
+    h += '<div class="sd-foot muted small"><span>↑↓ 选择 · Enter 打开 · Esc 关闭</span><span>名单来源：NASDAQ Trader / 港交所 / 巨潮资讯</span></div>';
     drop.innerHTML = h;
     var act = drop.querySelector(".sd-item.active");
     if (act && act.scrollIntoView) act.scrollIntoView({ block: "nearest" });
@@ -518,7 +601,7 @@
     if (tr) {
       // 默认追踪股票若已被用户移出自选，不自动加回：仅作为预览打开，由用户决定是否「+ 加入自选」
       if (!isPinned(tr.ticker)) {
-        adhoc = { symbol: tr.ticker, zh: tr.name || tr.ticker, en: tr.nameEn || "", ex: "", market: /\.KS$/i.test(tr.ticker) ? "KR" : "US", base: true };
+        adhoc = { symbol: tr.ticker, zh: tr.name || tr.ticker, en: tr.nameEn || "", ex: "", market: inferMarketFromSym(tr.ticker), base: true };
         lsSet(LS_ADHOC, adhoc);
       }
       state.view = tr.ticker;
@@ -539,7 +622,7 @@
     wrap = document.createElement("div");
     wrap.className = "sd-search";
     wrap.innerHTML = '<div class="sd-box"><span class="sd-icon" aria-hidden="true">⌕</span>' +
-      '<input id="sd-input" type="search" autocomplete="off" spellcheck="false" enterkeyhint="search" role="combobox" aria-expanded="false" aria-controls="sd-drop" aria-autocomplete="list" placeholder="搜索美股 / 港股：代码、中文名、英文名" aria-label="搜索美股和港股">' +
+      '<input id="sd-input" type="search" autocomplete="off" spellcheck="false" enterkeyhint="search" role="combobox" aria-expanded="false" aria-controls="sd-drop" aria-autocomplete="list" placeholder="搜索美股 / 港股 / A 股：代码、中文名、拼音、英文名" aria-label="搜索美股、港股和 A 股">' +
       '<kbd class="sd-kbd" aria-hidden="true">/</kbd></div>' +
       '<div id="sd-drop" class="sd-drop" role="listbox" hidden></div>';
     var themeBtn = $("#theme-toggle");
@@ -608,30 +691,43 @@
 
   // ------------------------------------------------------------ dynamic stock view
   function links(s) {
-    var m = s.meta, hk = m.market === "HK", kr = m.market === "KR" || /\.K[SQ]$/i.test(m.symbol || "");
+    var m = s.meta, hk = m.market === "HK", cn = m.market === "CN" || /\.(SS|SZ|BJ)$/i.test(m.symbol || ""), kr = m.market === "KR" || /\.K[SQ]$/i.test(m.symbol || "");
     var code5 = hk ? (function () { var c = m.symbol.replace(/\.HK$/, ""); while (c.length < 5) c = "0" + c; return c; })() : "";
-    var codeShort = hk ? String(parseInt(m.symbol, 10)) : (kr ? m.symbol.replace(/\.K[SQ]$/i, "") : m.symbol);
+    var cnCode = cn ? String(m.symbol || "").replace(/\.(SS|SZ|BJ)$/i, "") : "";
+    var cnEx = cn ? (String(m.ex || "").trim() || (/\.SS$/i.test(m.symbol) ? "SSE" : /\.BJ$/i.test(m.symbol) ? "BSE" : "SZSE")) : "";
+    var cnGt = cn ? gtSymbol(m) : "";
+    var codeShort = hk ? String(parseInt(m.symbol, 10)) : (kr ? m.symbol.replace(/\.K[SQ]$/i, "") : cn ? cnCode : m.symbol);
     var ex = String(m.ex || "").trim();
     var tvPath = hk
       ? "HKEX-" + codeShort
-      : kr
-        ? "KRX-" + codeShort
-        : (ex ? (ex === "AMEX" ? "AMEX" : ex) + "-" : "") + m.symbol.replace(".", "-");
+      : cn
+        ? cnEx + "-" + cnCode
+        : kr
+          ? "KRX-" + codeShort
+          : (ex ? (ex === "AMEX" ? "AMEX" : ex) + "-" : "") + m.symbol.replace(".", "-");
     var L = [];
-    // [FIX-H3] 原先 m.ex 为空时拼出 /symbols/-MSFT/ 失效链接；改用 tvPath 且补齐韩股 KRX 链接
-    L.push(["TradingView", "https://www.tradingview.com/symbols/" + tvPath + "/"]);
-    L.push(["Yahoo Finance", "https://finance.yahoo.com/quote/" + encodeURIComponent(hk ? (codeShort.length < 4 ? ("0000" + codeShort).slice(-4) : codeShort) + ".HK" : kr ? m.symbol : m.symbol.replace(".", "-")) + "/"]);
-    if (!kr) L.push(["雪球", "https://xueqiu.com/S/" + (hk ? code5 : m.symbol)]);
-    if (hk) {
-      L.push(["东方财富", "https://quote.eastmoney.com/hk/" + code5 + ".html"]);
-      L.push(["披露易（公司公告）", "https://www1.hkexnews.hk/search/titlesearch.xhtml?lang=zh"]);
-      L.push(["富途牛牛", "https://www.futunn.com/stock/" + code5 + "-HK"]);
-    } else if (!kr) {
-      L.push(["东方财富", "https://quote.eastmoney.com/us/" + m.symbol + ".html"]);
-      L.push(["SEC EDGAR 文件", "https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&ticker=" + encodeURIComponent(m.symbol) + "&type=&dateb=&owner=include&count=40"]);
-      L.push(["富途牛牛", "https://www.futunn.com/stock/" + m.symbol + "-US"]);
+    if (cn) {
+      L.push(["东方财富", "https://quote.eastmoney.com/" + cnGt + ".html"]);
+      L.push(["雪球", "https://xueqiu.com/S/" + cnGt.toUpperCase()]);
+      L.push(["巨潮资讯（官方公告）", "https://www.cninfo.com.cn/new/fulltextSearch?notautosubmit=&keyWord=" + encodeURIComponent(cnCode)]);
+      L.push(["TradingView", "https://www.tradingview.com/symbols/" + tvPath + "/"]);
+      L.push(["Google 新闻", "https://news.google.com/search?q=" + encodeURIComponent((m.zh || m.en || cnCode) + " " + cnCode) + "&hl=zh-CN"]);
+    } else {
+      // [FIX-H3] 原先 m.ex 为空时拼出 /symbols/-MSFT/ 失效链接；改用 tvPath 且补齐韩股 KRX 链接
+      L.push(["TradingView", "https://www.tradingview.com/symbols/" + tvPath + "/"]);
+      L.push(["Yahoo Finance", "https://finance.yahoo.com/quote/" + encodeURIComponent(hk ? (codeShort.length < 4 ? ("0000" + codeShort).slice(-4) : codeShort) + ".HK" : kr ? m.symbol : m.symbol.replace(".", "-")) + "/"]);
+      if (!kr) L.push(["雪球", "https://xueqiu.com/S/" + (hk ? code5 : m.symbol)]);
+      if (hk) {
+        L.push(["东方财富", "https://quote.eastmoney.com/hk/" + code5 + ".html"]);
+        L.push(["披露易（公司公告）", "https://www1.hkexnews.hk/search/titlesearch.xhtml?lang=zh"]);
+        L.push(["富途牛牛", "https://www.futunn.com/stock/" + code5 + "-HK"]);
+      } else if (!kr) {
+        L.push(["东方财富", "https://quote.eastmoney.com/us/" + m.symbol + ".html"]);
+        L.push(["SEC EDGAR 文件", "https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&ticker=" + encodeURIComponent(m.symbol) + "&type=&dateb=&owner=include&count=40"]);
+        L.push(["富途牛牛", "https://www.futunn.com/stock/" + m.symbol + "-US"]);
+      }
+      L.push(["Google 新闻", "https://news.google.com/search?q=" + encodeURIComponent((m.zh || m.en) + " " + m.symbol) + "&hl=zh-CN"]);
     }
-    L.push(["Google 新闻", "https://news.google.com/search?q=" + encodeURIComponent((m.zh || m.en) + " " + m.symbol) + "&hl=zh-CN"]);
     return '<div class="ext-links">' + L.map(function (x) {
       return '<a class="ext-link" href="' + esc(x[1]) + '" target="_blank" rel="noopener noreferrer">' + esc(x[0]) + " ↗</a>";
     }).join("") + "</div>";
@@ -651,20 +747,36 @@
     if (q === undefined) return '<p class="muted small">正在获取实时报价…</p>';
     if (q === null) return '<div class="tv-fallback">暂时无法从行情接口获取 ' + esc(s.ticker) + ' 的报价（可能是网络问题，或该证券刚上市/已停牌）。可使用下方外部链接查看。</div>';
     var cur = q.currency;
-    var tzLabel = s.market === "HK" ? "（北京时间）" : s.market === "KR" ? "（首尔时间）" : "（美东时间）";
+    var cn = s.market === "CN";
+    var tzLabel = (s.market === "HK" || cn) ? "（北京时间）" : s.market === "KR" ? "（首尔时间）" : "（美东时间）";
     var h = '<div class="quote-hero"><span class="qh-price">' + px(q.price, cur) + '</span><span class="qh-chg ' + cls(q.pct) + '">' + chgStr(q.change) + "（" + pctStr(q.pct) + "）</span>" +
       '<span class="muted small">更新 ' + esc(q.time || "") + tzLabel + "</span></div>";
-    h += '<div class="stats">' +
-      stat("昨收", px(q.prevClose, cur)) +
-      stat("今开", px(q.open, cur)) +
-      stat("最高 / 最低", px(q.high, cur) + " / " + px(q.low, cur)) +
-      stat("52 周最高", px(q.hi52, cur)) +
-      stat("52 周最低", px(q.lo52, cur)) +
-      stat("成交量", bigVol(q.volume) + " 股") +
-      stat("总市值", bigYi(q.mcap, cur)) +
-      stat("市盈率", isNum(q.pe) ? q.pe.toFixed(2) : "—", isNum(q.pe) && q.pe < 0 ? "亏损" : "") +
-      stat("市净率", isNum(q.pb) && q.pb > 0 ? q.pb.toFixed(2) : "—") +
-      "</div>";
+    if (cn) {
+      h += '<div class="stats">' +
+        stat("昨收", px(q.prevClose, cur)) +
+        stat("今开", px(q.open, cur)) +
+        stat("最高 / 最低", px(q.high, cur) + " / " + px(q.low, cur)) +
+        stat("涨停 / 跌停", px(q.limitUp, cur) + " / " + px(q.limitDown, cur)) +
+        stat("成交量", bigVol(q.volume) + " 手") +
+        stat("成交额", bigTurnoverWan(q.turnoverWan)) +
+        stat("换手率", isNum(q.turnoverRate) ? q.turnoverRate.toFixed(2) + "%" : "—") +
+        stat("总市值", bigYi(q.mcap, cur)) +
+        stat("市盈率", isNum(q.pe) ? q.pe.toFixed(2) : "—", isNum(q.pe) && q.pe < 0 ? "亏损" : "") +
+        stat("市净率", isNum(q.pb) && q.pb > 0 ? q.pb.toFixed(2) : "—") +
+        "</div>";
+    } else {
+      h += '<div class="stats">' +
+        stat("昨收", px(q.prevClose, cur)) +
+        stat("今开", px(q.open, cur)) +
+        stat("最高 / 最低", px(q.high, cur) + " / " + px(q.low, cur)) +
+        stat("52 周最高", px(q.hi52, cur)) +
+        stat("52 周最低", px(q.lo52, cur)) +
+        stat("成交量", bigVol(q.volume) + " 股") +
+        stat("总市值", bigYi(q.mcap, cur)) +
+        stat("市盈率", isNum(q.pe) ? q.pe.toFixed(2) : "—", isNum(q.pe) && q.pe < 0 ? "亏损" : "") +
+        stat("市净率", isNum(q.pb) && q.pb > 0 ? q.pb.toFixed(2) : "—") +
+        "</div>";
+    }
     return h;
   }
 
@@ -677,9 +789,11 @@
 
   function dynPrice(s) {
     var hk = s.market === "HK";
-    var tv = !hk && state.priceMode === "tv";
+    var cn = s.market === "CN";
+    var noTv = hk || cn;
+    var tv = !noTv && state.priceMode === "tv";
     var h = '<div id="dyn-quote" data-sym="' + esc(s.ticker) + '">' + quoteStatsHtml(s, quotes[gtSymbol(s.meta)]) + "</div>";
-    if (!hk) {
+    if (!noTv) {
       h += '<div class="controls price-mode">' + seg("priceMode", tv ? "tv" : "kline", [["kline", "交互 K 线"], ["tv", "TradingView"]]) + "</div>";
     }
     if (tv) {
@@ -687,9 +801,9 @@
       h += '<div id="tv-fallback" class="tv-fallback" hidden>TradingView 组件加载失败（可能是网络无法访问 TradingView），可切换到「交互 K 线」。</div>';
     } else {
       h += '<div id="kx-host" class="kx-host"></div>';
-      if (hk) h += '<p class="note">港股行情因交易所授权限制无法在 TradingView 免费嵌入组件中显示，这里使用腾讯证券公开行情绘制前复权 K 线。<a href="https://www.tradingview.com/chart/?symbol=' + encodeURIComponent(s.tvSymbol) + '" target="_blank" rel="noopener noreferrer">在 TradingView 网站查看</a></p>';
+      if (noTv) h += '<p class="note">' + (cn ? "A 股" : "港股") + '行情因交易所授权限制无法在 TradingView 免费嵌入组件中显示，这里使用腾讯证券公开行情绘制前复权 K 线。<a href="https://www.tradingview.com/chart/?symbol=' + encodeURIComponent(s.tvSymbol) + '" target="_blank" rel="noopener noreferrer">在 TradingView 网站查看</a></p>';
     }
-    h += '<p class="note">报价来源：腾讯证券公开行情' + (hk ? "" : "；K 线由腾讯证券或 TradingView 提供") + "。行情可能有延迟，仅供参考。</p>";
+    h += '<p class="note">报价来源：腾讯证券公开行情' + (noTv ? "" : "；K 线由腾讯证券或 TradingView 提供") + "。行情可能有延迟，仅供参考。</p>";
     return { html: h, tv: tv, kline: !tv };
   }
 
@@ -717,14 +831,15 @@
 
   function dynFinancials(s) {
     var q = quotes[gtSymbol(s.meta)];
+    var noTv = s.market === "HK" || s.market === "CN";
     var h = '<div class="subhead" style="border-top:0;padding-top:0"><div class="h">行情接口基础指标</div></div>';
     h += '<div class="stats" id="dyn-fin-stats">' + finStats(s, q) + "</div>";
-    if (s.market !== "HK") {
+    if (!noTv) {
       h += '<div class="subhead"><div class="h">财务报表与财务指标（TradingView）</div></div>';
       h += '<div id="tv-financials" class="tradingview-widget-container tv-fin" aria-label="TradingView 财务数据"></div>';
       h += '<div id="tv-fin-fallback" class="tv-fallback" hidden>TradingView 财务组件加载失败，可使用下方外部链接查看财报。</div>';
     } else {
-      h += '<p class="secondary small" style="margin:0">这是通过搜索打开的港股，看板没有为它人工整理逐季财报。可在以下网站查看完整财务报表与业绩公告：</p>';
+      h += '<p class="secondary small" style="margin:0">这是通过搜索打开的' + (s.market === "CN" ? "A 股" : "港股") + '，看板没有为它人工整理逐季财报。可在以下网站查看完整财务报表与业绩公告：</p>';
     }
     h += links(s);
     return h;
@@ -733,17 +848,22 @@
     if (q === undefined) return '<p class="muted small">正在获取…</p>';
     if (!q) return '<p class="muted small">暂无数据</p>';
     var cur = q.currency;
+    var extra = s.market === "CN"
+      ? stat("换手率", isNum(q.turnoverRate) ? q.turnoverRate.toFixed(2) + "%" : "—")
+      : stat("52 周区间", px(q.lo52, cur) + " – " + px(q.hi52, cur));
     return stat("市盈率", isNum(q.pe) ? q.pe.toFixed(2) + " 倍" : "—") +
       stat("市净率", isNum(q.pb) && q.pb > 0 ? q.pb.toFixed(2) : "—") +
       stat("总市值", bigYi(q.mcap, cur)) +
       stat("流通市值", bigYi(q.floatMcap, cur)) +
-      stat("52 周区间", px(q.lo52, cur) + " – " + px(q.hi52, cur));
+      extra;
   }
 
   function dynAnalysis(s) {
     if (window.StockDashHooks.analysisHtml) return window.StockDashHooks.analysisHtml(s);
-    var h = '<div class="search-note">通过搜索打开的' + (s.market === "HK" ? "港股" : "美股") + "：看板只对原本追踪的 5 只股票提供人工整理的中文财报分析，这里不做自动生成，以免出现不准确的结论。</div>";
-    if (s.market !== "HK") {
+    var mkName = s.market === "HK" ? "港股" : s.market === "CN" ? "A 股" : "美股";
+    var noTv = s.market === "HK" || s.market === "CN";
+    var h = '<div class="search-note">通过搜索打开的' + mkName + "：看板只对默认追踪的股票提供人工整理的中文财报分析，这里不做自动生成，以免出现不准确的结论。</div>";
+    if (!noTv) {
       h += '<div id="tv-profile" class="tradingview-widget-container tv-profile" aria-label="TradingView 公司资料"></div>';
     }
     h += '<div class="subhead"><div class="h">查阅公司资料与公告</div></div>' + links(s);
@@ -752,9 +872,10 @@
 
   function dynValuation(s) {
     var q = quotes[gtSymbol(s.meta)];
+    var noTv = s.market === "HK" || s.market === "CN";
     var h = '<div class="stats" id="dyn-val-stats">' + finStats(s, q) + "</div>";
     h += '<p class="note">市盈率、市净率与市值来自腾讯证券公开行情，口径可能与其他平台不同。</p>';
-    if (s.market !== "HK") {
+    if (!noTv) {
       h += '<div id="tv-symbol-info" class="tradingview-widget-container tv-info" aria-label="TradingView 报价与基本面"></div>';
     }
     h += '<div class="search-note">预期市盈率、现金流、分析师目标价、下次财报日期与催化事件等需要人工整理或授权数据，搜索打开的股票暂不提供。可前往以下网站查看：</div>' + links(s);
@@ -1111,6 +1232,10 @@
     if (s.market === "HK") {
       var hkq = (m.zh || sym) + " " + sym;
       urls.push({ url: "https://news.google.com/rss/search?q=" + encodeURIComponent(hkq) + "&hl=zh-CN&gl=HK&ceid=HK:zh-Hans", src: "Google 新闻", symScoped: false });
+    } else if (s.market === "CN") {
+      var cnCode = sym.replace(/\.(SS|SZ|BJ)$/i, "");
+      var cnq = (m.zh || cnCode) + " " + cnCode;
+      urls.push({ url: "https://news.google.com/rss/search?q=" + encodeURIComponent(cnq) + "&hl=zh-CN&gl=CN&ceid=CN:zh-Hans", src: "Google 新闻", symScoped: false });
     } else {
       urls.push({ url: "https://feeds.finance.yahoo.com/rss/2.0/headline?s=" + encodeURIComponent(sym) + "&region=US&lang=en-US", src: "Yahoo Finance", symScoped: true });
       var enWord = m.en ? String(m.en).split(/\s+/)[0].replace(/[^A-Za-z0-9]/g, "") : "";
@@ -1140,19 +1265,19 @@
   }
   function renderDynNewsInner(s, entry) {
     var mode = dynNewsMode[s.ticker] || "zh";
-    var canTv = s.market !== "HK";
+    var canTv = s.market !== "HK" && s.market !== "CN";
     var bar = '<div class="dn-bar">' +
       '<span class="dn-status muted small">' + (
         mode === "tv" ? "TradingView 原版英文新闻" :
         !entry || entry.status === "loading" ? "正在拉取公开新闻并进行双源校验中译…" :
-        entry.status === "fallback" ? esc(entry.note || "实时新闻网关暂不可用，已切换 TradingView 原版") :
+        entry.status === "fallback" ? esc(entry.note || (canTv ? "实时新闻网关暂不可用，已切换 TradingView 原版" : "实时新闻网关暂不可用，可使用下方外部链接查看")) :
         (entry.translating ? "新闻已加载，正在双源校验中译…" : "公开新闻实时中译 · " + esc(dnTranslateSource(entry.srcLabel) || "实时源"))
       ) + "</span>" +
       '<span class="dn-acts">' +
         (mode === "zh" ? '<button type="button" class="btn dn-btn" data-sd-news-retry="' + esc(s.ticker) + '">刷新</button>' : "") +
         (canTv ? '<button type="button" class="btn dn-btn" data-sd-news-mode="' + (mode === "tv" ? "zh" : "tv") + '" data-sd-news-tk="' + esc(s.ticker) + '">' + (mode === "tv" ? "返回中文新闻" : "TradingView 原版") + "</button>" : "") +
       "</span></div>";
-    if (mode === "tv") {
+    if (mode === "tv" && canTv) {
       return bar + '<div id="tv-timeline" class="tradingview-widget-container tv-news" aria-label="TradingView 新闻"></div>';
     }
     if (!entry || entry.status === "loading") {
@@ -1162,6 +1287,9 @@
       if (canTv) {
         return bar + '<div class="search-note" style="margin-bottom:8px">公开新闻网关暂不可用或暂未检索到相关报道，已自动展示 TradingView 原版新闻（也可点击下方「Google 新闻」看中文报道）。</div>' +
           '<div id="tv-timeline" class="tradingview-widget-container tv-news" aria-label="TradingView 新闻"></div>';
+      }
+      if (s.market === "CN") {
+        return bar + '<div class="search-note">暂未拉取到最新 A 股新闻，可点击下方链接直接查看东方财富、雪球与巨潮资讯官方公告：</div>';
       }
       return bar + '<div class="search-note">暂未拉取到最新港股新闻，可点击下方链接直接查看中文报道与披露易公告：</div>';
     }
@@ -1194,26 +1322,29 @@
     var host = $("#dyn-news-host");
     if (!host || host.getAttribute("data-tk") !== s.ticker) return;
     var entry = dynNewsCache[s.ticker];
+    var canTv = s.market !== "HK" && s.market !== "CN";
     host.innerHTML = renderDynNewsInner(s, entry);
-    if (s.market !== "HK" && (dynNewsMode[s.ticker] === "tv" || (entry && entry.status === "fallback"))) {
+    if (canTv && (dynNewsMode[s.ticker] === "tv" || (entry && entry.status === "fallback"))) {
       mountTv($("#tv-timeline"), "embed-widget-timeline.js", Object.assign({ feedMode: "symbol", symbol: s.tvSymbol, width: "100%", height: "100%", displayMode: "regular" }, tvCommon()));
     }
   }
   function loadDynNews(s, force) {
     var tk = s.ticker;
-    if (dynNewsMode[tk] === "tv") { paintDynNewsHost(s); return; }
+    var canTv = s.market !== "HK" && s.market !== "CN";
+    if (canTv && dynNewsMode[tk] === "tv") { paintDynNewsHost(s); return; }
     var cached = dynNewsCache[tk];
     if (!force && cached && cached.status !== "loading" && (Date.now() - cached.at < DYN_NEWS_TTL_MS)) {
       paintDynNewsHost(s);
       return;
     }
     var reqSeq = dynSeq;
+    var fbNote = canTv ? "实时新闻网关暂不可用，已切换 TradingView 原版" : "实时新闻网关暂不可用，可使用下方外部链接查看";
     dynNewsCache[tk] = { status: "loading", items: [], at: Date.now(), translating: false, srcLabel: "" };
     paintDynNewsHost(s);
     fetchDynNewsItems(s).then(function (res) {
       if (reqSeq !== dynSeq && state.view !== tk) return;
       if (!res.items || !res.items.length) {
-        dynNewsCache[tk] = { status: "fallback", items: [], at: Date.now(), note: "实时新闻网关暂不可用，已切换 TradingView 原版", srcLabel: "" };
+        dynNewsCache[tk] = { status: "fallback", items: [], at: Date.now(), note: fbNote, srcLabel: "" };
         paintDynNewsHost(s);
         return;
       }
@@ -1247,7 +1378,7 @@
         paintDynNewsHost(s);
       });
     }).catch(function () {
-      dynNewsCache[tk] = { status: "fallback", items: [], at: Date.now(), note: "实时新闻网关暂不可用，已切换 TradingView 原版", srcLabel: "" };
+      dynNewsCache[tk] = { status: "fallback", items: [], at: Date.now(), note: fbNote, srcLabel: "" };
       paintDynNewsHost(s);
     });
   }
@@ -1262,10 +1393,17 @@
   window.StockDashHooks.renderDynamic = function (s) {
     var visible = SD.subModules ? SD.subModules() : state.order.filter(function (m) { return !state.hidden[m]; });
     var m = s.meta;
+    var noTv = s.market === "HK" || s.market === "CN";
     var hq = "";
     if (SD.stockHeaderQuote) hq = '<div class="stock-head-quote" id="stock-head-quote">' + SD.stockHeaderQuote(s) + "</div>";
+    var mkBadge = m.market === "HK"
+      ? '<span class="mk mk-hk">港股 HKEX</span>'
+      : m.market === "CN"
+        ? '<span class="mk mk-cn">A股 ' + esc(cnExLabel(m.ex, m.symbol)) + "</span>"
+        : '<span class="mk mk-us">美股 ' + esc(m.ex) + "</span>";
+    var subEn = m.zh && m.en && m.market !== "CN" ? esc(m.en) + " · " : "";
     var h = '<div class="section-head stock-head"><h2 class="stock-title">' + esc(s.name) + '<span class="t">' + esc(s.ticker) + "</span>" +
-      '<span class="n">' + (m.zh && m.en ? esc(m.en) + " · " : "") + "</span>" + (m.market === "HK" ? '<span class="mk mk-hk">港股 HKEX</span>' : '<span class="mk mk-us">美股 ' + esc(m.ex) + "</span>") +
+      '<span class="n">' + subEn + "</span>" + mkBadge +
       '<span class="mk mk-search">搜索结果</span></h2>' + hq +
       '<div class="toolbar spacer">' + pinButton(s) + (window.StockPortfolio ? window.StockPortfolio.renderStockActionBtn(s) : "") + SD.seg("cols", state.cols, [["1", "单列"], ["2", "双列"]]) + "</div></div>";
     if (window.StockPortfolio && window.StockPortfolio.renderStockStrip) h += window.StockPortfolio.renderStockStrip(s);
@@ -1278,9 +1416,9 @@
       var body = "";
       if (!col) {
         if (mm === "price") { var r = dynPrice(s); body = r.html; if (r.tv) mounts.push("chart"); if (r.kline) mounts.push("kline"); kxStock = r.kline ? s : null; }
-        else if (mm === "financials") { body = dynFinancials(s); if (s.market !== "HK") mounts.push("financials"); }
-        else if (mm === "analysis") { body = dynAnalysis(s); if (s.market !== "HK" && !window.StockDashHooks.analysisHtml) mounts.push("profile"); }
-        else if (mm === "valuation") { body = dynValuation(s); if (s.market !== "HK") mounts.push("info"); }
+        else if (mm === "financials") { body = dynFinancials(s); if (!noTv) mounts.push("financials"); }
+        else if (mm === "analysis") { body = dynAnalysis(s); if (!noTv && !window.StockDashHooks.analysisHtml) mounts.push("profile"); }
+        else if (mm === "valuation") { body = dynValuation(s); if (!noTv) mounts.push("info"); }
         else if (mm === "news") { body = dynNews(s); mounts.push("dyn-news"); }
         else if (window.StockDashHooks.moduleHtml) body = window.StockDashHooks.moduleHtml(mm, s) || "";
       }
@@ -1383,11 +1521,12 @@
     if (mounts.indexOf("kline") >= 0 && window.StockKline) {
       var m = s.meta;
       var isKr = m.market === "KR" || /\.K[SQ]$/i.test(m.symbol || "");
+      var isCn = m.market === "CN" || /\.(SS|SZ|BJ)$/i.test(m.symbol || "");
       var local = null;
-      // [FIX-H3] 补齐非默认韩股的 market/currency 映射，原先统一回落为 US/USD
+      // [FIX-H3] 补齐非默认韩股与 A 股的 market/currency 映射
       window.StockKline.mount($("#kx-host"), {
-        market: m.market === "HK" ? "HK" : isKr ? "KR" : "US", symbol: m.symbol, ex: m.ex,
-        currency: m.market === "HK" ? "HKD" : isKr ? "KRW" : "USD", name: s.name, local: local,
+        market: m.market === "HK" ? "HK" : isCn ? "CN" : isKr ? "KR" : "US", symbol: m.symbol, ex: m.ex,
+        currency: m.market === "HK" ? "HKD" : isCn ? "CNY" : isKr ? "KRW" : "USD", name: s.name, local: local,
         tvUrl: "https://www.tradingview.com/chart/?symbol=" + encodeURIComponent(s.tvSymbol)
       });
     }
@@ -1419,7 +1558,7 @@
     }).catch(function (e) {
       if (seq !== dynSeq) return;
       var b2 = $("#dyn-kline");
-      if (b2) b2.innerHTML = '<div class="tv-fallback">K 线数据加载失败（' + esc(e.message) + "）。" + (s.market !== "HK" ? "可切换到「TradingView K 线」，或" : "可") + "使用下方外部链接查看。</div>" + links(s);
+      if (b2) b2.innerHTML = '<div class="tv-fallback">K 线数据加载失败（' + esc(e.message) + "）。" + (s.market !== "HK" && s.market !== "CN" ? "可切换到「TradingView K 线」，或" : "可") + "使用下方外部链接查看。</div>" + links(s);
     });
   }
 
@@ -1476,14 +1615,19 @@
   function mcapUsdBOf(q, cur) {
     if (!q || !isNum(q.mcap) || q.mcap <= 0) return null;
     var unitB = q.mcap / 10; // 腾讯市值单位为 1 亿 = 0.1B（原币种）
-    // [FIX-B4] 补齐 KRW 换算（优先读 stocks.json 的 Yahoo 实时 USDKRW，缺失返回 null 避免按美元放大千倍）；
-    // HKD 采用联系汇率参考 7.8、CNY 采用参考汇率 7.2（仅用于总览表市值排序）
+    var fxRates = (SD.state && SD.state.data && SD.state.data.fxRates) || {};
+    // 优先使用 stocks.json 拉取的实时汇率（USDKRW / USDHKD / USDCNY），缺失时港币/人民币回退参考汇率，仅用于总览表跨币种市值排序
     if (cur === "KRW") {
-      var fx = SD.state && SD.state.data && SD.state.data.fxRates && SD.state.data.fxRates.USDKRW;
-      return isNum(fx) && fx > 0 ? unitB / fx : null;
+      return isNum(fxRates.USDKRW) && fxRates.USDKRW > 0 ? unitB / fxRates.USDKRW : null;
     }
-    if (cur === "HKD") return unitB / 7.8;
-    if (cur === "CNY") return unitB / 7.2;
+    if (cur === "HKD") {
+      var hkd = isNum(fxRates.USDHKD) && fxRates.USDHKD > 0 ? fxRates.USDHKD : 7.8;
+      return unitB / hkd;
+    }
+    if (cur === "CNY") {
+      var cny = isNum(fxRates.USDCNY) && fxRates.USDCNY > 0 ? fxRates.USDCNY : 7.2;
+      return unitB / cny;
+    }
     return unitB;
   }
 
@@ -1492,7 +1636,7 @@
     var key = gtSymbol(s.meta);
     var q = quotes[key];
     var bars = klines[key + "|day"];
-    var cur = (q && q.currency) || s.currency || (s.market === "HK" ? "HKD" : "USD");
+    var cur = (q && q.currency) || s.currency || (s.market === "HK" ? "HKD" : s.market === "CN" ? "CNY" : "USD");
     var loading = q === undefined || bars === undefined;
     var m1 = bars ? computeM1Pct(bars) : null;
     var ytd = bars ? computeYtdPct(bars) : null;
@@ -1670,7 +1814,7 @@
     if (c && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); if (SD.markNav) SD.markNav(); window.scrollTo({ top: 0, behavior: "auto" }); state.view = c.getAttribute("data-view"); if (state.tab) { state.tab = "stocks"; state.lastStock = state.view; } SD.saveLayout(); SD.render(); }
   });
 
-  // 已持有但不在自选中的搜索股票：单独拉取腾讯实时行情（仅美股/港股），供持仓面板计算浮盈亏
+  // 已持有但不在自选中的搜索股票：单独拉取腾讯实时行情（美股/港股/A 股），供持仓面板计算浮盈亏
   var heldLoading = {};
   var heldAttempted = {}; // 已请求过但腾讯未返回报价 / 请求失败的 key，避免反复重渲染请求
   function heldKey(h) {
@@ -1680,11 +1824,19 @@
       while (c.length < 5) c = "0" + c;
       return "hk" + c;
     }
+    if (h.market === "CN" || /\.(SS|SZ|BJ)$/.test(tk)) {
+      if (/\.SS$/.test(tk)) return "sh" + tk.replace(/\.SS$/, "");
+      if (/\.SZ$/.test(tk)) return "sz" + tk.replace(/\.SZ$/, "");
+      if (/\.BJ$/.test(tk)) return "bj" + tk.replace(/\.BJ$/, "");
+      var code6 = tk.replace(/\D/g, "");
+      var pfx = /^6/.test(code6) ? "sh" : /^[489]/.test(code6) ? "bj" : "sz";
+      return pfx + code6;
+    }
     return "us" + tk;
   }
   window.StockDashHooks.getHeldQuote = function (ticker) {
     var tk = String(ticker || "").toUpperCase();
-    var key = heldKey({ ticker: tk, market: /\.HK$/.test(tk) ? "HK" : "US" });
+    var key = heldKey({ ticker: tk, market: inferMarketFromSym(tk) });
     var q = quotes[key];
     if (q === undefined) return (heldLoading[key] || !heldAttempted[key]) ? { loading: true } : { loading: false, price: null };
     if (!q) return { loading: false, price: null };

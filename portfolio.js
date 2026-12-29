@@ -17,6 +17,7 @@
     var t = normTicker(ticker);
     if (/\.K[SQ]$/.test(t)) return "KRW";
     if (/\.HK$/.test(t)) return "HKD";
+    if (/\.(SS|SZ|BJ)$/.test(t)) return "CNY";
     return "USD";
   }
   function s0market(tk) {
@@ -31,6 +32,7 @@
     var t = normTicker(ticker);
     if (/\.K[SQ]$/.test(t)) return "KR";
     if (/\.HK$/.test(t)) return "HK";
+    if (/\.(SS|SZ|BJ)$/.test(t)) return "CN";
     return "US";
   }
   function curPrefix(cur) {

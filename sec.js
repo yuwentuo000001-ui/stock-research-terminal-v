@@ -167,10 +167,10 @@
 
   function marketOf(s) {
     var t = String(s.ticker || "").toUpperCase();
-    if (s.dynamic && s.meta) return s.meta.market === "HK" ? "HK" : "US";
-    if (/\.HK$/.test(t)) return "HK";
-    if (/\.(KS|KQ)$/.test(t)) return "KR";
-    if (/\.(SS|SZ|T|TW|L)$/.test(t)) return "OTHER";
+    if (/\.HK$/.test(t) || (s.dynamic && s.meta && s.meta.market === "HK")) return "HK";
+    if (/\.(SS|SZ|BJ)$/.test(t) || (s.dynamic && s.meta && s.meta.market === "CN")) return "CN";
+    if (/\.(KS|KQ)$/.test(t) || (s.dynamic && s.meta && s.meta.market === "KR")) return "KR";
+    if (/\.(T|TW|L)$/.test(t)) return "OTHER";
     return "US";
   }
 
@@ -354,6 +354,22 @@
       extLink("Yahoo Finance 财务", "https://finance.yahoo.com/quote/" + ycode + ".HK/financials/") +
       "</div>";
   }
+  function cnHtml(s) {
+    var t = String(s.ticker || "").toUpperCase();
+    var code6 = t.replace(/\.(SS|SZ|BJ)$/, "");
+    var isSh = /\.SS$/.test(t) || (!/\.(SZ|BJ)$/.test(t) && /^6/.test(code6));
+    var isBj = /\.BJ$/.test(t) || (!/\.(SS|SZ)$/.test(t) && /^[489]/.test(code6));
+    var pfx = isSh ? "SH" : isBj ? "BJ" : "SZ";
+    var exName = isSh ? "上海证券交易所" : isBj ? "北京证券交易所" : "深圳证券交易所";
+    var exUrl = isSh ? "https://www.sse.com.cn/" : isBj ? "https://www.bse.cn/" : "https://www.szse.cn/";
+    return '<div class="search-note">SEC EDGAR 只收录向美国证券交易委员会申报的公司。' + esc(s.name || s.ticker) + ' 在' + exName + '上市，A 股法定公告与定期报告请查看中国证监会指定信息披露平台巨潮资讯网：</div>' +
+      '<div class="ext-links">' +
+      extLink("巨潮资讯（官方公告）", "https://www.cninfo.com.cn/new/fulltextSearch?notautosubmit=&keyWord=" + encodeURIComponent(code6)) +
+      extLink("东方财富 F10 财报", "https://emweb.securities.eastmoney.com/pc_hsf10/pages/index.html?type=web&code=" + pfx + code6 + "#/cwfx") +
+      extLink("雪球公告", "https://xueqiu.com/S/" + pfx + code6) +
+      extLink(exName, exUrl) +
+      "</div>";
+  }
   function krHtml(s) {
     var isHynix = /^000660\./i.test(String(s.ticker || ""));
     return '<div class="search-note">SEC EDGAR 只收录向美国证券交易委员会申报的公司。' + esc(s.name || s.ticker) + ' 在韩国交易所上市，法定公告请查看韩国金融监督院 DART 电子披露系统' + (isHynix ? "与公司 IR" : "") + '：</div>' +
@@ -376,6 +392,7 @@
     if (m !== "sec") return "";
     var mk = marketOf(s);
     if (mk === "HK") return hkHtml(s);
+    if (mk === "CN") return cnHtml(s);
     if (mk === "KR") return krHtml(s);
     if (mk === "OTHER") return otherHtml(s);
     return '<div class="sec-module" data-sec-ticker="' + esc(s.ticker) + '"><p class="muted small" style="margin:0">正在连接 SEC EDGAR…</p></div>';

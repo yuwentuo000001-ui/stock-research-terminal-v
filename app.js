@@ -120,9 +120,9 @@
   }
 
   // ---------------------------------------------------------------- TradingView
-  var SUFFIX_EXCHANGE = { KS: "KRX", KQ: "KRX", HK: "HKEX", T: "TSE", TW: "TWSE", TWO: "TPEX", SS: "SSE", SZ: "SZSE", L: "LSE" };
-  // 实测：KRX、HKEX、TSE 的行情因交易所授权限制无法在 TradingView 免费嵌入组件中显示
-  var TV_UNSUPPORTED = ["KRX", "HKEX", "TSE"];
+  var SUFFIX_EXCHANGE = { KS: "KRX", KQ: "KRX", HK: "HKEX", T: "TSE", TW: "TWSE", TWO: "TPEX", SS: "SSE", SZ: "SZSE", BJ: "BSE", L: "LSE" };
+  // 实测：KRX、HKEX、TSE、SSE、SZSE、BSE 的行情因交易所授权限制无法在 TradingView 免费嵌入组件中显示
+  var TV_UNSUPPORTED = ["KRX", "HKEX", "TSE", "SSE", "SZSE", "BSE"];
   function tvUnsupported(s) {
     var sym = tvSymbolOf(s);
     var i = sym.indexOf(":");
@@ -386,7 +386,7 @@
           zh: metaOrTicker.zh || "",
           en: metaOrTicker.en || "",
           ex: metaOrTicker.ex || "",
-          market: metaOrTicker.market || (/\.HK$/i.test(sym) ? "HK" : "US")
+          market: metaOrTicker.market || (/\.HK$/i.test(sym) ? "HK" : /\.(SS|SZ|BJ)$/i.test(sym) ? "CN" : /\.K[SQ]$/i.test(sym) ? "KR" : "US")
         };
       }
       saveWatchlist();
@@ -906,8 +906,12 @@
         "<td>" + (isNum(m.peTtm) ? m.peTtm.toFixed(2) : (m.dynamic ? "—" : "不适用")) + "</td></tr>";
     });
     h += "</tbody></table></div>";
-    var fx = state.data.fxRates && state.data.fxRates.USDKRW;
-    h += '<p class="note" style="margin:10px 0 0">点击表头排序，再点一次切换升降序；点击股票行进入该股票。搜索加入的自选股实时拉取腾讯证券行情与 K 线，未提供财报增速/利润率字段时显示 —。市值排序按美元口径' + (fx ? "（韩元按美元兑韩元 " + fx + " 折算）" : "") + "。</p></div>";
+    var fxObj = state.data.fxRates || {};
+    var fxParts = [];
+    if (isNum(fxObj.USDKRW)) fxParts.push("韩元 " + fxObj.USDKRW);
+    if (isNum(fxObj.USDHKD)) fxParts.push("港元 " + fxObj.USDHKD);
+    if (isNum(fxObj.USDCNY)) fxParts.push("人民币 " + fxObj.USDCNY);
+    h += '<p class="note" style="margin:10px 0 0">点击表头排序，再点一次切换升降序；点击股票行进入该股票。搜索加入的自选股实时拉取腾讯证券行情与 K 线，未提供财报增速/利润率字段时显示 —。市值排序按美元口径' + (fxParts.length ? "（按美元兑 " + fxParts.join(" / ") + " 折算）" : "") + "。</p></div>";
 
     var series = activeRows.map(function (s) {
       var m = overviewMetricOf(s);
@@ -969,11 +973,16 @@
   function klineSourceFor(s) {
     var t = String(s.ticker || "").toUpperCase();
     var kr = /\.K[SQ]$/.test(t);
+    var cn = /\.(SS|SZ|BJ)$/.test(t);
+    var hk = /\.HK$/.test(t);
+    var ex = cn
+      ? (/\.SS$/.test(t) ? "SSE" : /\.BJ$/.test(t) ? "BSE" : "SZSE")
+      : (s.exchange && /NYSE Arca|AMEX|NYSE American/i.test(s.exchange) ? "AMEX" : s.exchange && /^NYSE/.test(s.exchange) ? "NYSE" : "NASDAQ");
     return {
-      market: kr ? "KR" : /\.HK$/.test(t) ? "HK" : "US",
-      symbol: kr || /\.HK$/.test(t) ? t : t,
-      ex: s.exchange && /NYSE Arca|AMEX|NYSE American/i.test(s.exchange) ? "AMEX" : s.exchange && /^NYSE/.test(s.exchange) ? "NYSE" : "NASDAQ",
-      currency: s.currency || "USD",
+      market: kr ? "KR" : hk ? "HK" : cn ? "CN" : "US",
+      symbol: t,
+      ex: ex,
+      currency: s.currency || (cn ? "CNY" : hk ? "HKD" : kr ? "KRW" : "USD"),
       name: s.name || t,
       local: { daily: s.ohlcv || [], weekly: s.weekly || [] },
       tvUrl: "https://www.tradingview.com/chart/?symbol=" + encodeURIComponent(tvSymbolOf(s))
