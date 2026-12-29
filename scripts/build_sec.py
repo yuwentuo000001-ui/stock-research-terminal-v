@@ -7,7 +7,7 @@
                                   （来自 SEC 官方 companyfacts 批量包；不再生成 5.5 MB 的单体 data/sec_xbrl.json）
   data/sec_filings.json 追踪中的美股最近 SEC 公告快照（浏览器无法直连时的兜底）
 
-为什么需要 sec_xbrl.json：实测 data.sec.gov/submissions 允许浏览器跨域读取（带
+为什么需要预生成 XBRL 分片：实测 data.sec.gov/submissions 允许浏览器跨域读取（带
 Access-Control-Allow-Origin: *），但 data.sec.gov/api/xbrl/* 的响应没有该响应头，
 浏览器无法直接读取 XBRL，因此由 GitHub Actions 在服务端下载官方批量包并压缩。
 
@@ -27,7 +27,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
-from _common import atomic_write_json, atomic_write_text, dump_stocks, http_get_bytes, read_json, sec_user_agent  # noqa: E402
+from _common import atomic_write_json, http_get_bytes, read_json, sec_user_agent  # noqa: E402
 from sec_xbrl import compact_company  # noqa: E402
 
 DATA = os.path.join(ROOT, "data")

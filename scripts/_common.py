@@ -8,7 +8,7 @@
   - 原子写盘（同目录临时文件 + os.replace，异常时自动清理临时文件）
   - 安全读取 JSON（with 上下文关闭句柄）
   - 宏观数据文件的统一 mark_stale_file
-  - data/stocks.json 紧凑 ohlcv 格式化（供 update_data.py 与 build_sec.py 共用）
+  - data/stocks.json 紧凑 ohlcv 格式化（供 update_data.py 写盘使用）
   - BLS Public Data API 请求（配置 BLS_API_KEY 时自动走 v2，未配置时回退 v1）
 """
 import datetime as dt
@@ -78,7 +78,7 @@ def atomic_write_json(path, obj, *, indent=None, separators=None, trailing_newli
     atomic_write_text(path, text)
 
 
-def mark_stale_file(path, err_msg, *, indent=1):
+def mark_stale_file(path, err_msg, *, indent=1, serializer=None):
     """将已有数据文件标记为 stale: true 并记录 lastError（原子写盘）。"""
     if not os.path.exists(path):
         return
@@ -93,7 +93,10 @@ def mark_stale_file(path, err_msg, *, indent=1):
             or (old_data.get("updatedAt") or "")[:10]
             or dt.datetime.now(BJ).date().isoformat()
         )
-        atomic_write_json(path, old_data, indent=indent)
+        if serializer is not None:
+            atomic_write_text(path, serializer(old_data))
+        else:
+            atomic_write_json(path, old_data, indent=indent)
     except Exception:
         pass
 

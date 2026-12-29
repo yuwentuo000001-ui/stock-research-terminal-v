@@ -38,6 +38,7 @@ from _common import (  # noqa: E402
     atomic_write_json,
     bls_api_endpoint,
     bls_api_request,
+    http_get_bytes,
     mark_stale_file as _mark_stale_file,
     read_json,
 )
@@ -71,29 +72,8 @@ def _get(url, data=None, headers=None, timeout=45, tries=4):
     h = {"User-Agent": UA, "Accept": "text/html,application/json,*/*", "Accept-Language": "en-US,en;q=0.9"}
     if headers:
         h.update(headers)
-    last = None
-    for i in range(tries):
-        retry_after = None
-        try:
-            req = urllib.request.Request(url, data=data, headers=h)
-            with urllib.request.urlopen(req, timeout=timeout) as r:
-                raw = r.read()
-                if raw[:2] == b"\x1f\x8b":
-                    raw = gzip.decompress(raw)
-                return r.status, raw.decode("utf-8", "replace")
-        except urllib.error.HTTPError as e:
-            if e.code in (403, 404):
-                raise
-            if e.code == 429 and e.headers:
-                ra = e.headers.get("Retry-After")
-                if ra and str(ra).strip().isdigit():
-                    retry_after = min(30.0, float(int(str(ra).strip())))
-            last = e
-        except Exception as e:  # 网络/SSL 偶发错误，重试
-            last = e
-        if i + 1 < tries:
-            time.sleep(retry_after if retry_after is not None else (2 + 2 * i))
-    raise last
+    status, raw = http_get_bytes(url, headers=h, data=data, timeout=timeout, tries=tries, backoff=2.0)
+    return status, raw.decode("utf-8", "replace")
 
 
 def is_cpi_page(txt):

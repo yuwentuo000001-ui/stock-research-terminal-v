@@ -82,7 +82,6 @@
   function yoyText(v) { return nn(v) ? "未公布" : sp(v); }
   function lvl(v) { return nn(v) ? "—" : Number(v).toFixed(3); }
   function months(m) { return m.months || []; }
-  function lastMonth(m) { var a = months(m); return a.length ? a[a.length - 1] : null; }
   function schedUrl(m) {
     // [FIX-B4] 原先写死 m.year === 2027 分支；优先从 data.scheduleMeta 按年份读取真实 BEA 日程 URL
     var sm = data && data.scheduleMeta;
@@ -129,7 +128,7 @@
     if (nx) {
       h += '<div class="fomc-sum-item"><span class="k">下次公布（' + esc(nx.refLabel) + '）</span><span class="v">' + esc(bjText(nx)) + '</span><span class="s">' + esc(usText(nx)) + " · " + esc(countdownText(nx)) + "</span></div>";
     }
-    h += '<div class="fomc-sum-src muted small">来源：<a href="' + esc(FULL_2026_URL) + '" target="_blank" rel="noopener noreferrer">BEA 2026 官方发布日程 ↗</a> · <a href="' + esc(FULL_2027_URL) + '" target="_blank" rel="noopener noreferrer">BEA 2027 官方发布日程 ↗</a> · <a href="' + esc(NIPA_XLSX_URL) + '" target="_blank" rel="noopener noreferrer">BEA NIPA 月度数据表（Table 2.8.4 等）↗</a></div>';
+    h += '<div class="fomc-sum-src muted small">来源：' + schedFootLinks() + ' · <a href="' + esc(NIPA_XLSX_URL) + '" target="_blank" rel="noopener noreferrer">BEA NIPA 月度数据表（Table 2.8.4 等）↗</a></div>';
     h += "</div>";
     return h;
   }
@@ -143,14 +142,14 @@
       var relN = ms.filter(isReleased).length;
       // [FIX-H8] 对 JSON 中的年份 y 及节点 class 补齐 esc() 转义
       h += '<div class="fomc-tl-year"><div class="fomc-tl-label">' + esc(y) + ' 年<span class="muted small">已公布 ' + relN + " / " + ms.length + "</span></div>" +
-        '<div class="fomc-tl" role="list">';
+        '<div class="fomc-tl" role="group" aria-label="' + esc(y) + ' 年 PCE 时间线">';
       ms.forEach(function (m) {
         var rel = isReleased(m);
         var cls = rel ? "held cpi-st-" + (bucketOf(m) || "na") : "upcoming";
         var nx = data.nextReleaseId === m.id ? " is-next" : "";
         var mon = Number(m.releaseDate.slice(5, 7)) + "月";
         var refs = (m.refMonths || []).map(function (r) { return r.month; }).join("、");
-        h += '<button type="button" role="listitem" class="fomc-node ' + esc(cls) + nx + '" data-pce-node="' + esc(m.id) + '" title="' + esc(m.title + " · " + usText(m) + " · " + bjText(m)) + '">' +
+        h += '<button type="button" class="fomc-node ' + esc(cls) + nx + '" data-pce-node="' + esc(m.id) + '" title="' + esc(m.title + " · " + usText(m) + " · " + bjText(m)) + '">' +
           '<span class="nd-mon">' + mon + "</span>" +
           '<span class="nd-dot"></span>' +
           '<span class="nd-days">' + esc(m.releaseDate.slice(5).replace("-", "/")) + "</span>" +
@@ -279,7 +278,9 @@
 
   function fmtBjTime(iso) {
     if (!iso) return "";
-    try { return new Date(iso).toLocaleString("zh-CN", { timeZone: "Asia/Shanghai", hour12: false }) + " UTC+8"; } catch (e) { return iso; }
+    var d = new Date(iso);
+    if (isNaN(d.getTime())) return String(iso);
+    try { return new Intl.DateTimeFormat("zh-CN", { timeZone: "Asia/Shanghai", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false }).format(d).replace(/\//g, "-") + " UTC+8"; } catch (e) { return String(iso); }
   }
   function iaLink(url, label) {
     return url ? '（<a href="' + esc(safeUrl(url)) + '" target="_blank" rel="noopener noreferrer">' + esc(label) + " ↗</a>）" : "";

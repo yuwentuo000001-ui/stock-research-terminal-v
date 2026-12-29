@@ -265,12 +265,15 @@
   }
 
   // ---------------------------------------------------------------- 数据加载（复用已有共享缓存）
-  function ensureMacroEvents() {
-    if (macroState.loaded || macroState.loading) return;
+  function ensureMacroEvents(force) {
+    if ((!force && macroState.loaded) || macroState.loading) return;
     if (!window.StockMacroCalendar || typeof window.StockMacroCalendar.loadAll !== "function") return;
     macroState.loading = true;
     macroState.error = "";
-    window.StockMacroCalendar.loadAll().then(function (cache) {
+    var loader = (force && typeof window.StockMacroCalendar.reload === "function")
+      ? window.StockMacroCalendar.reload()
+      : window.StockMacroCalendar.loadAll();
+    loader.then(function (cache) {
       macroState.loading = false;
       macroState.loaded = true;
       macroState.events = (cache && Array.isArray(cache.events)) ? cache.events.slice() : [];
@@ -658,11 +661,11 @@
     if (!settingsOpen) return "";
     var moveBtns = MOVE_PRESETS.map(function (p) {
       var on = Math.abs(prefs.movePct - p) < 0.01;
-      return '<button type="button" class="btn td-opt-btn' + (on ? " is-active" : "") + '" data-td-move-preset="' + p + '">' + p + '%</button>';
+      return '<button type="button" class="btn td-opt-btn' + (on ? " is-active" : "") + '" data-td-move-preset="' + p + '" aria-pressed="' + on + '">' + p + '%</button>';
     }).join("");
     var dayBtns = DAY_PRESETS.map(function (d) {
       var on = prefs.days === d;
-      return '<button type="button" class="btn td-opt-btn' + (on ? " is-active" : "") + '" data-td-day-preset="' + d + '">近 ' + d + ' 天</button>';
+      return '<button type="button" class="btn td-opt-btn' + (on ? " is-active" : "") + '" data-td-day-preset="' + d + '" aria-pressed="' + on + '">近 ' + d + ' 天</button>';
     }).join("");
 
     var secRows = prefs.order.map(function (id, idx) {
@@ -811,9 +814,9 @@
       '</div></div>';
 
     var filterBar = '<div class="td-filter-bar" role="group" aria-label="行情异动筛选">' +
-      '<button type="button" class="btn td-fbtn' + (prefs.moversFilter === "all" ? " is-active" : "") + '" data-td-mfilter="all">全部 (' + movers.all.length + ')</button>' +
-      '<button type="button" class="btn td-fbtn' + (prefs.moversFilter === "held" ? " is-active" : "") + '" data-td-mfilter="held">仅持仓 (' + movers.held.length + ')</button>' +
-      '<button type="button" class="btn td-fbtn' + (prefs.moversFilter === "alert" ? " is-active" : "") + '" data-td-mfilter="alert">仅异动 (' + movers.alerts.length + ')</button>' +
+      '<button type="button" class="btn td-fbtn' + (prefs.moversFilter === "all" ? " is-active" : "") + '" data-td-mfilter="all" aria-pressed="' + (prefs.moversFilter === "all") + '">全部 (' + movers.all.length + ')</button>' +
+      '<button type="button" class="btn td-fbtn' + (prefs.moversFilter === "held" ? " is-active" : "") + '" data-td-mfilter="held" aria-pressed="' + (prefs.moversFilter === "held") + '">仅持仓 (' + movers.held.length + ')</button>' +
+      '<button type="button" class="btn td-fbtn' + (prefs.moversFilter === "alert" ? " is-active" : "") + '" data-td-mfilter="alert" aria-pressed="' + (prefs.moversFilter === "alert") + '">仅异动 (' + movers.alerts.length + ')</button>' +
     '</div>';
 
     var pfHtml = renderPortfolioStrip();
@@ -864,9 +867,9 @@
   function renderFeedControlsBar(totalReadCount) {
     var choices = activeStockChoices();
     var curTk = effectiveFeedTicker();
-    var stockBtns = '<button type="button" class="btn td-fbtn' + (curTk === "ALL" ? " is-active" : "") + '" data-td-fticker="ALL">全部自选</button>' +
+    var stockBtns = '<button type="button" class="btn td-fbtn' + (curTk === "ALL" ? " is-active" : "") + '" data-td-fticker="ALL" aria-pressed="' + (curTk === "ALL") + '">全部自选</button>' +
       choices.map(function (c) {
-        return '<button type="button" class="btn td-fbtn' + (curTk === c.ticker ? " is-active" : "") + '" data-td-fticker="' + esc(c.ticker) + '">' + esc(c.name) + "</button>";
+        return '<button type="button" class="btn td-fbtn' + (curTk === c.ticker ? " is-active" : "") + '" data-td-fticker="' + esc(c.ticker) + '" aria-pressed="' + (curTk === c.ticker) + '">' + esc(c.name) + "</button>";
       }).join("");
     var readTotal = Object.keys(readMap).length;
     var clearBtn = readTotal
@@ -875,7 +878,7 @@
     return '<div class="td-feed-toolbar">' +
       '<div class="td-filter-bar" role="group" aria-label="按自选股筛选资讯与公告">' + stockBtns + '</div>' +
       '<div class="td-read-ops">' +
-        '<button type="button" class="btn td-fbtn' + (prefs.hideRead ? " is-active" : "") + '" data-td-toggle-hideread="1">' + (prefs.hideRead ? "仅看未读：开" : "隐藏已读") + (totalReadCount ? " (" + totalReadCount + ")" : "") + '</button>' +
+        '<button type="button" class="btn td-fbtn' + (prefs.hideRead ? " is-active" : "") + '" data-td-toggle-hideread="1" aria-pressed="' + (!!prefs.hideRead) + '">' + (prefs.hideRead ? "仅看未读：开" : "隐藏已读") + (totalReadCount ? " (" + totalReadCount + ")" : "") + '</button>' +
         clearBtn +
       '</div>' +
     '</div>';
@@ -1232,7 +1235,7 @@
       macroState.loaded = false;
       macroState.loading = false;
       macroState.error = "";
-      ensureMacroEvents();
+      ensureMacroEvents(true);
       redrawIfActive();
       return;
     }
@@ -1306,6 +1309,16 @@
 
   document.addEventListener("keydown", function (e) {
     if (!isTodayActive()) return;
+    if (e.key === "Escape") {
+      if (document.querySelector(".earn-modal:not([hidden])")) return;
+      if (settingsOpen || clearReadArmed) {
+        e.preventDefault();
+        settingsOpen = false;
+        disarmClearRead();
+        redrawIfActive();
+      }
+      return;
+    }
     if (e.key !== "Enter" && e.key !== " ") return;
     var row = e.target && e.target.closest ? e.target.closest(".td-ev-row[role='button']") : null;
     if (row) {
@@ -1320,7 +1333,7 @@
     macroState.loading = false;
     macroState.error = "";
     if (isTodayActive()) {
-      ensureMacroEvents();
+      ensureMacroEvents(true);
       redrawIfActive();
     }
   });
@@ -1338,8 +1351,8 @@
       if (SD.invalidateJsonCache) SD.invalidateJsonCache("data/sec_filings.json");
       macroState.loaded = false;
       secState.loaded = false;
-      ensureMacroEvents();
-      ensureSecFilings();
+      ensureMacroEvents(true);
+      ensureSecFilings(true);
       triggerLiveData(true);
       redrawIfActive();
     }

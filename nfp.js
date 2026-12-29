@@ -123,13 +123,13 @@
       var ms = data.releases.filter(function (m) { return m.year === y; });
       var relN = ms.filter(isReleased).length;
       h += '<div class="fomc-tl-year"><div class="fomc-tl-label">' + esc(y) + ' 年<span class="muted small">已公布 ' + relN + " / " + ms.length + "</span></div>" +
-        '<div class="fomc-tl" role="list">';
+        '<div class="fomc-tl" role="group" aria-label="' + esc(y) + ' 年非农时间线">';
       ms.forEach(function (m) {
         var rel = isReleased(m);
         var cls = rel ? "held nfp-st-" + strengthOf(m) : "upcoming";
         var nx = data.nextReleaseId === m.id ? " is-next" : "";
         var mon = Number(m.releaseDate.slice(5, 7)) + "月";
-        h += '<button type="button" role="listitem" class="fomc-node ' + esc(cls) + nx + '" data-nfp-node="' + esc(m.id) + '" title="' + esc(m.title + " · " + usText(m) + " · " + bjText(m)) + '">' +
+        h += '<button type="button" class="fomc-node ' + esc(cls) + nx + '" data-nfp-node="' + esc(m.id) + '" title="' + esc(m.title + " · " + usText(m) + " · " + bjText(m)) + '">' +
           '<span class="nd-mon">' + mon + "</span>" +
           '<span class="nd-dot"></span>' +
           '<span class="nd-days">' + esc(m.releaseDate.slice(5).replace("-", "/")) + "</span>" +
@@ -270,13 +270,15 @@
 
   function fmtBjTime(iso) {
     if (!iso) return "";
-    try { return new Date(iso).toLocaleString("zh-CN", { timeZone: "Asia/Shanghai", hour12: false }) + " UTC+8"; } catch (e) { return iso; }
+    var d = new Date(iso);
+    if (isNaN(d.getTime())) return String(iso);
+    try { return new Intl.DateTimeFormat("zh-CN", { timeZone: "Asia/Shanghai", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false }).format(d).replace(/\//g, "-") + " UTC+8"; } catch (e) { return String(iso); }
   }
   function paint(box) {
     var staleHtml = data.stale ? '<div class="stale-banner">数据截至 ' + esc(data.dataAsOf || (data.updatedAt || "").slice(0, 10) || "—") + '，本次自动更新失败，当前展示为历史缓存' + (data.lastError ? "（" + esc(data.lastError) + "）" : "") + "。</div>" : "";
     var iaNote = "";
     if (data.usedInternetArchive) {
-      iaNote = '<div class="ia-disclosure">来源通道说明：因 bls.gov 网页端对自动抓取返回 403，本模块的新闻稿正文与 2027 发布日程通过 <b>Internet Archive 保存的 BLS 官方页面快照</b>解析' +
+      iaNote = '<div class="ia-disclosure">来源通道说明：因 bls.gov 网页端对自动抓取返回 403，本模块的新闻稿正文与官方发布日程通过 <b>Internet Archive 保存的 BLS 官方页面快照</b>解析' +
         (data.scheduleArchiveUrl ? '（<a href="' + esc(safeUrl(data.scheduleArchiveUrl)) + '" target="_blank" rel="noopener noreferrer">Internet Archive 日程快照 ↗</a>）' : "") +
         '；“BLS 最新修正”数值直连 <a href="' + esc(safeUrl(data.apiUrl || "https://api.bls.gov/publicAPI/v1/timeseries/data/")) + '" target="_blank" rel="noopener noreferrer">BLS 官方公共数据 API ↗</a> 获取。</div>';
     }

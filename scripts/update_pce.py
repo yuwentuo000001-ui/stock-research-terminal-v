@@ -43,6 +43,7 @@ if HERE not in sys.path:
     sys.path.insert(0, HERE)
 from _common import (  # noqa: E402
     atomic_write_json,
+    http_get_bytes,
     mark_stale_file as _mark_stale_file,
     read_json,
 )
@@ -74,29 +75,8 @@ def log(*a):
 
 def _get(url, timeout=30, tries=2, binary=False):
     h = {"User-Agent": UA, "Accept": "*/*", "Accept-Language": "en-US,en;q=0.9"}
-    last = None
-    for i in range(tries):
-        retry_after = None
-        try:
-            req = urllib.request.Request(url, headers=h)
-            with urllib.request.urlopen(req, timeout=timeout) as r:
-                raw = r.read()
-                if raw[:2] == b"\x1f\x8b":
-                    raw = gzip.decompress(raw)
-                return r.status, (raw if binary else raw.decode("utf-8", "replace"))
-        except urllib.error.HTTPError as e:
-            if e.code in (403, 404):
-                raise
-            if e.code == 429 and e.headers:
-                ra = e.headers.get("Retry-After")
-                if ra and str(ra).strip().isdigit():
-                    retry_after = min(30.0, float(int(str(ra).strip())))
-            last = e
-        except Exception as e:  # 网络/SSL 偶发错误，重试
-            last = e
-        if i + 1 < tries:
-            time.sleep(retry_after if retry_after is not None else (1.5 + 1.5 * i))
-    raise last
+    status, raw = http_get_bytes(url, headers=h, timeout=timeout, tries=tries, backoff=1.5)
+    return status, (raw if binary else raw.decode("utf-8", "replace"))
 
 
 def fetch_bea(url, marker):

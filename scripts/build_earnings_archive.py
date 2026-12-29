@@ -208,7 +208,7 @@ def main():
             "usFilings": {"name": "SEC EDGAR 公告", "url": "https://www.sec.gov/edgar/searchedgar/companysearch", "updatedAt": sec_filings_doc.get("updatedAt") or now_utc},
             "krNewsroom": {"name": "SK hynix Newsroom", "url": "https://news.skhynix.com/en/", "updatedAt": now_utc},
         },
-        "note": "按公司分类的财报档案。美股季度与全年核心财务数字直接取自 SEC EDGAR 官方 XBRL（data/sec_xbrl.json）与 SEC 公告；SK 海力士数字取自公司官方英文新闻中心（news.skhynix.com）。英文原文摘录附官网原件链接。",
+        "note": "按公司分类的财报档案。美股季度与全年核心财务数字直接取自 SEC EDGAR 官方 XBRL（data/sec_xbrl_core.json / data/sec_xbrl_shards/）与 SEC 公告；SK 海力士数字取自公司官方英文新闻中心（news.skhynix.com）。英文原文摘录附官网原件链接。",
         "companies": companies,
     }
     # [FIX-H12] 统一使用 _common.atomic_write_json 原子写盘
@@ -571,7 +571,7 @@ def quarter_card(sym, zh, en, cik, s, q, label, end, is_q4, tenq, eightk, xr, pr
         doc_url = sec_url(cik, tenq[3], tenq[4]) if tenq else None
         acc = tenq[3] if tenq else None
         title_en = "%s Form 10-Q for the quarterly period ended %s" % (en, end)
-        form_badge_note = "财务数字取自 SEC EDGAR 官方 XBRL（data/sec_xbrl.json）。"
+        form_badge_note = "财务数字取自 SEC EDGAR 官方 XBRL（data/sec_xbrl_core.json / data/sec_xbrl_shards/）。"
     rel_url = None
     if eightk:
         rel_url = sec_url(cik, eightk[3], exhibit_doc(cik, eightk, online))
@@ -637,7 +637,7 @@ def release_card(sym, zh, en, cik, s, q, label, end, eightk, xr, prev, q4_derive
     url = sec_url(cik, eightk[3], doc)
     detail = detail_zh(sym, s, q, txt, end, xr, prev, q4_derived)
     detail["summary"] = "业绩快报（8-K 附件 99.1，%s 提交）：" % eightk[1] + detail["summary"]
-    detail["note"] = "财务数字取自 SEC EDGAR 官方 XBRL（data/sec_xbrl.json）；原文见 8-K 附件 99.1。"
+    detail["note"] = "财务数字取自 SEC EDGAR 官方 XBRL（data/sec_xbrl_core.json / data/sec_xbrl_shards/）；原文见 8-K 附件 99.1。"
     key_en = list(txt["enRelease"])
     key_en.append("Form 8-K filed %s; " % eightk[1] + "; ".join(items_en(eightk[5])) + ".")
     key_en.append("8-K cover document: " + sec_url(cik, eightk[3], eightk[4]))

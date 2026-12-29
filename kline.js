@@ -477,6 +477,8 @@
         showReadout(st.pinned && st.active >= 0 ? st.active : -1, false);
       }).catch(function (e) {
         if (seq !== st.seq || !host.isConnected) return;
+        st.all = []; st.view = []; st.ind = null; st.active = -1; st.pinned = false; st.readoutActive = false;
+        foot.textContent = "";
         readout.innerHTML = '<div class="muted small">K 线数据暂不可用</div>';
         indStrip.innerHTML = "";
         plot.innerHTML = '<div class="tv-fallback">K 线数据加载失败（' + esc(e.message) + "）。请检查网络后刷新页面" + (src.tvUrl ? '，或 <a href="' + esc(src.tvUrl) + '" target="_blank" rel="noopener noreferrer">在 TradingView 网站查看</a>' : "") + "。</div>";
@@ -570,6 +572,7 @@
 
       var grid = cssVar("--border"), txt = cssVar("--text-3"), txt2 = cssVar("--text-2");
       var up = cssVar("--up"), down = cssVar("--down"), accent = cssVar("--accent");
+      var onAccent = cssVar("--on-accent") || "#fff";
       var c1 = cssVar("--c1"), c2 = cssVar("--c2"), c4 = cssVar("--c4");
       var surf = cssVar("--surface");
 
@@ -716,8 +719,8 @@
         '<line class="kx-hy" x1="' + Lp + '" x2="' + Rp + '" stroke="' + accent + '" stroke-width="1" stroke-dasharray="4 3"/>' +
         '<circle class="kx-ring" r="7" fill="none" stroke="' + accent + '" stroke-width="2"/>' +
         '<circle class="kx-dot" r="3" fill="' + accent + '"/>' +
-        '<g class="kx-badge"><rect x="' + (Rp + 2) + '" width="' + (axisW - 4) + '" height="18" rx="4" fill="' + accent + '"/><text x="' + (Rp + axisW / 2) + '" text-anchor="middle" font-size="11" font-weight="700" fill="#fff"></text></g>' +
-        '<g class="kx-dbadge"><rect y="' + (volBot + 2) + '" height="18" rx="4" fill="' + accent + '"/><text y="' + (volBot + 15) + '" text-anchor="middle" font-size="10.5" font-weight="600" fill="#fff"></text></g>' +
+        '<g class="kx-badge"><rect x="' + (Rp + 2) + '" width="' + (axisW - 4) + '" height="18" rx="4" fill="' + accent + '"/><text x="' + (Rp + axisW / 2) + '" text-anchor="middle" font-size="11" font-weight="700" fill="' + onAccent + '"></text></g>' +
+        '<g class="kx-dbadge"><rect y="' + (volBot + 2) + '" height="18" rx="4" fill="' + accent + '"/><text y="' + (volBot + 15) + '" text-anchor="middle" font-size="10.5" font-weight="600" fill="' + onAccent + '"></text></g>' +
         "</g>";
       s += "</svg>";
       plot.innerHTML = s;
@@ -754,7 +757,7 @@
       badge.querySelector("rect").setAttribute("y", by.toFixed(1));
       var bt = badge.querySelector("text");
       bt.setAttribute("y", (by + 13).toFixed(1));
-      bt.textContent = cur === "KRW" ? (b.c / 10000).toFixed(1) + "万" : b.c.toFixed(b.c < 1 ? 3 : 2);
+      bt.textContent = (b.c < 1 && cur !== "KRW") ? b.c.toFixed(3) : fmtAxis(b.c, cur);
       var db = layer.querySelector(".kx-dbadge"), dl = pref.period === "month" ? fmtD(b.d).slice(0, 7) : fmtD(b.d), dw = dl.length * 6.4 + 12;
       var dx = Math.max(0, Math.min(g.Rp - dw, cx - dw / 2));
       db.querySelector("rect").setAttribute("x", dx.toFixed(1)); db.querySelector("rect").setAttribute("width", dw.toFixed(1));
@@ -825,7 +828,6 @@
 
     function bindPlot(svg) {
       if (!svg) return;
-      var mouseDown = false;
       var hoverRect = null;
       var rafId = 0;
       var pendingX = null;
@@ -849,9 +851,9 @@
 
       svg.addEventListener("mouseenter", function () { hoverRect = svg.getBoundingClientRect(); });
       svg.addEventListener("mousemove", function (e) { scheduleHover(e.clientX); });
-      svg.addEventListener("mousedown", function (e) { mouseDown = true; cancelRaf(); hoverRect = svg.getBoundingClientRect(); setActive(idxAt(svg, e.clientX, hoverRect), true); });
-      svg.addEventListener("mouseup", function () { mouseDown = false; st.pinned = true; });
-      svg.addEventListener("mouseleave", function () { mouseDown = false; hoverRect = null; cancelRaf(); if (!st.pinned) clearActive(); });
+      svg.addEventListener("mousedown", function (e) { cancelRaf(); hoverRect = svg.getBoundingClientRect(); setActive(idxAt(svg, e.clientX, hoverRect), true); });
+      svg.addEventListener("mouseup", function () { st.pinned = true; });
+      svg.addEventListener("mouseleave", function () { hoverRect = null; cancelRaf(); if (!st.pinned) clearActive(); });
       svg.addEventListener("dblclick", function () { cancelRaf(); clearActive(); });
 
       var ts = null;

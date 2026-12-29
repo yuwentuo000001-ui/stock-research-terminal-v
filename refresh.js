@@ -58,10 +58,10 @@
   function fmtBj(iso) {
     if (!iso) return "—";
     var d = new Date(iso);
-    if (isNaN(d.getTime())) return esc(iso);
+    if (isNaN(d.getTime())) return String(iso);
     try {
       return new Intl.DateTimeFormat("zh-CN", { timeZone: "Asia/Shanghai", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false }).format(d).replace(/\//g, "-") + "（北京时间）";
-    } catch (e) { return iso; }
+    } catch (e) { return String(iso); }
   }
   function fmtDur(ms) {
     if (!(ms >= 0)) return "—";

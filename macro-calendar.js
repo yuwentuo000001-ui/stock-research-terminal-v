@@ -936,6 +936,7 @@
     modalEl.hidden = true;
     modalEl.setAttribute("role", "dialog");
     modalEl.setAttribute("aria-modal", "true");
+    modalEl.setAttribute("aria-labelledby", "mc-modal-title");
     document.body.appendChild(modalEl);
     modalEl.addEventListener("click", function (e) {
       if (e.target.hasAttribute("data-mc-close") || e.target.closest("[data-mc-close]")) closeModal();
@@ -982,7 +983,7 @@
       '<div class="em-dialog">' +
         '<div class="em-head">' +
           '<div class="em-titles">' +
-            '<div class="em-company"><span class="mc-badge ' + tm.cls + '" style="margin-right:8px;vertical-align:middle">' + esc(tm.short) + "</span>" + esc(ev.title) + "</div>" +
+            '<div class="em-company" id="mc-modal-title"><span class="mc-badge ' + tm.cls + '" style="margin-right:8px;vertical-align:middle">' + esc(tm.short) + "</span>" + esc(ev.title) + "</div>" +
             '<div class="em-sub">' + esc(fmtSlashDate(ev.beijingDate)) + "（预计） · " + esc(ev.sourceName) + "</div>" +
           "</div>" +
           '<button type="button" class="em-close" data-mc-close aria-label="关闭">×</button>' +
@@ -1030,7 +1031,7 @@
       '<div class="em-dialog">' +
         '<div class="em-head">' +
           '<div class="em-titles">' +
-            '<div class="em-company"><span class="mc-badge ' + tm.cls + '" style="margin-right:8px;vertical-align:middle">' + esc(tm.short) + "</span>" + esc(ev.title) + "</div>" +
+            '<div class="em-company" id="mc-modal-title"><span class="mc-badge ' + tm.cls + '" style="margin-right:8px;vertical-align:middle">' + esc(tm.short) + "</span>" + esc(ev.title) + "</div>" +
             '<div class="em-sub">' + esc(fmtSlashDate(ev.beijingDate)) + (ev.beijingTime ? " " + esc(ev.beijingTime) : "") + " 北京时间（UTC+8） · " + esc(ev.sourceName) + "</div>" +
           "</div>" +
           '<button type="button" class="em-close" data-mc-close aria-label="关闭">×</button>' +
