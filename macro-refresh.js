@@ -49,7 +49,13 @@
     if (run && run.event === "push") return "push";
     return "all"; // 旧的手动 / 定时运行都是全量
   }
-  function scopeZh(sc) { return sc === "all" ? "全量刷新" : sc === "push" ? "代码推送部署" : (LABELS[sc] ? "「" + LABELS[sc] + "」局部刷新" : sc); }
+  function scopeZh(sc) {
+    if (sc === "all") return "全量刷新";
+    if (sc === "macro") return "全部宏观并发刷新";
+    if (sc === "quick") return "极速核心股刷新";
+    if (sc === "push") return "代码推送部署";
+    return LABELS[sc] ? "「" + LABELS[sc] + "」局部刷新" : sc;
+  }
   function statusZh(run) {
     if (!run) return "—";
     if (run.status === "queued" || run.status === "waiting" || run.status === "pending" || run.status === "requested") return "排队中";
@@ -176,14 +182,14 @@
         if (upd && upd.conclusion === "success" && dep && dep.status === "completed" && dep.conclusion === "failure") {
           st.deployOnly = true;
           var rs = runScope(run);
-          var what = rs === st.scope ? "「" + LABELS[st.scope] + "」的新数据" : (rs === "all" ? "全量刷新的新数据" : "本次任务更新的数据");
+          var what = rs === st.scope ? "「" + LABELS[st.scope] + "」的新数据" : (rs === "all" ? "全量刷新的新数据" : rs === "macro" ? "全部宏观刷新的新数据" : "本次任务更新的数据");
           st.msg = what + "已经更新并提交到仓库，但部署到 GitHub Pages 失败，还没有发布到线上，线上仍是上一版。不需要重新抓取数据：可在顶栏「刷新数据」打开的「数据刷新中心」点击「只重新部署」，只重跑失败的部署任务。";
           render();
         }
       });
       return;
     }
-    if (rScope !== "all" && rScope !== st.scope) {
+    if (rScope !== "all" && rScope !== "macro" && rScope !== st.scope) {
       // 跟随的是另一个范围的任务（例如其他 Tab 的局部刷新或代码推送），本 Tab 的数据不会因此更新
       st.phase = "done";
       st.result = { other: true, runScope: rScope };

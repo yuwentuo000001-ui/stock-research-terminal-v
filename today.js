@@ -42,11 +42,11 @@
     "5.07": "股东投票", "7.01": "公平披露(FD)", "8.01": "其他重大事件"
   };
   var TYPE_META = {
-    FOMC: { label: "美联储 FOMC", cls: "mc-b-fomc", macroSub: "fomc" },
-    NFP: { label: "美国非农", cls: "mc-b-nfp", macroSub: "nfp" },
-    CPI: { label: "美国 CPI", cls: "mc-b-cpi", macroSub: "cpi" },
-    PCE: { label: "美国 PCE", cls: "mc-b-pce", macroSub: "pce" },
-    EARNINGS: { label: "预计财报", cls: "mc-b-earn", macroSub: "" }
+    FOMC: { label: "美联储 FOMC", cls: "mc-t-fomc", macroSub: "fomc" },
+    NFP: { label: "美国非农", cls: "mc-t-nfp", macroSub: "nfp" },
+    CPI: { label: "美国 CPI", cls: "mc-t-cpi", macroSub: "cpi" },
+    PCE: { label: "美国 PCE", cls: "mc-t-pce", macroSub: "pce" },
+    EARNINGS: { label: "预计财报", cls: "mc-t-earn", macroSub: "" }
   };
 
   function defaultPrefs() {
@@ -707,7 +707,7 @@
 
   // ---------------------------------------------------------------- 各板块渲染
   function eventRowHtml(ev, todayStr, isToday) {
-    var tm = TYPE_META[ev.type] || { label: ev.type, cls: "mc-b-fomc", macroSub: "" };
+    var tm = TYPE_META[ev.type] || { label: ev.type, cls: "mc-t-fomc", macroSub: "" };
     var dd = diffDays(ev.beijingDate, todayStr);
     var whenTxt = isToday
       ? ("今日 " + (ev.beijingTime ? ev.beijingTime + " 北京时间" : "（具体时间以官方为准）"))

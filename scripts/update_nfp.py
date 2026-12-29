@@ -103,9 +103,10 @@ def fetch_bls(url):
             log("bls.gov 直接访问失败 %s: %s" % (url, e))
         except Exception as e:  # noqa
             log("bls.gov 直接访问失败 %s: %s" % (url, e))
-    # [FIX-H11] 原先写死 2026id_，2027 年起回退将失效；改用动态 NOW_YEAR
-    snap_raw = "https://web.archive.org/web/%did_/" % NOW_YEAR + url
-    snap_view = "https://web.archive.org/web/%d/" % NOW_YEAR + url
+    # [FIX-P0] 使用当前 UTC 时间戳，避免 /web/{YEAR}id_/ 被 Wayback 重定向至当年 1 月 1 日旧快照
+    wb_ts = dt.datetime.now(dt.timezone.utc).strftime("%Y%m%d%H%M%S")
+    snap_raw = "https://web.archive.org/web/%sid_/" % wb_ts + url
+    snap_view = "https://web.archive.org/web/%s/" % wb_ts + url
     last = None
     for i in range(2):
         try:

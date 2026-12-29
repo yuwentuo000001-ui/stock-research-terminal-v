@@ -1,5 +1,5 @@
 /* 股票投研看板 Service Worker — Network-First 离线壳 */
-const ASSET_VER = "202612291000";
+const ASSET_VER = "202612291215";
 const CACHE_NAME = "stockdash-shell-v" + ASSET_VER;
 const SHELL_URLS = [
   "./",
@@ -29,6 +29,17 @@ const SHELL_URLS = [
   "./refresh.js?v=" + ASSET_VER,
   "./macro-refresh.js?v=" + ASSET_VER
 ];
+
+function canonicalCacheKey(req, url) {
+  // 对 data/*.json 和页面导航剥离随机缓存穿透参数 _t/_r，避免 Cache Storage 堆积多份副本且保证离线命中最新快照
+  if (url.searchParams.has("_t") || url.searchParams.has("_r")) {
+    var clean = new URL(url.href);
+    clean.searchParams.delete("_t");
+    clean.searchParams.delete("_r");
+    return clean.href;
+  }
+  return req;
+}
 
 self.addEventListener("install", function (event) {
   event.waitUntil(
@@ -61,17 +72,19 @@ self.addEventListener("fetch", function (event) {
   // 绝不缓存跨域接口（qt.gtimg.cn、data.sec.gov、tradingview.com 等）
   if (url.origin !== self.location.origin) return;
 
+  var cacheKey = canonicalCacheKey(req, url);
+
   event.respondWith(
     fetch(req).then(function (res) {
       if (res && res.ok && res.type === "basic") {
         var copy = res.clone();
         caches.open(CACHE_NAME).then(function (cache) {
-          cache.put(req, copy).catch(function () {});
+          cache.put(cacheKey, copy).catch(function () {});
         });
       }
       return res;
     }).catch(function () {
-      return caches.match(req).then(function (cached) {
+      return caches.match(cacheKey).then(function (cached) {
         if (cached) return cached;
         if (req.mode === "navigate") {
           return caches.match("./index.html").then(function (idx) {

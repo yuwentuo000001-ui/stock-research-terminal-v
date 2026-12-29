@@ -101,9 +101,10 @@ def fetch_bea(url, marker):
             return txt, "bea.gov", None
     except Exception as e:  # noqa
         log("bea.gov 直接访问失败 %s: %s" % (url, e))
-    # [FIX-H11] 原先写死 2026id_，2027 年起回退将失效；改用动态 NOW_YEAR
-    snap_raw = "https://web.archive.org/web/%did_/" % NOW_YEAR + url
-    snap_view = "https://web.archive.org/web/%d/" % NOW_YEAR + url
+    # [FIX-P0] 使用当前 UTC 时间戳，避免 /web/{YEAR}id_/ 被 Wayback 重定向至当年 1 月 1 日旧快照
+    wb_ts = dt.datetime.now(dt.timezone.utc).strftime("%Y%m%d%H%M%S")
+    snap_raw = "https://web.archive.org/web/%sid_/" % wb_ts + url
+    snap_view = "https://web.archive.org/web/%s/" % wb_ts + url
     last = None
     for i in range(2):
         try:
@@ -586,6 +587,29 @@ def main():
         fred_status["note"] = "FRED PCEPI / PCEPILFE 与 BEA Table 2.8.4 逐月核对一致。" if not fred_status["mismatches"] else "FRED 与 BEA Table 2.8.4 存在差异。"
 
     releases, stale_ids = [], []
+    # [FIX-P0] 跨年后 BEA /full 会切至新年日程，需将旧缓存中仍属 YEARS（如 2026）的历史已公布期并入，避免历史数据被清空或 1 月整月 stale
+    sched_ids = {"pce-" + s["releaseDate"].strftime("%Y%m%d") for s in sched}
+    for rid0, o0 in old.items():
+        if rid0 in sched_ids or not isinstance(o0, dict) or o0.get("status") != "released":
+            continue
+        if o0.get("year") not in YEARS or not o0.get("releaseDate"):
+            continue
+        try:
+            d0 = dt.date.fromisoformat(o0["releaseDate"])
+            refs0 = [(int(m["year"]), int(m["month"])) for m in (o0.get("refMonths") or []) if "year" in m and "month" in m]
+            if not refs0:
+                continue
+            sched.append({
+                "releaseDate": d0,
+                "timeEt": o0.get("releaseTimeEt") or "08:30",
+                "title": o0.get("scheduleTitle") or o0.get("releaseTitleEn") or o0.get("title") or "",
+                "refs": refs0,
+                "url": o0.get("releaseUrl"),
+                "year": d0.year,
+            })
+            sched_ids.add(rid0)
+        except Exception:
+            continue
     sched.sort(key=lambda s: s["releaseDate"])
 
     # 先筛选可复用的历史不可变新闻稿，其余新发布/近14天/缺失项并发抓取

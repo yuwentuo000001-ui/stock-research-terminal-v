@@ -88,9 +88,11 @@ jobs:
               ;;
             macro)
               run_task fomc 480 "python scripts/update_fomc.py" & PIDS+=($!)
-              run_task nfp  600 "python scripts/update_nfp.py"  & PIDS+=($!)
-              run_task cpi  720 "python scripts/update_cpi.py"  & PIDS+=($!)
               run_task pce  480 "python scripts/update_pce.py"  & PIDS+=($!)
+              (
+                run_task cpi 720 "python scripts/update_cpi.py"
+                run_task nfp 600 "python scripts/update_nfp.py"
+              ) & PIDS+=($!)
               ;;
             fomc)
               run_task fomc 480 "python scripts/update_fomc.py" & PIDS+=($!)
@@ -105,17 +107,32 @@ jobs:
               run_task pce  480 "python scripts/update_pce.py"  & PIDS+=($!)
               ;;
             all)
-              run_task stocks   480 "python scripts/update_data.py" & PIDS+=($!)
-              run_task universe 480 "SKIP_SEC_CIK=1 python scripts/build_universe.py" & PIDS+=($!)
-              (
-                run_task sec      600 "python scripts/build_sec.py"
-                run_task earnings 300 "python scripts/build_earnings_archive.py"
-              ) & PIDS+=($!)
-              run_task screener 480 "python scripts/update_screener.py" & PIDS+=($!)
+              # 3 阶段 DAG 并发：消除 stocks.json / universe.json / sec_xbrl_shards 读写竞态，并错开 SEC 与 BLS/Wayback 并发限流
+              # Stage 1（无依赖，并发）：universe + sec + 宏观（fomc / pce / cpi->nfp）
+              S1_CORE=()
+              run_task universe 480 "SKIP_SEC_CIK=1 python scripts/build_universe.py" & S1_CORE+=($!)
+              run_task sec      600 "python scripts/build_sec.py" & S1_CORE+=($!)
               run_task fomc     480 "python scripts/update_fomc.py" & PIDS+=($!)
-              run_task nfp      600 "python scripts/update_nfp.py"  & PIDS+=($!)
-              run_task cpi      720 "python scripts/update_cpi.py"  & PIDS+=($!)
               run_task pce      480 "python scripts/update_pce.py"  & PIDS+=($!)
+              (
+                run_task cpi 720 "python scripts/update_cpi.py"
+                run_task nfp 600 "python scripts/update_nfp.py"
+              ) & PIDS+=($!)
+
+              for pid in "${S1_CORE[@]}"; do
+                wait "$pid"
+              done
+
+              # Stage 2（依赖最新 universe + sec）：并发跑 stocks（单一写入者合并 sec_filings）与 screener
+              S2_PIDS=()
+              run_task stocks   480 "python scripts/update_data.py" & S2_PIDS+=($!)
+              run_task screener 480 "python scripts/update_screener.py" & S2_PIDS+=($!)
+              for pid in "${S2_PIDS[@]}"; do
+                wait "$pid"
+              done
+
+              # Stage 3（依赖最新 stocks + sec）：生成财报档案（~1s）
+              run_task earnings 300 "python scripts/build_earnings_archive.py" & PIDS+=($!)
               ;;
           esac
 

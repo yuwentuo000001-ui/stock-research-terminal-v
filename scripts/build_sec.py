@@ -342,26 +342,6 @@ def build_filings_snapshot(cik_map):
     if snap:
         write_json(FILINGS_OUT, {"updatedAt": now_iso(), "ciks": snap})
         log("wrote", FILINGS_OUT, "companies=%d size=%.0f KB" % (len(snap), os.path.getsize(FILINGS_OUT) / 1024))
-        # 同时写入 data/stocks.json 中对应的追踪美股，作为 stocks.json 内的公告快照
-        sp = os.path.join(DATA, "stocks.json")
-        try:
-            sd = read_json(sp)
-            changed = False
-            for st in sd.get("stocks") or []:
-                cik = cik_map.get(str(st.get("ticker") or "").upper())
-                if cik and cik in snap:
-                    v = {"cik": cik, "name": snap[cik]["n"], "updatedAt": now_iso(), "filings": snap[cik]["f"][:12]}
-                    oldv = st.get("secFilings") or {}
-                    if oldv.get("filings") != v["filings"]:
-                        st["secFilings"] = v
-                        changed = True
-            if changed:
-                # [FIX-B3] 原先直接 json.dump(indent=2) 会展开全部 ohlcv 数组破坏 update_data.py 的紧凑单行格式；
-                # 改用共用 dump_stocks() + atomic_write_text() 保持格式一致并原子写盘
-                atomic_write_text(sp, dump_stocks(sd))
-                log("updated secFilings in stocks.json")
-        except Exception as e:
-            log("stocks.json secFilings skipped:", e)
 
 
 def main():

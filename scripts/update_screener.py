@@ -279,16 +279,19 @@ def build():
         f"{len(cik_to_syms)} unique operating CIKs matched."
     )
 
-    cur_year = datetime.now(timezone.utc).year
-    # 最近两个完整日历年度（如 2026 年 -> CY2025, CY2024）
-    years = [cur_year - 1, cur_year - 2]
+    now_utc = datetime.now(timezone.utc)
+    cur_year = now_utc.year
+    cur_q = (now_utc.month - 1) // 3 + 1
+    # 最近三个完整日历年度（如 2027 年 -> CY2026, CY2025, CY2024），确保年初多数公司未发最新 10-K 回退到 CY{y-2} 时仍可计算营收同比
+    years = [cur_year - 1, cur_year - 2, cur_year - 3]
     dur_periods = [f"CY{y}" for y in years]
-    # 资产负债表跨季度末快照，覆盖非 12 月财年公司（如 AAPL 9月、MSFT 6月、ORCL 5月、NVDA 1月）
-    inst_periods = [
-        f"CY{cur_year}Q3I", f"CY{cur_year}Q2I", f"CY{cur_year}Q1I",
-        f"CY{cur_year - 1}Q4I", f"CY{cur_year - 1}Q3I", f"CY{cur_year - 1}Q2I", f"CY{cur_year - 1}Q1I",
-        f"CY{cur_year - 2}Q4I", f"CY{cur_year - 2}Q3I", f"CY{cur_year - 2}Q2I", f"CY{cur_year - 2}Q1I",
-    ]
+    # 资产负债表跨季度末快照：按当前真实季度截断，避免跨年年初请求尚未发生的未来季度（404）
+    inst_periods = []
+    for q in range(cur_q, 0, -1):
+        inst_periods.append(f"CY{cur_year}Q{q}I")
+    for y in (cur_year - 1, cur_year - 2):
+        for q in (4, 3, 2, 1):
+            inst_periods.append(f"CY{y}Q{q}I")
 
     # 按 period -> metric -> tag -> cik10 -> {val, end, accn, loc}
     dur_store = {
@@ -366,7 +369,7 @@ def build():
                 pass
     log(f"Loaded {len(shard_by_sym)} USD companies from local sec_xbrl_shards for supplemental coverage.")
 
-    p_new, p_old = dur_periods[0], dur_periods[1]
+    p_new, p_old, p_older = dur_periods[0], dur_periods[1], dur_periods[2]
 
     def get_shard_for(sym):
         for v in ticker_variants(sym):
@@ -524,8 +527,9 @@ def build():
                 rev = rev_it["val"] if rev_it else None
                 rev_prev = None
                 rev_yoy = None
-                if p_use == p_new and rev_it and rev_tag:
-                    prev_it = dur_store[p_old]["rev"][rev_tag].get(c)
+                p_prev = p_old if p_use == p_new else (p_older if p_use == p_old else None)
+                if p_prev and rev_it and rev_tag:
+                    prev_it = dur_store[p_prev]["rev"][rev_tag].get(c)
                     if prev_it and prev_it["val"] > 0:
                         sd = days_signed_diff(rev_it["end"], prev_it["end"])
                         if sd is not None and 350 <= sd <= 380:
