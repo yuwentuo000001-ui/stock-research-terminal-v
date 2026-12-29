@@ -947,15 +947,24 @@ def update_one(cfg, stock, fx_usdkrw, yf, sec_xbrl_ciks, now_iso):
 
 
 def fetch_fx():
+    """抓取 USD 兑 KRW / HKD / CNY 最近收盘汇率（Yahoo Finance）。"""
+    out = {}
     try:
         import yfinance as yf
-        h = yf.Ticker("KRW=X").history(period="10d", interval="1d")
-        closes = [num(x) for x in h["Close"].tolist()]
-        closes = [c for c in closes if c]
-        return round(closes[-1], 2) if closes else None
     except Exception as e:
-        log(f"[warn] 汇率抓取失败: {e}")
-        return None
+        log(f"[warn] 汇率抓取缺少 yfinance: {e}")
+        return out
+    pairs = [("USDKRW", "KRW=X", 2), ("USDHKD", "HKD=X", 4), ("USDCNY", "CNY=X", 4)]
+    for key, sym, dec in pairs:
+        try:
+            h = yf.Ticker(sym).history(period="10d", interval="1d")
+            closes = [num(x) for x in h["Close"].tolist()]
+            closes = [c for c in closes if c and c > 0]
+            if closes:
+                out[key] = round(closes[-1], dec)
+        except Exception as e:
+            log(f"[warn] 汇率 {key} 抓取失败: {e}")
+    return out
 
 
 def dump_stocks(data) -> str:
@@ -988,8 +997,9 @@ def main():
     fx = fetch_fx()
     fxr = data.setdefault("fxRates", {})
     if fx:
-        fxr["USDKRW"] = fx
-        fxr["note"] = "美元兑韩元（Yahoo Finance KRW=X），用于市值统一折算为美元排序"
+        for k, v in fx.items():
+            fxr[k] = v
+        fxr["note"] = "美元兑韩元 / 港元 / 人民币（Yahoo Finance KRW=X / HKD=X / CNY=X），用于市值统一折算为美元排序"
     fx_usdkrw = num(fxr.get("USDKRW"))
 
     any_ok = False

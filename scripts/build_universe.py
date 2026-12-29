@@ -37,6 +37,13 @@ OTHER_LISTED = "https://www.nasdaqtrader.com/dynamic/SymDir/otherlisted.txt"
 SEC_TICKERS = "https://www.sec.gov/files/company_tickers_exchange.json"
 HKEX_EN = "https://www.hkex.com.hk/eng/services/trading/securities/securitieslists/ListOfSecurities.xlsx"
 HKEX_ZH = "https://www.hkex.com.hk/chi/services/trading/securities/securitieslists/ListOfSecurities_c.xlsx"
+CNINFO_A_STOCKS = "https://www.cninfo.com.cn/new/data/szse_stock.json"
+CNINFO_BJ_STOCKS = "https://www.cninfo.com.cn/new/data/bj_stock.json"
+EASTMONEY_CN_URL = (
+    "https://push2.eastmoney.com/api/qt/clist/get?"
+    "pn={pn}&pz=200&po=1&np=1&ut=bd1d9ddb04089700cf9c27f6f7426281&fltt=2&invt=2&fid=f12"
+    "&fs=m:0+t:6,m:0+t:80,m:1+t:2,m:1+t:23,m:0+t:81+s:2048&fields=f12,f13,f14"
+)
 
 UA = "Mozilla/5.0 (compatible; stock-research-terminal/1.0; +https://github.com/yuwentuo000001-ui/stock-research-terminal-v)"
 # [FIX-B3] 统一由 _common.sec_user_agent() 提供合规 SEC UA（优先环境变量 SEC_USER_AGENT）
@@ -333,6 +340,125 @@ def build_hk():
     return rows
 
 
+CN_ALIAS = {
+    "600519.SS": ["茅台", "贵州茅台"],
+    "000858.SZ": ["五粮液"],
+    "300750.SZ": ["宁王", "宁德", "宁德时代"],
+    "002594.SZ": ["比亚迪"],
+    "601318.SS": ["平安", "中国平安"],
+    "600036.SS": ["招行", "招商银行"],
+    "601398.SS": ["工行", "工商银行"],
+    "601988.SS": ["中行", "中国银行"],
+    "601288.SS": ["农行", "农业银行"],
+    "601939.SS": ["建行", "建设银行"],
+    "688981.SS": ["中芯", "中芯国际"],
+    "688256.SS": ["寒武纪"],
+    "000001.SZ": ["平安银行"],
+    "600900.SS": ["长电", "长江电力"],
+    "601899.SS": ["紫金", "紫金矿业"],
+    "000333.SZ": ["美的", "美的集团"],
+    "000651.SZ": ["格力", "格力电器"],
+    "601138.SS": ["工业富联"],
+    "300308.SZ": ["中际旭创"],
+    "300502.SZ": ["新易盛"],
+    "688041.SS": ["海光", "海光信息"],
+    "002371.SZ": ["北方华创"],
+    "600276.SS": ["恒瑞", "恒瑞医药"],
+    "300059.SZ": ["东财", "东方财富"],
+    "600030.SS": ["中信", "中信证券"],
+}
+
+
+def cn_exchange_and_suffix(code):
+    """按 6 位 A 股证券代码归属交易所（仅保留沪/深/北 A 股，排除 B 股）。"""
+    if not re.fullmatch(r"\d{6}", code):
+        return None, None
+    if code.startswith(("60", "68")):
+        return "SSE", ".SS"
+    if code.startswith(("00", "30")):
+        return "SZSE", ".SZ"
+    if code.startswith(("43", "83", "87", "88", "92")):
+        return "BSE", ".BJ"
+    return None, None
+
+
+def _build_cn_cninfo():
+    """主源：中国证监会指定信息披露平台巨潮资讯官方股票字典（单文件 JSON，含拼音首字母）。"""
+    seen = {}
+    for url, allow_empty_cat in ((CNINFO_A_STOCKS, False), (CNINFO_BJ_STOCKS, True)):
+        try:
+            raw = download(url, timeout=45)
+            doc = json.loads(raw.decode("utf-8", errors="replace"))
+        except Exception as e:
+            log("CNINFO fetch failed:", url, repr(e))
+            if not allow_empty_cat:
+                raise
+            continue
+        for it in (doc.get("stockList") or []):
+            if not isinstance(it, dict):
+                continue
+            code = str(it.get("code") or "").strip()
+            cat = str(it.get("category") or "").strip()
+            if not allow_empty_cat and cat and ("A股" not in cat and "北交所" not in cat):
+                continue
+            ex, suf = cn_exchange_and_suffix(code)
+            if not ex:
+                continue
+            name_zh = re.sub(r"\s+", "", halfwidth(str(it.get("zwjc") or "").strip()))
+            if not name_zh:
+                continue
+            pinyin = re.sub(r"[^A-Za-z0-9]", "", str(it.get("pinyin") or "")).upper()
+            sym = code + suf
+            if sym not in seen:
+                seen[sym] = [sym, name_zh, pinyin, ex, "CN"]
+    rows = list(seen.values())
+    if len(rows) < 3000:
+        raise RuntimeError("CNINFO A-share list too small: %d" % len(rows))
+    log("CN from CNINFO:", len(rows))
+    return rows
+
+
+def _build_cn_eastmoney():
+    """备用源：东方财富公开沪深京 A 股列表（分页拉取，仅在巨潮不可达时启用）。"""
+    import time
+    seen = {}
+    for pn in range(1, 45):
+        raw = download(EASTMONEY_CN_URL.format(pn=pn), timeout=30)
+        doc = json.loads(raw.decode("utf-8", errors="replace"))
+        diff = ((doc.get("data") or {}).get("diff")) or []
+        if not diff:
+            break
+        for it in diff:
+            if not isinstance(it, dict):
+                continue
+            code = str(it.get("f12") or "").strip()
+            ex, suf = cn_exchange_and_suffix(code)
+            if not ex:
+                continue
+            name_zh = re.sub(r"\s+", "", halfwidth(str(it.get("f14") or "").strip()))
+            if not name_zh or name_zh == "-":
+                continue
+            sym = code + suf
+            if sym not in seen:
+                seen[sym] = [sym, name_zh, "", ex, "CN"]
+        if len(diff) < 200:
+            break
+        time.sleep(0.25)
+    rows = list(seen.values())
+    if len(rows) < 3000:
+        raise RuntimeError("Eastmoney A-share list too small: %d" % len(rows))
+    log("CN from Eastmoney:", len(rows))
+    return rows
+
+
+def build_cn():
+    try:
+        return _build_cn_cninfo()
+    except Exception as e:
+        log("CNINFO failed, falling back to Eastmoney:", repr(e))
+        return _build_cn_eastmoney()
+
+
 def compact_t2s():
     # 前端使用：繁体字符 + 简体字符 成对拼接
     return "".join(k + v for k, v in sorted(T2S_CHARS.items()) if len(k) == 1 and len(v) == 1 and ord(k) <= 0xFFFF and ord(v) <= 0xFFFF)  # 仅 BMP 字符，保证前端按 UTF-16 成对解析不错位
@@ -340,32 +466,53 @@ def compact_t2s():
 
 def main():
     old = read_json(OUT, None) if os.path.exists(OUT) else None
-    try:
-        us = build_us()
-        hk = build_hk()
-    except Exception as e:
-        log("download/parse failed:", repr(e))
+    old_rows = (old.get("rows") or []) if isinstance(old, dict) else []
+    old_by_mk = {"US": [], "HK": [], "CN": []}
+    for r in old_rows:
+        if isinstance(r, list) and len(r) >= 5 and r[4] in old_by_mk:
+            old_by_mk[r[4]].append(r)
+
+    def fetch_market(name, fn):
+        try:
+            return fn(), True
+        except Exception as e:
+            log(f"{name} download/parse failed:", repr(e))
+            if old_by_mk[name]:
+                log(f"keeping existing {name} rows ({len(old_by_mk[name])})")
+                return old_by_mk[name], False
+            return [], False
+
+    us, us_ok = fetch_market("US", build_us)
+    hk, hk_ok = fetch_market("HK", build_hk)
+    cn, cn_ok = fetch_market("CN", build_cn)
+
+    if not us_ok and not hk_ok and not cn_ok:
         if old:
-            log("keeping existing data/universe.json")
+            log("all markets failed; keeping existing data/universe.json")
             return 0
-        log("no existing universe.json; writing empty placeholder")
-        us, hk = [], []
-    if not us and not hk:
-        # [FIX-H12] 统一使用 _common.atomic_write_json 原子写盘
         atomic_write_json(OUT, {"updatedAt": None, "fields": ["symbol", "nameZh", "nameEn", "exchange", "market"],
-                                "counts": {"US": 0, "HK": 0}, "rows": []})
+                                "counts": {"US": 0, "HK": 0, "CN": 0}, "rows": []})
         return 0
+
     us.sort(key=lambda r: r[0])
     hk.sort(key=lambda r: r[0])
-    aliases = {k: v for k, v in list(US_ALIAS.items()) + list(HK_ALIAS.items()) if any(r[0] == k for r in us + hk)}
+    cn.sort(key=lambda r: r[0])
+    all_rows = us + hk + cn
+    all_syms = {r[0] for r in all_rows}
+    merged_aliases = list(US_ALIAS.items()) + list(HK_ALIAS.items()) + list(CN_ALIAS.items())
+    aliases = {k: v for k, v in merged_aliases if k in all_syms}
     out = {
         "updatedAt": datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z"),
-        "sources": ["NASDAQ Trader symbol directory", "HKEX List of Securities"],
+        "sources": [
+            "NASDAQ Trader symbol directory",
+            "HKEX List of Securities",
+            "CNINFO 巨潮资讯 A 股名单",
+        ],
         "fields": ["symbol", "nameZh", "nameEn", "exchange", "market"],
-        "counts": {"US": len(us), "HK": len(hk)},
+        "counts": {"US": len(us), "HK": len(hk), "CN": len(cn)},
         "aliases": aliases,
         "t2s": compact_t2s(),
-        "rows": us + hk,
+        "rows": all_rows,
     }
     # SEC EDGAR：同步生成美股代码 -> CIK 对照表 data/sec_cik.json（失败时保留旧文件，不影响本脚本）
     try:
@@ -376,7 +523,7 @@ def main():
         log("SEC CIK map update skipped:", e)
 
     atomic_write_json(OUT, out, separators=(",", ":"))
-    log("wrote", OUT, "US=%d HK=%d size=%.0f KB" % (len(us), len(hk), os.path.getsize(OUT) / 1024))
+    log("wrote", OUT, "US=%d HK=%d CN=%d size=%.0f KB" % (len(us), len(hk), len(cn), os.path.getsize(OUT) / 1024))
     return 0
 
 

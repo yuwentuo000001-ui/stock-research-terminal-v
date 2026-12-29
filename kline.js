@@ -276,12 +276,21 @@
     }).catch(function () { return null; });
   }
 
-  // src: { market: "US"|"HK"|"KR", symbol, ex, suffix, local: {daily: [[d,o,h,l,c,v]...], weekly:[{d,c}]} }
+  // src: { market: "US"|"HK"|"CN"|"KR", symbol, ex, suffix, local: {daily: [[d,o,h,l,c,v]...], weekly:[{d,c}]} }
   function gtKey(src) {
     if (src.market === "HK") {
       var c = String(src.symbol).replace(/\.HK$/i, "");
       while (c.length < 5) c = "0" + c;
       return "hk" + c;
+    }
+    if (src.market === "CN" || /\.(SS|SZ|BJ)$/i.test(String(src.symbol || ""))) {
+      var s = String(src.symbol || "").toUpperCase();
+      if (/\.SS$/.test(s)) return "sh" + s.replace(/\.SS$/, "");
+      if (/\.SZ$/.test(s)) return "sz" + s.replace(/\.SZ$/, "");
+      if (/\.BJ$/.test(s)) return "bj" + s.replace(/\.BJ$/, "");
+      var code6 = s.replace(/\D/g, "");
+      var pfx = src.ex === "SSE" || /^6/.test(code6) ? "sh" : (src.ex === "BSE" || /^[489]/.test(code6) ? "bj" : "sz");
+      return pfx + code6;
     }
     return String(src.symbol).toUpperCase();
   }
@@ -291,6 +300,13 @@
     if (src.market === "HK") {
       var key = gtKey(src);
       return tencentBars("https://web.ifzq.gtimg.cn/appstock/app/hkfqkline/get?param=" + key + "," + period + ",,," + n + ",qfq", period);
+    }
+    if (src.market === "CN" || /\.(SS|SZ|BJ)$/i.test(String(src.symbol || ""))) {
+      var cnKey = gtKey(src);
+      return tencentBars("https://web.ifzq.gtimg.cn/appstock/app/newfqkline/get?param=" + cnKey + "," + period + ",,," + n + ",qfq", period)
+        .catch(function () {
+          return tencentBars("https://web.ifzq.gtimg.cn/appstock/app/fqkline/get?param=" + cnKey + "," + period + ",,," + n + ",qfq", period);
+        });
     }
     var sym = String(src.symbol).toUpperCase();
     function withSuffix(suf) {
