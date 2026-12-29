@@ -1,5 +1,5 @@
 {
- "updatedAt": "2026-12-29T02:58:23Z",
+ "updatedAt": "2026-12-29T12:30:04Z",
  "sourceUrl": "https://www.bls.gov/schedule/news_release/cpi.htm",
  "archiveUrl": "https://www.bls.gov/bls/news-release/cpi.htm",
  "currentReleaseUrl": "https://www.bls.gov/news.release/cpi.nr0.htm",
@@ -20,21 +20,17 @@
   "2026": 12,
   "2027": 12
  },
- "usedInternetArchive": true,
+ "usedInternetArchive": false,
  "scheduleVia": "internet_archive",
  "scheduleArchiveUrl": "https://web.archive.org/web/2026/https://www.bls.gov/schedule/news_release/cpi.htm",
  "archiveIndexVia": "internet_archive",
  "archiveIndexArchiveUrl": "https://web.archive.org/web/2026/https://www.bls.gov/bls/news-release/cpi.htm",
  "currentReleaseVia": "internet_archive",
  "currentReleaseArchiveUrl": "https://web.archive.org/web/2026/https://www.bls.gov/news.release/cpi.nr0.htm",
- "stale": true,
- "lastError": "BLS CPI 发布日程获取失败：无法获取 https://www.bls.gov/schedule/news_release/cpi.htm",
+ "stale": false,
+ "lastError": null,
  "dataAsOf": "2026-12-29",
- "fetchNotes": [
-  "wayback:https://www.bls.gov/bls/news-release/cpi.htm",
-  "wayback:https://www.bls.gov/news.release/cpi.nr0.htm",
-  "wayback:https://www.bls.gov/schedule/news_release/cpi.htm"
- ],
+ "fetchNotes": [],
  "reusedFromCache": [
   "cpi-202512",
   "cpi-202601",
