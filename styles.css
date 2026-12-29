@@ -1755,5 +1755,18 @@ html[data-theme="dark"] .td-tag-warn { color: #fbbf24; }
   [data-td-sec-box], .td-feed-group { scroll-margin-top: 132px; }
 }
 
-
-
+/* 防止 iOS Safari / 桌面 PWA 聚焦 <16px 输入框时自动放大页面 */
+@media (max-width: 767px), (hover: none) and (pointer: coarse) {
+  .sd-box { height: 40px; }
+  #sd-input,
+  .sc-search-input,
+  .sc-select,
+  .pf-input,
+  .wl-code-out,
+  .wl-import-ta,
+  .rf-token-row input,
+  .td-cfg-custom input {
+    font-size: 16px;
+  }
+  .td-cfg-custom input { width: 68px; }
+}
