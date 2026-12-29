@@ -341,10 +341,16 @@
   var NET_TIMEOUT_MS = 10000;
   var KLINE_TTL_MS = 5 * 60 * 1000;
   var klinesAt = {};
-  function fetchWithTimeout(url, opts) {
-    opts = Object.assign({}, opts || {});
+  function fetchWithTimeout(url, opts, timeoutMs) {
+    var ms = typeof timeoutMs === "number" && timeoutMs > 0 ? timeoutMs : NET_TIMEOUT_MS;
+    if (typeof opts === "number") {
+      if (opts > 0) ms = opts;
+      opts = {};
+    } else {
+      opts = Object.assign({}, opts || {});
+    }
     var ctrl = typeof AbortController === "function" ? new AbortController() : null;
-    var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, NET_TIMEOUT_MS) : null;
+    var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, ms) : null;
     if (ctrl) opts.signal = ctrl.signal;
     return fetch(url, opts).then(function (r) {
       if (timer) clearTimeout(timer);
@@ -1253,9 +1259,10 @@
         var seen = {}, clean = [];
         picked.sort(function (a, b) { return (b.date || "").localeCompare(a.date || ""); });
         picked.forEach(function (it) {
-          var k = it.title.toLowerCase().replace(/\W+/g, "");
-          if (seen[k] || seen[it.url]) return;
-          seen[k] = true; seen[it.url] = true;
+          var k = String(it.title || "").toLowerCase().replace(/[^\u4e00-\u9fffa-z0-9]+/g, "");
+          if (seen[it.url] || (k.length >= 4 && seen["t:" + k])) return;
+          seen[it.url] = true;
+          if (k.length >= 4) seen["t:" + k] = true;
           clean.push(it);
         });
         return { items: clean.slice(0, 8), srcLabel: cur.src };
@@ -1293,7 +1300,7 @@
       }
       return bar + '<div class="search-note">暂未拉取到最新港股新闻，可点击下方链接直接查看中文报道与披露易公告：</div>';
     }
-    var listHtml = "<div>" + entry.items.map(function (n) {
+    var listHtml = "<div>" + entry.items.map(function (n, idx) {
       var dispTitle = n.titleZh || n.title;
       var dispSum = n.summaryZh || n.summary || "";
       var dispSrc = dnTranslateSource(n.source || "");
@@ -1302,14 +1309,14 @@
         (n.verified && hasOrig) ? '<span class="src-badge src-auto">已校验中译</span>' :
         (!n.titleZh && dnNeedsTranslation(n.title)) ? '<span class="td-read-pill">原文 · 待译</span>' :
         '<span class="src-badge src-auto">实时资讯</span>';
-      var origBtn = hasOrig ? '<button type="button" class="td-orig-btn news-orig-btn" data-news-orig="1" aria-expanded="false">看原文</button>' : "";
+      var origBtn = hasOrig ? '<button type="button" class="td-orig-btn news-orig-btn" data-news-orig="1" data-dn-idx="' + idx + '" aria-expanded="false">看原文</button>' : "";
       var origBox = hasOrig
         ? '<div class="news-orig-box" lang="en" hidden>' +
             '<div class="news-orig-t">' + esc(n.title) + "</div>" +
             (n.summary ? '<div class="news-orig-s">' + esc(n.summary) + "</div>" : "") +
           "</div>"
         : "";
-      return '<div class="news-item"><div class="news-meta">' +
+      return '<div class="news-item" data-dn-item="' + idx + '"><div class="news-meta">' +
         (n.date ? "<span>" + esc(n.date) + "</span>" : "") +
         "<span>" + esc(dispSrc) + "</span>" + badge + origBtn + "</div>" +
         '<a class="news-title" href="' + esc(safeUrl(n.url)) + '" target="_blank" rel="noopener noreferrer">' + esc(dispTitle) + " ↗</a>" +
@@ -1321,13 +1328,34 @@
   function paintDynNewsHost(s) {
     var host = $("#dyn-news-host");
     if (!host || host.getAttribute("data-tk") !== s.ticker) return;
+    // 翻译逐条回填重绘前，记录用户已展开的「看原文」索引，重绘后原地恢复避免误折叠
+    var openIdxs = {};
+    var prevBtns = host.querySelectorAll ? host.querySelectorAll('.news-orig-btn[aria-expanded="true"]') : [];
+    for (var i = 0; i < prevBtns.length; i++) {
+      var k = prevBtns[i].getAttribute("data-dn-idx");
+      if (k !== null) openIdxs[k] = true;
+    }
     var entry = dynNewsCache[s.ticker];
     var canTv = s.market !== "HK" && s.market !== "CN";
     host.innerHTML = renderDynNewsInner(s, entry);
+    var openKeys = Object.keys(openIdxs);
+    if (openKeys.length && host.querySelector) {
+      openKeys.forEach(function (k) {
+        var b = host.querySelector('.news-orig-btn[data-dn-idx="' + k + '"]');
+        var item = b && b.closest ? b.closest(".news-item") : null;
+        var box = item && item.querySelector ? item.querySelector(".news-orig-box") : null;
+        if (b && box) {
+          box.hidden = false;
+          b.setAttribute("aria-expanded", "true");
+          b.textContent = "收起原文";
+        }
+      });
+    }
     if (canTv && (dynNewsMode[s.ticker] === "tv" || (entry && entry.status === "fallback"))) {
       mountTv($("#tv-timeline"), "embed-widget-timeline.js", Object.assign({ feedMode: "symbol", symbol: s.tvSymbol, width: "100%", height: "100%", displayMode: "regular" }, tvCommon()));
     }
   }
+  var dynNewsReqSeq = {};
   function loadDynNews(s, force) {
     var tk = s.ticker;
     var canTv = s.market !== "HK" && s.market !== "CN";
@@ -1337,12 +1365,13 @@
       paintDynNewsHost(s);
       return;
     }
-    var reqSeq = dynSeq;
+    var myReqId = (dynNewsReqSeq[tk] || 0) + 1;
+    dynNewsReqSeq[tk] = myReqId;
     var fbNote = canTv ? "实时新闻网关暂不可用，已切换 TradingView 原版" : "实时新闻网关暂不可用，可使用下方外部链接查看";
     dynNewsCache[tk] = { status: "loading", items: [], at: Date.now(), translating: false, srcLabel: "" };
     paintDynNewsHost(s);
     fetchDynNewsItems(s).then(function (res) {
-      if (reqSeq !== dynSeq && state.view !== tk) return;
+      if (dynNewsReqSeq[tk] !== myReqId) return;
       if (!res.items || !res.items.length) {
         dynNewsCache[tk] = { status: "fallback", items: [], at: Date.now(), note: fbNote, srcLabel: "" };
         paintDynNewsHost(s);
@@ -1356,11 +1385,12 @@
       // 并发限流（最多 3 条同时双源翻译），逐批回填并校验
       var nextIdx = 0;
       function worker() {
-        if (nextIdx >= items.length) return Promise.resolve();
+        if (dynNewsReqSeq[tk] !== myReqId || nextIdx >= items.length) return Promise.resolve();
         var item = items[nextIdx++];
         var pT = crossTranslateJs(item.title);
         var pS = item.summary ? crossTranslateJs(item.summary) : Promise.resolve({ zh: "", verified: true, crossChecked: false });
         return Promise.all([pT, pS]).then(function (pair) {
+          if (dynNewsReqSeq[tk] !== myReqId) return;
           var rt = pair[0], rs = pair[1];
           if (rt && rt.verified && rt.zh) {
             item.titleZh = rt.zh;
@@ -1373,11 +1403,13 @@
         });
       }
       Promise.all([worker(), worker(), worker()]).then(function () {
+        if (dynNewsReqSeq[tk] !== myReqId) return;
         entry.translating = false;
         entry.at = Date.now();
         paintDynNewsHost(s);
       });
     }).catch(function () {
+      if (dynNewsReqSeq[tk] !== myReqId) return;
       dynNewsCache[tk] = { status: "fallback", items: [], at: Date.now(), note: fbNote, srcLabel: "" };
       paintDynNewsHost(s);
     });
@@ -1885,6 +1917,13 @@
       if (keys.indexOf(ck) < 0) keys.push(ck);
       if ($("#dyn-news-host")) loadDynNews(cur, true);
     }
+    var heldList = window.StockPortfolio && typeof window.StockPortfolio.heldNeedingQuotes === "function"
+      ? window.StockPortfolio.heldNeedingQuotes()
+      : [];
+    heldList.forEach(function (h) {
+      var hk = heldKey(h);
+      if (hk && keys.indexOf(hk) < 0) keys.push(hk);
+    });
     if (!keys.length) return Promise.resolve({ count: 0 });
     return fetchQuotes(keys).then(function (res) {
       paintChips();

@@ -112,9 +112,10 @@ def fetch_bls(url):
             log("bls.gov 直接访问失败 %s: %s" % (url, e))
         except Exception as e:  # noqa
             log("bls.gov 直接访问失败 %s: %s" % (url, e))
-    # [FIX-H11] 原先写死 2026id_，2027 年起回退将失效；改用动态 NOW_YEAR
-    snap_raw = "https://web.archive.org/web/%did_/" % NOW_YEAR + url
-    snap_view = "https://web.archive.org/web/%d/" % NOW_YEAR + url
+    # [FIX-P0] 使用当前 UTC 时间戳，避免 /web/{YEAR}id_/ 被 Wayback 重定向至当年 1 月 1 日旧快照
+    wb_ts = dt.datetime.now(dt.timezone.utc).strftime("%Y%m%d%H%M%S")
+    snap_raw = "https://web.archive.org/web/%sid_/" % wb_ts + url
+    snap_view = "https://web.archive.org/web/%s/" % wb_ts + url
     last = None
     for i in range(2):
         try:
@@ -438,37 +439,79 @@ def archive_url_for_date(d):
 
 def main():
     today_et = dt.datetime.now(ET).date()
+    old_doc = {}
     old = {}
     if os.path.exists(OUT):
         old_doc = read_json(OUT, {})
         old = {r["id"]: r for r in (old_doc.get("releases") if isinstance(old_doc, dict) else []) if isinstance(r, dict) and "id" in r}
-    try:
-        sched_page, via1, sched_arch = fetch_bls(SCHED_URL)
-        schedule = parse_schedule(sched_page)
-    except Exception as e:
-        log("日程获取失败：%s；保留旧文件" % e)
-        if os.path.exists(OUT):
-            mark_stale_file("BLS CPI 发布日程获取失败：%s" % e)
-            return 0
-        return 1
-    if not schedule:
-        log("未能解析发布日程；保留旧文件")
-        if os.path.exists(OUT):
-            mark_stale_file("未能解析 BLS CPI 发布日程")
-            return 0
-        return 1
-    archives, via2, arch_arch = {}, None, None
-    try:
-        arch_page, via2, arch_arch = fetch_bls(ARCH_URL)
-        archives = parse_archive_index(arch_page)
-    except Exception as e:
-        log("存档索引获取失败：%s（继续，按日程日期定位存档新闻稿）" % e)
-    current, via3, cur_arch = None, None, None
-    try:
-        cur_page, via3, cur_arch = fetch_bls(CURRENT_URL)
-        current = parse_release(cur_page)
-    except Exception as e:
-        log("最新新闻稿获取失败：%s" % e)
+    cached_schedule = {}
+    for o0 in old.values():
+        if isinstance(o0, dict) and o0.get("refYear") and o0.get("refMonth") and o0.get("releaseDate"):
+            try:
+                cached_schedule[(int(o0["refYear"]), int(o0["refMonth"]))] = (
+                    dt.date.fromisoformat(o0["releaseDate"]),
+                    o0.get("releaseTimeEt") or "08:30",
+                )
+            except Exception:
+                pass
+    latest_old_id = latest_released_id(old)
+    next_cached_d = next_release_date_after(latest_old_id, old, cached_schedule) if latest_old_id else None
+    cached_years = {d.year for d, _ in cached_schedule.values()}
+    skip_bls_pages = bool(
+        latest_old_id
+        and cpi_cache_complete(old.get(latest_old_id))
+        and next_cached_d is not None
+        and next_cached_d > today_et
+        and all(y in cached_years for y in YEARS)
+    )
+
+    schedule = {}
+    via1 = old_doc.get("scheduleVia") if isinstance(old_doc, dict) else None
+    sched_arch = old_doc.get("scheduleArchiveUrl") if isinstance(old_doc, dict) else None
+    archives = {}
+    via2 = old_doc.get("archiveIndexVia") if isinstance(old_doc, dict) else None
+    arch_arch = old_doc.get("archiveIndexArchiveUrl") if isinstance(old_doc, dict) else None
+    current = None
+    via3 = old_doc.get("currentReleaseVia") if isinstance(old_doc, dict) else None
+    cur_arch = old_doc.get("currentReleaseArchiveUrl") if isinstance(old_doc, dict) else None
+
+    if skip_bls_pages:
+        schedule = dict(cached_schedule)
+        log("CPI 处于发布间隔期（最新 %s 完整，下期 %s 尚未到来）：跳过 BLS/Wayback 网页抓取，仅调用 BLS API 刷新数值" % (latest_old_id, next_cached_d))
+    else:
+        try:
+            sched_page, via1, sched_arch = fetch_bls(SCHED_URL)
+            schedule = parse_schedule(sched_page)
+        except Exception as e:
+            if cached_schedule:
+                log("日程获取失败：%s；回退使用已有缓存日程（%d 条）并继续刷新 BLS API" % (e, len(cached_schedule)))
+                schedule = dict(cached_schedule)
+            else:
+                log("日程获取失败：%s；保留旧文件" % e)
+                if os.path.exists(OUT):
+                    mark_stale_file("BLS CPI 发布日程获取失败：%s" % e)
+                    return 0
+                return 1
+        if not schedule:
+            if cached_schedule:
+                log("未能解析发布日程；回退使用已有缓存日程（%d 条）" % len(cached_schedule))
+                schedule = dict(cached_schedule)
+            else:
+                log("未能解析发布日程；保留旧文件")
+                if os.path.exists(OUT):
+                    mark_stale_file("未能解析 BLS CPI 发布日程")
+                    return 0
+                return 1
+        try:
+            arch_page, via2, arch_arch = fetch_bls(ARCH_URL)
+            archives = parse_archive_index(arch_page)
+        except Exception as e:
+            log("存档索引获取失败：%s（继续，按日程日期定位存档新闻稿）" % e)
+        try:
+            cur_page, via3, cur_arch = fetch_bls(CURRENT_URL)
+            current = parse_release(cur_page)
+        except Exception as e:
+            log("最新新闻稿获取失败：%s" % e)
     try:
         api, api_missing = fetch_api()
     except Exception as e:

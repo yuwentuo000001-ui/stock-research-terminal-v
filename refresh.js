@@ -53,7 +53,7 @@
   function safeUrl(u) { return /^https?:\/\//i.test(String(u || "")) ? String(u) : "#"; }
   function getToken() { try { return (localStorage.getItem(LS_TOKEN) || "").trim(); } catch (e) { return ""; } }
   function setToken(t) { try { if (t) localStorage.setItem(LS_TOKEN, t); else localStorage.removeItem(LS_TOKEN); return true; } catch (e) { return false; } }
-  function saveTrack() { try { if (track) localStorage.setItem(LS_TRACK, JSON.stringify({ id: track.id || null, dispatchedAt: track.dispatchedAt || null, scope: track.scope || null })); else localStorage.removeItem(LS_TRACK); } catch (e) {} }
+  function saveTrack() { try { if (track) localStorage.setItem(LS_TRACK, JSON.stringify({ id: track.id || null, dispatchedAt: track.dispatchedAt || null, scope: track.scope || null, prevMaxRunId: track.prevMaxRunId || null })); else localStorage.removeItem(LS_TRACK); } catch (e) {} }
   function loadTrack() { try { var o = JSON.parse(localStorage.getItem(LS_TRACK) || "null"); return o && (o.id || o.dispatchedAt) ? o : null; } catch (e) { return null; } }
   function fmtBj(iso) {
     if (!iso) return "—";
@@ -143,15 +143,20 @@
         polling = false;
         if (phase !== "finding") return;
         var runs = r && r.ok ? r.runs : [];
+        var minId = (track && track.prevMaxRunId) || 0;
         var since = track && track.dispatchedAt ? track.dispatchedAt - 60000 : 0;
-        var found = (runs || []).filter(function (x) { return x.event === "workflow_dispatch" && new Date(x.created_at).getTime() >= since; })[0];
-        if (!found) found = (runs || []).filter(function (x) { return isActive(x) && new Date(x.created_at).getTime() >= since; })[0];
+        var isNew = function (x) {
+          if (minId > 0) return Number(x.id) > minId;
+          return new Date(x.created_at).getTime() >= since && x.status !== "completed";
+        };
+        var found = (runs || []).filter(function (x) { return x.event === "workflow_dispatch" && isNew(x); })[0];
+        if (!found) found = (runs || []).filter(function (x) { return isActive(x) && isNew(x); })[0];
         if (found) {
           if (notice && notice.kind === "info") notice = null;
           track.id = found.id; track.run = found; saveTrack();
           if (found.status === "completed") finish(found); else { phase = "running"; afterRunUpdate(); }
         } else if (Date.now() - track.dispatchedAt > FIND_TIMEOUT_MS) {
-          notice = { kind: "warn", html: "已提交刷新请求，但暂未在 GitHub Actions 列表中看到新任务。请稍后点击「重新检查状态」，或<a href=\"" + WF_PAGE + "\" target=\"_blank\" rel=\"noopener\">前往 GitHub Actions 查看 ↗</a>。" };
+          notice = { kind: "warn", html: "已提交刷新请求，但暂未在 GitHub Actions 列表中看到新任务。请稍后点击「重新检查状态」，或<a href=\"" + WF_PAGE + "\" target=\"_blank\" rel=\"noopener noreferrer\">前往 GitHub Actions 查看 ↗</a>。" };
           phase = "idle"; track = null; saveTrack();
         }
         renderAll(); schedulePoll();
@@ -191,8 +196,9 @@
   function finish(run) {
     stopPoll();
     rerunWatch = null;
-    if (!track) track = { id: run.id, run: run };
+    if (!track) track = { id: run.id, run: run, scope: inferScopeFromRun(run) || "all" };
     track.run = run;
+    var scShort = (SCOPE_META[activeScope()] || SCOPE_META.all).short;
     var ok = run.conclusion === "success";
     try { localStorage.removeItem(LS_TRACK); } catch (e) {}
     fetchLatest().then(renderAll);
@@ -200,7 +206,7 @@
     if (ok) {
       phase = "done";
       fetchJobs(run.id).then(function (j) { if (j) jobs = j; renderAll(); });
-      if (!open) toast("全量刷新并部署完成！点击顶栏「刷新完成」可重载最新数据。");
+      if (!open) toast(esc(scShort) + "并部署完成！点击顶栏「刷新完成」可重载最新数据。");
       renderAll();
       return;
     }
@@ -213,7 +219,7 @@
       phase = "failed";
       var partial = deployOnlyFailed();
       if (!(modal && !modal.hidden)) {
-        toast(partial ? "数据已更新并提交，但部署到线上失败，线上仍是上一版。点击顶栏按钮可「只重新部署」。" : "全量刷新任务未成功（" + esc(run.conclusion || "未知") + "），点击顶栏按钮查看详情。");
+        toast(partial ? "数据已更新并提交，但部署到线上失败，线上仍是上一版。点击顶栏按钮可「只重新部署」。" : esc(scShort) + "未成功（" + esc(run.conclusion || "未知") + "），点击顶栏按钮查看详情。");
       }
       renderAll();
     });
@@ -258,7 +264,7 @@
     var meta = SCOPE_META[scope];
     if (busy) return;
     if (!getToken()) {
-      notice = { kind: "warn", html: "尚未配置 GitHub Token。请在下方「GitHub Token 本地安全配置」中保存 Token 后再触发「" + esc(meta.name) + "」；也可以<a href=\"" + WF_PAGE + "\" target=\"_blank\" rel=\"noopener\">前往 GitHub Actions 手动刷新 ↗</a>。" };
+      notice = { kind: "warn", html: "尚未配置 GitHub Token。请在下方「GitHub Token 本地安全配置」中保存 Token 后再触发「" + esc(meta.name) + "」；也可以<a href=\"" + WF_PAGE + "\" target=\"_blank\" rel=\"noopener noreferrer\">前往 GitHub Actions 手动刷新 ↗</a>。" };
       if (tokenDetails) tokenDetails.open = true;
       renderAll();
       var inp = modal && modal.querySelector("#rf-token"); if (inp) inp.focus();
@@ -280,11 +286,12 @@
         startTracking(active);
         return;
       }
+      var prevMaxRunId = (r.runs || []).reduce(function (mx, x) { return Math.max(mx, Number(x && x.id) || 0); }, 0);
       notice = { kind: "info", html: "正在向 GitHub Actions 提交「" + esc(meta.name) + "」（" + esc(meta.eta) + "）…" }; renderAll();
       return api("/actions/workflows/" + WF + "/dispatches", { method: "POST", body: { ref: "main", inputs: { scope: scope } } }).then(function (res) {
         busy = false;
         if (res.status === 204 || res.ok) {
-          track = { id: null, dispatchedAt: Date.now(), run: null, scope: scope }; jobs = null;
+          track = { id: null, dispatchedAt: Date.now(), prevMaxRunId: prevMaxRunId, run: null, scope: scope }; jobs = null;
           phase = "finding"; saveTrack();
           notice = { kind: "info", html: "「" + esc(meta.name) + "」请求已提交，正在等待 GitHub 创建任务…" };
           renderAll();
@@ -304,6 +311,7 @@
     if (busy) return;
     var run = track && track.run;
     if (!run || !deployOnlyFailed()) return;
+    var prevScope = activeScope();
     if (!getToken()) {
       notice = { kind: "warn", html: "尚未配置 GitHub Token，无法只重新部署。请在下方「GitHub Token 本地安全配置」中保存 Token 后再试；也可以<a href=\"" + esc(safeUrl(run.html_url)) + "\" target=\"_blank\" rel=\"noopener noreferrer\">前往本次运行页面 ↗</a>，登录 GitHub 后点「Re-run failed jobs」。" };
       if (tokenDetails) tokenDetails.open = true;
@@ -334,7 +342,7 @@
           rerunWatch = { id: run.id, attempt: run.run_attempt || 1, since: Date.now() };
           jobs = null;
           phase = "running";
-          track = { id: run.id, dispatchedAt: null, run: run };
+          track = { id: run.id, dispatchedAt: null, run: run, scope: prevScope };
           saveTrack();
           notice = { kind: "info", html: "已提交「只重新部署」：GitHub 只会重跑失败的部署任务，不会重新抓取数据。部署成功后线上会换成仓库中已提交的最新数据。" };
           renderAll();
@@ -724,6 +732,8 @@
   // ------------------------------------------------------------ boot
   (function init() {
     var saved = loadTrack();
+    renderButton();
+    if (!saved) return;
     fetchLatest().then(function (r) {
       var runs = r && r.ok ? r.runs : [];
       var active = (runs || []).filter(isActive)[0];
@@ -736,12 +746,11 @@
         });
       }
       if (saved && saved.dispatchedAt && Date.now() - saved.dispatchedAt < 20 * 60000) {
-        track = { id: null, dispatchedAt: saved.dispatchedAt, run: null, scope: saved.scope || "all" }; phase = "finding"; poll();
+        track = { id: null, dispatchedAt: saved.dispatchedAt, prevMaxRunId: saved.prevMaxRunId || 0, run: null, scope: saved.scope || "all" }; phase = "finding"; poll();
       } else if (saved) { saveTrack(); }
       if (active && phase === "idle") startTracking(active);
       renderAll();
     });
-    renderButton();
   })();
 
   document.addEventListener("stockdash:stalechecked", function () {

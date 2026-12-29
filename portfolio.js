@@ -234,15 +234,20 @@
         if ((!h.name || name === tk) && hq.name) name = hq.name;
       }
     }
-    // 即时报价（腾讯证券）：拿到则覆盖价格与日涨跌；否则沿用上面的价格并标明来源
+    // 即时报价（腾讯证券）：拿到且通过校验则覆盖价格与日涨跌；否则沿用上面的价格并标明来源
     var quote = null;
+    var lqAccepted = null;
     var LQ = window.StockLiveQuotes;
     if (LQ) {
       var lq = LQ.get(tk);
       var baseStock = (s && !s.dynamic) ? s : (SD && SD.baseStockMap ? SD.baseStockMap()[tk] || null : null);
       if (lq) {
         var curOk = !lq.currency || !currency || lq.currency === currency;
-        if (curOk) {
+        var validOk = baseStock && SD && typeof SD.validateLiveQuote === "function"
+          ? SD.validateLiveQuote(baseStock, lq).ok
+          : curOk;
+        if (curOk && validOk) {
+          lqAccepted = lq;
           price = lq.price;
           dayPct = lq.pct;
           quote = { kind: "live", label: "即时报价 · 腾讯证券", time: lq.time };
@@ -262,12 +267,9 @@
       }
     }
     var liveChange = null, livePrevClose = null;
-    if (LQ && typeof LQ.get === "function") {
-      var lqObj = LQ.get(tk);
-      if (lqObj) {
-        if (isNum(lqObj.change)) liveChange = lqObj.change;
-        if (isNum(lqObj.prevClose) && lqObj.prevClose > 0) livePrevClose = lqObj.prevClose;
-      }
+    if (lqAccepted) {
+      if (isNum(lqAccepted.change)) liveChange = lqAccepted.change;
+      if (isNum(lqAccepted.prevClose) && lqAccepted.prevClose > 0) livePrevClose = lqAccepted.prevClose;
     }
     return { ticker: tk, name: name, price: price, dayPct: dayPct, liveChange: liveChange, livePrevClose: livePrevClose, currency: currency, loading: loading, clickable: clickable, heldQuote: heldQuote, quote: quote };
   }
@@ -872,7 +874,7 @@
       if (SD && SD.findStock && SD.findStock(tk) && SD.findStock(tk).dynamic && SD.watchlist && SD.watchlist.isInWatchlist && SD.watchlist.isInWatchlist(tk)) return;
       var h = holdings[tk];
       var market = h.market || inferMarket(tk);
-      if (market !== "US" && market !== "HK") return;
+      if (market !== "US" && market !== "HK" && market !== "CN") return;
       out.push({ ticker: tk, market: market, name: h.name || "", currency: h.currency || inferCurrency(tk) });
     });
     return out;

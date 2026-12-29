@@ -70,7 +70,8 @@
     if (s.market) return s.market;
     if (/\.KS$|\.KQ$/i.test(s.ticker)) return "KR";
     if (/\.HK$/i.test(s.ticker)) return "HK";
-    if (/\.(SS|SZ|T|TW|L)$/i.test(s.ticker)) return "OTHER";
+    if (/\.(SS|SZ|BJ)$/i.test(s.ticker)) return "CN";
+    if (/\.(T|TW|L)$/i.test(s.ticker)) return "OTHER";
     return "US";
   }
 
@@ -126,7 +127,7 @@
   function companyPills() {
     if (!archive) return "";
     return '<div class="filters earn-companies" role="group" aria-label="跳转到公司">' +
-      '<button type="button" data-earn-company="" aria-pressed="' + (!ui.company) + '">全部 5 家</button>' +
+      '<button type="button" data-earn-company="" aria-pressed="' + (!ui.company) + '">全部 ' + archive.companies.length + ' 家</button>' +
       archive.companies.map(function (c) {
         return '<button type="button" data-earn-company="' + esc(c.symbol) + '" aria-pressed="' + (ui.company === c.symbol) + '">' + esc(c.companyZh) + " " + esc(c.symbol.replace(".KS", "")) + "</button>";
       }).join("") + "</div>";
@@ -172,6 +173,25 @@
       ], "参考") + "</div>";
   }
 
+  function cnCards(s) {
+    var t = String(s.ticker || "").toUpperCase();
+    var code6 = t.replace(/\.(SS|SZ|BJ)$/, "");
+    var isSh = /\.SS$/.test(t) || (!/\.(SZ|BJ)$/.test(t) && /^6/.test(code6));
+    var isBj = /\.BJ$/.test(t) || (!/\.(SS|SZ)$/.test(t) && /^[489]/.test(code6));
+    var pfx = isSh ? "SH" : isBj ? "BJ" : "SZ";
+    var exName = isSh ? "上海证券交易所" : isBj ? "北京证券交易所" : "深圳证券交易所";
+    var exUrl = isSh ? "https://www.sse.com.cn/" : isBj ? "https://www.bse.cn/" : "https://www.szse.cn/";
+    return '<div class="earn-grid">' +
+      linkCard("巨潮资讯 · A 股法定定期报告", (s.name || s.ticker) + " 在" + exName + "上市，一季报、半年报、三季报与年报原文以中国证监会指定信息披露平台巨潮资讯网为准。", [
+        ["巨潮资讯（官方公告）", "https://www.cninfo.com.cn/new/fulltextSearch?notautosubmit=&keyWord=" + encodeURIComponent(code6)],
+        [exName, exUrl]
+      ], "A股公告") +
+      linkCard("财务报表与指标汇总", "查看逐季利润表、资产负债表、现金流量表及关键财务指标。", [
+        ["东方财富 F10 财报", "https://emweb.securities.eastmoney.com/pc_hsf10/pages/index.html?type=web&code=" + pfx + code6 + "#/cwfx"],
+        ["雪球财务与公告", "https://xueqiu.com/S/" + pfx + code6]
+      ], "参考") + "</div>";
+  }
+
   function groupHtml(c, reports) {
     var list = filterType(reports);
     var counts = { quarterly: 0, annual: 0, earnings_release: 0 };
@@ -195,7 +215,7 @@
       if (dyn && mk === "US") {
         var dr = dynReports[ticker];
         h += '<section class="earn-group" data-earn-group="' + esc(ticker) + '"><header class="earn-group-head"><h3>' + esc(name) + ' <span class="t">' + esc(ticker) + '</span> <span class="mk mk-search">搜索结果</span></h3></header>' +
-          (dr ? dynListHtml(dr) : '<p class="muted small">正在从 SEC EDGAR 读取…</p>') + "</section>";
+          (dr ? dynListHtml(dr, ticker) : '<p class="muted small">正在从 SEC EDGAR 读取…</p>') + "</section>";
       }
       if (!archive || archive.failed) h += '<p class="muted">财报档案 data/earnings_archive.json 加载失败。</p>';
       else archive.companies.forEach(function (c) { if (!ui.company || ui.company === c.symbol) h += groupHtml(c, c.reports); });
@@ -217,8 +237,18 @@
       box.innerHTML = h;
       return;
     }
+    if (mk === "CN") {
+      h += cnCards(s);
+      box.innerHTML = h;
+      return;
+    }
     if (mk === "KR") {
       h += '<div class="earn-grid">' + linkCard("韩国公司公告", "该公司在韩国上市，法定公告请查看 DART 电子披露系统。", [["DART 电子披露", "https://dart.fss.or.kr/"]], "公告入口") + "</div>";
+      box.innerHTML = h;
+      return;
+    }
+    if (mk === "OTHER") {
+      h += '<div class="earn-grid">' + linkCard("非美股财务与公告", (s.name || s.ticker) + " 为非美股标的，请前往上市地交易所或 Yahoo Finance 查看财报。", [["Yahoo Finance 财务", "https://finance.yahoo.com/quote/" + encodeURIComponent(s.ticker) + "/financials/"]], "公告入口") + "</div>";
       box.innerHTML = h;
       return;
     }

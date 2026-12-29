@@ -414,7 +414,7 @@
       wl.order = defaultTickers();
       wl.custom = {};
       saveWatchlist();
-      if (state.view !== "ALL" && state.view !== "MACRO" && wl.order.indexOf(state.view) < 0) {
+      if (state.view !== "TODAY" && state.view !== "ALL" && state.view !== "MACRO" && wl.order.indexOf(state.view) < 0) {
         state.view = wl.order[0] || "ALL";
       }
     },
@@ -445,7 +445,7 @@
             zh: rawCustom[t].zh || "",
             en: rawCustom[t].en || "",
             ex: rawCustom[t].ex || "",
-            market: rawCustom[t].market || (/\.HK$/i.test(t) ? "HK" : "US")
+            market: rawCustom[t].market || (/\.HK$/i.test(t) ? "HK" : /\.(SS|SZ|BJ)$/i.test(t) ? "CN" : /\.K[SQ]$/i.test(t) ? "KR" : "US")
           };
         }
       });
@@ -1622,7 +1622,8 @@
       var b = baseMap[t];
       var c = wl.custom[t];
       var name = b ? (b.name || t) : (c ? (c.zh || c.en || t) : t);
-      var tag = b ? "默认追踪" : (c && c.market === "HK" ? "港股自选" : "美股自选");
+      var mk = (c && c.market) || (/\.HK$/i.test(t) ? "HK" : /\.(SS|SZ|BJ)$/i.test(t) ? "CN" : /\.K[SQ]$/i.test(t) ? "KR" : "US");
+      var tag = b ? "默认追踪" : (mk === "HK" ? "港股自选" : mk === "CN" ? "A股自选" : mk === "KR" ? "韩股自选" : "美股自选");
       return '<div class="wl-item">' +
         '<div class="wl-item-info">' +
           '<span class="wl-item-idx">' + (idx + 1) + "</span>" +
@@ -1860,9 +1861,20 @@
     var ts = String(t0);
     invalidateJsonCache("data/stocks.json");
     invalidateJsonCache("data/status.json");
-    var baseTickers = ((state.data && state.data.stocks) || []).map(function (s) { return s && s.ticker; }).filter(Boolean);
-    var pBase = window.StockLiveQuotes && typeof window.StockLiveQuotes.refresh === "function" && baseTickers.length
-      ? Promise.resolve(window.StockLiveQuotes.refresh(baseTickers)).catch(function () {})
+    var seenTk = {}, allTickers = [];
+    function addTk(tk) {
+      var u = String(tk || "").trim().toUpperCase();
+      if (!u || seenTk[u]) return;
+      seenTk[u] = true;
+      allTickers.push(u);
+    }
+    ((state.data && state.data.stocks) || []).forEach(function (s) { if (s && s.ticker) addTk(s.ticker); });
+    (state.stocks || []).forEach(function (s) { if (s && s.ticker && !s.preview) addTk(s.ticker); });
+    if (window.StockPortfolio && typeof window.StockPortfolio.getAll === "function") {
+      Object.keys(window.StockPortfolio.getAll() || {}).forEach(addTk);
+    }
+    var pBase = window.StockLiveQuotes && typeof window.StockLiveQuotes.refresh === "function" && allTickers.length
+      ? Promise.resolve(window.StockLiveQuotes.refresh(allTickers)).catch(function () {})
       : Promise.resolve();
     var pDyn = window.StockDashHooks && typeof window.StockDashHooks.refreshLiveNow === "function"
       ? Promise.resolve(window.StockDashHooks.refreshLiveNow()).catch(function () { return { count: 0 }; })
@@ -1880,15 +1892,15 @@
     }).catch(function () { return false; });
     return Promise.all([pBase, pDyn, pSnap]).then(function (res) {
       var dynCount = (res[1] && res[1].count) || 0;
-      var baseLive = window.StockLiveQuotes && typeof window.StockLiveQuotes.statusOf === "function"
-        ? window.StockLiveQuotes.statusOf(baseTickers).live.length
+      var lqLive = window.StockLiveQuotes && typeof window.StockLiveQuotes.statusOf === "function"
+        ? window.StockLiveQuotes.statusOf(allTickers).live.length
         : 0;
       checkStaleSources();
       render();
       return {
         ok: true,
         snapOk: !!res[2],
-        liveCount: baseLive + dynCount,
+        liveCount: Math.max(lqLive, dynCount),
         updatedAt: (state.data && state.data.updatedAt) || "",
         ms: Date.now() - t0
       };

@@ -992,6 +992,11 @@ def main():
     by_ticker = {s.get("ticker"): s for s in data.get("stocks", [])}
     sec_xbrl = load_sec_xbrl_for_tracked()
     sec_xbrl_ciks = sec_xbrl.get("ciks") or {}
+    sec_filings_doc = load_json(ROOT / "data" / "sec_filings.json", {})
+    sec_filings_ciks = (sec_filings_doc.get("ciks") if isinstance(sec_filings_doc, dict) else None) or {}
+    sec_filings_ts = (sec_filings_doc.get("updatedAt") if isinstance(sec_filings_doc, dict) else None) or ""
+    sec_cik_doc = load_json(ROOT / "data" / "sec_cik.json", {})
+    sec_cik_map = (sec_cik_doc.get("map") if isinstance(sec_cik_doc, dict) else None) or {}
     now_iso = dt.datetime.now(CN_TZ).replace(microsecond=0).isoformat()
 
     fx = fetch_fx()
@@ -1027,6 +1032,20 @@ def main():
             stock["stale"] = True
             stock["lastError"] = f"更新异常: {e}"
             stock["dataAsOf"] = stock.get("lastCloseDate") or dt.datetime.now(CN_TZ).date().isoformat()
+        # 统一由 update_data.py 合并 data/sec_filings.json，避免与 build_sec.py 双写 data/stocks.json
+        cik_raw = str(cfg.get("cik") or sec_cik_map.get(str(t).upper()) or "").strip()
+        cik10 = cik_raw.zfill(10) if cik_raw.isdigit() else ""
+        if cik10 and cik10 in sec_filings_ciks:
+            snap_c = sec_filings_ciks[cik10]
+            new_filings = (snap_c.get("f") or [])[:12]
+            old_sf = stock.get("secFilings") or {}
+            if new_filings and old_sf.get("filings") != new_filings:
+                stock["secFilings"] = {
+                    "cik": cik10,
+                    "name": snap_c.get("n") or old_sf.get("name") or "",
+                    "updatedAt": sec_filings_ts or now_iso,
+                    "filings": new_filings,
+                }
         if stock.get("stale"):
             stale_tickers.append(t)
         if stock.get("lastCloseDate"):
