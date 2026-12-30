@@ -18,6 +18,7 @@ import build_earnings_archive
 import build_status
 import sec_xbrl
 import translate_news
+import update_cn_screener
 import update_cpi
 import update_fomc
 import update_nfp
@@ -189,6 +190,18 @@ class TestBackendP1(unittest.TestCase):
         self.assertEqual(rows, [["NoLineHeader", "123"]])
         with self.assertRaises(ValueError):
             update_pce.table_series(blob, "T20804-M", {"headline": "DPCERG"})
+
+    def test_update_cn_screener_helpers(self):
+        self.assertEqual(update_cn_screener.num_or_none(123.5), 123.5)
+        self.assertEqual(update_cn_screener.num_or_none("456"), 456.0)
+        self.assertIsNone(update_cn_screener.num_or_none(True))
+        self.assertIsNone(update_cn_screener.num_or_none(float("nan")))
+        self.assertIsNone(update_cn_screener.num_or_none(None))
+        self.assertEqual(update_cn_screener.clean_date("2026-03-21 00:00:00"), "2026-03-21")
+        self.assertEqual(update_cn_screener.clean_date("invalid"), "")
+        self.assertTrue(update_cn_screener.is_financial_industry("银行Ⅱ"))
+        self.assertTrue(update_cn_screener.is_financial_industry("证券Ⅱ"))
+        self.assertFalse(update_cn_screener.is_financial_industry("电池"))
 
 
 if __name__ == "__main__":

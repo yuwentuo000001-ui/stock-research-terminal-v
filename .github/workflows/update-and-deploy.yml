@@ -124,10 +124,11 @@ jobs:
                 wait "$pid"
               done
 
-              # Stage 2（依赖最新 universe + sec）：并发跑 stocks（单一写入者合并 sec_filings）与 screener
+              # Stage 2（依赖最新 universe + sec）：并发跑 stocks（单一写入者合并 sec_filings）、screener 与 cn_screener
               S2_PIDS=()
-              run_task stocks   480 "python scripts/update_data.py" & S2_PIDS+=($!)
-              run_task screener 480 "python scripts/update_screener.py" & S2_PIDS+=($!)
+              run_task stocks      480 "python scripts/update_data.py" & S2_PIDS+=($!)
+              run_task screener    480 "python scripts/update_screener.py" & S2_PIDS+=($!)
+              run_task cn_screener 480 "python scripts/update_cn_screener.py" & S2_PIDS+=($!)
               for pid in "${S2_PIDS[@]}"; do
                 wait "$pid"
               done
@@ -143,7 +144,7 @@ jobs:
 
           ran_cnt=0
           fail_cnt=0
-          for key in stocks universe sec earnings screener fomc nfp cpi pce; do
+          for key in stocks universe sec earnings screener cn_screener fomc nfp cpi pce; do
             out="skipped"
             sec="0"
             if [ -f "$LOGDIR/${key}.outcome" ]; then
@@ -195,7 +196,7 @@ jobs:
               git add -A -- "data/$SCOPE.json" data/status.json ;;
             *)
               git rm -q --cached --ignore-unmatch data/sec_xbrl.json   # 旧的 5.5 MB 单体 XBRL 文件已拆分，确保不再保留
-              git add -A data/status.json data/stocks.json data/universe.json data/sec_cik.json data/sec_xbrl_core.json data/sec_xbrl_shards data/sec_filings.json data/earnings_archive.json data/us_screener.json data/fomc.json data/nfp.json data/cpi.json data/pce.json ;;
+              git add -A data/status.json data/stocks.json data/universe.json data/sec_cik.json data/sec_xbrl_core.json data/sec_xbrl_shards data/sec_filings.json data/earnings_archive.json data/us_screener.json data/cn_screener.json data/fomc.json data/nfp.json data/cpi.json data/pce.json ;;
           esac
           echo "本次提交范围：$SCOPE"
           git diff --cached --name-only
@@ -253,6 +254,7 @@ jobs:
             echo "| update_sec | scripts/build_sec.py | ${R_SEC:-skipped} | ${T_SEC:-0}s | $(label "") |"
             echo "| update_earnings | scripts/build_earnings_archive.py | ${R_EARNINGS:-skipped} | ${T_EARNINGS:-0}s | $(label "$S_EARNINGS") |"
             echo "| update_screener | scripts/update_screener.py | ${R_SCREENER:-skipped} | ${T_SCREENER:-0}s | $(label "") |"
+            echo "| update_cn_screener | scripts/update_cn_screener.py | ${R_CN_SCREENER:-skipped} | ${T_CN_SCREENER:-0}s | $(label "") |"
             echo "| update_fomc | scripts/update_fomc.py | ${R_FOMC:-skipped} | ${T_FOMC:-0}s | $(label "$S_FOMC") |"
             echo "| update_nfp | scripts/update_nfp.py | ${R_NFP:-skipped} | ${T_NFP:-0}s | $(label "$S_NFP") |"
             echo "| update_cpi | scripts/update_cpi.py | ${R_CPI:-skipped} | ${T_CPI:-0}s | $(label "$S_CPI") |"
@@ -270,6 +272,7 @@ jobs:
           warn "scripts/build_sec.py (update_sec)" "$R_SEC"
           warn "scripts/build_earnings_archive.py (update_earnings)" "$R_EARNINGS"
           warn "scripts/update_screener.py (update_screener)" "$R_SCREENER"
+          warn "scripts/update_cn_screener.py (update_cn_screener)" "$R_CN_SCREENER"
           warn "scripts/update_fomc.py (update_fomc)" "$R_FOMC"
           warn "scripts/update_nfp.py (update_nfp)" "$R_NFP"
           warn "scripts/update_cpi.py (update_cpi)" "$R_CPI"
