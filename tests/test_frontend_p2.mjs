@@ -422,3 +422,170 @@ test("screener.js supports switching to A-share market, CNY formatting, and CNIN
   assert.deepEqual(JSON.parse(storage.getItem("stockdash.screener.cards.v1")), ["NVDA"], "US saved cards must remain intact");
 });
 
+test("screener.js renders A-share core business, latest margins, dividends, top5 holders (all/free) with period dedup, and 6M/12M SVG K-line", async () => {
+  const src = read("screener.js");
+  const appListeners = new Map();
+  const appEl = makeEl("div");
+  appEl.addEventListener = (ev, fn) => {
+    if (!appListeners.has(ev)) appListeners.set(ev, []);
+    appListeners.get(ev).push(fn);
+  };
+  const doc = {
+    documentElement: makeEl("html"),
+    body: makeEl("body"),
+    activeElement: null,
+    createElement: (tag) => makeEl(tag),
+    addEventListener() {},
+    querySelector() { return null; },
+    querySelectorAll() { return []; },
+  };
+  const cnPayload = {
+    updatedAt: "2026-12-30T00:00:00Z",
+    universeCnCount: 1,
+    coveredCount: 1,
+    rows: [
+      ["600519.SS", "600519", "SSE", "FY2025", "2025-12-31", 61522204989, 3127594916, 58394610073, 172054171891, 174144069958, -1.2, 82320067102, 82293107655, 157161894320, 91.2, 47.8, 51690610946, 303834844021, 49875590112, 253959253909, 16.4, "白酒Ⅱ", "2026-04-17", "2025-12-31"],
+    ],
+  };
+  const universePayload = {
+    rows: [["600519.SS", "贵州茅台", "GZMT", "SSE", "CN"]],
+  };
+  const klineDays = [];
+  for (let i = 0; i < 240; i++) {
+    const dt = new Date(Date.UTC(2026, 0, 1) + i * 86400000).toISOString().slice(0, 10);
+    const base = 1400 + i * 0.5;
+    klineDays.push([dt, String(base), String(base + 5), String(base + 10), String(base - 5), "20000"]);
+  }
+  const mockFetch = (url) => {
+    let payload = {};
+    if (url.includes("universe")) payload = universePayload;
+    else if (url.includes("cn_screener")) payload = cnPayload;
+    else if (url.includes("RPT_F10_BASIC_ORGINFO")) {
+      payload = { success: true, result: { data: [{ SECURITY_CODE: "600519", MAIN_BUSINESS: "茅台酒及系列酒的生产与销售" }] } };
+    } else if (url.includes("RPT_F10_FN_MAINOP")) {
+      payload = {
+        success: true,
+        result: {
+          data: [
+            { REPORT_DATE: "2026-09-30 00:00:00", MAINOP_TYPE: "2", ITEM_NAME: "茅台酒", MBI_RATIO: 0.8622 },
+            { REPORT_DATE: "2026-09-30 00:00:00", MAINOP_TYPE: "2", ITEM_NAME: "其中:飞天茅台", MBI_RATIO: 0.65 },
+            { REPORT_DATE: "2026-09-30 00:00:00", MAINOP_TYPE: "2", ITEM_NAME: "系列酒", MBI_RATIO: 0.1378 },
+          ],
+        },
+      };
+    } else if (url.includes("RPT_F10_FINANCE_MAINFINADATA")) {
+      payload = {
+        success: true,
+        result: {
+          data: [{ REPORT_DATE: "2026-09-30 00:00:00", REPORT_TYPE: "三季报", XSMLL: 89.58, XSJLL: 50.94, TOTALOPERATEREVE: 133283652508, PARENTNETPROFIT: 64467425981 }],
+        },
+      };
+    } else if (url.includes("RPT_SHAREBONUS_DET")) {
+      payload = {
+        success: true,
+        result: {
+          data: [
+            { REPORT_DATE: "2026-09-30 00:00:00", IMPL_PLAN_PROFILE: "10派256.00元(含税,扣税后230.40元)", PRETAX_BONUS_RMB: 256, EX_DIVIDEND_DATE: "2026-12-18 00:00:00", ASSIGN_PROGRESS: "实施分配" },
+            { REPORT_DATE: "2026-06-30 00:00:00", IMPL_PLAN_PROFILE: "预披露", PRETAX_BONUS_RMB: null, EX_DIVIDEND_DATE: null, ASSIGN_PROGRESS: "预披露" },
+            { REPORT_DATE: "2025-12-31 00:00:00", IMPL_PLAN_PROFILE: "10派280.2423元(含税)", PRETAX_BONUS_RMB: 280.2423, EX_DIVIDEND_DATE: "2026-06-26 00:00:00", ASSIGN_PROGRESS: "实施分配" },
+          ],
+        },
+      };
+    } else if (url.includes("RPT_F10_EH_HOLDERS")) {
+      // 模拟临时变动公告仅 2 条 + 完整季报 5 条，验证不会混期重复相加
+      payload = {
+        success: true,
+        result: {
+          data: [
+            { END_DATE: "2026-12-24 00:00:00", HOLDER_RANK: 1, HOLDER_NAME: "茅台集团", HOLD_NUM_RATIO: 54.5 },
+            { END_DATE: "2026-12-24 00:00:00", HOLDER_RANK: 2, HOLDER_NAME: "贵州国资", HOLD_NUM_RATIO: 4.56 },
+            { END_DATE: "2026-09-30 00:00:00", HOLDER_RANK: 1, HOLDER_NAME: "茅台集团", HOLD_NUM_RATIO: 54.5 },
+            { END_DATE: "2026-09-30 00:00:00", HOLDER_RANK: 2, HOLDER_NAME: "贵州国资", HOLD_NUM_RATIO: 4.56 },
+            { END_DATE: "2026-09-30 00:00:00", HOLDER_RANK: 3, HOLDER_NAME: "香港中央结算", HOLD_NUM_RATIO: 6.1 },
+            { END_DATE: "2026-09-30 00:00:00", HOLDER_RANK: 4, HOLDER_NAME: "上证50ETF", HOLD_NUM_RATIO: 1.8 },
+            { END_DATE: "2026-09-30 00:00:00", HOLDER_RANK: 5, HOLDER_NAME: "沪深300ETF", HOLD_NUM_RATIO: 1.2 },
+          ],
+        },
+      };
+    } else if (url.includes("RPT_F10_EH_FREEHOLDERS")) {
+      payload = {
+        success: true,
+        result: {
+          data: [
+            { END_DATE: "2026-09-30 00:00:00", HOLDER_RANK: 1, HOLDER_NAME: "茅台集团", FREE_HOLDNUM_RATIO: 54.5 },
+            { END_DATE: "2026-09-30 00:00:00", HOLDER_RANK: 2, HOLDER_NAME: "香港中央结算", FREE_HOLDNUM_RATIO: 6.5 },
+            { END_DATE: "2026-09-30 00:00:00", HOLDER_RANK: 3, HOLDER_NAME: "贵州国资", FREE_HOLDNUM_RATIO: 4.56 },
+            { END_DATE: "2026-09-30 00:00:00", HOLDER_RANK: 4, HOLDER_NAME: "上证50ETF", FREE_HOLDNUM_RATIO: 1.8 },
+            { END_DATE: "2026-09-30 00:00:00", HOLDER_RANK: 5, HOLDER_NAME: "招商白酒", FREE_HOLDNUM_RATIO: 0.9 },
+          ],
+        },
+      };
+    } else if (url.includes("gtimg.cn")) {
+      payload = { code: 0, data: { sh600519: { qfqday: klineDays } } };
+    }
+    return Promise.resolve({ ok: true, json: () => Promise.resolve(payload) });
+  };
+
+  const storage = makeStorage();
+  storage.setItem("stockdash.screener.market.v1", "CN");
+  storage.setItem("stockdash.screener.cn.cards.v1", JSON.stringify(["600519.SS"]));
+  const win = {
+    document: doc,
+    localStorage: storage,
+    sessionStorage: makeStorage(),
+    setTimeout,
+    clearTimeout,
+    StockDashHooks: {},
+    StockDash: {
+      state: { tab: "screener", config: { watchlist: [] } },
+      safeUrl: (u) => (/^https?:\/\//i.test(u || "") ? u : "#"),
+      fetchJson: (url) => mockFetch(url).then((r) => r.json()),
+    },
+    fetch: mockFetch,
+  };
+  win.window = win;
+  vm.runInContext(src, vm.createContext(win));
+  win.StockDashHooks.renderScreener(appEl);
+  await new Promise((r) => setTimeout(r, 60));
+
+  // 触发一次切换（如展开 Top5 股东明细）迫使整卡片重绘，核验主视图和子面板数据
+  (appListeners.get("click") || []).forEach((fn) => fn({
+    stopPropagation() {},
+    target: {
+      closest: (sel) => (sel === "[data-sc-panel]" ? { getAttribute: (k) => (k === "data-sc-panel" ? "holders" : "600519.SS") } : null),
+    },
+  }));
+  assert.ok(appEl.innerHTML.includes("茅台酒及系列酒的生产与销售"), "should display core business");
+  assert.ok(appEl.innerHTML.includes("茅台酒") && appEl.innerHTML.includes("86.2%") && !appEl.innerHTML.includes("其中:飞天茅台"), "should filter out 其中: sub-items in revenue breakdown");
+  assert.ok(appEl.innerHTML.includes("2026三季报") && appEl.innerHTML.includes("89.6%") && appEl.innerHTML.includes("50.9%"), "should display latest quarterly gross and net margins");
+  assert.ok(appEl.innerHTML.includes("10派256元") && appEl.innerHTML.includes("近12月股息率"), "should display latest dividend and TTM yield");
+  assert.ok(appEl.innerHTML.includes("68.16%"), "should sum 2026-09-30 top 5 holders without mixing 2026-12-24 partial notice");
+
+  // 切换流通股东口径
+  (appListeners.get("click") || []).forEach((fn) => fn({
+    stopPropagation() {},
+    target: {
+      closest: (sel) => (sel === "[data-sc-hmode]" ? { getAttribute: (k) => (k === "data-sc-hmode" ? "free" : "600519.SS") } : null),
+    },
+  }));
+  assert.ok(appEl.innerHTML.includes("68.26%") && appEl.innerHTML.includes("招商白酒"), "should switch to top5 free-float holders");
+
+  // 切换到 6M/12M K 线并切 12M
+  (appListeners.get("click") || []).forEach((fn) => fn({
+    stopPropagation() {},
+    target: {
+      closest: (sel) => (sel === "[data-sc-panel]" ? { getAttribute: (k) => (k === "data-sc-panel" ? "kline" : "600519.SS") } : null),
+    },
+  }));
+  assert.ok(appEl.innerHTML.includes("<svg class=\"sc-kl-svg\"") && appEl.innerHTML.includes("近6个月前复权日K线"), "should render 6M SVG K-line");
+
+  (appListeners.get("click") || []).forEach((fn) => fn({
+    stopPropagation() {},
+    target: {
+      closest: (sel) => (sel === "[data-sc-krange]" ? { getAttribute: (k) => (k === "data-sc-krange" ? "12M" : "600519.SS") } : null),
+    },
+  }));
+  assert.ok(appEl.innerHTML.includes("近12个月前复权日K线"), "should switch K-line range to 12M");
+});
+
+
