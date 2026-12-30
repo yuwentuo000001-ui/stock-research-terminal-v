@@ -1137,8 +1137,20 @@ html[data-theme="dark"] .mc-earn-disclaimer { background: rgba(251, 191, 36, 0.1
   .topbar-inner .badge { font-size: 11px; padding: 1px 8px; }
 }
 
-/* ================================================================ 全美股公司筛选（#screener） */
-.sc-head { margin-bottom: 12px; }
+/* ================================================================ 公司筛选（美股 / A股，#screener） */
+.sc-head { margin-bottom: 12px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }
+.sc-mkt-tabs {
+  display: inline-flex; align-items: center; gap: 4px; padding: 3px;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
+}
+.sc-mkt-tab {
+  appearance: none; border: 0; background: transparent; color: var(--text-2);
+  font: inherit; font-size: 13px; font-weight: 600; padding: 5px 12px; border-radius: 7px;
+  cursor: pointer; white-space: nowrap; transition: background .15s ease, color .15s ease;
+}
+.sc-mkt-tab:hover { color: var(--text); }
+.sc-mkt-tab.is-active { background: var(--accent); color: var(--on-accent); }
+.sc-mkt-tab .sc-mkt-cnt { font-size: 11.5px; font-weight: 500; opacity: .82; margin-left: 4px; }
 .sc-panel { margin-bottom: 16px; }
 .sc-search-wrap { position: relative; margin-bottom: 12px; }
 .sc-search-input {

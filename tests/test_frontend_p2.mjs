@@ -342,3 +342,83 @@ test("macro-calendar.js executes loadAll + render + modal keydown at runtime wit
   (docListeners.get("keydown") || []).forEach((fn) => fn({ key: "Tab", preventDefault() {} }));
   assert.equal(trapped, true, "calendar modal keydown should invoke StockDash.handleModalKeydown");
 });
+
+test("screener.js supports switching to A-share market, CNY formatting, and CNINFO links without overwriting US cards", async () => {
+  const src = read("screener.js");
+  const appListeners = new Map();
+  const appEl = makeEl("div");
+  appEl.addEventListener = (ev, fn) => {
+    if (!appListeners.has(ev)) appListeners.set(ev, []);
+    appListeners.get(ev).push(fn);
+  };
+  const doc = {
+    documentElement: makeEl("html"),
+    body: makeEl("body"),
+    activeElement: null,
+    createElement: (tag) => makeEl(tag),
+    addEventListener() {},
+    querySelector() { return null; },
+    querySelectorAll() { return []; },
+  };
+  const usPayload = {
+    updatedAt: "2026-12-30T00:00:00Z",
+    universeUsCount: 1,
+    coveredCount: 1,
+    rows: [["NVDA", "0001045810", "NASDAQ", "FY2026", "2026-01-25", 1000000000, 100000000, 900000000, 5000000000, 4000000000, 25.0, 2000000000, 3500000000, 70.0, 40.0, 1000000000, 8000000000, 2000000000, 6000000000, 25.0, 500000000, "", "", "2026-01-25"]],
+  };
+  const cnPayload = {
+    updatedAt: "2026-12-30T00:00:00Z",
+    universeCnCount: 2,
+    coveredCount: 2,
+    rows: [
+      ["600519.SS", "600519", "SSE", "FY2025", "2025-12-31", 92460000000, 5200000000, 87260000000, 174144000000, 150560000000, 15.7, 86228000000, 86240000000, 159900000000, 91.8, 49.5, 169900000000, 298900000000, 56900000000, 242000000000, 19.0, "白酒Ⅱ", "2026-04-03", "2025-12-31"],
+      ["300750.SZ", "300750", "SZSE", "FY2025", "2025-12-31", 133219982000, 42344558000, 90875424000, 362013000000, 400917000000, -9.7, 50745000000, 44993000000, 88480000000, 24.4, 14.0, 303512000000, 786658000000, 513201000000, 273457000000, 65.2, "电池", "2026-03-10", "2025-12-31"],
+    ],
+  };
+  const universePayload = {
+    rows: [
+      ["NVDA", "英伟达", "NVIDIA Corp", "NASDAQ", "US"],
+      ["600519.SS", "贵州茅台", "GZMT", "SSE", "CN"],
+      ["300750.SZ", "宁德时代", "NDSD", "SZSE", "CN"],
+    ],
+  };
+  const storage = makeStorage();
+  storage.setItem("stockdash.screener.cards.v1", JSON.stringify(["NVDA"]));
+  const win = {
+    document: doc,
+    localStorage: storage,
+    setTimeout,
+    clearTimeout,
+    StockDashHooks: {},
+    StockDash: {
+      state: { tab: "screener", config: { watchlist: [] } },
+      safeUrl: (u) => (/^https?:\/\//i.test(u || "") ? u : "#"),
+      fetchJson: (url) => Promise.resolve(
+        url.includes("universe") ? universePayload : (url.includes("cn_screener") ? cnPayload : usPayload)
+      ),
+    },
+    fetch: (url) => Promise.resolve({
+      ok: true,
+      json: () => Promise.resolve(
+        url.includes("universe") ? universePayload : (url.includes("cn_screener") ? cnPayload : usPayload)
+      ),
+    }),
+  };
+  win.window = win;
+  vm.runInContext(src, vm.createContext(win));
+  win.StockDashHooks.renderScreener(appEl);
+  await new Promise((r) => setTimeout(r, 30));
+  assert.ok(appEl.innerHTML.includes("美股公司筛选") && appEl.innerHTML.includes("data-sc-market=\"CN\""), "should render market switcher on US view");
+
+  // 切换到 A 股市场
+  (appListeners.get("click") || []).forEach((fn) => fn({
+    target: { closest: (sel) => (sel === "[data-sc-market]" ? { getAttribute: () => "CN" } : null) },
+  }));
+  await new Promise((r) => setTimeout(r, 30));
+  assert.ok(appEl.innerHTML.includes("A股公司筛选"), "should switch heading to A-share screener");
+  assert.ok(appEl.innerHTML.includes("贵州茅台") && appEl.innerHTML.includes("白酒Ⅱ"), "should render A-share company card and industry");
+  assert.ok(appEl.innerHTML.includes("¥924.6亿") || appEl.innerHTML.includes("¥1,332.2亿"), "should format A-share cashflow in CNY 亿");
+  assert.ok(appEl.innerHTML.includes("https://www.cninfo.com.cn/"), "should include CNINFO official disclosure link");
+  assert.deepEqual(JSON.parse(storage.getItem("stockdash.screener.cards.v1")), ["NVDA"], "US saved cards must remain intact");
+});
+

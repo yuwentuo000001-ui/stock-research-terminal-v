@@ -14,6 +14,7 @@ on:
       - "data/fomc.json"
       - "data/universe.json"
       - "data/us_screener.json"
+      - "data/cn_screener.json"
       - "data/sec_*.json"
       - "data/sec_xbrl_shards/**"
 
