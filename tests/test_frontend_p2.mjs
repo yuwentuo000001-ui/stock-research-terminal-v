@@ -228,3 +228,117 @@ test("all remaining modals use handleModalKeydown focus trap and inner .em-dialo
   assert.ok(!mc.includes('modalEl.setAttribute("role", "dialog")'));
   assert.match(mc, /<div class="em-dialog" role="dialog" aria-modal="true" aria-labelledby="mc-modal-title">/);
 });
+
+test("screener.js executes renderScreener + card rendering at runtime without ReferenceError on SD", async () => {
+  const src = read("screener.js");
+  const appEl = makeEl("div");
+  const doc = {
+    documentElement: makeEl("html"),
+    body: makeEl("body"),
+    activeElement: null,
+    createElement: (tag) => makeEl(tag),
+    addEventListener() {},
+    querySelector() { return null; },
+    querySelectorAll() { return []; },
+  };
+  const screenerPayload = {
+    updatedAt: "2026-12-30T00:00:00Z",
+    universeUsCount: 1,
+    coveredCount: 1,
+    rows: [["NVDA", "0001045810", "NASDAQ", "3674", "Semiconductors", 1000000000, 900000000, 5000000000, 2000000000, 3500000000, 100000000, 500000000, 0.25, "FY2026", "2026-01-25", "10-K", "0001045810-26-000001", "nvda-20260125.htm", 100000000, 10000000, 50000000, "USD"]],
+  };
+  const universePayload = { rows: [["NVDA", "英伟达", "NVIDIA Corp", "NASDAQ", "US"]] };
+  const win = {
+    document: doc,
+    localStorage: makeStorage(),
+    setTimeout,
+    clearTimeout,
+    StockDashHooks: {},
+    StockDash: {
+      state: { tab: "screener", config: { watchlist: [{ ticker: "NVDA" }] } },
+      safeUrl: (u) => (/^https?:\/\//i.test(u || "") ? u : "#"),
+      fetchJson: (url) => Promise.resolve(url.includes("universe") ? universePayload : screenerPayload),
+    },
+    fetch: (url) => Promise.resolve({
+      ok: true,
+      json: () => Promise.resolve(url.includes("universe") ? universePayload : screenerPayload),
+    }),
+  };
+  win.window = win;
+  vm.runInContext(src, vm.createContext(win));
+  win.StockDashHooks.renderScreener(appEl);
+  await new Promise((r) => setTimeout(r, 30));
+  assert.ok(!appEl.innerHTML.includes("公司筛选数据加载失败"), "screener should not fail with ReferenceError: " + appEl.innerHTML.slice(0, 200));
+  assert.ok(appEl.innerHTML.includes("NVDA") && appEl.innerHTML.includes("https://www.sec.gov/"), "screener should render NVDA card with safe SEC link");
+});
+
+test("macro-calendar.js executes loadAll + render + modal keydown at runtime without ReferenceError on SD", async () => {
+  const src = read("macro-calendar.js");
+  const docListeners = new Map();
+  const appEl = makeEl("div");
+  const body = makeEl("body");
+  const doc = {
+    documentElement: makeEl("html"),
+    body,
+    activeElement: null,
+    createElement: (tag) => makeEl(tag),
+    addEventListener(ev, fn) {
+      if (!docListeners.has(ev)) docListeners.set(ev, []);
+      docListeners.get(ev).push(fn);
+    },
+    querySelector(sel) { return sel === "#app" ? appEl : null; },
+    querySelectorAll() { return []; },
+  };
+  const payloads = {
+    "data/fomc.json": {
+      updatedAt: "2026-12-30T01:00:00Z",
+      meetings: [{
+        id: "fomc-2026-12",
+        year: 2026,
+        status: "upcoming",
+        title: "2026年12月 FOMC",
+        beijing: { beijingDate: "2026-12-31", beijingTime: "03:00", beijingIso: "2026-12-31T03:00:00+08:00" },
+        statementUrl: "https://www.federalreserve.gov/newsevents/pressreleases/monetary20261230a.htm",
+      }],
+    },
+    "data/nfp.json": { updatedAt: "2026-12-30T01:00:00Z", releases: [] },
+    "data/cpi.json": { updatedAt: "2026-12-30T01:00:00Z", releases: [] },
+    "data/pce.json": { updatedAt: "2026-12-30T01:00:00Z", releases: [] },
+    "data/stocks.json": { updatedAt: "2026-12-30T01:00:00Z", stocks: [] },
+  };
+  let trapped = false;
+  const win = {
+    document: doc,
+    localStorage: makeStorage(),
+    setTimeout,
+    clearTimeout,
+    setInterval: () => 1,
+    clearInterval() {},
+    StockDashHooks: {},
+    StockDash: {
+      state: { tab: "calendar", data: payloads["data/stocks.json"] },
+      safeUrl: (u) => (/^https?:\/\//i.test(u || "") ? u : "#"),
+      fmtBjTime: () => "2026-12-30 09:00",
+      handleModalKeydown: () => { trapped = true; },
+      fetchJson: (url) => Promise.resolve(payloads[url]),
+    },
+    fetch: (url) => Promise.resolve({ ok: true, json: () => Promise.resolve(payloads[url]) }),
+  };
+  win.window = win;
+  vm.runInContext(src, vm.createContext(win));
+  win.StockDashHooks.renderMacro(appEl);
+  await new Promise((r) => setTimeout(r, 30));
+  assert.ok(!appEl.innerHTML.includes("加载失败"), "macro-calendar should render cleanly");
+  assert.ok(appEl.innerHTML.includes("宏观"), "macro-calendar should render calendar UI");
+  // Trigger modal open via document click on rendered data-mc-open ID and test Tab keydown without ReferenceError
+  const mId = appEl.innerHTML.match(/data-mc-open="([^"]+)"/);
+  assert.ok(mId && mId[1], "macro-calendar should render event card with data-mc-open");
+  (docListeners.get("click") || []).forEach((fn) => fn({
+    target: { closest: (sel) => (sel === "[data-mc-open]" ? { getAttribute: () => mId[1] } : null) },
+  }));
+  const modal = body.children.find((c) => c.id === "mc-modal");
+  assert.ok(modal && !modal.hidden, "calendar modal should open");
+  assert.ok(modal.innerHTML.includes('role="dialog"') && modal.innerHTML.includes("2026-12-30 09:00 UTC+8"), "calendar modal should render inner dialog and formatted Beijing time");
+  (docListeners.get("keydown") || []).forEach((fn) => fn({ key: "Tab", preventDefault() {} }));
+  assert.equal(trapped, true, "calendar modal keydown should invoke StockDash.handleModalKeydown");
+});

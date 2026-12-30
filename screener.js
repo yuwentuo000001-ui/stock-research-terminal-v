@@ -50,7 +50,10 @@
       .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
   }
   function isNum(v) { return typeof v === "number" && isFinite(v); }
-  function safeUrl(u) { return SD.safeUrl ? SD.safeUrl(u) : (/^https?:\/\//i.test(String(u || "")) ? u : "#"); }
+  function safeUrl(u) {
+    var SD = window.StockDash;
+    return SD && SD.safeUrl ? SD.safeUrl(u) : (/^https?:\/\//i.test(String(u || "")) ? u : "#");
+  }
 
   function fmtUsd(v, signed) {
     if (!isNum(v)) return "—";

@@ -40,6 +40,7 @@
   }
   function isNum(v) { return typeof v === "number" && isFinite(v); }
   function safeUrl(u) {
+    var SD = window.StockDash;
     if (SD && SD.safeUrl) { var r = SD.safeUrl(u); return r === "#" ? "" : r; }
     return /^https?:\/\//i.test(u || "") ? u : "";
   }
@@ -56,6 +57,7 @@
   }
   function fmtBeijingTime(iso) {
     if (!iso) return "未知";
+    var SD = window.StockDash;
     if (SD && SD.fmtBjTime) {
       var s = SD.fmtBjTime(iso);
       return /^\d{4}-\d{2}-\d{2}\s/.test(s) ? s + " UTC+8" : s;
@@ -986,6 +988,7 @@
     });
     document.addEventListener("keydown", function (e) {
       if (!modalEl || modalEl.hidden) return;
+      var SD = window.StockDash;
       if (SD && SD.handleModalKeydown) SD.handleModalKeydown(modalEl, e, closeModal);
       else if (e.key === "Escape") closeModal();
     });

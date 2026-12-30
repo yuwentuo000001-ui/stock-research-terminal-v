@@ -43,6 +43,12 @@ jobs:
           pip install --quiet ruff
           ruff check scripts/ tests/ --select F,B023,PLW1510,SIM114,RUF059,PERF102
 
+      - name: 运行前端未声明变量静态检查（eslint no-undef）
+        run: |
+          npx --yes eslint@9 --no-config-lookup --rule 'no-undef: error' --rule 'no-unreachable: error' \
+            --global window,document,navigator,location,history,localStorage,sessionStorage,fetch,AbortController,URL,URLSearchParams,TextDecoder,TextEncoder,Blob,CustomEvent,HTMLElement,Element,Node,Intl,DOMParser,ResizeObserver,setTimeout,clearTimeout,setInterval,clearInterval,requestAnimationFrame,cancelAnimationFrame,console,getComputedStyle,atob,btoa,self,caches,Response,Request,Headers,Promise,Map,Set,Array,Object,String,Number,Boolean,Math,Date,JSON,RegExp,Error,TypeError,RangeError,SyntaxError,isNaN,isFinite,parseInt,parseFloat,encodeURIComponent,decodeURIComponent,encodeURI,decodeURI,Uint8Array,ArrayBuffer \
+            *.js
+
       - name: 运行跨文件数据与静态契约校验
         run: python scripts/check_contracts.py
 
