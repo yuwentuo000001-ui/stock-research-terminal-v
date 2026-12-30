@@ -50,13 +50,17 @@
   // ------------------------------------------------------------ utils
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
   // [FIX-H8] 校验外部链接协议（仅允许 http/https），并让 setToken() 返回持久化是否成功
-  function safeUrl(u) { return /^https?:\/\//i.test(String(u || "")) ? String(u) : "#"; }
+  function safeUrl(u) { return window.StockDash && window.StockDash.safeUrl ? window.StockDash.safeUrl(u) : (/^https?:\/\//i.test(String(u || "")) ? String(u) : "#"); }
   function getToken() { try { return (localStorage.getItem(LS_TOKEN) || "").trim(); } catch (e) { return ""; } }
   function setToken(t) { try { if (t) localStorage.setItem(LS_TOKEN, t); else localStorage.removeItem(LS_TOKEN); return true; } catch (e) { return false; } }
   function saveTrack() { try { if (track) localStorage.setItem(LS_TRACK, JSON.stringify({ id: track.id || null, dispatchedAt: track.dispatchedAt || null, scope: track.scope || null, prevMaxRunId: track.prevMaxRunId || null })); else localStorage.removeItem(LS_TRACK); } catch (e) {} }
   function loadTrack() { try { var o = JSON.parse(localStorage.getItem(LS_TRACK) || "null"); return o && (o.id || o.dispatchedAt) ? o : null; } catch (e) { return null; } }
   function fmtBj(iso) {
     if (!iso) return "—";
+    if (window.StockDash && window.StockDash.fmtBjTime) {
+      var s = window.StockDash.fmtBjTime(iso);
+      return /^\d{4}-\d{2}-\d{2}\s/.test(s) ? s + "（北京时间）" : s;
+    }
     var d = new Date(iso);
     if (isNaN(d.getTime())) return String(iso);
     try {
@@ -745,7 +749,13 @@
     } else if (a === "token-test") testToken();
   });
   document.addEventListener("keydown", function (e) {
-    if (e.key === "Escape" && modal && !modal.hidden) { e.preventDefault(); closeModal(); }
+    if (!modal || modal.hidden) return;
+    if (window.StockDash && window.StockDash.handleModalKeydown) {
+      if (e.key === "Escape") e.preventDefault();
+      window.StockDash.handleModalKeydown(modal, e, closeModal);
+    } else if (e.key === "Escape") {
+      e.preventDefault(); closeModal();
+    }
   });
   document.addEventListener("visibilitychange", function () {
     if (!document.hidden && (phase === "running" || phase === "finding")) { stopPoll(); poll(); }

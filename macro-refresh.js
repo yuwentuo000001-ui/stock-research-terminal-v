@@ -20,7 +20,7 @@
 
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
   // [FIX-H8] 校验外部链接协议（仅允许 http/https），防止非安全 URL 拼入 href
-  function safeUrl(u) { return /^https?:\/\//i.test(String(u || "")) ? String(u) : "#"; }
+  function safeUrl(u) { return window.StockDash && window.StockDash.safeUrl ? window.StockDash.safeUrl(u) : (/^https?:\/\//i.test(String(u || "")) ? String(u) : "#"); }
   function getToken() { try { return (localStorage.getItem(LS_TOKEN) || "").trim(); } catch (e) { return ""; } }
   function save() {
     try {
@@ -31,6 +31,10 @@
   }
   function fmtBj(iso) {
     if (!iso) return "—";
+    if (window.StockDash && window.StockDash.fmtBjTime) {
+      var s = window.StockDash.fmtBjTime(iso);
+      return /^\d{4}-\d{2}-\d{2}\s/.test(s) ? s + "（北京时间）" : esc(s);
+    }
     var d = new Date(iso);
     if (isNaN(d.getTime())) return esc(iso);
     try { return new Intl.DateTimeFormat("zh-CN", { timeZone: "Asia/Shanghai", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false }).format(d).replace(/\//g, "-") + "（北京时间）"; }

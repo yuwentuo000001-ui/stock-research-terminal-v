@@ -617,9 +617,6 @@
     modalEl.className = "earn-modal pf-modal";
     modalEl.id = "pf-modal";
     modalEl.hidden = true;
-    modalEl.setAttribute("role", "dialog");
-    modalEl.setAttribute("aria-modal", "true");
-    modalEl.setAttribute("aria-label", "持仓管理");
     document.body.appendChild(modalEl);
 
     modalEl.addEventListener("click", function (e) {
@@ -714,7 +711,12 @@
     });
 
     document.addEventListener("keydown", function (e) {
-      if (e.key === "Escape" && modalEl && !modalEl.hidden) closeModal();
+      if (!modalEl || modalEl.hidden) return;
+      if (window.StockDash && window.StockDash.handleModalKeydown) {
+        window.StockDash.handleModalKeydown(modalEl, e, closeModal);
+      } else if (e.key === "Escape") {
+        closeModal();
+      }
     });
     return modalEl;
   }
@@ -758,12 +760,12 @@
     var m = ensureModal();
     // [FIX-H6] 原先拼出 "wl-msg ok/err" 与 "wl-code"，但 styles.css 定义的是 ".wl-msg.is-ok/.is-err" 与 ".wl-code-out/.wl-import-ta"，导致提示与文本框样式失效
     var msgCls = modalMsg.kind === "err" ? "is-err" : "is-ok";
-    var msgHtml = '<div id="pf-msg" class="wl-msg ' + msgCls + '"' + (modalMsg.text ? "" : " hidden") + ">" + esc(modalMsg.text) + "</div>";
+    var msgHtml = '<div id="pf-msg" class="wl-msg ' + msgCls + '" role="status"' + (modalMsg.text ? "" : " hidden") + ">" + esc(modalMsg.text) + "</div>";
 
     if (modalMode === "sync") {
       var count = Object.keys(holdings).length;
       m.innerHTML = '<div class="em-backdrop" data-pf-close="1"></div>' +
-        '<div class="em-dialog wl-dialog pf-dialog">' +
+        '<div class="em-dialog wl-dialog pf-dialog" role="dialog" aria-modal="true" aria-label="持仓导入 / 导出">' +
           '<div class="em-head">' +
             '<div><h3>持仓导入 / 导出</h3><div class="muted small">跨设备同步或本地备份（共 ' + count + " 只持仓）</div></div>" +
             '<button type="button" class="em-close" data-pf-close="1" aria-label="关闭">✕</button>' +
@@ -795,7 +797,7 @@
     }).join("");
 
     m.innerHTML = '<div class="em-backdrop" data-pf-close="1"></div>' +
-      '<div class="em-dialog wl-dialog pf-dialog">' +
+      '<div class="em-dialog wl-dialog pf-dialog" role="dialog" aria-modal="true" aria-label="持仓管理">' +
         '<div class="em-head">' +
           '<div><h3>' + (existing ? "编辑持仓" : "录入持仓") + '</h3><div class="muted small">仅保存在当前浏览器本地 · 最新价：' + (isNum(info.price) ? esc(fmtUnitPrice(info.price, cur)) : "待加载") + "</div></div>" +
           '<button type="button" class="em-close" data-pf-close="1" aria-label="关闭">✕</button>' +

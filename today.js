@@ -172,6 +172,7 @@
 
   // ---------------------------------------------------------------- 日期与时区工具（统一北京时间 UTC+8）
   function bjToday() {
+    if (SD.bjToday) return SD.bjToday();
     try {
       var s = new Intl.DateTimeFormat("en-CA", {
         timeZone: "Asia/Shanghai", year: "numeric", month: "2-digit", day: "2-digit"
@@ -1116,9 +1117,46 @@
     "</div>";
   }
 
+  function captureTodayFocus() {
+    if (!hostEl) return null;
+    var ae = document.activeElement;
+    if (!ae || !hostEl.contains || !hostEl.contains(ae)) return null;
+    if (ae.id) return { id: ae.id };
+    var attrs = [];
+    if (ae.attributes) {
+      for (var i = 0; i < ae.attributes.length; i++) {
+        var nm = ae.attributes[i].name;
+        if (nm && nm.indexOf("data-td-") === 0) attrs.push([nm, ae.attributes[i].value]);
+      }
+    }
+    if (!attrs.length) return null;
+    return { tag: ae.tagName, attrs: attrs };
+  }
+
+  function restoreTodayFocus(snap) {
+    if (!snap || !hostEl) return;
+    var target = null;
+    if (snap.id && hostEl.querySelector) {
+      var byId = document.getElementById(snap.id);
+      if (byId && hostEl.contains && hostEl.contains(byId)) target = byId;
+    } else if (snap.tag && snap.attrs && hostEl.querySelectorAll) {
+      var list = hostEl.querySelectorAll(snap.tag);
+      for (var i = 0; i < list.length; i++) {
+        var el = list[i], ok = true;
+        for (var j = 0; j < snap.attrs.length; j++) {
+          if (el.getAttribute(snap.attrs[j][0]) !== snap.attrs[j][1]) { ok = false; break; }
+        }
+        if (ok) { target = el; break; }
+      }
+    }
+    if (target && target.focus) try { target.focus({ preventScroll: true }); } catch (e) {}
+  }
+
   function redrawIfActive() {
     if (!isTodayActive() || !hostEl || !hostEl.isConnected) return;
+    var focusSnap = captureTodayFocus();
     hostEl.innerHTML = renderHtml();
+    restoreTodayFocus(focusSnap);
   }
 
   function disarmClearRead() {

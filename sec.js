@@ -237,7 +237,7 @@
   }
 
   // ------------------------------------------------------------ rendering helpers
-  function safeUrl(u) { return /^https?:\/\//i.test(String(u || "")) ? String(u) : "#"; }
+  function safeUrl(u) { return SD && SD.safeUrl ? SD.safeUrl(u) : (/^https?:\/\//i.test(String(u || "")) ? String(u) : "#"); }
   function fmtD(d) {
     if (!d) return "—";
     var p = String(d).split("-");

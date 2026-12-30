@@ -400,7 +400,7 @@
     var st = { all: [], view: [], ind: null, offset: 0, source: "", active: -1, pinned: false, seq: 0, geom: null };
     host.classList.add("kx");
     host.innerHTML =
-      '<div class="kx-readout" id="kx-readout" aria-live="polite"><div class="kx-loading muted small">正在加载 K 线…</div></div>' +
+      '<div class="kx-readout" id="kx-readout"><div class="kx-loading muted small">正在加载 K 线…</div></div>' +
       '<div class="kx-tools">' +
         segHtml("period", pref.period, [["day", "日K"], ["week", "周K"], ["month", "月K"]]) +
         segHtml("range", pref.range, [["1M", "1月"], ["3M", "3月"], ["6M", "6月"], ["1Y", "1年"]]) +

@@ -39,7 +39,10 @@
       .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
   }
   function isNum(v) { return typeof v === "number" && isFinite(v); }
-  function safeUrl(u) { return /^https?:\/\//i.test(u || "") ? u : ""; }
+  function safeUrl(u) {
+    if (SD && SD.safeUrl) { var r = SD.safeUrl(u); return r === "#" ? "" : r; }
+    return /^https?:\/\//i.test(u || "") ? u : "";
+  }
   function fmtSignedPct(v, digits) {
     if (!isNum(v)) return "—";
     var d = digits === undefined ? 1 : digits;
@@ -53,15 +56,19 @@
   }
   function fmtBeijingTime(iso) {
     if (!iso) return "未知";
+    if (SD && SD.fmtBjTime) {
+      var s = SD.fmtBjTime(iso);
+      return /^\d{4}-\d{2}-\d{2}\s/.test(s) ? s + " UTC+8" : s;
+    }
     var d = new Date(iso);
     if (isNaN(d.getTime())) return String(iso);
     try {
-      var s = new Intl.DateTimeFormat("zh-CN", {
+      var out = new Intl.DateTimeFormat("zh-CN", {
         timeZone: "Asia/Shanghai",
         year: "numeric", month: "2-digit", day: "2-digit",
         hour: "2-digit", minute: "2-digit", hour12: false
       }).format(d);
-      return s.replace(/\//g, "-") + " UTC+8";
+      return out.replace(/\//g, "-") + " UTC+8";
     } catch (e) { return String(iso); }
   }
   function fmtSlashDate(d) {
@@ -973,15 +980,14 @@
     modalEl.className = "earn-modal mc-modal";
     modalEl.id = "mc-modal";
     modalEl.hidden = true;
-    modalEl.setAttribute("role", "dialog");
-    modalEl.setAttribute("aria-modal", "true");
-    modalEl.setAttribute("aria-labelledby", "mc-modal-title");
     document.body.appendChild(modalEl);
     modalEl.addEventListener("click", function (e) {
       if (e.target.hasAttribute("data-mc-close") || e.target.closest("[data-mc-close]")) closeModal();
     });
     document.addEventListener("keydown", function (e) {
-      if (e.key === "Escape" && modalEl && !modalEl.hidden) closeModal();
+      if (!modalEl || modalEl.hidden) return;
+      if (SD && SD.handleModalKeydown) SD.handleModalKeydown(modalEl, e, closeModal);
+      else if (e.key === "Escape") closeModal();
     });
     return modalEl;
   }
@@ -1019,7 +1025,7 @@
       "</div>" +
       '<p class="muted small mc-ics-hint">日历文件为「全天事件」，提前 1 天提醒；重复导入会更新同一事件，不会重复创建。</p>';
     m.innerHTML = '<div class="em-backdrop" data-mc-close></div>' +
-      '<div class="em-dialog">' +
+      '<div class="em-dialog" role="dialog" aria-modal="true" aria-labelledby="mc-modal-title">' +
         '<div class="em-head">' +
           '<div class="em-titles">' +
             '<div class="em-company" id="mc-modal-title"><span class="mc-badge ' + tm.cls + '" style="margin-right:8px;vertical-align:middle">' + esc(tm.short) + "</span>" + esc(ev.title) + "</div>" +
@@ -1068,7 +1074,7 @@
       '<p class="muted small mc-ics-hint">日历提醒：' + (ev.published ? "该事件已公布，仍可导出留存。" : "提前 1 天、提前 30 分钟各提醒一次。") + "重复导入会更新同一事件，不会重复创建。</p>";
 
     m.innerHTML = '<div class="em-backdrop" data-mc-close></div>' +
-      '<div class="em-dialog">' +
+      '<div class="em-dialog" role="dialog" aria-modal="true" aria-labelledby="mc-modal-title">' +
         '<div class="em-head">' +
           '<div class="em-titles">' +
             '<div class="em-company" id="mc-modal-title"><span class="mc-badge ' + tm.cls + '" style="margin-right:8px;vertical-align:middle">' + esc(tm.short) + "</span>" + esc(ev.title) + "</div>" +

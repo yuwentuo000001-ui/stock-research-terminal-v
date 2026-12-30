@@ -58,8 +58,9 @@
     return Promise.resolve({ ticker: ticker, cik: null, company: null });
   }
 
-  function safeUrl(u) { return /^https?:\/\//i.test(u || "") ? u : "#"; }
+  function safeUrl(u) { return SD.safeUrl ? SD.safeUrl(u) : (/^https?:\/\//i.test(u || "") ? u : "#"); }
   function translateUrl(u) {
+    if (SD.translateUrl) return SD.translateUrl(u, "en");
     var s = safeUrl(u);
     return s === "#" ? "#" : "https://translate.google.com/translate?sl=en&tl=zh-CN&u=" + encodeURIComponent(s);
   }
@@ -634,19 +635,10 @@
 
   function copyText(text, statusEl) {
     function done(ok) { if (statusEl) statusEl.textContent = ok ? "已复制" : "复制失败，请手动选择文字复制"; }
+    if (SD.copyText) { SD.copyText(text).then(done); return; }
     if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(text).then(function () { done(true); }, function () { done(fallback(text)); });
-    } else done(fallback(text));
-  }
-  function fallback(text) {
-    try {
-      var ta = document.createElement("textarea");
-      ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
-      document.body.appendChild(ta); ta.select();
-      var ok = document.execCommand("copy");
-      document.body.removeChild(ta);
-      return ok;
-    } catch (e) { return false; }
+      navigator.clipboard.writeText(text).then(function () { done(true); }, function () { done(false); });
+    } else done(false);
   }
 
   // ------------------------------------------------------------ events
@@ -672,7 +664,13 @@
     if (t.hasAttribute("data-earn-copy")) { if (modalState) copyText(englishText(modalState.report), modal.querySelector(".em-copy-status")); return; }
   });
   document.addEventListener("keydown", function (e) {
-    if (e.key === "Escape" && modal && !modal.hidden) { e.preventDefault(); closeModal(); }
+    if (!modal || modal.hidden) return;
+    if (SD.handleModalKeydown) {
+      if (e.key === "Escape") e.preventDefault();
+      SD.handleModalKeydown(modal, e, closeModal);
+    } else if (e.key === "Escape") {
+      e.preventDefault(); closeModal();
+    }
   });
 
   // ------------------------------------------------------------ hooks

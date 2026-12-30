@@ -32,8 +32,9 @@
   }
 
   function esc(s) { return SD.esc(s); }
-  function safeUrl(u) { return /^https?:\/\//i.test(u || "") ? u : "#"; }
+  function safeUrl(u) { return SD.safeUrl ? SD.safeUrl(u) : (/^https?:\/\//i.test(u || "") ? u : "#"); }
   function translateUrl(u) {
+    if (SD.translateUrl) return SD.translateUrl(u, "en");
     var s = safeUrl(u);
     return s === "#" ? "#" : "https://translate.google.com/translate?sl=en&tl=zh-CN&u=" + encodeURIComponent(s);
   }
@@ -68,10 +69,7 @@
   function isPending(m) { return !isReleased(m) && releaseMs(m) <= Date.now(); }
 
   function bjToday() {
-    try {
-      var p = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Shanghai", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
-      if (/^\d{4}-\d{2}-\d{2}$/.test(p)) return p;
-    } catch (e) {}
+    if (SD.bjToday) return SD.bjToday();
     return new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10);
   }
   function daysUntil(m) {
@@ -291,9 +289,11 @@
 
   function fmtBjTime(iso) {
     if (!iso) return "";
-    var d = new Date(iso);
-    if (isNaN(d.getTime())) return String(iso);
-    try { return new Intl.DateTimeFormat("zh-CN", { timeZone: "Asia/Shanghai", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false }).format(d).replace(/\//g, "-") + " UTC+8"; } catch (e) { return String(iso); }
+    if (SD.fmtBjTime) {
+      var s = SD.fmtBjTime(iso);
+      return /^\d{4}-\d{2}-\d{2}\s/.test(s) ? s + " UTC+8" : s;
+    }
+    return String(iso);
   }
   function iaLink(url, label) {
     return url ? '（<a href="' + esc(safeUrl(url)) + '" target="_blank" rel="noopener noreferrer">' + esc(label) + " ↗</a>）" : "";
@@ -490,18 +490,10 @@
   }
   function copyText(text, statusEl) {
     function done(ok) { if (statusEl) { statusEl.textContent = ok ? "已复制" : "复制失败，请手动选择复制"; setTimeout(function () { statusEl.textContent = ""; }, 2500); } }
+    if (SD.copyText) { SD.copyText(text).then(done); return; }
     if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(text).then(function () { done(true); }, function () { fallback(); });
-    } else fallback();
-    function fallback() {
-      try {
-        var ta = document.createElement("textarea");
-        ta.value = text; ta.setAttribute("readonly", ""); ta.style.position = "fixed"; ta.style.opacity = "0";
-        document.body.appendChild(ta); ta.select();
-        var ok = document.execCommand("copy");
-        document.body.removeChild(ta); done(ok);
-      } catch (e) { done(false); }
-    }
+      navigator.clipboard.writeText(text).then(function () { done(true); }, function () { done(false); });
+    } else done(false);
   }
 
   function highlight(id) {
@@ -557,7 +549,13 @@
     openModal(id);
   });
   document.addEventListener("keydown", function (e) {
-    if (e.key === "Escape" && modal && !modal.hidden) { e.preventDefault(); closeModal(); }
+    if (!modal || modal.hidden) return;
+    if (SD.handleModalKeydown) {
+      if (e.key === "Escape") e.preventDefault();
+      SD.handleModalKeydown(modal, e, closeModal);
+    } else if (e.key === "Escape") {
+      e.preventDefault(); closeModal();
+    }
   });
 
   // ------------------------------------------------------------ hooks

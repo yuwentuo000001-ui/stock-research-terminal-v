@@ -50,7 +50,7 @@
       .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
   }
   function isNum(v) { return typeof v === "number" && isFinite(v); }
-  function safeUrl(u) { return /^https?:\/\//i.test(String(u || "")) ? u : "#"; }
+  function safeUrl(u) { return SD.safeUrl ? SD.safeUrl(u) : (/^https?:\/\//i.test(String(u || "")) ? u : "#"); }
 
   function fmtUsd(v, signed) {
     if (!isNum(v)) return "—";
@@ -846,7 +846,7 @@
       ? '<div class="sc-risk-link" data-sc-stop="1"><a href="' + esc(safeUrl(secHref)) + '" target="_blank" rel="noopener noreferrer">查看 ' + esc(secLinkText) + '（含 Item 1A 官方风险因素）</a></div>'
       : "";
 
-    return '<article class="sc-card' + (expanded ? " is-expanded" : "") + '" data-sc-open="' + esc(sym) + '" tabindex="0" role="button" aria-label="查看 ' + esc(sym) + ' 详细内容">' +
+    return '<article class="sc-card' + (expanded ? " is-expanded" : "") + '" data-sc-open="' + esc(sym) + '">' +
       '<div class="sc-card-hd">' +
         '<div class="sc-card-id">' +
           '<div class="sc-card-title-row">' +
@@ -882,7 +882,7 @@
         '<button type="button" class="sc-toggle" data-sc-toggle="' + esc(sym) + '" data-sc-stop="1" aria-expanded="' + expanded + '">' +
           (expanded ? "收起详细指标 ▴" : "展开详细指标与完整分析 ▾") +
         '</button>' +
-        '<span class="sc-open-hint">点击卡片看详情 →</span>' +
+        '<button type="button" class="sc-open-hint" data-sc-open="' + esc(sym) + '" aria-label="查看 ' + esc(sym) + ' 详情">看详情 →</button>' +
       '</div>' +
 
       '<div class="sc-src" data-sc-stop="1">' +
@@ -927,7 +927,7 @@
       '</div>' +
       '<div class="sc-res-actions">' +
         (total > 0 ? '<button type="button" class="btn" data-sc-batch="6">+ 批量添加前 6 家</button>' : '') +
-        '<button type="button" class="btn" data-sc-res-toggle="1">' + (ui.resultsOpen ? "收起筛选列表 ▴" : "展开筛选列表 ▾") + '</button>' +
+        '<button type="button" class="btn" data-sc-res-toggle="1" aria-expanded="' + ui.resultsOpen + '">' + (ui.resultsOpen ? "收起筛选列表 ▴" : "展开筛选列表 ▾") + '</button>' +
       '</div>' +
     '</div>';
 
@@ -992,17 +992,19 @@
       '<div class="sc-adv-panel">' +
         '<div class="sc-adv-group">' +
           '<span class="sc-adv-lbl">交易所</span>' +
-          '<div class="sc-pills">' +
+          '<div class="sc-pills" role="group" aria-label="按交易所筛选">' +
             [["all", "全部"], ["NASDAQ", "NASDAQ"], ["NYSE", "NYSE"], ["AMEX", "AMEX"]].map(function (p) {
-              return '<button type="button" class="btn' + (ui.exFilter === p[0] ? " is-active" : "") + '" data-sc-ex="' + p[0] + '">' + p[1] + '</button>';
+              var on = ui.exFilter === p[0];
+              return '<button type="button" class="btn' + (on ? " is-active" : "") + '" data-sc-ex="' + p[0] + '" aria-pressed="' + on + '">' + p[1] + '</button>';
             }).join("") +
           '</div>' +
         '</div>' +
         '<div class="sc-adv-group">' +
           '<span class="sc-adv-lbl">盈利与成长</span>' +
-          '<div class="sc-pills">' +
+          '<div class="sc-pills" role="group" aria-label="按盈利与成长筛选">' +
             [["all", "全部"], ["ni_pos", "净利润为正"], ["ni_neg", "净利润亏损"], ["rev_up", "营收正增长"]].map(function (p) {
-              return '<button type="button" class="btn' + (ui.profFilter === p[0] ? " is-active" : "") + '" data-sc-prof="' + p[0] + '">' + p[1] + '</button>';
+              var on = ui.profFilter === p[0];
+              return '<button type="button" class="btn' + (on ? " is-active" : "") + '" data-sc-prof="' + p[0] + '" aria-pressed="' + on + '">' + p[1] + '</button>';
             }).join("") +
           '</div>' +
         '</div>' +
@@ -1034,14 +1036,15 @@
 
       '<section class="card sc-panel"><div class="card-body">' +
         '<div class="sc-search-wrap">' +
-          '<input id="sc-search-input" class="sc-search-input" type="search" autocomplete="off" spellcheck="false" placeholder="搜索全美股 ' + (m.universeUsCount || store.usList.length).toLocaleString("en-US") + ' 家公司代码或名称（如 MSFT、RIVN、PLTR、英伟达）并添加卡片…" value="' + esc(ui.query) + '">' +
+          '<input id="sc-search-input" class="sc-search-input" type="search" autocomplete="off" spellcheck="false" aria-label="搜索全美股公司代码或名称并添加卡片" placeholder="搜索全美股 ' + (m.universeUsCount || store.usList.length).toLocaleString("en-US") + ' 家公司代码或名称（如 MSFT、RIVN、PLTR、英伟达）并添加卡片…" value="' + esc(ui.query) + '">' +
           renderSearchDrop() +
         '</div>' +
 
         '<div class="sc-filter-bar">' +
-          '<div class="sc-pills sc-cf-pills">' +
+          '<div class="sc-pills sc-cf-pills" role="group" aria-label="按现金流筛选">' +
             cfPills.map(function (p) {
-              return '<button type="button" class="btn' + (ui.cfFilter === p[0] ? " is-active" : "") + '" data-sc-cf="' + p[0] + '">' + p[1] + '</button>';
+              var on = ui.cfFilter === p[0];
+              return '<button type="button" class="btn' + (on ? " is-active" : "") + '" data-sc-cf="' + p[0] + '" aria-pressed="' + on + '">' + p[1] + '</button>';
             }).join("") +
           '</div>' +
           '<button type="button" class="btn sc-adv-btn" data-sc-adv="1" aria-expanded="' + ui.advOpen + '">' + (ui.advOpen ? "收起筛选 ▴" : "高级筛选 ▾") + '</button>' +
@@ -1170,7 +1173,10 @@
           var tmp = document.createElement("div");
           tmp.innerHTML = renderCard(sym);
           if (tmp.firstElementChild) {
-            cardEl.parentNode.replaceChild(tmp.firstElementChild, cardEl);
+            var nextCard = tmp.firstElementChild;
+            cardEl.parentNode.replaceChild(nextCard, cardEl);
+            var nextTog = nextCard.querySelector ? nextCard.querySelector("[data-sc-toggle]") : null;
+            if (nextTog && nextTog.focus) try { nextTog.focus({ preventScroll: true }); } catch (err) {}
             return;
           }
         }
@@ -1294,20 +1300,25 @@
         return;
       }
 
-      // 点击卡片主体 -> 跳转到「个股研究」详情页
+      // 点击卡片主体或「看详情」按钮 -> 跳转到「个股研究」详情页
       var card = t.closest("[data-sc-open]");
       if (card) {
         openStockDetail(card.getAttribute("data-sc-open"));
         return;
       }
-
-      // 点击空白处收起搜索下拉
-      if (ui.searchOpen && !t.closest(".sc-search-wrap")) {
-        ui.searchOpen = false;
-        var drop = host.querySelector(".sc-drop");
-        if (drop) drop.remove();
-      }
     });
+
+    if (!window._scDocClickBound) {
+      window._scDocClickBound = true;
+      document.addEventListener("click", function (e) {
+        if (!ui.searchOpen || !isScreenerActive() || !ui.host) return;
+        var target = e.target;
+        if (target && target.closest && target.closest(".sc-search-wrap")) return;
+        ui.searchOpen = false;
+        var drop = ui.host.querySelector(".sc-drop");
+        if (drop) drop.remove();
+      });
+    }
 
     host.addEventListener("keydown", function (e) {
       if (!isScreenerActive()) return;
@@ -1331,10 +1342,6 @@
           if (!addCard(matches[0].sym)) redraw();
         }
         return;
-      }
-      if ((e.key === "Enter" || e.key === " ") && e.target && e.target.hasAttribute("data-sc-open")) {
-        e.preventDefault();
-        openStockDetail(e.target.getAttribute("data-sc-open"));
       }
     });
   }
