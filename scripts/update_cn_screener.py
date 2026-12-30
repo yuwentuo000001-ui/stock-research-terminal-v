@@ -45,16 +45,24 @@ REPORT_SPECS = {
     "cashflow": (
         "RPT_DMSK_FN_CASHFLOW",
         "SECURITY_CODE,SECUCODE,REPORT_DATE,NOTICE_DATE,INDUSTRY_NAME,NETCASH_OPERATE,CONSTRUCT_LONG_ASSET",
+        "REPORT_DATE",
     ),
     "income": (
         "RPT_DMSK_FN_INCOME",
         "SECURITY_CODE,SECUCODE,REPORT_DATE,NOTICE_DATE,INDUSTRY_NAME,"
         "TOTAL_OPERATE_INCOME,OPERATE_INCOME,OPERATE_COST,PARENT_NETPROFIT,DEDUCT_PARENT_NETPROFIT,TOI_RATIO",
+        "REPORT_DATE",
     ),
     "balance": (
         "RPT_DMSK_FN_BALANCE",
         "SECURITY_CODE,SECUCODE,REPORT_DATE,NOTICE_DATE,INDUSTRY_NAME,"
         "MONETARYFUNDS,TOTAL_ASSETS,TOTAL_LIABILITIES,TOTAL_EQUITY,DEBT_ASSET_RATIO",
+        "REPORT_DATE",
+    ),
+    "cpd": (
+        "RPT_LICO_FN_CPD",
+        "SECURITY_CODE,REPORTDATE,XSMLL",
+        "REPORTDATE",
     ),
 }
 
@@ -122,7 +130,7 @@ def _record_error():
         FETCH_ERRORS += 1
 
 
-def fetch_page(report_name, columns, report_date, page_num, timeout=35):
+def fetch_page(report_name, columns, report_date, page_num, date_col="REPORT_DATE", timeout=35):
     global _LAST_REQ_TS
     with _REQ_LOCK:
         now = time.monotonic()
@@ -138,7 +146,7 @@ def fetch_page(report_name, columns, report_date, page_num, timeout=35):
         "pageNumber": str(page_num),
         "reportName": report_name,
         "columns": columns,
-        "filter": f"(REPORT_DATE='{report_date}')",
+        "filter": f"({date_col}='{report_date}')",
     })
     url = f"{EM_API}?{params}"
     try:
@@ -174,8 +182,8 @@ def fetch_page(report_name, columns, report_date, page_num, timeout=35):
 
 def fetch_table_for_date(kind, report_date, valid_codes):
     """拉取某张报表在指定报告期的全市场数据，返回 code6 -> row dict。"""
-    report_name, columns = REPORT_SPECS[kind]
-    first_rows, total_pages = fetch_page(report_name, columns, report_date, 1)
+    report_name, columns, date_col = REPORT_SPECS[kind]
+    first_rows, total_pages = fetch_page(report_name, columns, report_date, 1, date_col=date_col)
     if not first_rows or total_pages <= 0:
         return {}
 
@@ -197,7 +205,7 @@ def fetch_table_for_date(kind, report_date, valid_codes):
     if total_pages > 1:
         with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
             futs = {
-                pool.submit(fetch_page, report_name, columns, report_date, pn): pn
+                pool.submit(fetch_page, report_name, columns, report_date, pn, date_col): pn
                 for pn in range(2, total_pages + 1)
             }
             for fut in concurrent.futures.as_completed(futs):
@@ -254,7 +262,7 @@ def build():
     tables = {}
     for rd in report_dates:
         tables[rd] = {}
-        for kind in ("cashflow", "income", "balance"):
+        for kind in ("cashflow", "income", "balance", "cpd"):
             tables[rd][kind] = fetch_table_for_date(kind, rd, valid_codes)
 
     rd_new, rd_old = report_dates[0], report_dates[1]
@@ -304,6 +312,7 @@ def build():
         cf_row = tables[rd_use]["cashflow"].get(code)
         inc_row = tables[rd_use]["income"].get(code)
         bal_row = tables[rd_use]["balance"].get(code)
+        cpd_row = tables[rd_use]["cpd"].get(code)
         prev_inc = tables[rd_prev]["income"].get(code) if (rd_prev and rd_prev in tables) else None
 
         ocf = num_or_none(cf_row.get("NETCASH_OPERATE")) if cf_row else None
@@ -312,6 +321,7 @@ def build():
         fcf = (ocf - capex) if (ocf is not None and capex is not None) else None
 
         rev = pick_rev(inc_row)
+        op_rev = num_or_none(inc_row.get("OPERATE_INCOME")) if inc_row else None
         rev_prev = pick_rev(prev_inc)
         rev_yoy = None
         if rev is not None and rev_prev is not None and rev_prev > 0:
@@ -333,12 +343,20 @@ def build():
         cost = num_or_none(inc_row.get("OPERATE_COST")) if inc_row else None
         gp = None
         gm = None
-        if not is_financial_industry(ind) and rev is not None and cost is not None and rev > 0:
-            gp = rev - cost
-            raw_gm = gp / rev * 100.0
-            if -200.0 <= raw_gm <= 100.0:
-                gm = round1(raw_gm)
+        if not is_financial_industry(ind):
+            # 优先采用业绩报表标准销售毛利率 XSMLL（以营业收入而非含金融子公司的营业总收入为分母）
+            xsmll = num_or_none(cpd_row.get("XSMLL")) if cpd_row else None
+            if xsmll is not None and -200.0 <= xsmll <= 100.0:
+                gm = round1(xsmll)
+            gm_base = op_rev if (op_rev is not None and op_rev > 0) else rev
+            if gm_base is not None and cost is not None and gm_base > 0:
+                gp = gm_base - cost
+                if gm is None:
+                    raw_gm = gp / gm_base * 100.0
+                    if -200.0 <= raw_gm <= 100.0:
+                        gm = round1(raw_gm)
 
+        # 归母净利率（归属于母公司股东净利润 / 营业总收入）
         nm = round1(ni / rev * 100.0) if (ni is not None and rev is not None and rev > 0) else None
 
         cash = num_or_none(bal_row.get("MONETARYFUNDS")) if bal_row else None
