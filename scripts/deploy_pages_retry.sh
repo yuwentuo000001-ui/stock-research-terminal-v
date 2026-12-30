@@ -14,7 +14,7 @@ if [[ ! "$ACTION_REF" =~ ^[A-Za-z0-9][A-Za-z0-9._/-]*$ ]]; then
   echo "::error::非法的 DEPLOY_PAGES_REF 格式：$ACTION_REF"
   exit 1
 fi
-WORK_TMP=$(mktemp -d "${RUNNER_TEMP:-/tmp}/deploy-pages.XXXXXX")
+WORK_TMP=$(mktemp -d "${RUNNER_TEMP:-/tmp}/deploy-pages.XXXXXX") || { echo "::error::无法创建临时目录" >&2; exit 1; }
 trap 'rm -rf "$WORK_TMP"' EXIT
 SRC_DIR="$WORK_TMP/action"
 LOG="$WORK_TMP/attempt.log"
@@ -26,13 +26,13 @@ find_action() {
   for i in 1 2 3; do
     rm -rf "$SRC_DIR"
     mkdir -p "$SRC_DIR"
-    if git -C "$SRC_DIR" init -q \
-      && git -C "$SRC_DIR" remote add origin https://github.com/actions/deploy-pages.git \
-      && git -C "$SRC_DIR" fetch -q --depth 1 origin -- "$ACTION_REF" \
-      && git -C "$SRC_DIR" checkout -q --detach FETCH_HEAD; then
+    if git -C "$SRC_DIR" init -q >/dev/null 2>&1 \
+      && git -C "$SRC_DIR" remote add origin https://github.com/actions/deploy-pages.git >/dev/null 2>&1 \
+      && git -C "$SRC_DIR" fetch -q --depth 1 origin -- "$ACTION_REF" >&2 \
+      && git -C "$SRC_DIR" checkout -q --detach FETCH_HEAD >/dev/null 2>&1; then
       break
     fi
-    echo "下载 actions/deploy-pages@$ACTION_REF 失败（第 $i 次）"
+    echo "下载 actions/deploy-pages@$ACTION_REF 失败（第 $i 次）" >&2
     sleep 5
   done
   if [ -f "$SRC_DIR/dist/index.js" ]; then echo "$SRC_DIR"; return 0; fi

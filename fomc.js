@@ -7,7 +7,7 @@
   var H = window.StockDashHooks = window.StockDashHooks || {};
   var CAL_URL = "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm";
 
-  var data = null, loading = null;
+  var data = null, loading = null, reqSeq = 0;
   var ui = { year: "all", status: "all", kind: "all" };
   var modal = null, modalState = null, lastFocus = null;
   var LS_COLLAPSE = "stockDashboardFomcCollapse";
@@ -26,16 +26,30 @@
 
   function esc(s) { return SD.esc(s); }
   function safeUrl(u) { return /^https?:\/\//i.test(u || "") ? u : "#"; }
-  function translateUrl(u) { return "https://translate.google.com/translate?sl=en&tl=zh-CN&u=" + encodeURIComponent(u); }
+  function translateUrl(u) {
+    var s = safeUrl(u);
+    return s === "#" ? "#" : "https://translate.google.com/translate?sl=en&tl=zh-CN&u=" + encodeURIComponent(s);
+  }
+  function actionKey(m) {
+    var a = m && m.action;
+    return (a === "hold" || a === "hike" || a === "cut") ? a : "hold";
+  }
 
   function load(force) {
     if (data && !force) return Promise.resolve(data);
     if (!loading || force) {
+      var mySeq = ++reqSeq;
       var req = SD.fetchJson ? SD.fetchJson("data/fomc.json", { force: !!force }) : fetch("data/fomc.json", { cache: force ? "reload" : "no-cache" }).then(function (r) {
         if (!r.ok) throw new Error("HTTP " + r.status);
         return r.json();
       });
-      loading = req.then(function (d) { data = d; return d; }, function (e) { loading = null; throw e; });
+      loading = req.then(function (d) {
+        if (mySeq === reqSeq) data = d;
+        return data || d;
+      }, function (e) {
+        if (mySeq === reqSeq) loading = null;
+        throw e;
+      });
     }
     return loading;
   }
@@ -53,8 +67,9 @@
   function bjToday() {
     try {
       var p = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Shanghai", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
-      return p;
-    } catch (e) { return new Date().toISOString().slice(0, 10); }
+      if (/^\d{4}-\d{2}-\d{2}$/.test(p)) return p;
+    } catch (e) {}
+    return new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10);
   }
   function daysUntil(m) {
     var a = Date.parse(bjToday() + "T00:00:00Z"), b = Date.parse(m.beijing.beijingDate + "T00:00:00Z");
@@ -64,6 +79,7 @@
     if (isHeld(m)) return "";
     if (isPending(m)) return "声明待发布";
     var d = daysUntil(m);
+    if (!isFinite(d)) return "待定";
     if (d <= 0) return "今天公布决议";
     if (d === 1) return "明天公布决议";
     return "还有 " + d + " 天";
@@ -113,11 +129,13 @@
         '<div class="fomc-tl" role="group" aria-label="' + esc(y) + ' 年 FOMC 会议时间线">';
       ms.forEach(function (m) {
         var held = isHeld(m);
-        var act = (m.action === "hold" || m.action === "hike" || m.action === "cut") ? m.action : "hold";
+        var act = actionKey(m);
         var cls = held ? "held act-" + act : "upcoming";
         var nx = data.nextMeetingId === m.id ? " is-next" : "";
         var mon = Number(m.decisionDate.slice(5, 7)) + "月";
-        var days = m.startDate.slice(8).replace(/^0/, "") + "–" + m.endDate.slice(8).replace(/^0/, "");
+        var sm = String(m.startDate || "").slice(5, 7), em = String(m.endDate || "").slice(5, 7);
+        var sd = String(m.startDate || "").slice(8).replace(/^0/, ""), ed = String(m.endDate || "").slice(8).replace(/^0/, "");
+        var days = (sm && em && sm !== em) ? (Number(sm) + "/" + sd + "–" + Number(em) + "/" + ed) : (sd + "–" + ed);
         h += '<button type="button" class="fomc-node ' + esc(cls) + nx + '" data-fomc-node="' + esc(m.id) + '" title="' + esc(m.usDateText + " · " + bjText(m)) + '">' +
           '<span class="nd-mon">' + mon + (m.sep ? '<i class="nd-sep" title="含经济预测摘要（点阵图）">◆</i>' : "") + "</span>" +
           '<span class="nd-dot"></span>' +
@@ -133,8 +151,8 @@
   }
 
   function filterGroup(label, key, opts) {
-    return '<div class="fomc-fgroup"><span class="fomc-flabel">' + label + '</span><div class="filters">' + opts.map(function (o) {
-      return '<button type="button" data-fomc-filter="' + key + '" data-val="' + o[0] + '" aria-pressed="' + (ui[key] === o[0]) + '">' + o[1] + "</button>";
+    return '<div class="fomc-fgroup"><span class="fomc-flabel">' + esc(label) + '</span><div class="filters">' + opts.map(function (o) {
+      return '<button type="button" data-fomc-filter="' + esc(key) + '" data-val="' + esc(o[0]) + '" aria-pressed="' + (ui[key] === o[0]) + '">' + esc(o[1]) + "</button>";
     }).join("") + "</div></div>";
   }
   function yearOptions() {
@@ -168,8 +186,9 @@
     var sep = m.sep ? '<span class="fomc-pill fomc-pill-sep">含点阵图</span>' : "";
     var dates = '<div class="fomc-dates"><div class="fomc-us">' + esc(m.usDateText) + '</div><div class="fomc-bj">决议公布：' + esc(bjText(m)) + "</div></div>";
     if (isHeld(m)) {
-      return '<button type="button" class="fomc-card held act-' + esc(m.action) + '" data-fomc-card="' + esc(m.id) + '" id="fomc-card-' + esc(m.id) + '">' +
-        '<div class="fomc-top"><span class="fomc-badge fomc-b-held">已召开</span><span class="fomc-badge fomc-b-' + esc(m.action) + '">' + esc(actionLabel(m)) + "</span>" +
+      var act = actionKey(m);
+      return '<button type="button" class="fomc-card held act-' + act + '" data-fomc-card="' + esc(m.id) + '" id="fomc-card-' + esc(m.id) + '">' +
+        '<div class="fomc-top"><span class="fomc-badge fomc-b-held">已召开</span><span class="fomc-badge fomc-b-' + act + '">' + esc(actionLabel(m)) + "</span>" +
         '<span class="fomc-range">' + esc(m.targetRange) + "</span>" + sep + "</div>" + dates +
         '<div class="fomc-core">' + esc(m.summaryZh || "") + "</div>" +
         '<div class="fomc-bottom"><span class="muted small">投票 ' + esc(voteText(m)) + '</span><span class="fomc-more">查看详情 →</span></div></button>';
@@ -266,7 +285,7 @@
     return '<a class="btn' + (primary ? " em-btn-primary" : "") + '" href="' + esc(safeUrl(url)) + '" target="_blank" rel="noopener noreferrer">' + esc(label) + " ↗</a>";
   }
   function heldZh(m) {
-    var h = '<div class="fomc-decision"><div class="fomc-top"><span class="fomc-badge fomc-b-held">已召开</span><span class="fomc-badge fomc-b-' + esc(m.action) + '">' + esc(actionLabel(m)) + "</span>" +
+    var h = '<div class="fomc-decision"><div class="fomc-top"><span class="fomc-badge fomc-b-held">已召开</span><span class="fomc-badge fomc-b-' + actionKey(m) + '">' + esc(actionLabel(m)) + "</span>" +
       (m.sep ? '<span class="fomc-pill fomc-pill-sep">含点阵图 (SEP)</span>' : "") + "</div>" +
       '<div class="fomc-dec-grid">' +
       '<div><span class="k">联邦基金利率目标区间</span><b>' + esc(m.targetRange) + "</b></div>" +
@@ -307,7 +326,7 @@
       '<div><span class="k">美国会议日期</span><b>' + esc(m.usDateText) + "</b></div>" +
       '<div><span class="k">决议公布时间</span><b>' + esc(bjText(m)) + "</b></div>" +
       '<div><span class="k">美东公布时间</span><b>' + esc(m.decisionDate) + " 14:00 " + esc(m.beijing.usTimeZone || "") + "</b></div>" +
-      '<div><span class="k">倒计时</span><b>' + esc(isPending(m) ? "声明待发布" : d <= 0 ? "今天" : d + " 天") + "</b></div>" +
+      '<div><span class="k">倒计时</span><b>' + esc(isPending(m) ? "声明待发布" : !isFinite(d) ? "待定" : d <= 0 ? "今天" : d + " 天") + "</b></div>" +
       "</div>" +
       '<div class="fomc-pending fomc-pending-lg">' + (isPending(m) ? "会议已结束，官方声明待发布" : "暂时未开启会议") + "</div></div>" +
       '<div class="em-actions">' + linkBtn("美联储官网 FOMC 日程", CAL_URL, true) + "</div>";
@@ -411,8 +430,10 @@
       }
       highlight(id);
       document.querySelectorAll(".fomc-node.is-active[data-fomc-node]").forEach(function (n) { n.classList.remove("is-active"); });
-      var activeNode = (host || document).querySelector('[data-fomc-node="' + String(id).replace(/"/g, "") + '"]');
-      if (activeNode) activeNode.classList.add("is-active");
+      var allNodes = (host || document).querySelectorAll("[data-fomc-node]");
+      for (var ni = 0; ni < allNodes.length; ni++) {
+        if (allNodes[ni].getAttribute("data-fomc-node") === String(id)) { allNodes[ni].classList.add("is-active"); break; }
+      }
       return;
     }
     openModal(id);
@@ -435,7 +456,7 @@
     load().then(function () {
       for (var i = 0; i < boxes.length; i++) if (boxes[i].isConnected) paint(boxes[i]);
     }, function (err) {
-      for (var i = 0; i < boxes.length; i++) boxes[i].innerHTML = '<div class="search-note">无法加载 data/fomc.json（' + esc(err.message) + '）。可直接查看 <a href="' + esc(CAL_URL) + '" target="_blank" rel="noopener noreferrer">美联储官网 FOMC 日程 ↗</a>。</div>';
+      for (var i = 0; i < boxes.length; i++) if (boxes[i].isConnected) boxes[i].innerHTML = '<div class="search-note">无法加载 data/fomc.json（' + esc(err.message) + '）。可直接查看 <a href="' + esc(CAL_URL) + '" target="_blank" rel="noopener noreferrer">美联储官网 FOMC 日程 ↗</a>。</div>';
     });
   };
 

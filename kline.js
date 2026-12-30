@@ -241,20 +241,24 @@
   var FETCH_TIMEOUT_MS = 10000;
   var CACHE_TTL_MS = 5 * 60 * 1000;
 
-  function fetchWithTimeout(url) {
+  function fetchWithTimeout(url, parseBody) {
     var ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
     var timer = null;
     var timeout = new Promise(function (_, rej) {
       timer = setTimeout(function () { if (ctrl) ctrl.abort(); rej(new Error("请求超时")); }, FETCH_TIMEOUT_MS);
     });
-    var req = fetch(url, ctrl ? { signal: ctrl.signal } : undefined);
+    var opts = ctrl ? { signal: ctrl.signal, cache: "no-store" } : { cache: "no-store" };
+    var req = fetch(url, opts).then(function (r) {
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      return parseBody ? parseBody(r) : r;
+    });
     return Promise.race([req, timeout]).then(
-      function (r) { clearTimeout(timer); return r; },
+      function (d) { clearTimeout(timer); return d; },
       function (e) { clearTimeout(timer); throw e; }
     );
   }
   function fetchJson(url) {
-    return fetchWithTimeout(url).then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); });
+    return fetchWithTimeout(url, function (r) { return r.json(); });
   }
   function tencentBars(url, period) {
     return fetchJson(url).then(function (d) {
@@ -267,7 +271,7 @@
     });
   }
   function usSuffixFromQuote(sym) {
-    return fetchWithTimeout("https://qt.gtimg.cn/q=us" + sym).then(function (r) { return r.arrayBuffer(); }).then(function (b) {
+    return fetchWithTimeout("https://qt.gtimg.cn/q=us" + sym, function (r) { return r.arrayBuffer(); }).then(function (b) {
       var t = new TextDecoder("gbk").decode(b);
       var m = /="([^"]*)"/.exec(t);
       if (!m) return null;
@@ -481,7 +485,8 @@
         foot.textContent = "";
         readout.innerHTML = '<div class="muted small">K 线数据暂不可用</div>';
         indStrip.innerHTML = "";
-        plot.innerHTML = '<div class="tv-fallback">K 线数据加载失败（' + esc(e.message) + "）。请检查网络后刷新页面" + (src.tvUrl ? '，或 <a href="' + esc(src.tvUrl) + '" target="_blank" rel="noopener noreferrer">在 TradingView 网站查看</a>' : "") + "。</div>";
+        var safeTv = /^https?:\/\//i.test(String(src.tvUrl || "")) ? src.tvUrl : "";
+        plot.innerHTML = '<div class="tv-fallback">K 线数据加载失败（' + esc(e.message) + "）。请检查网络后刷新页面" + (safeTv ? '，或 <a href="' + esc(safeTv) + '" target="_blank" rel="noopener noreferrer">在 TradingView 网站查看</a>' : "") + "。</div>";
       });
     }
 
@@ -863,6 +868,7 @@
         hoverRect = svg.getBoundingClientRect();
         ts = { x: t.clientX, y: t.clientY, mode: "undecided", timer: null };
         ts.timer = setTimeout(function () {
+          if (!svg.isConnected) return;
           if (ts && ts.mode === "undecided") { ts.mode = "scrub"; setActive(idxAt(svg, ts.x, hoverRect), true); }
         }, 120);
       }, { passive: true });
@@ -910,5 +916,12 @@
     reload();
   }
 
-  window.StockKline = { mount: mount, load: load, pref: pref, indPref: indPref };
+  function unmount(host) {
+    if (host && host._kxRo) {
+      try { host._kxRo.disconnect(); } catch (e) {}
+      host._kxRo = null;
+    }
+  }
+
+  window.StockKline = { mount: mount, unmount: unmount, load: load, pref: pref, indPref: indPref };
 })();

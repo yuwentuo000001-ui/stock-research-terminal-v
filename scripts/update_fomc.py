@@ -33,15 +33,17 @@ from _common import (  # noqa: E402
 BASE = "https://www.federalreserve.gov"
 CAL_URL = BASE + "/monetarypolicy/fomccalendars.htm"
 OUT = os.path.join(ROOT, "data", "fomc.json")
-# 动态滚动年份：至少包含 2026，并始终包含当前年份与下一年（2026 年时为 [2026, 2027]，进入 2027 年后自动包含 2028）
-NOW_YEAR = dt.datetime.now(dt.timezone.utc).year
-YEARS = sorted(set([2026, NOW_YEAR, NOW_YEAR + 1]))
-UA = "Mozilla/5.0 (compatible; stock-research-terminal; +https://github.com/yuwentuo000001-ui/stock-research-terminal-v)"
 ET = ZoneInfo("America/New_York")
 BJ = ZoneInfo("Asia/Shanghai")
+# 动态滚动年份（美东时区）：至少包含 2026，并始终包含当前年份与下一年
+NOW_YEAR = dt.datetime.now(ET).year
+YEARS = sorted(set([2026, NOW_YEAR, NOW_YEAR + 1]))
+UA = "Mozilla/5.0 (compatible; stock-research-terminal; +https://github.com/yuwentuo000001-ui/stock-research-terminal-v)"
 
 MONTHS = {m: i + 1 for i, m in enumerate(["January", "February", "March", "April", "May", "June", "July",
                                           "August", "September", "October", "November", "December"])}
+MONTHS.update({"Jan": 1, "Feb": 2, "Mar": 3, "Apr": 4, "May": 5, "Jun": 6, "Jul": 7,
+               "Aug": 8, "Sep": 9, "Sept": 9, "Oct": 10, "Nov": 11, "Dec": 12})
 MONTH_ZH = {i + 1: "%d 月" % (i + 1) for i in range(12)}
 
 # 人工依据官方英文声明翻译核对的中文要点（键 = 声明日期）。
@@ -243,7 +245,7 @@ def fmt_pct(v):
     return "%.2f%%" % v
 
 
-NUM = r"(\d+(?:-\d+/\d+)?|\d+/\d+)"
+NUM = r"(\d+-\d+/\d+|\d+/\d+|\d+)"
 
 
 def parse_statement(page):
@@ -313,7 +315,7 @@ def parse_statement(page):
 
     # 决议
     action, change_bp, lo, hi = None, None, None, None
-    m = re.search(r"decided to (raise|lower) the target range for the federal funds rate by " + NUM + r" percentage point to " + NUM + r" to " + NUM + r" percent", full)
+    m = re.search(r"decided to (raise|lower) the target range for the federal funds rate by " + NUM + r" percentage points?,? to " + NUM + r" to " + NUM + r" percent", full)
     if m:
         action = "hike" if m.group(1) == "raise" else "cut"
         ch = frac_to_float(m.group(2))
@@ -349,7 +351,7 @@ def mark_stale_file(err_msg):
 
 
 def main():
-    today = dt.datetime.now(BJ).date()
+    today = dt.datetime.now(ET).date()
     try:
         cal = parse_calendar(fetch(CAL_URL))
     except Exception as e:  # noqa
@@ -359,20 +361,27 @@ def main():
             print("保留已有 data/fomc.json（已标记 stale）")
             return 0
         return 1
-    for y in YEARS:
-        if len(cal.get(y, [])) < 8:
-            print("警告：%d 年只解析到 %d 次会议" % (y, len(cal.get(y, []))))
     old = {}
     if os.path.exists(OUT):
         old_doc = read_json(OUT, {})
         old = {m["id"]: m for m in (old_doc.get("meetings") if isinstance(old_doc, dict) else []) if isinstance(m, dict) and "id" in m}
 
     meetings = []
+    seen_ids = set()
     stale_stmts = []
     for y in YEARS:
-        for c in cal.get(y, []):
-            start, end = meeting_dates(y, c["monthText"], c["dateText"])
+        year_rows = cal.get(y, [])
+        if len(year_rows) < 8:
+            print("警告：%d 年只解析到 %d 次会议" % (y, len(year_rows)))
+        for c in year_rows:
+            try:
+                start, end = meeting_dates(y, c["monthText"], c["dateText"])
+            except Exception as e:
+                print("警告：跳过无法解析的 FOMC 会议日期 %s %s %s：%s" % (y, c.get("monthText"), c.get("dateText"), e))
+                stale_stmts.append("%d年日期解析异常" % y)
+                continue
             mid = "fomc-" + end.strftime("%Y%m%d")
+            seen_ids.add(mid)
             bj = beijing_announce(end)
             item = {
                 "id": mid,
@@ -464,6 +473,18 @@ def main():
             else:
                 item.update({"status": "upcoming", "content": "暂时未开启会议", "statementUrl": None})
             meetings.append(item)
+
+    # 若官网某年日程解析残缺，回填旧缓存中缺失的会议并标记 stale，避免残缺列表覆盖旧数据
+    for mid0, o0 in old.items():
+        if mid0 in seen_ids or not isinstance(o0, dict):
+            continue
+        if o0.get("year") in YEARS:
+            back = dict(o0)
+            back["stale"] = True
+            meetings.append(back)
+            seen_ids.add(mid0)
+            stale_stmts.append(mid0)
+    meetings.sort(key=lambda m: m.get("decisionDate") or "")
 
     held = [m for m in meetings if m["status"] == "held"]
     upcoming = [m for m in meetings if m["status"] == "upcoming"]

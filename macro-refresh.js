@@ -16,7 +16,7 @@
   // st: { scope, phase: dispatching|finding|running|reloading|done|failed|error, dispatchedAt, runId, run, jobs, before, attached, attachedScope, result, msg }
   var st = null;
   // [FIX-H7] 统一管理 pollTimer 与 reloadTimer，防止 visibilitychange 或重试产生双轮询链/悬挂回调
-  var pollTimer = null, reloadTimer = null, busy = false;
+  var pollTimer = null, reloadTimer = null, busy = false, pollingInFlight = false;
 
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
   // [FIX-H8] 校验外部链接协议（仅允许 http/https），防止非安全 URL 拼入 href
@@ -94,7 +94,13 @@
   function fetchRuns() {
     return api("/actions/workflows/" + WF + "/runs?per_page=8").then(function (res) { return res.ok ? (res.data && res.data.workflow_runs) || [] : null; }, function () { return null; });
   }
-  function fetchRun(id) { return api("/actions/runs/" + id).then(function (res) { return res.ok ? res.data : null; }, function () { return null; }); }
+  function fetchRun(id) {
+    return api("/actions/runs/" + id).then(function (res) {
+      return res;
+    }, function () {
+      return { status: 0, ok: false, data: null, remaining: null };
+    });
+  }
   function fetchJobs(id) { return api("/actions/runs/" + id + "/jobs?per_page=20").then(function (res) { return res.ok ? (res.data && res.data.jobs) || [] : null; }, function () { return null; }); }
 
   function fetchDataFile(scope) {
@@ -107,10 +113,14 @@
     return fetchDataFile(scope).then(function (d) { return { updatedAt: d.updatedAt || null, stale: d.stale === true, lastError: d.lastError || null }; }, function () { return null; });
   }
 
+  var MAX_POLL_FAILS = 5;
+  var MAX_RUN_MS = 35 * 60 * 1000;
+
   // ------------------------------------------------------------ polling
   function stopPoll() {
     if (pollTimer) { clearTimeout(pollTimer); pollTimer = null; }
     if (reloadTimer) { clearTimeout(reloadTimer); reloadTimer = null; }
+    pollingInFlight = false;
   }
   function schedulePoll(delayMs) {
     if (pollTimer) { clearTimeout(pollTimer); pollTimer = null; }
@@ -119,9 +129,11 @@
   }
   function poll() {
     pollTimer = null;
-    if (!st) return;
+    if (!st || pollingInFlight) return;
     if (st.phase === "finding") {
+      pollingInFlight = true;
       fetchRuns().then(function (runs) {
+        pollingInFlight = false;
         if (!st || st.phase !== "finding") return;
         // [FIX-H7] 原先仅按本地时间 dispatchedAt - 60000 匹配，本机时钟快或 60s 内有旧任务会误匹配；优先按 prevMaxRunId 过滤新任务
         var list = runs || [];
@@ -133,7 +145,7 @@
         var found = list.filter(function (r) { return r.event === "workflow_dispatch" && isNew(r) && runScope(r) === st.scope; })[0];
         if (!found) found = list.filter(function (r) { return r.event === "workflow_dispatch" && isNew(r); })[0];
         if (found) {
-          st.runId = found.id; st.run = found; st.attachedScope = runScope(found);
+          st.runId = found.id; st.run = found; st.attachedScope = runScope(found); st.pollFails = 0;
           if (found.status === "completed") { finish(found); return; }
           st.phase = "running";
           save();
@@ -149,17 +161,50 @@
       return;
     }
     if (st.phase === "running" && st.runId) {
-      fetchRun(st.runId).then(function (run) {
+      var startedAt = st.run ? new Date(st.run.run_started_at || st.run.created_at).getTime() : (st.dispatchedAt || Date.now());
+      if (isFinite(startedAt) && Date.now() - startedAt > MAX_RUN_MS) {
+        stopPoll();
+        st.phase = "error";
+        st.msg = "后台任务跟踪已超过 35 分钟，已停止自动轮询。可点击下方链接在 GitHub Actions 查看状态，或重新发起刷新。";
+        save(); render();
+        return;
+      }
+      pollingInFlight = true;
+      fetchRun(st.runId).then(function (res) {
+        pollingInFlight = false;
         if (!st || st.phase !== "running") return;
-        if (run) { st.run = run; st.attachedScope = runScope(run); }
-        if (run && run.status === "completed") { finish(run); return; }
+        if (!res || !res.ok || !res.data) {
+          var code = res ? res.status : 0;
+          if (code === 401 || code === 404 || code === 403) {
+            stopPoll();
+            st.phase = "error";
+            st.msg = "跟踪刷新进度中断：" + errText(res);
+            save(); render();
+            return;
+          }
+          st.pollFails = (st.pollFails || 0) + 1;
+          if (st.pollFails >= MAX_POLL_FAILS) {
+            stopPoll();
+            st.phase = "error";
+            st.msg = "连续 " + MAX_POLL_FAILS + " 次查询后台任务进度失败（" + errText(res) + "），已停止轮询。本页数据未改变。";
+            save(); render();
+            return;
+          }
+          render(); schedulePoll();
+          return;
+        }
+        st.pollFails = 0;
+        var run = res.data;
+        st.run = run; st.attachedScope = runScope(run);
+        if (run.status === "completed") { finish(run); return; }
         updateJobs();
       });
     }
   }
   function updateJobs() {
     if (!st || !st.runId) { render(); schedulePoll(); return; }
-    fetchJobs(st.runId).then(function (j) { if (st && j) st.jobs = j; render(); schedulePoll(); });
+    pollingInFlight = true;
+    fetchJobs(st.runId).then(function (j) { pollingInFlight = false; if (st && j) st.jobs = j; render(); schedulePoll(); });
   }
 
   function finish(run) {
@@ -242,6 +287,7 @@
 
   // ------------------------------------------------------------ actions
   function start(scope) {
+    if (SCOPES.indexOf(scope) < 0) return;
     if (busy) return;
     if (st && (st.phase === "dispatching" || st.phase === "finding" || st.phase === "running" || st.phase === "reloading")) { render(); return; }
     if (!getToken()) {
@@ -320,6 +366,9 @@
     else h += '<p class="mp-line">本次只刷新「' + esc(LABELS[st.scope]) + '」，其他宏观 Tab 与行情数据不会被更新。</p>';
     if (st.phase === "running") {
       h += '<div class="mp-meta"><span>状态：' + esc(statusZh(run)) + '</span><span>正在执行：' + esc(cur || "步骤切换中…") + '</span><span>已耗时：' + fmtDur(Date.now() - started) + '</span></div>';
+    }
+    if (st.phase === "finding" || st.phase === "running") {
+      h += '<div class="mp-actions"><button type="button" class="btn" data-mp="dismiss">停止跟踪</button></div>';
     }
     h += '</div>';
     return h;
@@ -401,7 +450,7 @@
     else if (a === "dismiss") { stopPoll(); st = null; save(); render(); }
   });
   document.addEventListener("visibilitychange", function () {
-    if (!document.hidden && st && (st.phase === "running" || st.phase === "finding")) { stopPoll(); poll(); }
+    if (!document.hidden && !pollingInFlight && st && (st.phase === "running" || st.phase === "finding")) { stopPoll(); poll(); }
   });
 
   // 页面刷新后继续跟踪尚未结束的局部刷新
@@ -411,10 +460,11 @@
     if (saved && SCOPES.indexOf(saved.scope) >= 0 && (saved.runId || saved.dispatchedAt)) {
       st = { scope: saved.scope, phase: saved.runId ? "running" : "finding", dispatchedAt: saved.dispatchedAt, prevMaxRunId: saved.prevMaxRunId || 0, runId: saved.runId, before: saved.before, attached: saved.attached, attachedScope: saved.attachedScope };
       if (st.runId) {
-        fetchRun(st.runId).then(function (run) {
-          if (!st) return;
+        fetchRun(st.runId).then(function (res) {
+          if (!st || st.phase !== "running") return;
+          var run = res && res.ok ? res.data : null;
           if (run && run.status === "completed") finish(run);
-          else if (run) { st.run = run; updateJobs(); }
+          else if (run) { st.run = run; st.pollFails = 0; updateJobs(); }
           else { st = null; save(); render(); }
         });
       } else if (Date.now() - (st.dispatchedAt || 0) < 20 * 60000) poll();

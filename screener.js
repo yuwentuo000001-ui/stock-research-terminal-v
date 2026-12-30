@@ -286,6 +286,24 @@
       });
       store.finRows = finRows;
       store.finBySym = finBySym;
+      // 按与 filteredRows() 一致的 CIK 去重口径统计各筛选按钮数量，避免与下方「符合条件 N 家」口径不一致
+      var seenCik = {};
+      var dc = { covered: 0, ocfPos: 0, ocfNeg: 0, fcfPos: 0, fcfNeg: 0 };
+      finRows.forEach(function (r) {
+        var k = r.cik || ("SYM:" + r.sym);
+        if (seenCik[k]) return;
+        seenCik[k] = true;
+        dc.covered++;
+        if (isNum(r.ocf)) {
+          if (r.ocf > 0) dc.ocfPos++;
+          else if (r.ocf < 0) dc.ocfNeg++;
+        }
+        if (isNum(r.fcf)) {
+          if (r.fcf > 0) dc.fcfPos++;
+          else if (r.fcf < 0) dc.fcfNeg++;
+        }
+      });
+      store.dedupCounts = dc;
       store.loaded = true;
       store.loading = false;
 
@@ -302,7 +320,11 @@
 
   function patchCardEl(sym) {
     if (!ui.host || !isScreenerActive()) return false;
-    var btn = ui.host.querySelector('.sc-card [data-sc-toggle="' + sym + '"]');
+    var btn = null;
+    var btns = ui.host.querySelectorAll(".sc-card [data-sc-toggle]");
+    for (var i = 0; i < btns.length; i++) {
+      if (btns[i].getAttribute("data-sc-toggle") === sym) { btn = btns[i]; break; }
+    }
     var cardEl = btn && btn.closest(".sc-card");
     if (!cardEl || !cardEl.parentNode) return false;
     var tmp = document.createElement("div");
@@ -404,13 +426,13 @@
     var reqOpts = { headers: { Accept: "application/json" } };
     if (ctrl) reqOpts.signal = ctrl.signal;
     Promise.race([
-      fetch("https://data.sec.gov/submissions/CIK" + encodeURIComponent(cik) + ".json", reqOpts),
+      fetch("https://data.sec.gov/submissions/CIK" + encodeURIComponent(cik) + ".json", reqOpts).then(function (r) {
+        if (!r.ok) throw new Error("HTTP " + r.status);
+        return r.json();
+      }),
       timeoutP
-    ]).then(function (r) {
+    ]).then(function (d) {
       clearTimeout(timer);
-      if (!r.ok) throw new Error("HTTP " + r.status);
-      return r.json();
-    }).then(function (d) {
       var rec = (d && d.filings && d.filings.recent) || {};
       var forms = rec.form || [];
       var accns = rec.accessionNumber || [];
@@ -433,9 +455,10 @@
         form10k = String(forms[pickIdx] || "").toUpperCase();
         date10k = dates[pickIdx] || "";
         var accClean = String(accns[pickIdx] || "").replace(/-/g, "");
-        var cikNum = String(parseInt(cik, 10));
-        if (accClean && docs[pickIdx]) {
-          url10k = "https://www.sec.gov/Archives/edgar/data/" + cikNum + "/" + accClean + "/" + docs[pickIdx];
+        var cikInt = parseInt(cik, 10);
+        var docName = String(docs[pickIdx] || "").split("/").pop();
+        if (accClean && docName && isFinite(cikInt) && cikInt > 0) {
+          url10k = "https://www.sec.gov/Archives/edgar/data/" + cikInt + "/" + encodeURIComponent(accClean) + "/" + encodeURIComponent(docName);
         }
       }
       store.subs[cik] = {
@@ -795,7 +818,10 @@
         if (!isNum(v)) return "—";
         if (cur === "USD") return fmtUsd(v, signed);
         var abs = Math.abs(v), sign = v < 0 ? "−" : (signed && v > 0 ? "+" : "");
-        return abs >= 1e9 ? sign + (abs / 1e9).toFixed(2) + "B " + cur : sign + (abs / 1e6).toFixed(1) + "M " + cur;
+        if (abs >= 1e9) return sign + (abs / 1e9).toFixed(2) + "B " + cur;
+        if (abs >= 1e6) return sign + (abs / 1e6).toFixed(1) + "M " + cur;
+        if (abs >= 1e3) return sign + (abs / 1e3).toFixed(0) + "K " + cur;
+        return sign + Math.round(abs).toLocaleString("en-US") + " " + cur;
       };
       var items = [
         ["营业收入", fmtM(fin.rev, false)],
@@ -894,9 +920,10 @@
 
   function renderFilterResults(rows) {
     var total = rows.length;
+    var covered = store.dedupCounts ? store.dedupCounts.covered : (store.meta ? store.meta.coveredCount : 0);
     var header = '<div class="sc-res-bar">' +
       '<div class="sc-res-summary">符合条件 <strong>' + total.toLocaleString("en-US") + '</strong> 家美股' +
-        '<span class="muted">（全美股 ' + (store.meta && store.meta.universeUsCount ? store.meta.universeUsCount.toLocaleString("en-US") : (store.usList && store.usList.length ? store.usList.length.toLocaleString("en-US") : "—")) + ' 家，其中 ' + (store.meta ? store.meta.coveredCount.toLocaleString("en-US") : "—") + ' 家含 SEC 官方财报）</span>' +
+        '<span class="muted">（全美股 ' + (store.meta && store.meta.universeUsCount ? store.meta.universeUsCount.toLocaleString("en-US") : (store.usList && store.usList.length ? store.usList.length.toLocaleString("en-US") : "—")) + ' 家，其中 ' + (covered ? covered.toLocaleString("en-US") : "—") + ' 家含 SEC 官方财报）</span>' +
       '</div>' +
       '<div class="sc-res-actions">' +
         (total > 0 ? '<button type="button" class="btn" data-sc-batch="6">+ 批量添加前 6 家</button>' : '') +
@@ -951,13 +978,14 @@
     var cards = loadCards();
     var rows = filteredRows();
     var m = store.meta || {};
+    var dc = store.dedupCounts || {};
 
     var cfPills = [
       ["all", "全部"],
-      ["ocf_pos", "经营现金流为正 (" + (m.ocfPositiveCount || 0) + ")"],
-      ["ocf_neg", "经营现金流为负 (" + (m.ocfNegativeCount || 0) + ")"],
-      ["fcf_pos", "自由现金流为正 (" + (m.fcfPositiveCount || 0) + ")"],
-      ["fcf_neg", "自由现金流为负 (" + (m.fcfNegativeCount || 0) + ")"]
+      ["ocf_pos", "经营现金流为正 (" + (dc.ocfPos != null ? dc.ocfPos : (m.ocfPositiveCount || 0)) + ")"],
+      ["ocf_neg", "经营现金流为负 (" + (dc.ocfNeg != null ? dc.ocfNeg : (m.ocfNegativeCount || 0)) + ")"],
+      ["fcf_pos", "自由现金流为正 (" + (dc.fcfPos != null ? dc.fcfPos : (m.fcfPositiveCount || 0)) + ")"],
+      ["fcf_neg", "自由现金流为负 (" + (dc.fcfNeg != null ? dc.fcfNeg : (m.fcfNegativeCount || 0)) + ")"]
     ];
 
     var advHtml = ui.advOpen ? (
@@ -1294,12 +1322,13 @@
         return;
       }
       if (e.key === "Enter" && e.target && e.target.id === "sc-search-input") {
+        if (scComposing || e.isComposing) return;
         var matches = searchUniverse(ui.query);
         if (matches.length) {
           e.preventDefault();
-          addCard(matches[0].sym);
           ui.searchOpen = false;
-          redraw();
+          ui.query = "";
+          if (!addCard(matches[0].sym)) redraw();
         }
         return;
       }

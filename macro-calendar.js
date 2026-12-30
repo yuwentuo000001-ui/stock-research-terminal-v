@@ -130,17 +130,19 @@
       if (safeUrl(m.minutesUrl)) links.push({ label: "会议纪要", url: m.minutesUrl });
       if (!links.length && safeUrl(data.sourceUrl)) links.push({ label: "美联储 FOMC 官方日程", url: data.sourceUrl, primary: true });
 
+      var bjDate = bj.beijingDate || m.decisionDate || "";
+      var bjYear = Number(String(bjDate).slice(0, 4)) || Number(m.year);
       return {
         id: m.id,
         type: "FOMC",
-        year: Number(m.year) || Number(String(bj.beijingDate || "").slice(0, 4)),
-        beijingDate: bj.beijingDate || m.decisionDate || "",
+        year: bjYear,
+        beijingDate: bjDate,
         beijingTime: bj.beijingTime || "",
         beijingIso: bj.beijingIso || "",
         usDateText: m.usDateText || m.decisionDate || "",
         usTimeText: m.releaseTimeEt || (bj.usTimeZone ? "2:00 p.m. " + bj.usTimeZone : ""),
         ts: bj.beijingIso ? Date.parse(bj.beijingIso) : NaN,
-        monthKey: String(bj.beijingDate || m.decisionDate || "").slice(0, 7),
+        monthKey: String(bjDate).slice(0, 7),
         published: pub,
         title: title,
         metrics: metrics,
@@ -175,17 +177,19 @@
       if (safeUrl(r.archiveSnapshotUrl)) links.push({ label: "Internet Archive 官方快照", url: r.archiveSnapshotUrl });
       if (!links.length && safeUrl(data.sourceUrl)) links.push({ label: "BLS 非农发布日程", url: data.sourceUrl, primary: true });
 
+      var bjDate = bj.beijingDate || r.releaseDate || "";
+      var bjYear = Number(String(bjDate).slice(0, 4)) || Number(r.year);
       return {
         id: r.id,
         type: "NFP",
-        year: Number(r.year) || Number(String(bj.beijingDate || "").slice(0, 4)),
-        beijingDate: bj.beijingDate || r.releaseDate || "",
+        year: bjYear,
+        beijingDate: bjDate,
         beijingTime: bj.beijingTime || "",
         beijingIso: bj.beijingIso || "",
         usDateText: r.usDateText || r.releaseDate || "",
         usTimeText: r.releaseTimeEt ? (r.releaseTimeEt + " " + (bj.usTimeZone || "ET")) : "",
         ts: bj.beijingIso ? Date.parse(bj.beijingIso) : NaN,
-        monthKey: String(bj.beijingDate || r.releaseDate || "").slice(0, 7),
+        monthKey: String(bjDate).slice(0, 7),
         published: pub,
         title: title,
         metrics: metrics,
@@ -218,17 +222,19 @@
       if (safeUrl(r.archiveSnapshotUrl)) links.push({ label: "Internet Archive 官方快照", url: r.archiveSnapshotUrl });
       if (!links.length && safeUrl(data.sourceUrl)) links.push({ label: "BLS CPI 发布日程", url: data.sourceUrl, primary: true });
 
+      var bjDate = bj.beijingDate || r.releaseDate || "";
+      var bjYear = Number(String(bjDate).slice(0, 4)) || Number(r.year);
       return {
         id: r.id,
         type: "CPI",
-        year: Number(r.year) || Number(String(bj.beijingDate || "").slice(0, 4)),
-        beijingDate: bj.beijingDate || r.releaseDate || "",
+        year: bjYear,
+        beijingDate: bjDate,
         beijingTime: bj.beijingTime || "",
         beijingIso: bj.beijingIso || "",
         usDateText: r.usDateText || r.releaseDate || "",
         usTimeText: r.releaseTimeEt ? (r.releaseTimeEt + " " + (bj.usTimeZone || "ET")) : "",
         ts: bj.beijingIso ? Date.parse(bj.beijingIso) : NaN,
-        monthKey: String(bj.beijingDate || r.releaseDate || "").slice(0, 7),
+        monthKey: String(bjDate).slice(0, 7),
         published: pub,
         title: title,
         metrics: metrics,
@@ -263,17 +269,19 @@
       if (safeUrl(r.archiveSnapshotUrl)) links.push({ label: "Internet Archive 快照", url: r.archiveSnapshotUrl });
       if (!links.length && safeUrl(data.sourceUrl)) links.push({ label: "BEA 官方主页", url: data.sourceUrl, primary: true });
 
+      var bjDate = bj.beijingDate || r.releaseDate || "";
+      var bjYear = Number(String(bjDate).slice(0, 4)) || Number(r.year);
       return {
         id: r.id,
         type: "PCE",
-        year: Number(r.year) || Number(String(bj.beijingDate || "").slice(0, 4)),
-        beijingDate: bj.beijingDate || r.releaseDate || "",
+        year: bjYear,
+        beijingDate: bjDate,
         beijingTime: bj.beijingTime || "",
         beijingIso: bj.beijingIso || "",
         usDateText: r.usDateText || r.releaseDate || "",
         usTimeText: r.releaseTimeEt ? (r.releaseTimeEt + " " + (bj.usTimeZone || "ET")) : "",
         ts: bj.beijingIso ? Date.parse(bj.beijingIso) : NaN,
-        monthKey: String(bj.beijingDate || r.releaseDate || "").slice(0, 7),
+        monthKey: String(bjDate).slice(0, 7),
         published: pub,
         title: title,
         metrics: metrics,
@@ -287,11 +295,12 @@
     });
   }
 
-  function fetchJson(path) {
+  function fetchJson(path, force) {
     if (window.StockDash && typeof window.StockDash.fetchJson === "function") {
-      return window.StockDash.fetchJson(path);
+      return window.StockDash.fetchJson(path, force ? { force: true } : undefined);
     }
-    return fetch(path, { cache: "no-cache" }).then(function (r) {
+    var u = force ? path + (path.indexOf("?") >= 0 ? "&" : "?") + "_r=" + Date.now() : path;
+    return fetch(u, { cache: force ? "reload" : "no-cache" }).then(function (r) {
       if (!r.ok) throw new Error(path + " HTTP " + r.status);
       return r.json();
     });
@@ -304,12 +313,38 @@
     { key: "pce", type: "美国 PCE", name: "U.S. BEA", path: "data/pce.json", fallback: "https://www.bea.gov/news/schedule/full", norm: normalizePce }
   ];
 
-  function loadAll() {
-    if (cache.loaded) return Promise.resolve(cache);
-    if (cache.loading) return cache.loading;
+  function syncDynamicEvents() {
+    if (!cache.loaded) return;
+    var SD = window.StockDash;
+    var liveStocks = (SD && SD.state && SD.state.data && Array.isArray(SD.state.data.stocks)) ? SD.state.data : null;
+    if (liveStocks && liveStocks !== cache.stocksData) {
+      cache.stocksData = liveStocks;
+      var nonEarn = cache.events.filter(function (e) { return e.type !== "EARNINGS"; });
+      var freshEarn = [];
+      try { freshEarn = buildEarningsEvents(liveStocks); } catch (e) { freshEarn = []; }
+      cache.earningsCount = freshEarn.length;
+      cache.events = nonEarn.concat(freshEarn);
+      cache.byId = {};
+      cache.events.forEach(function (ev) { cache.byId[ev.id] = ev; });
+    }
+    // 跨午夜不冻结预计财报日的已过状态：每次渲染/访问前按当前北京时间动态更新
+    var today = beijingToday();
+    cache.events.forEach(function (ev) {
+      if (ev && ev.type === "EARNINGS") {
+        ev.published = !!(ev.beijingDate && ev.beijingDate < today);
+      }
+    });
+  }
+
+  function loadAll(force) {
+    if (!force && cache.loaded) {
+      syncDynamicEvents();
+      return Promise.resolve(cache);
+    }
+    if (!force && cache.loading) return cache.loading;
     // 使用 allSettled：任一数据源加载失败时，其余数据源照常展示
-    var stocksPromise = loadStocksData();
-    cache.loading = Promise.allSettled(SOURCE_DEFS.map(function (d) { return fetchJson(d.path); }).concat([stocksPromise])).then(function (res) {
+    var stocksPromise = loadStocksData(force);
+    cache.loading = Promise.allSettled(SOURCE_DEFS.map(function (d) { return fetchJson(d.path, force); }).concat([stocksPromise])).then(function (res) {
       var list = [];
       var failed = [];
       cache.sources = [];
@@ -359,12 +394,15 @@
   }
 
 
-  function loadStocksData() {
+  function loadStocksData(force) {
     var SD = window.StockDash;
-    if (SD && SD.state && SD.state.data && Array.isArray(SD.state.data.stocks)) {
+    if (!force && SD && SD.state && SD.state.data && Array.isArray(SD.state.data.stocks)) {
       return Promise.resolve(SD.state.data);
     }
-    return fetchJson("data/stocks.json");
+    return fetchJson("data/stocks.json", force).catch(function () {
+      if (SD && SD.state && SD.state.data && Array.isArray(SD.state.data.stocks)) return SD.state.data;
+      throw new Error("data/stocks.json load failed");
+    });
   }
 
   function beijingToday() {
@@ -564,6 +602,7 @@
   }
 
   function renderView() {
+    syncDynamicEvents();
     // 年份按钮根据已加载事件中的年份动态生成（升序）
     var years = [];
     cache.events.forEach(function (e) {
@@ -997,6 +1036,7 @@
   }
 
   function openModal(id) {
+    syncDynamicEvents();
     var ev = cache.byId[id];
     if (!ev) return;
     if (ev.type === "EARNINGS") { openEarningsModal(ev); return; }
@@ -1089,11 +1129,15 @@
     if (exportStatusTimer) { clearTimeout(exportStatusTimer); exportStatusTimer = null; }
   }
 
-  // [FIX-H7] 宏观局部刷新后失效日历内存缓存，避免切回日历仍显示旧数据
+  // [FIX-H7] 宏观局部刷新后失效日历与 StockDash.fetchJson 内存缓存，避免切回日历或重试仍显示旧数据
   function invalidateCache() {
     cache.loaded = false;
     cache.loading = null;
     cache.error = null;
+    if (window.StockDash && typeof window.StockDash.invalidateJsonCache === "function") {
+      SOURCE_DEFS.forEach(function (d) { window.StockDash.invalidateJsonCache(d.path); });
+      window.StockDash.invalidateJsonCache("data/stocks.json");
+    }
   }
 
   function mount(container) {
@@ -1198,7 +1242,7 @@
   window.StockMacroCalendar = {
     mount: mount,
     loadAll: loadAll,
-    reload: function () { invalidateCache(); return loadAll(); },
+    reload: function () { invalidateCache(); return loadAll(true); },
     openModal: openModal,
     buildIcs: buildIcs,
     getState: function () { return { ui: ui, count: cache.events.length }; }

@@ -51,12 +51,12 @@ CURRENT_URL = BASE + "/news.release/cpi.nr0.htm"
 API_URL = bls_api_endpoint()
 SERIES = {"allSa": "CUSR0000SA0", "allNsa": "CUUR0000SA0", "coreSa": "CUSR0000SA0L1E", "coreNsa": "CUUR0000SA0L1E"}
 OUT = os.path.join(ROOT, "data", "cpi.json")
-# 动态滚动年份：至少包含 2026，并始终包含当前年份与下一年（2026 年时为 [2026, 2027]，进入 2027 年后自动包含 2028）
-NOW_YEAR = dt.datetime.now(dt.timezone.utc).year
-YEARS = sorted(set([2026, NOW_YEAR, NOW_YEAR + 1]))
-UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
 ET = ZoneInfo("America/New_York")
 BJ = ZoneInfo("Asia/Shanghai")
+# 动态滚动年份（按美东时区）：至少包含 2026，并始终包含当前年份与下一年
+NOW_YEAR = dt.datetime.now(ET).year
+YEARS = sorted(set([2026, NOW_YEAR, NOW_YEAR + 1]))
+UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
 MONTHS = {m: i + 1 for i, m in enumerate(["January", "February", "March", "April", "May", "June", "July",
                                           "August", "September", "October", "November", "December"])}
 MON_ABBR = {"Jan": 1, "Feb": 2, "Mar": 3, "Apr": 4, "May": 5, "Jun": 6, "Jul": 7, "Aug": 8, "Sep": 9, "Sept": 9,
@@ -252,8 +252,14 @@ def parse_schedule(page):
         a = re.match(r"^([A-Z][a-z]+)\s+(\d{4})$", cells[0])
         b = re.match(r"^([A-Z][a-z]+)\.?\s+(\d{1,2}),\s+(\d{4})$", cells[1])
         if a and b:
-            mi = MON_ABBR.get(b.group(1)[:3])
-            out[(int(a.group(2)), MONTHS[a.group(1)])] = (dt.date(int(b.group(3)), mi, int(b.group(2))), cells[2])
+            ref_m = MONTHS.get(a.group(1))
+            mi = MONTHS.get(b.group(1)) or MON_ABBR.get(b.group(1)[:3])
+            if not (ref_m and mi):
+                continue
+            try:
+                out[(int(a.group(2)), ref_m)] = (dt.date(int(b.group(3)), mi, int(b.group(2))), cells[2])
+            except ValueError:
+                continue
     return out
 
 
@@ -423,6 +429,24 @@ def archive_url_for_date(d):
     return BASE + "/news.release/archives/cpi_%02d%02d%04d.htm" % (d.month, d.day, d.year)
 
 
+def _required_cached_years(today_et: dt.date):
+    """BLS 通常在 10-12 月才发布下一年日程，1-9 月仅要求当年日程在缓存中，10 月起再要求次年。"""
+    req = {today_et.year}
+    if today_et.month >= 10:
+        req.add(today_et.year + 1)
+    return req
+
+
+def can_skip_bls_pages(latest_old_id, latest_entry, next_cached_d, cached_years, today_et: dt.date) -> bool:
+    return bool(
+        latest_old_id
+        and cpi_cache_complete(latest_entry)
+        and next_cached_d is not None
+        and next_cached_d > today_et
+        and _required_cached_years(today_et).issubset(cached_years)
+    )
+
+
 def main():
     today_et = dt.datetime.now(ET).date()
     old_doc = {}
@@ -443,13 +467,7 @@ def main():
     latest_old_id = latest_released_id(old)
     next_cached_d = next_release_date_after(latest_old_id, old, cached_schedule) if latest_old_id else None
     cached_years = {d.year for d, _ in cached_schedule.values()}
-    skip_bls_pages = bool(
-        latest_old_id
-        and cpi_cache_complete(old.get(latest_old_id))
-        and next_cached_d is not None
-        and next_cached_d > today_et
-        and all(y in cached_years for y in YEARS)
-    )
+    skip_bls_pages = can_skip_bls_pages(latest_old_id, old.get(latest_old_id), next_cached_d, cached_years, today_et)
 
     schedule = {}
     via1 = old_doc.get("scheduleVia") if isinstance(old_doc, dict) else None
@@ -584,7 +602,8 @@ def main():
                      "usDateText": "%d 年 %d 月 %d 日" % (rel_d.year, rel_d.month, rel_d.day),
                      "beijing": beijing(rel_d), "year": rel_d.year,
                      "scheduleConfirmed": ref in schedule or ref in archives or bool(parsed)})
-        released = rel_d <= today_et and parsed is not None
+        due = dt.datetime.now(ET) >= dt.datetime(rel_d.year, rel_d.month, rel_d.day, 8, 30, tzinfo=ET)
+        released = due and parsed is not None
         if released:
             pm = prev_month(*ref)
             py = (ry - 1, rm)
@@ -634,15 +653,15 @@ def main():
                 "leadEn": parsed["lead"],
                 "excerptEn": parsed["excerpt"],
             })
-        elif rel_d <= today_et and old.get(rid, {}).get("status") == "released":
+        elif due and old.get(rid, {}).get("status") == "released":
             item = dict(old[rid])
             item["stale"] = True
             item["lastError"] = "本次 BLS 新闻稿获取失败，沿用历史缓存"
             stale_ids.append(rid)
-        elif rel_d <= today_et:
-            # 已过公布日但新闻稿取不到，且无缓存：不补数
+        elif due:
+            # 已过公布时间但新闻稿取不到，且无缓存：不补数
             item.update({"status": "upcoming", "content": "暂时未公布数据", "releaseUrl": None,
-                         "stale": True, "lastError": "已过公布日但 BLS 新闻稿获取失败"})
+                         "stale": True, "lastError": "已过公布时间但 BLS 新闻稿获取失败"})
             stale_ids.append(rid)
         else:
             item.update({"status": "upcoming", "content": "暂时未公布数据", "releaseUrl": None})
@@ -659,7 +678,7 @@ def main():
         return 1
     now = dt.datetime.now(dt.timezone.utc).replace(microsecond=0)
     counts = {str(y): len([r for r in releases if r["year"] == y]) for y in YEARS}
-    used_ia = bool(NOTES)
+    used_ia = bool(NOTES or "internet_archive" in (via1, via2, via3))
     data = {
         "updatedAt": now.isoformat().replace("+00:00", "Z"),
         "sourceUrl": SCHED_URL,

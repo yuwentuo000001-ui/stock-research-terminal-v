@@ -1,0 +1,48 @@
+name: 代码质量与契约自动校验
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+    paths-ignore:
+      - "data/stocks.json"
+      - "data/status.json"
+      - "data/cpi.json"
+      - "data/pce.json"
+      - "data/nfp.json"
+      - "data/fomc.json"
+      - "data/universe.json"
+      - "data/us_screener.json"
+      - "data/sec_*.json"
+      - "data/sec_xbrl_shards/**"
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v7
+
+      - name: 安装 Python 3.11
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+
+      - name: 安装 Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: 运行跨文件数据与静态契约校验
+        run: python scripts/check_contracts.py
+
+      - name: 运行后端核心逻辑单元测试
+        run: python -m unittest discover -s tests -p "test_*.py" -v
+
+      - name: 运行前端核心逻辑单元测试
+        run: node --test tests/*.mjs

@@ -30,9 +30,20 @@ OUT = os.path.join(DATA, "earnings_archive.json")
 # [FIX-B3] 统一从 _common.sec_user_agent() 读取合规 SEC UA（优先环境变量 SEC_USER_AGENT）
 SEC_UA = sec_user_agent()
 
-ORDER = ["NVDA", "INTC", "ORCL", "000660.KS", "TSLA"]
+DEFAULT_ORDER = ["NVDA", "INTC", "ORCL", "000660.KS", "TSLA", "SPCX"]
+
+
+def tracked_order():
+    """从 data/config.json 读取默认追踪股顺序（单一事实源），缺失时回退 DEFAULT_ORDER。"""
+    cfg = read_json(os.path.join(DATA, "config.json"), None)
+    wl = (cfg.get("watchlist") if isinstance(cfg, dict) else None) or []
+    tickers = [str(w.get("ticker")).strip() for w in wl if isinstance(w, dict) and w.get("ticker")]
+    return tickers or list(DEFAULT_ORDER)
+
+
+ORDER = tracked_order()
 COMPANY_EN = {"NVDA": "NVIDIA Corporation", "INTC": "Intel Corporation", "ORCL": "Oracle Corporation",
-              "000660.KS": "SK hynix Inc.", "TSLA": "Tesla, Inc."}
+              "000660.KS": "SK hynix Inc.", "TSLA": "Tesla, Inc.", "SPCX": "Space Exploration Technologies Corp."}
 
 # 8-K 业绩公告附件 99.1（业绩新闻稿 / 股东信）的确切文件名，已于 2026-12-21 通过 SEC 申报目录核实
 EXHIBITS = {
@@ -161,7 +172,8 @@ def load_sec_xbrl():
         doc = {"ciks": {}}
     ciks = dict(doc.get("ciks") or {})
     stocks = {s["ticker"]: s for s in load("stocks.json")["stocks"]}
-    for sym in ORDER:
+    order = tracked_order()
+    for sym in order:
         cik = ((stocks.get(sym) or {}).get("secFilings") or {}).get("cik")
         if not cik or cik in ciks:
             continue
@@ -171,7 +183,7 @@ def load_sec_xbrl():
         if os.path.exists(sp):
             ciks.update((read_json(sp) or {}).get("ciks") or {})
     doc["ciks"] = ciks
-    missing = [sym for sym in ORDER if sym != "000660.KS" and ((stocks.get(sym) or {}).get("secFilings") or {}).get("cik") not in ciks]
+    missing = [sym for sym in order if sym != "000660.KS" and ((stocks.get(sym) or {}).get("secFilings") or {}).get("cik") not in ciks]
     if missing:
         print("[archive] warning: no XBRL data for", ", ".join(missing))
     return doc
@@ -188,14 +200,16 @@ def main():
     online = "--offline" not in sys.argv
 
     companies = []
-    for sym in ORDER:
+    for sym in tracked_order():
         s = stocks.get(sym)
         if not s:
             continue
         if sym == "000660.KS":
             companies.append(build_sk(s, online))
         else:
-            companies.append(build_us(sym, s, filings, xbrl, online))
+            comp = build_us(sym, s, filings, xbrl, online)
+            if comp:
+                companies.append(comp)
 
     now_utc = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     out = {
@@ -218,8 +232,11 @@ def main():
 
 
 # ------------------------------------------------------------------ helpers
-def filing_rows(filings, cik):
-    return filings[cik]["f"]
+def filing_rows(filings, cik, fallback_rows=None):
+    rec = (filings or {}).get(cik)
+    if isinstance(rec, dict) and rec.get("f"):
+        return rec["f"]
+    return list(fallback_rows or [])
 
 
 def find_filing(rows, form, period_end=None, filed=None, item=None):
@@ -280,12 +297,21 @@ def xbrl_quarter_or_derived(x, end, is_q4=False):
 def xbrl_prev_year(x, end, kind):
     if not end:
         return None
-    y = int(end[:4]) - 1
-    m = int(end[5:7])
-    best = None
+    try:
+        ed = date.fromisoformat(str(end)[:10])
+    except ValueError:
+        return None
+    best, best_gap = None, None
     for r in x.get(kind, []):
-        if int(r[0][:4]) == y and abs(int(r[0][5:7]) - m) <= 1:
-            best = r
+        try:
+            rd = date.fromisoformat(str(r[0])[:10])
+        except Exception:
+            continue
+        days = (ed - rd).days
+        if 330 <= days <= 400:
+            gap = abs(days - 365)
+            if best_gap is None or gap < best_gap:
+                best, best_gap = r, gap
     return best
 
 
@@ -309,7 +335,7 @@ def fin_row(label, value, label_en, value_en):
 
 
 def fmt_margin(m):
-    return "%.1f%%" % m if isinstance(m, (int, float)) and m else "—"
+    return "%.1f%%" % m if (isinstance(m, (int, float)) and not isinstance(m, bool)) else "—"
 
 
 def q_num_usd(q):
@@ -335,14 +361,17 @@ def auto_quarter_text(en, label, end, xr, prev):
 
 
 def build_us(sym, s, filings, xbrl, online):
-    cik = s["secFilings"]["cik"]
-    rows = filing_rows(filings, cik)
+    sec_info = s.get("secFilings") or {}
+    cik = sec_info.get("cik")
+    if not cik:
+        return None
+    rows = filing_rows(filings, cik, sec_info.get("filings"))
     x = xbrl.get(cik, {})
-    zh = s["name"]
-    en = COMPANY_EN[sym]
+    zh = s.get("name") or sym
+    en = COMPANY_EN.get(sym) or sec_info.get("name") or zh
     profit_col = s.get("profitCol") or "净利润"
     margin_col = s.get("marginCol") or "毛利率"
-    quarters = s["quarters"]
+    quarters = s.get("quarters") or []
 
     end_map = PERIOD_END.get(sym) or {}
     q4_known = Q4_LABELS.get(sym) or set()
@@ -517,7 +546,7 @@ def q_metrics_table(s, q, xr, prev, end, q4_derived=False):
     else:
         eps = q.get("eps") or "—"
         rows.append(fin_row("稀释每股收益（GAAP）", (money_zh(eps) + " 美元") if eps not in ("—", "") and not eps.startswith("净利") else eps, "Diluted EPS (GAAP)", "$" + eps if eps not in ("—", "") else "—"))
-    if q.get("margin"):
+    if q.get("margin") is not None:
         rows.append(fin_row(margin_col + "（Yahoo Finance）", fmt_margin(q.get("margin")), "GAAP gross margin (Yahoo Finance)" if margin_col == "毛利率" else "Operating margin (Yahoo Finance)", fmt_margin(q.get("margin"))))
     if xr:
         if xr[5] is not None:
@@ -816,19 +845,21 @@ def fetch_sk_newsroom_posts(online=True):
             except Exception as e:  # noqa
                 print("[archive] SK hynix Newsroom fetch failed", url, e)
                 continue
-            for m in re.finditer(r'<link>(https?://news\.skhynix\.com/[^<]+)</link>\s*(?:<[^>]+>\s*)*?', html):
-                posts.append((m.group(1).strip(), ""))
             for m in re.finditer(r'<item>.*?<title>(.*?)</title>.*?<link>(.*?)</link>.*?</item>', html, re.S):
                 posts.append((m.group(2).strip(), re.sub(r"<!\[CDATA\[|\]\]>", "", m.group(1)).strip()))
             for m in re.finditer(r'href=["\'](https?://news\.skhynix\.com/en/[^"\'#?]+)["\'][^>]*>(.*?)</a>', html, re.S):
                 posts.append((m.group(1).strip(), re.sub(r"<[^>]+>", " ", m.group(2)).strip()))
+            for m in re.finditer(r'<link>(https?://news\.skhynix\.com/[^<]+)</link>\s*(?:<[^>]+>\s*)*?', html):
+                posts.append((m.group(1).strip(), ""))
             for m in re.finditer(r'href=["\'](/en/[^"\'#?]+)["\']', html):
                 posts.append(("https://news.skhynix.com" + m.group(1), ""))
-    seen, out = set(), []
+    seen_idx, out = {}, []
     for u, t in posts:
-        if u not in seen:
-            seen.add(u)
+        if u not in seen_idx:
+            seen_idx[u] = len(out)
             out.append((u, t))
+        elif t and not out[seen_idx[u]][1]:
+            out[seen_idx[u]] = (u, t)
     _SK_NEWSROOM_CACHE["posts"] = out
     return out
 

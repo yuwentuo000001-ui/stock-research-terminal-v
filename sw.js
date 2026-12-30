@@ -1,5 +1,5 @@
 /* 股票投研看板 Service Worker — Network-First 离线壳 */
-const ASSET_VER = "202612291500";
+const ASSET_VER = "202612300900";
 const CACHE_NAME = "stockdash-shell-v" + ASSET_VER;
 const SHELL_URLS = [
   "./",
@@ -30,6 +30,17 @@ const SHELL_URLS = [
   "./macro-refresh.js?v=" + ASSET_VER
 ];
 
+const CORE_SHELL_URLS = [
+  "./",
+  "./index.html",
+  "./manifest.webmanifest",
+  "./styles.css?v=" + ASSET_VER,
+  "./app.js?v=" + ASSET_VER
+];
+const EXTRA_SHELL_URLS = SHELL_URLS.filter(function (u) {
+  return CORE_SHELL_URLS.indexOf(u) < 0;
+});
+
 function canonicalCacheKey(req, url) {
   // 对 data/*.json 和页面导航剥离随机缓存穿透参数 _t/_r，避免 Cache Storage 堆积多份副本且保证离线命中最新快照
   if (url.searchParams.has("_t") || url.searchParams.has("_r")) {
@@ -44,7 +55,14 @@ function canonicalCacheKey(req, url) {
 self.addEventListener("install", function (event) {
   event.waitUntil(
     caches.open(CACHE_NAME).then(function (cache) {
-      return cache.addAll(SHELL_URLS).catch(function () {});
+      // 核心离线壳原子安装（失败则中止本次安装，保留旧版可用 SW）；其余模块与数据逐条尽力缓存，避免单文件抖动清空全量缓存
+      return cache.addAll(CORE_SHELL_URLS).then(function () {
+        return Promise.all(
+          EXTRA_SHELL_URLS.map(function (u) {
+            return cache.add(u).catch(function () {});
+          })
+        );
+      });
     }).then(function () {
       return self.skipWaiting();
     })

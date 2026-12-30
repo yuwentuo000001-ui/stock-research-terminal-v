@@ -287,7 +287,7 @@
 
   var SEC_SUB_TTL = 5 * 60 * 1000;
   var SEC_LIVE_TIMEOUT = 10000;
-  var SEC_KEY_FORMS = { "10-K": 1, "10-K/A": 1, "10-Q": 1, "10-Q/A": 1, "8-K": 1, "8-K/A": 1, "20-F": 1, "20-F/A": 1, "6-K": 1, "6-K/A": 1, "40-F": 1, "40-F/A": 1 };
+  var SEC_KEY_FORMS = { "10-K": 1, "10-K/A": 1, "10-KT": 1, "10-Q": 1, "10-Q/A": 1, "10-QT": 1, "8-K": 1, "8-K/A": 1, "20-F": 1, "20-F/A": 1, "6-K": 1, "6-K/A": 1, "40-F": 1, "40-F/A": 1 };
 
   function readSecSubCache(cik) {
     try {
@@ -335,8 +335,39 @@
     });
   }
 
+  var secReqSeq = 0;
+  var customSecCiks = {};
+  function resolveWatchlistCiks() {
+    var activeRows = (SD.state.stocks || []).filter(function (s) { return !s.preview; });
+    var known = [];
+    var needResolve = [];
+    activeRows.forEach(function (s) {
+      var cik = (s.secFilings && s.secFilings.cik) ? String(s.secFilings.cik) : (customSecCiks[s.ticker] || "");
+      if (cik) {
+        if (known.indexOf(cik) < 0) known.push(cik);
+      } else if (s.dynamic && (!s.market || s.market === "US") && !/\.(HK|SS|SZ|BJ|KS|KQ|T|TW|L)$/i.test(s.ticker || "") && typeof window.loadSecXbrlForTicker === "function") {
+        needResolve.push(s.ticker);
+      }
+    });
+    if (!needResolve.length) return Promise.resolve(known);
+    return Promise.all(needResolve.map(function (tk) {
+      return window.loadSecXbrlForTicker(tk).then(function (info) {
+        if (info && info.cik) {
+          var c = String(info.cik);
+          customSecCiks[tk] = c;
+          return c;
+        }
+        return null;
+      }).catch(function () { return null; });
+    })).then(function (resolved) {
+      resolved.forEach(function (c) { if (c && known.indexOf(c) < 0) known.push(c); });
+      return known;
+    });
+  }
+
   function ensureSecFilings(force) {
     if (!force && (secState.loaded || secState.loading)) return;
+    var mySeq = ++secReqSeq;
     secState.loading = true;
     secState.error = "";
     var req = SD.fetchJson ? SD.fetchJson("data/sec_filings.json", { force: !!force }) : fetch("data/sec_filings.json", { cache: force ? "reload" : "no-cache" }).then(function (r) {
@@ -344,47 +375,62 @@
       return r.json();
     });
     req.then(function (d) {
-      var snap = d && typeof d === "object" ? d : { ciks: {} };
-      var mergedCiks = Object.assign({}, snap.ciks || {});
-      secState.data = { updatedAt: snap.updatedAt || "", ciks: mergedCiks };
-      secState.snapUpdatedAt = snap.updatedAt || "";
-      secState.liveCount = 0;
-      secState.totalCiks = 0;
-      secState.liveAt = 0;
-      secState.loaded = true;
-      secState.loading = false;
-      redrawIfActive();
-
-      // [FIX-B4] 并发直连 SEC EDGAR submissions（支持 CORS，与 sec.js 共享 5 分钟 sessionStorage 缓存），失败时无缝保留静态快照
-      var ciks = [];
-      (SD.state.stocks || []).forEach(function (s) {
-        if (s.preview) return;
-        var cik = s.secFilings && s.secFilings.cik ? String(s.secFilings.cik) : "";
-        if (cik && ciks.indexOf(cik) < 0) ciks.push(cik);
-      });
-      if (!ciks.length) return;
-      secState.totalCiks = ciks.length;
-      Promise.all(ciks.map(function (cik) {
-        return fetchLiveSecSub(cik, !!force).then(function (res) { return { cik: cik, res: res }; });
-      })).then(function (results) {
-        var liveOk = 0, maxAt = 0;
-        var nextCiks = Object.assign({}, snap.ciks || {});
-        results.forEach(function (it) {
-          if (it.res && it.res.ok && it.res.data && Array.isArray(it.res.data.rows)) {
-            nextCiks[it.cik] = { n: it.res.data.name || "", f: it.res.data.rows };
-            liveOk++;
-            if (it.res.data.at > maxAt) maxAt = it.res.data.at;
-          }
-        });
-        secState.data = { updatedAt: snap.updatedAt || "", ciks: nextCiks };
-        secState.liveCount = liveOk;
-        secState.liveAt = maxAt || (liveOk ? Date.now() : 0);
+      return { ok: true, snap: d && typeof d === "object" ? d : { ciks: {} }, err: null };
+    }, function (err) {
+      return { ok: false, snap: { ciks: {} }, err: err };
+    }).then(function (snapRes) {
+      if (mySeq !== secReqSeq) return;
+      var snap = snapRes.snap;
+      if (snapRes.ok) {
+        secState.data = { updatedAt: snap.updatedAt || "", ciks: Object.assign({}, snap.ciks || {}) };
+        secState.snapUpdatedAt = snap.updatedAt || "";
+        secState.liveCount = 0;
+        secState.totalCiks = 0;
+        secState.liveAt = 0;
+        secState.loaded = true;
+        secState.loading = false;
         redrawIfActive();
+      }
+      // [FIX-B4] 并发直连 SEC EDGAR submissions（支持 CORS，与 sec.js 共享 5 分钟 sessionStorage 缓存），快照失败时也尝试直连
+      resolveWatchlistCiks().then(function (ciks) {
+        if (mySeq !== secReqSeq) return;
+        if (!ciks.length) {
+          if (!snapRes.ok) {
+            secState.loading = false;
+            secState.error = (snapRes.err && snapRes.err.message) || "加载 SEC 公告快照失败";
+            redrawIfActive();
+          }
+          return;
+        }
+        secState.totalCiks = ciks.length;
+        return Promise.all(ciks.map(function (cik) {
+          return fetchLiveSecSub(cik, !!force).then(function (res) { return { cik: cik, res: res }; });
+        })).then(function (results) {
+          if (mySeq !== secReqSeq) return;
+          var liveOk = 0, maxAt = 0;
+          var nextCiks = Object.assign({}, snap.ciks || {});
+          results.forEach(function (it) {
+            if (it.res && it.res.ok && it.res.data && Array.isArray(it.res.data.rows)) {
+              nextCiks[it.cik] = { n: it.res.data.name || "", f: it.res.data.rows };
+              liveOk++;
+              if (it.res.data.at > maxAt) maxAt = it.res.data.at;
+            }
+          });
+          if (!snapRes.ok && liveOk === 0) {
+            secState.loading = false;
+            secState.error = (snapRes.err && snapRes.err.message) || "加载 SEC 公告失败";
+            redrawIfActive();
+            return;
+          }
+          secState.data = { updatedAt: snap.updatedAt || "", ciks: nextCiks };
+          secState.liveCount = liveOk;
+          secState.liveAt = maxAt || (liveOk ? Date.now() : 0);
+          secState.loaded = true;
+          secState.loading = false;
+          secState.error = "";
+          redrawIfActive();
+        });
       });
-    }).catch(function (err) {
-      secState.loading = false;
-      secState.error = (err && err.message) || "加载 SEC 公告快照失败";
-      redrawIfActive();
     });
   }
 
@@ -444,7 +490,10 @@
 
     function sortByTime(a, b) {
       if (a.beijingDate !== b.beijingDate) return a.beijingDate < b.beijingDate ? -1 : 1;
-      return (a.beijingTime || "99:99") < (b.beijingTime || "99:99") ? -1 : 1;
+      var ta = a.beijingTime || "99:99", tb = b.beijingTime || "99:99";
+      if (ta !== tb) return ta < tb ? -1 : 1;
+      var ia = String(a.id || ""), ib = String(b.id || "");
+      return ia < ib ? -1 : ia > ib ? 1 : 0;
     }
     todayEvs.sort(sortByTime);
     weekEvs.sort(sortByTime);
@@ -507,11 +556,21 @@
       pushItem(s, !!holdingsMap[s.ticker]);
     });
 
+    var baseMap = SD.baseStockMap ? SD.baseStockMap() : {};
     Object.keys(holdingsMap).forEach(function (tk) {
       if (seen[tk]) return;
+      var baseStock = baseMap[tk];
+      if (baseStock) {
+        pushItem(baseStock, true);
+        return;
+      }
       var h = holdingsMap[tk];
       var lq = window.StockLiveQuotes && window.StockLiveQuotes.get ? window.StockLiveQuotes.get(tk) : null;
-      var fakeStock = { ticker: tk, name: h.name || tk, currency: h.currency || "USD", price: lq ? lq.price : null, dayPct: lq ? lq.pct : null };
+      var hq = (!lq || !isNum(lq.price)) && window.StockDashHooks && typeof window.StockDashHooks.getHeldQuote === "function"
+        ? window.StockDashHooks.getHeldQuote(tk)
+        : null;
+      var q = (lq && isNum(lq.price)) ? lq : (hq && isNum(hq.price) ? hq : null);
+      var fakeStock = { ticker: tk, name: h.name || (q && q.name) || tk, currency: (q && q.currency) || h.currency || "USD", price: q ? q.price : null, dayPct: q ? q.pct : null };
       pushItem(fakeStock, true);
     });
 
@@ -600,16 +659,21 @@
     }
     var activeRows = (SD.state.stocks || []).filter(function (s) { return !s.preview; });
     var filterTk = effectiveFeedTicker();
-    var cikToStock = {};
+    var cikToStocks = {};
     activeRows.forEach(function (s) {
       if (filterTk !== "ALL" && s.ticker !== filterTk) return;
-      var cik = s.secFilings && s.secFilings.cik;
-      if (cik) cikToStock[String(cik)] = s;
+      var cik = (s.secFilings && s.secFilings.cik) ? String(s.secFilings.cik) : (customSecCiks[s.ticker] || "");
+      if (cik) {
+        if (!cikToStocks[cik]) cikToStocks[cik] = [];
+        cikToStocks[cik].push(s);
+      }
     });
     var ciksMap = secState.data.ciks;
     var all = [];
-    Object.keys(cikToStock).forEach(function (cik) {
-      var s = cikToStock[cik];
+    Object.keys(cikToStocks).forEach(function (cik) {
+      var stocks = cikToStocks[cik];
+      var primary = stocks[0];
+      var stockLabel = stocks.length > 1 ? stocks.map(function (x) { return x.name || x.ticker; })[0] + "（" + stocks.map(function (x) { return x.ticker; }).join("/") + "）" : (primary.name || primary.ticker);
       var entry = ciksMap[cik];
       if (!entry || !Array.isArray(entry.f)) return;
       entry.f.forEach(function (r) {
@@ -625,8 +689,8 @@
         var rkey = "sec:" + cik + ":" + String(r[3] || (form + ":" + filed));
         all.push({
           key: rkey,
-          ticker: s.ticker,
-          stockName: s.name || s.ticker,
+          ticker: primary.ticker,
+          stockName: stockLabel,
           cik: cik,
           form: form,
           formZh: FORM_ZH[form] || form,
@@ -1348,7 +1412,11 @@
     mount: mount,
     getPrefs: function () { return sanitizePrefs(prefs); },
     refresh: function () {
-      if (SD.invalidateJsonCache) SD.invalidateJsonCache("data/sec_filings.json");
+      if (SD.invalidateJsonCache) {
+        ["data/sec_filings.json", "data/stocks.json", "data/fomc.json", "data/nfp.json", "data/cpi.json", "data/pce.json"].forEach(function (p) {
+          SD.invalidateJsonCache(p);
+        });
+      }
       macroState.loaded = false;
       secState.loaded = false;
       ensureMacroEvents(true);

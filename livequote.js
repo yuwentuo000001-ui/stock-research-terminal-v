@@ -38,23 +38,30 @@
     var m14 = /^(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})$/.exec(s);
     if (m14) return m14[1] + "-" + m14[2] + "-" + m14[3] + " " + m14[4] + ":" + m14[5] + ":" + m14[6];
     if (!/\d{4}[-/]\d{2}[-/]\d{2}/.test(s)) return ""; // 接口没给时间就不显示，不自行补
-    return s;
+    return s.replace(/^(\d{4})\/(\d{2})\/(\d{2})/, "$1-$2-$3");
   }
 
-  function parseQuotes(text, keyToTicker) {
+  function parseQuotes(text, keyToTickers) {
     var res = {};
     String(text || "").split(";").forEach(function (line) {
       var m = /v_([^=]+)="([^"]*)"/.exec(line);
       if (!m) return;
       var key = m[1], f = m[2].split("~");
-      var tk = keyToTicker[key];
-      if (!tk) return;
-      if (f.length < 35 || !f[3]) { res[tk] = null; return; }
+      var tks = keyToTickers[key];
+      if (!tks || !tks.length) return;
+      var primaryTk = tks[0];
+      if (f.length < 35 || !f[3]) {
+        tks.forEach(function (tk) { res[tk] = null; });
+        return;
+      }
       var price = num(f[3]);
-      if (price === null || price <= 0) { res[tk] = null; return; }
+      if (price === null || price <= 0) {
+        tks.forEach(function (tk) { res[tk] = null; });
+        return;
+      }
       // [FIX-H1] 校验返回代码与请求标的一致：原先非美股直接比对 f[2] === "0700.HK"/"000660.KS"，而腾讯返回的是无后缀代码（如 00700 / 000660 / 600519），导致非美股行情被丢弃
       var suffix = String(f[2] || "").toUpperCase();
-      var want = tk.toUpperCase();
+      var want = primaryTk.toUpperCase();
       var isCn = key.indexOf("sh") === 0 || key.indexOf("sz") === 0 || key.indexOf("bj") === 0;
       var ok;
       if (key.indexOf("us") === 0) {
@@ -68,12 +75,16 @@
       } else {
         ok = suffix === want;
       }
-      if (!ok) { res[tk] = null; return; }
+      if (!ok) {
+        tks.forEach(function (tk) { res[tk] = null; });
+        return;
+      }
       var time = normQuoteTime(f[30]);
-      res[tk] = {
+      var quoteObj = {
         key: key, price: price, prevClose: num(f[4]), pct: num(f[32]), change: num(f[31]),
         time: time, currency: isCn ? "CNY" : (key.indexOf("hk") === 0 ? (f[75] || "HKD") : (key.indexOf("us") === 0 ? (f[35] || "") : ""))
       };
+      tks.forEach(function (tk) { res[tk] = quoteObj; });
     });
     return res;
   }
@@ -103,29 +114,32 @@
   }
 
   function request(tickers) {
-    var keyToTicker = {}, keys = [];
+    var keyToTickers = {}, keys = [];
     tickers.forEach(function (tk) {
       var k = keyOf(tk);
       if (!k) { quotes[tk] = null; return; }
-      if (!keyToTicker[k]) { keyToTicker[k] = tk; keys.push(k); }
+      if (!keyToTickers[k]) { keyToTickers[k] = [tk]; keys.push(k); }
+      else if (keyToTickers[k].indexOf(tk) < 0) { keyToTickers[k].push(tk); }
     });
     attempted = true;
     lastAt = Date.now();
     if (!keys.length) return Promise.resolve();
     inflight = fetchWithTimeout("https://qt.gtimg.cn/q=" + keys.join(",")).then(function (t) {
-      var res = parseQuotes(t, keyToTicker);
+      var res = parseQuotes(t, keyToTickers);
       keys.forEach(function (k) {
-        var tk = keyToTicker[k];
-        if (res[tk]) quotes[tk] = res[tk];
-        else if (!quotes[tk]) quotes[tk] = null;
+        keyToTickers[k].forEach(function (tk) {
+          if (res[tk]) quotes[tk] = res[tk];
+          else if (!quotes[tk]) quotes[tk] = null;
+        });
       });
       lastError = "";
     }, function (e) {
       lastError = (e && e.message) || "请求失败";
       // 保留之前已成功获取的实时价，仅对从未拿过报价的标的置 null
       keys.forEach(function (k) {
-        var tk = keyToTicker[k];
-        if (!quotes[tk]) quotes[tk] = null;
+        keyToTickers[k].forEach(function (tk) {
+          if (!quotes[tk]) quotes[tk] = null;
+        });
       });
     }).then(function () {
       inflight = null;
@@ -152,14 +166,13 @@
     if (!attempted || missing || Date.now() - lastAt > REFRESH_MS) request(tickers);
   }
 
-  // 手动强制刷新实时报价（绕过 60 秒节流；已有在途请求时直接复用）
+  // 手动强制刷新实时报价（绕过 60 秒节流；已有在途请求时等待完成后再发起全量强刷）
   function refresh(tickers) {
     tickers = (tickers || []).map(function (t) { return String(t || "").toUpperCase(); }).filter(Boolean);
     if (inflight) {
-      tickers.forEach(function (t) {
-        if (quotes[t] === undefined && queuedTickers.indexOf(t) < 0) queuedTickers.push(t);
+      return inflight.then(function () {
+        return request(tickers);
       });
-      return inflight;
     }
     return request(tickers);
   }

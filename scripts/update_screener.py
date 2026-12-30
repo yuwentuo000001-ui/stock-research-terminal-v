@@ -231,6 +231,8 @@ def pick_tag_item(tag_dict, tags, c, ref_end=None, max_days=15):
 
 
 def build():
+    global FRAME_ERRORS
+    FRAME_ERRORS = 0
     if not os.path.exists(UNIVERSE_PATH) or not os.path.exists(CIK_PATH):
         log("Missing universe.json or sec_cik.json, aborting.")
         return 1
@@ -628,8 +630,11 @@ def build():
         "rows": rows_out,
     }
 
-    # [FIX-H10] 上游 SEC Frames 故障/限流保护：校验 Frames 实际覆盖数与总条数下限，避免用空/残缺数据覆写旧索引
+    # [FIX-H10] 上游 SEC Frames 故障/限流保护：同时校验 dur_store、inst_store（资产负债表）与核心科目命中下限
     frames_hit = len({c for p in dur_store.values() for m in p.values() for t in m.values() for c in t})
+    inst_hit = len({c for p in inst_store.values() for m in p.values() for t in m.values() for c in t})
+    ocf_hit = len({c for p in dur_store.values() for t in (p.get("ocf") or {}).values() for c in t})
+    rev_hit = len({c for p in dur_store.values() for t in (p.get("rev") or {}).values() for c in t})
     prev_count = 0
     if os.path.exists(OUT_PATH):
         try:
@@ -637,9 +642,11 @@ def build():
                 prev_count = int(json.load(f).get("coveredCount") or 0)
         except Exception:
             prev_count = 0
-    if frames_hit == 0 or len(rows_out) < 500 or (FRAME_ERRORS > 0 and prev_count >= 500 and len(rows_out) < int(prev_count * 0.7)):
+    severe_partial = (inst_hit < 500 or ocf_hit < 500 or rev_hit < 500)
+    if frames_hit == 0 or len(rows_out) < 500 or severe_partial or (FRAME_ERRORS > 0 and prev_count >= 500 and len(rows_out) < int(prev_count * 0.7)):
         log(
-            f"ABORT overwrite {OUT_PATH}: frames_hit={frames_hit}, rows_out={len(rows_out)}, "
+            f"ABORT overwrite {OUT_PATH}: frames_hit={frames_hit}, inst_hit={inst_hit}, "
+            f"ocf_hit={ocf_hit}, rev_hit={rev_hit}, rows_out={len(rows_out)}, "
             f"prev_count={prev_count}, frame_errors={FRAME_ERRORS}; keeping existing file."
         )
         return 1

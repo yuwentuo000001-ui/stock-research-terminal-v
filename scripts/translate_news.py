@@ -228,7 +228,7 @@ def extract_en_numbers(src: str):
             prefix = (src[max(0, m.start() - 4): m.start()] or "")
             if unit == "m" and re.search(r":\d*$", prefix):
                 unit = ""
-            elif unit == "k" and re.search(r"10-?$", src[max(0, m.start() - 3): m.end()], re.I):
+            elif unit == "k" and re.search(r"10-?$", src[max(0, m.start() - 3): max(0, m.end() - 1)], re.I):
                 unit = ""
         scale = EN_SCALE_MAP.get(unit, 1.0)
         required.append((val * scale, m.group(0).strip()))
@@ -267,6 +267,8 @@ def extract_zh_numbers(zh: str):
         val = _parse_num_str(raw_num)
         if val is None:
             continue
+        if unit.lower() == "k" and re.search(r"10-?$", zh[max(0, m.start() - 3): max(0, m.end() - 1)], re.I):
+            unit = ""
         scale = ZH_SCALE_MAP.get(unit, 1.0)
         found.append((val * scale, m.group(0).strip()))
         seen_spans.append((m.start(), m.end()))
@@ -364,7 +366,11 @@ def zh_similarity(a: str, b: str) -> float:
     return len(sa & sb) / max(1, len(sa | sb))
 
 
+import threading
+
+_MT_LOCK = threading.RLock()
 _MYMEMORY_DISABLED = False
+_GOOGLE_DISABLED = False
 _MAX_FAIL_RETRIES = 3
 
 
@@ -389,9 +395,19 @@ def _http_get_json(url: str, timeout: int = 12):
 
 
 def translate_google(text: str, timeout: int = 12):
+    global _GOOGLE_DISABLED
+    with _MT_LOCK:
+        if _GOOGLE_DISABLED:
+            return None
     q = urllib.parse.quote(text)
     url = f"https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=zh-CN&dt=t&q={q}"
-    data = _http_get_json(url, timeout=timeout)
+    try:
+        data = _http_get_json(url, timeout=timeout)
+    except urllib.error.HTTPError as e:
+        if e.code == 429:
+            with _MT_LOCK:
+                _GOOGLE_DISABLED = True
+        raise
     if not isinstance(data, list) or not data or not isinstance(data[0], list):
         return None
     out = "".join(seg[0] for seg in data[0] if isinstance(seg, list) and seg and isinstance(seg[0], str))
@@ -400,32 +416,35 @@ def translate_google(text: str, timeout: int = 12):
 
 def translate_mymemory(text: str, timeout: int = 12):
     global _MYMEMORY_DISABLED
-    if _MYMEMORY_DISABLED:
-        return None
+    with _MT_LOCK:
+        if _MYMEMORY_DISABLED:
+            return None
     src_lang = "ko" if KO_RE.search(text or "") else "en"
     params = {"q": text, "langpair": f"{src_lang}|zh-CN"}
-    # 若环境中有联系人邮箱（如 SEC_USER_AGENT 中的邮箱），附带 de 参数可提升 MyMemory 每日免费配额
-    ua = os.environ.get("SEC_USER_AGENT", "")
-    m = re.search(r"[\w.+-]+@[\w-]+\.[\w.-]+", ua)
-    if m:
-        params["de"] = m.group(0)
+    # 仅使用独立的 MYMEMORY_EMAIL，禁止从 SEC_USER_AGENT Secret 抽取邮箱发往第三方翻译接口
+    mm_email = (os.environ.get("MYMEMORY_EMAIL") or "").strip()
+    if mm_email and re.fullmatch(r"[\w.+-]+@[\w-]+\.[\w.-]+", mm_email):
+        params["de"] = mm_email
     url = "https://api.mymemory.translated.net/get?" + urllib.parse.urlencode(params)
     try:
         data = _http_get_json(url, timeout=timeout)
     except urllib.error.HTTPError as e:
         if e.code == 429:
-            _MYMEMORY_DISABLED = True
+            with _MT_LOCK:
+                _MYMEMORY_DISABLED = True
         raise
     if not isinstance(data, dict):
         return None
     if data.get("responseStatus") in (429, "429"):
-        _MYMEMORY_DISABLED = True
+        with _MT_LOCK:
+            _MYMEMORY_DISABLED = True
         return None
     if data.get("responseStatus") not in (200, "200"):
         return None
     out = ((data.get("responseData") or {}).get("translatedText") or "").strip()
     if "MYMEMORY WARNING" in out.upper():
-        _MYMEMORY_DISABLED = True
+        with _MT_LOCK:
+            _MYMEMORY_DISABLED = True
         return None
     return normalize_finance_zh(out) if out else None
 
@@ -441,33 +460,47 @@ def cross_translate_text(text: str, online: bool = True, pause_sec: float = 0.25
         "engines": list[str],
         "similarity": float | None,
         "reasons": list[str],
+        "transient": bool,
       }
     """
     cleaned = clean_source_for_mt(text)
     if not cleaned:
-        return {"zh": "", "verified": True, "crossChecked": False, "engines": [], "similarity": None, "reasons": []}
+        return {"zh": "", "verified": True, "crossChecked": False, "engines": [], "similarity": None, "reasons": [], "transient": False}
     if not needs_translation(cleaned):
-        return {"zh": cleaned, "verified": True, "crossChecked": False, "engines": ["native_zh"], "similarity": 1.0, "reasons": []}
+        return {"zh": cleaned, "verified": True, "crossChecked": False, "engines": ["native_zh"], "similarity": 1.0, "reasons": [], "transient": False}
     if not online:
-        return {"zh": None, "verified": False, "crossChecked": False, "engines": [], "similarity": None, "reasons": ["offline"]}
+        return {"zh": None, "verified": False, "crossChecked": False, "engines": [], "similarity": None, "reasons": ["offline"], "transient": True}
 
     cands = []
+    transient_flags = []
     for name, fn in (("google", translate_google), ("mymemory", translate_mymemory)):
-        if name == "mymemory" and _MYMEMORY_DISABLED:
+        with _MT_LOCK:
+            skip = (name == "mymemory" and _MYMEMORY_DISABLED) or (name == "google" and _GOOGLE_DISABLED)
+        if skip:
             cands.append((name, None, False, ["rate_limited_skip"]))
+            transient_flags.append(True)
             continue
         try:
-            zh = fn(cleaned)
+            # 跨线程串行化翻译请求与节流间隔，避免 3 线程同时打同一免费翻译端点触发 429
+            with _MT_LOCK:
+                zh = fn(cleaned)
+                if pause_sec > 0:
+                    time.sleep(pause_sec)
+        except (urllib.error.HTTPError, urllib.error.URLError, TimeoutError, OSError) as e:
+            cands.append((name, None, False, [f"err:{type(e).__name__}"]))
+            transient_flags.append(True)
+            continue
         except Exception as e:
             cands.append((name, None, False, [f"err:{type(e).__name__}"]))
+            transient_flags.append(False)
             continue
         if not zh:
             cands.append((name, None, False, ["empty_resp"]))
+            transient_flags.append(True)
         else:
             ok, reasons = verify_translation(cleaned, zh)
             cands.append((name, zh, ok, reasons))
-        if pause_sec > 0:
-            time.sleep(pause_sec)
+            transient_flags.append(False)
 
     passed = [(n, z) for n, z, ok, _ in cands if ok and z]
     if len(passed) >= 2:
@@ -481,6 +514,7 @@ def cross_translate_text(text: str, online: bool = True, pause_sec: float = 0.25
             "engines": [n1, n2],
             "similarity": sim,
             "reasons": [],
+            "transient": False,
         }
     if len(passed) == 1:
         n1, z1 = passed[0]
@@ -491,6 +525,7 @@ def cross_translate_text(text: str, online: bool = True, pause_sec: float = 0.25
             "engines": [n1],
             "similarity": None,
             "reasons": [f"{n}:{','.join(r)}" for n, _, ok, r in cands if not ok],
+            "transient": False,
         }
 
     # 双源均未通过校验：绝不胡编补齐，诚实返回 None 保留原文
@@ -502,6 +537,7 @@ def cross_translate_text(text: str, online: bool = True, pause_sec: float = 0.25
         "engines": [],
         "similarity": None,
         "reasons": fail_reasons,
+        "transient": bool(transient_flags) and all(transient_flags),
     }
 
 
@@ -550,6 +586,7 @@ def translate_news_item(item: dict, online: bool = True, force: bool = False) ->
     t_ok = bool(item.get("titleZh")) if not need_t else False
     s_ok = (not needs_translation(summary)) or bool(item.get("summaryZh")) if not need_s else False
     cross_checked = bool(meta.get("crossChecked")) if not src_changed else False
+    transient_fail = False
 
     if need_t:
         res_t = cross_translate_text(title, online=online)
@@ -561,6 +598,7 @@ def translate_news_item(item: dict, online: bool = True, force: bool = False) ->
             changed = True
         else:
             meta["lastError"] = "; ".join(res_t["reasons"])[:160]
+            transient_fail = bool(res_t.get("transient"))
             changed = True
 
     if need_s:
@@ -578,6 +616,8 @@ def translate_news_item(item: dict, online: bool = True, force: bool = False) ->
             prev_err = meta.get("lastError") or ""
             add_err = "summary:" + "; ".join(res_s["reasons"])[:120]
             meta["lastError"] = (prev_err + " | " + add_err).strip(" |")[:200]
+            if not need_t or transient_fail:
+                transient_fail = bool(res_s.get("transient"))
             changed = True
 
     meta["srcHash"] = src_hash
@@ -589,12 +629,14 @@ def translate_news_item(item: dict, online: bool = True, force: bool = False) ->
         if s_ok:
             meta.pop("lastError", None)
             meta["failCount"] = 0
-        else:
+        elif not transient_fail:
             meta["failCount"] = int(meta.get("failCount") or 0) + 1
         item["translationMeta"] = meta
     elif meta:
         meta["verified"] = False
-        meta["failCount"] = int(meta.get("failCount") or 0) + 1
+        # 临时网络/限流故障不消耗永久冷却计数，下次定时更新可自动重试
+        if not transient_fail:
+            meta["failCount"] = int(meta.get("failCount") or 0) + 1
         meta["updatedAt"] = now_utc_iso()
         item["translationMeta"] = meta
 

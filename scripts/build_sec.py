@@ -231,7 +231,7 @@ def split_xbrl(doc, cik_map):
 def write_xbrl_split(doc, cik_map):
     core, shards = split_xbrl(doc, cik_map)
     os.makedirs(XBRL_SHARD_DIR, exist_ok=True)
-    write_json(XBRL_CORE_OUT, core)
+    # 先写全部 27 个分片，最后落盘 sec_xbrl_core.json，避免中途中断导致 core 已更新 ETag 而部分分片滞留旧数据
     for k, d in shards.items():
         write_json(os.path.join(XBRL_SHARD_DIR, k + ".json"), d)
     # 删除分片目录中不再使用的旧文件
@@ -239,6 +239,7 @@ def write_xbrl_split(doc, cik_map):
     for f in os.listdir(XBRL_SHARD_DIR):
         if f.endswith(".json") and f not in keep:
             os.remove(os.path.join(XBRL_SHARD_DIR, f))
+    write_json(XBRL_CORE_OUT, core)
     if os.path.exists(XBRL_LEGACY):
         os.remove(XBRL_LEGACY)
         log("removed legacy", XBRL_LEGACY)
@@ -268,20 +269,47 @@ def load_existing_xbrl():
     return doc
 
 
-def _xbrl_shards_intact():
+def _xbrl_shards_intact(prev_core=None):
     if not os.path.exists(XBRL_CORE_OUT):
         return False
-    return all(os.path.exists(os.path.join(XBRL_SHARD_DIR, k + ".json")) for k in SHARD_KEYS)
+    if prev_core is None:
+        prev_core = read_json(XBRL_CORE_OUT, None)
+    if not isinstance(prev_core, dict):
+        return False
+    core_etag = prev_core.get("bulkEtag")
+    core_upd = prev_core.get("updatedAt")
+    for k in SHARD_KEYS:
+        p = os.path.join(XBRL_SHARD_DIR, k + ".json")
+        if not os.path.exists(p):
+            return False
+        shard = read_json(p, None)
+        if not isinstance(shard, dict):
+            return False
+        if core_etag and shard.get("bulkEtag") != core_etag:
+            return False
+        if core_upd and shard.get("updatedAt") != core_upd:
+            return False
+    return True
 
 
 def build_xbrl(cik_map):
     etag, last_mod = head_bulk_meta(BULK_URL)
-    if (etag or last_mod) and _xbrl_shards_intact():
-        prev_core = read_json(XBRL_CORE_OUT, {})
-        if isinstance(prev_core, dict):
-            same_etag = bool(etag and prev_core.get("bulkEtag") == etag)
-            same_lm = bool(last_mod and prev_core.get("bulkLastModified") == last_mod)
-            if same_etag or (not etag and same_lm):
+    prev_core = read_json(XBRL_CORE_OUT, None) if os.path.exists(XBRL_CORE_OUT) else None
+    if (etag or last_mod) and isinstance(prev_core, dict) and _xbrl_shards_intact(prev_core):
+        same_etag = bool(etag and prev_core.get("bulkEtag") == etag)
+        same_lm = bool(last_mod and prev_core.get("bulkLastModified") == last_mod)
+        if same_etag or (not etag and same_lm):
+            want_core = core_us_tickers()
+            if prev_core.get("coreTickers") != want_core:
+                log("companyfacts.zip unchanged, but coreTickers changed (%s -> %s) -> rebuild core from local shards" % (prev_core.get("coreTickers"), want_core))
+                doc = load_existing_xbrl()
+                if doc:
+                    for k in ("bulkEtag", "bulkLastModified"):
+                        if prev_core.get(k):
+                            doc[k] = prev_core[k]
+                    write_xbrl_split(doc, cik_map)
+                    return
+            else:
                 log("companyfacts.zip unchanged (ETag=%s Last-Modified=%s) -> skip 1.5GB download" % (etag, last_mod))
                 return
     tmp_zip = None

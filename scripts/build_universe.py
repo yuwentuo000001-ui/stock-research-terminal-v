@@ -289,13 +289,18 @@ def read_xlsx(data):
     out = []
     for row in root.iter("{%s}row" % NS["m"]):
         vals = {}
+        next_ci = 0
         for c in row.findall("m:c", NS):
             ref = c.get("r") or ""
-            col = re.match(r"[A-Z]+", ref).group(0)
-            ci = 0
-            for ch in col:
-                ci = ci * 26 + ord(ch) - 64
-            ci -= 1
+            m_col = re.match(r"[A-Z]+", ref)
+            if m_col:
+                ci = 0
+                for ch in m_col.group(0):
+                    ci = ci * 26 + ord(ch) - 64
+                ci -= 1
+            else:
+                ci = next_ci
+            next_ci = ci + 1
             t = c.get("t")
             if t == "s":
                 v = c.find("m:v", NS)
@@ -317,7 +322,7 @@ HK_KEEP_CATS = {"Equity", "Exchange Traded Products", "Real Estate Investment Tr
 def build_hk():
     en = read_xlsx(download(HKEX_EN))
     zh = read_xlsx(download(HKEX_ZH))
-    zh_name = {str(r[0]).strip(): str(r[1]).strip() for r in zh[3:] if r and r[0]}
+    zh_name = {str(r[0]).strip(): str(r[1]).strip() for r in zh[3:] if r and len(r) >= 2 and r[0]}
     rows = []
     for r in en[3:]:
         if not r or not r[0] or len(r) < 4:
@@ -501,13 +506,13 @@ def main():
         hk, hk_ok = f_hk.result()
         cn, cn_ok = f_cn.result()
 
+    failed_markets = [mk for mk, ok in (("US", us_ok), ("HK", hk_ok), ("CN", cn_ok)) if not ok]
     if not us_ok and not hk_ok and not cn_ok:
         if old:
             log("all markets failed; keeping existing data/universe.json")
-            return 0
-        atomic_write_json(OUT, {"updatedAt": None, "fields": ["symbol", "nameZh", "nameEn", "exchange", "market"],
-                                "counts": {"US": 0, "HK": 0, "CN": 0}, "rows": []})
-        return 0
+            return 1
+        log("all markets failed and no existing universe.json; aborting")
+        return 1
 
     us.sort(key=lambda r: r[0])
     hk.sort(key=lambda r: r[0])
@@ -525,6 +530,9 @@ def main():
         ],
         "fields": ["symbol", "nameZh", "nameEn", "exchange", "market"],
         "counts": {"US": len(us), "HK": len(hk), "CN": len(cn)},
+        "stale": bool(failed_markets),
+        "failedMarkets": failed_markets,
+        "lastError": ("部分市场名单刷新失败（已沿用旧缓存）：" + ", ".join(failed_markets)) if failed_markets else None,
         "aliases": aliases,
         "t2s": compact_t2s(),
         "rows": all_rows,
@@ -544,8 +552,4 @@ def main():
 
 
 if __name__ == "__main__":
-    try:
-        sys.exit(main())
-    except Exception as e:  # 永远不让 Actions 因本脚本失败
-        log("unexpected error:", repr(e))
-        sys.exit(0)
+    sys.exit(main())

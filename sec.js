@@ -216,13 +216,13 @@
     var reqOpts = { cache: force ? "reload" : "default" };
     if (ctrl) reqOpts.signal = ctrl.signal;
     entry.promise = Promise.race([
-      fetch("https://data.sec.gov/submissions/CIK" + cik + ".json", reqOpts),
+      fetch("https://data.sec.gov/submissions/CIK" + encodeURIComponent(cik) + ".json", reqOpts).then(function (r) {
+        if (!r.ok) throw new Error("HTTP " + r.status);
+        return r.json();
+      }),
       timeoutP
-    ]).then(function (r) {
+    ]).then(function (d) {
       clearTimeout(timer);
-      if (!r.ok) throw new Error("HTTP " + r.status);
-      return r.json();
-    }).then(function (d) {
       var c = compactSub(d);
       cacheSet(cik, c);
       subs[cik] = { status: "live", data: c, at: c.at };
@@ -237,17 +237,20 @@
   }
 
   // ------------------------------------------------------------ rendering helpers
+  function safeUrl(u) { return /^https?:\/\//i.test(String(u || "")) ? String(u) : "#"; }
   function fmtD(d) {
     if (!d) return "—";
     var p = String(d).split("-");
     return p.length === 3 ? p[0] + "/" + p[1] + "/" + p[2] : d;
   }
   function docUrl(cik, row) {
+    var cikInt = parseInt(cik, 10);
     var acc = String(row[3] || "").replace(/-/g, "");
-    var base = "https://www.sec.gov/Archives/edgar/data/" + parseInt(cik, 10) + "/" + acc + "/";
-    var doc = row[4] || "";
+    if (!isFinite(cikInt) || cikInt <= 0 || !acc) return "#";
+    var base = "https://www.sec.gov/Archives/edgar/data/" + cikInt + "/" + encodeURIComponent(acc) + "/";
+    var doc = String(row[4] || "");
     if (doc.indexOf("/") >= 0) doc = doc.split("/").pop();   // xsl 渲染路径 -> 原始文件
-    return doc ? base + doc : base;
+    return doc ? base + encodeURIComponent(doc) : base;
   }
   function formClass(f) {
     f = String(f || "");
@@ -270,9 +273,9 @@
     return { text: main, extra: parts.length && desc ? desc : pd, earnings: earnings };
   }
   function extLink(label, url) {
-    return '<a class="ext-link" href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">' + esc(label) + " ↗</a>";
+    return '<a class="ext-link" href="' + esc(safeUrl(url)) + '" target="_blank" rel="noopener noreferrer">' + esc(label) + " ↗</a>";
   }
-  function companyUrl(cik) { return "https://www.sec.gov/edgar/browse/?CIK=" + cik; }
+  function companyUrl(cik) { return "https://www.sec.gov/edgar/browse/?CIK=" + encodeURIComponent(cik); }
 
   function filingsHtml(cik, rows, kind) {
     var list = rows.filter(function (r) {
@@ -357,12 +360,13 @@
   function hkHtml(s) {
     var code = String(s.ticker || "").replace(/\.HK$/i, "");
     var short = String(parseInt(code, 10) || code);
-    var ycode = ("0000" + short).slice(-4);
+    var ycode = encodeURIComponent(("0000" + short).slice(-4));
+    var code5 = encodeURIComponent(("00000" + short).slice(-5));
     return '<div class="search-note">SEC EDGAR 只收录向美国证券交易委员会申报的公司。港股 ' + esc(s.ticker) + ' 的业绩公告与财报以港交所披露易为准，公司发布后即可在披露易看到原文：</div>' +
       '<div class="ext-links">' +
       extLink("港交所披露易（公告搜索）", "https://www1.hkexnews.hk/search/titlesearch.xhtml?lang=zh") +
-      extLink("雪球公告", "https://xueqiu.com/S/" + ("00000" + short).slice(-5)) +
-      extLink("东方财富港股财报", "https://emweb.securities.eastmoney.com/PC_HKF10/FinancialAnalysis/index?type=web&code=" + ("00000" + short).slice(-5)) +
+      extLink("雪球公告", "https://xueqiu.com/S/" + code5) +
+      extLink("东方财富港股财报", "https://emweb.securities.eastmoney.com/PC_HKF10/FinancialAnalysis/index?type=web&code=" + code5) +
       extLink("Yahoo Finance 财务", "https://finance.yahoo.com/quote/" + ycode + ".HK/financials/") +
       "</div>";
   }
@@ -374,11 +378,12 @@
     var pfx = isSh ? "SH" : isBj ? "BJ" : "SZ";
     var exName = isSh ? "上海证券交易所" : isBj ? "北京证券交易所" : "深圳证券交易所";
     var exUrl = isSh ? "https://www.sse.com.cn/" : isBj ? "https://www.bse.cn/" : "https://www.szse.cn/";
+    var encCode = encodeURIComponent(code6);
     return '<div class="search-note">SEC EDGAR 只收录向美国证券交易委员会申报的公司。' + esc(s.name || s.ticker) + ' 在' + exName + '上市，A 股法定公告与定期报告请查看中国证监会指定信息披露平台巨潮资讯网：</div>' +
       '<div class="ext-links">' +
-      extLink("巨潮资讯（官方公告）", "https://www.cninfo.com.cn/new/fulltextSearch?notautosubmit=&keyWord=" + encodeURIComponent(code6)) +
-      extLink("东方财富 F10 财报", "https://emweb.securities.eastmoney.com/pc_hsf10/pages/index.html?type=web&code=" + pfx + code6 + "#/cwfx") +
-      extLink("雪球公告", "https://xueqiu.com/S/" + pfx + code6) +
+      extLink("巨潮资讯（官方公告）", "https://www.cninfo.com.cn/new/fulltextSearch?notautosubmit=&keyWord=" + encCode) +
+      extLink("东方财富 F10 财报", "https://emweb.securities.eastmoney.com/pc_hsf10/pages/index.html?type=web&code=" + pfx + encCode + "#/cwfx") +
+      extLink("雪球公告", "https://xueqiu.com/S/" + pfx + encCode) +
       extLink(exName, exUrl) +
       "</div>";
   }
@@ -442,7 +447,7 @@
   function paint(box, ticker, cik) {
     var st = subs[cik];
     var h = "";
-    var name = (st && st.data && st.data.name) || (snap && snap.ciks[cik] && snap.ciks[cik].n) || (xbrl && xbrl.ciks[cik] && xbrl.ciks[cik].n) || ticker;
+    var name = (st && st.data && st.data.name) || (snap && snap.ciks && snap.ciks[cik] && snap.ciks[cik].n) || (xbrl && xbrl.ciks && xbrl.ciks[cik] && xbrl.ciks[cik].n) || ticker;
     var badge, badgeCls;
     if (filter === "xbrl") { badge = "SEC 官方 XBRL 数据"; badgeCls = "sec-b-cache"; }
     else if (!st || st.status === "loading") { badge = "正在直连 SEC EDGAR…"; badgeCls = ""; }
@@ -476,20 +481,26 @@
     } else if (st.status === "live" || st.status === "session_cache") {
       h += filingsHtml(cik, st.data.rows, filter);
     } else {
-      var sn = snap && snap.ciks[cik];
+      var sn = snap && snap.ciks && snap.ciks[cik];
+      var emb = null;
       if (!sn && SD.state && SD.state.data) {
-        var emb = (SD.state.data.stocks || []).filter(function (x) { return x.secFilings && x.secFilings.cik === cik; })[0];
+        emb = (SD.state.data.stocks || []).filter(function (x) { return x.secFilings && x.secFilings.cik === cik; })[0] || null;
         if (emb) sn = { n: emb.secFilings.name, f: emb.secFilings.filings, embedded: true };
       }
+      var snAt = (snap && snap.updatedAt) || (emb && emb.secFilings && emb.secFilings.updatedAt) || (SD.state && SD.state.data && SD.state.data.updatedAt) || "";
       h += '<div class="search-note">浏览器暂时无法直连 SEC EDGAR（' + esc(st.error || "网络错误") + "）。" +
-        (sn ? "以下为 GitHub 每日自动保存的 SEC 公告快照" + (snap.updatedAt ? "（" + esc(String(snap.updatedAt).slice(0, 10)) + "）" : "") + "。" : "可点击下方链接直接在 SEC 官网查看该公司的全部公告。") + "</div>";
+        (sn ? "以下为 GitHub 每日自动保存的 SEC 公告快照" + (snAt ? "（" + esc(String(snAt).slice(0, 10)) + "）" : "") + "。" : "可点击下方链接直接在 SEC 官网查看该公司的全部公告。") + "</div>";
       if (sn) h += filingsHtml(cik, sn.f || [], filter);
       h += '<div class="ext-links">' + extLink("SEC EDGAR 公司页面", companyUrl(cik)) + "</div>";
     }
     box.innerHTML = h;
   }
 
-  H.moduleHtml = moduleHtml;
+  var prevModule = H.moduleHtml;
+  H.moduleHtml = function (m, s) {
+    if (m === "sec") return moduleHtml(m, s);
+    return prevModule ? prevModule(m, s) : "";
+  };
 
   var prevAfter = H.afterRender;
   H.afterRender = function (s, info) {
@@ -508,16 +519,24 @@
     if (t.hasAttribute("data-sec-filter")) {
       filter = t.getAttribute("data-sec-filter");
       if (cik) {
+        var mySeq = ++seq;
         paint(box, ticker, cik);
-        if (filter !== "xbrl" && (!subs[cik] || subs[cik].status !== "live")) fetchSub(cik, false).then(function () { if (box.isConnected) paint(box, ticker, cik); });
+        if (filter !== "xbrl" && (!subs[cik] || subs[cik].status !== "live")) {
+          fetchSub(cik, false).then(function () {
+            if (mySeq === seq && box.isConnected && box.getAttribute("data-sec-ticker") === ticker) paint(box, ticker, cik);
+          });
+        }
       }
       return;
     }
     if (cik) {
+      var mySeq2 = ++seq;
       subs[cik] = null;
       try { sessionStorage.removeItem("sec.sub." + cik); } catch (err) {}
       paint(box, ticker, cik);
-      fetchSub(cik, true).then(function () { if (box.isConnected) paint(box, ticker, cik); });
+      fetchSub(cik, true).then(function () {
+        if (mySeq2 === seq && box.isConnected && box.getAttribute("data-sec-ticker") === ticker) paint(box, ticker, cik);
+      });
     }
   });
 })();

@@ -1,6 +1,6 @@
 {
- "updatedAt": "2026-12-29T21:14:08Z",
- "dataAsOf": "2026-12-29",
+ "updatedAt": "2026-12-30T01:06:36Z",
+ "dataAsOf": "2026-12-30",
  "stale": false,
  "lastError": null,
  "sources": {
@@ -17,7 +17,7 @@
   "krNewsroom": {
    "name": "SK hynix Newsroom",
    "url": "https://news.skhynix.com/en/",
-   "updatedAt": "2026-12-29T21:14:08Z"
+   "updatedAt": "2026-12-30T01:06:36Z"
   }
  },
  "note": "按公司分类的财报档案。美股季度与全年核心财务数字直接取自 SEC EDGAR 官方 XBRL（data/sec_xbrl_core.json / data/sec_xbrl_shards/）与 SEC 公告；SK 海力士数字取自公司官方英文新闻中心（news.skhynix.com）。英文原文摘录附官网原件链接。",
@@ -5078,6 +5078,684 @@
       ],
       "originalUrl": "https://www.sec.gov/Archives/edgar/data/1318605/000162828026003837/exhibit991.htm",
       "coverUrl": "https://www.sec.gov/Archives/edgar/data/1318605/000162828026003837/tsla-20260128.htm",
+      "originalLanguage": "en"
+     }
+    }
+   ]
+  },
+  {
+   "symbol": "SPCX",
+   "companyZh": "SpaceX",
+   "companyEn": "Space Exploration Technologies Corp.",
+   "market": "US",
+   "cik": "0001181412",
+   "profitCol": "净利润",
+   "marginCol": "毛利率",
+   "unit": "十亿美元",
+   "reports": [
+    {
+     "id": "SPCX-2026Q3-quarterly",
+     "symbol": "SPCX",
+     "companyZh": "SpaceX",
+     "companyEn": "Space Exploration Technologies Corp.",
+     "category": "quarterly",
+     "form": "10-Q",
+     "formLabel": "季报 10-Q",
+     "period": "2026 Q3",
+     "filingDate": "2026-10-22",
+     "periodEnd": "2026-09-30",
+     "summaryMode": "auto_xbrl",
+     "coreMetrics": [
+      {
+       "label": "营收",
+       "value": "146 亿美元",
+       "sub": "同比 +161.4%"
+      },
+      {
+       "label": "净利润",
+       "value": "44.0 亿美元"
+      },
+      {
+       "label": "稀释 EPS",
+       "value": "$0.35"
+      }
+     ],
+     "headlineZh": "2026 Q3 营收 146 亿美元，同比 +161.4%，净利润 44.0 亿美元。",
+     "detailZh": {
+      "summary": "基于 SEC EDGAR 官方 XBRL 自动整理（报告期截至 2026-09-30）：营收 146 亿美元，同比 +161.4%，净利润 44.0 亿美元，稀释 EPS $0.35。",
+      "highlights": [
+       "SEC XBRL 营收：146 亿美元，同比 +161.4%。",
+       "SEC XBRL 净利润：44.0 亿美元，稀释 EPS $0.35。"
+      ],
+      "segments": [],
+      "segmentsTitle": "业务要点",
+      "guidanceOrOutlook": [],
+      "risks": [],
+      "financialTable": [
+       {
+        "label": "报告期",
+        "value": "2026 Q3（截至 2026-09-30）",
+        "labelEn": "Period",
+        "valueEn": "2026 Q3 (ended 2026-09-30)"
+       },
+       {
+        "label": "营收（SEC XBRL）",
+        "value": "146 亿美元",
+        "labelEn": "Revenue (SEC XBRL)",
+        "valueEn": "$14.6B"
+       },
+       {
+        "label": "营收同比",
+        "value": "+161.4%",
+        "labelEn": "Revenue YoY",
+        "valueEn": "+161.4%"
+       },
+       {
+        "label": "净利润（SEC XBRL）",
+        "value": "44.0 亿美元",
+        "labelEn": "Net income (SEC XBRL)",
+        "valueEn": "$4.4B"
+       },
+       {
+        "label": "稀释每股收益（SEC XBRL）",
+        "value": "0.35 美元",
+        "labelEn": "Diluted EPS (SEC XBRL)",
+        "valueEn": "$0.35"
+       },
+       {
+        "label": "毛利率（Yahoo Finance）",
+        "value": "62.4%",
+        "labelEn": "GAAP gross margin (Yahoo Finance)",
+        "valueEn": "62.4%"
+       },
+       {
+        "label": "经营现金流（SEC XBRL）",
+        "value": "96.3 亿美元（由累计值推算）",
+        "labelEn": "Operating cash flow (SEC XBRL)",
+        "valueEn": "$9.6B (derived from YTD)"
+       },
+       {
+        "label": "现金及等价物（SEC XBRL，期末）",
+        "value": "513 亿美元",
+        "labelEn": "Cash & equivalents (SEC XBRL, period end)",
+        "valueEn": "$51.3B"
+       },
+       {
+        "label": "上年同期营收（SEC XBRL）",
+        "value": "55.8 亿美元",
+        "labelEn": "Revenue, prior-year quarter (SEC XBRL)",
+        "valueEn": "$5.6B"
+       },
+       {
+        "label": "上年同期净利润（SEC XBRL）",
+        "value": "−10.5 亿美元",
+        "labelEn": "Net income, prior-year quarter (SEC XBRL)",
+        "valueEn": "−$1.1B"
+       }
+      ],
+      "note": "财务数字取自 SEC EDGAR 官方 XBRL（data/sec_xbrl_core.json / data/sec_xbrl_shards/）。"
+     },
+     "originalEn": {
+      "title": "Space Exploration Technologies Corp. Form 10-Q for the quarterly period ended 2026-09-30",
+      "form": "10-Q",
+      "filingDate": "2026-10-22",
+      "periodEnd": "2026-09-30",
+      "accessionNumber": "0001628280-26-066880",
+      "cik": "0001181412",
+      "sourceLabel": "SEC EDGAR",
+      "keyFactsEn": [
+       "Space Exploration Technologies Corp. quarterly figures from SEC EDGAR XBRL (period ended 2026-09-30): Revenue $14.6B, Net income $4.4B.",
+       "Earnings release furnished on Form 8-K (Item 2.02,9.01) filed 2026-10-20, accession 0001628280-26-066482."
+      ],
+      "originalUrl": "https://www.sec.gov/Archives/edgar/data/1181412/000162828026066880/spcx-20260930.htm",
+      "earningsReleaseUrl": "https://www.sec.gov/Archives/edgar/data/1181412/000162828026066482/spcx-20261020.htm",
+      "originalLanguage": "en"
+     }
+    },
+    {
+     "id": "SPCX-2026Q3-release",
+     "symbol": "SPCX",
+     "companyZh": "SpaceX",
+     "companyEn": "Space Exploration Technologies Corp.",
+     "category": "earnings_release",
+     "form": "8-K",
+     "formLabel": "业绩快报 8-K",
+     "period": "2026 Q3",
+     "filingDate": "2026-10-20",
+     "periodEnd": "2026-09-30",
+     "summaryMode": "auto_xbrl",
+     "coreMetrics": [
+      {
+       "label": "营收",
+       "value": "146 亿美元",
+       "sub": "同比 +161.4%"
+      },
+      {
+       "label": "净利润",
+       "value": "44.0 亿美元"
+      },
+      {
+       "label": "稀释 EPS",
+       "value": "$0.35"
+      }
+     ],
+     "headlineZh": "2026 Q3 营收 146 亿美元，同比 +161.4%，净利润 44.0 亿美元。",
+     "detailZh": {
+      "summary": "业绩快报（8-K 附件 99.1，2026-10-20 提交）：基于 SEC EDGAR 官方 XBRL 自动整理（报告期截至 2026-09-30）：营收 146 亿美元，同比 +161.4%，净利润 44.0 亿美元，稀释 EPS $0.35。",
+      "highlights": [
+       "SEC XBRL 营收：146 亿美元，同比 +161.4%。",
+       "SEC XBRL 净利润：44.0 亿美元，稀释 EPS $0.35。"
+      ],
+      "segments": [],
+      "segmentsTitle": "业务要点",
+      "guidanceOrOutlook": [],
+      "risks": [],
+      "financialTable": [
+       {
+        "label": "报告期",
+        "value": "2026 Q3（截至 2026-09-30）",
+        "labelEn": "Period",
+        "valueEn": "2026 Q3 (ended 2026-09-30)"
+       },
+       {
+        "label": "营收（SEC XBRL）",
+        "value": "146 亿美元",
+        "labelEn": "Revenue (SEC XBRL)",
+        "valueEn": "$14.6B"
+       },
+       {
+        "label": "营收同比",
+        "value": "+161.4%",
+        "labelEn": "Revenue YoY",
+        "valueEn": "+161.4%"
+       },
+       {
+        "label": "净利润（SEC XBRL）",
+        "value": "44.0 亿美元",
+        "labelEn": "Net income (SEC XBRL)",
+        "valueEn": "$4.4B"
+       },
+       {
+        "label": "稀释每股收益（SEC XBRL）",
+        "value": "0.35 美元",
+        "labelEn": "Diluted EPS (SEC XBRL)",
+        "valueEn": "$0.35"
+       },
+       {
+        "label": "毛利率（Yahoo Finance）",
+        "value": "62.4%",
+        "labelEn": "GAAP gross margin (Yahoo Finance)",
+        "valueEn": "62.4%"
+       },
+       {
+        "label": "经营现金流（SEC XBRL）",
+        "value": "96.3 亿美元（由累计值推算）",
+        "labelEn": "Operating cash flow (SEC XBRL)",
+        "valueEn": "$9.6B (derived from YTD)"
+       },
+       {
+        "label": "现金及等价物（SEC XBRL，期末）",
+        "value": "513 亿美元",
+        "labelEn": "Cash & equivalents (SEC XBRL, period end)",
+        "valueEn": "$51.3B"
+       },
+       {
+        "label": "上年同期营收（SEC XBRL）",
+        "value": "55.8 亿美元",
+        "labelEn": "Revenue, prior-year quarter (SEC XBRL)",
+        "valueEn": "$5.6B"
+       },
+       {
+        "label": "上年同期净利润（SEC XBRL）",
+        "value": "−10.5 亿美元",
+        "labelEn": "Net income, prior-year quarter (SEC XBRL)",
+        "valueEn": "−$1.1B"
+       }
+      ],
+      "note": "财务数字取自 SEC EDGAR 官方 XBRL（data/sec_xbrl_core.json / data/sec_xbrl_shards/）；原文见 8-K 附件 99.1。"
+     },
+     "originalEn": {
+      "title": "Space Exploration Technologies Corp. Form 8-K Earnings Release (2026 Q3)",
+      "form": "8-K",
+      "items": "2.02,9.01",
+      "itemsZh": [
+       "2.02 业绩与财务状况公告",
+       "9.01 财务报表与附件"
+      ],
+      "filingDate": "2026-10-20",
+      "periodEnd": "2026-10-20",
+      "accessionNumber": "0001628280-26-066482",
+      "cik": "0001181412",
+      "exhibit": "EX-99.1",
+      "sourceLabel": "SEC EDGAR（8-K 附件 99.1 业绩新闻稿）",
+      "keyFactsEn": [
+       "Space Exploration Technologies Corp. Form 8-K earnings release (period ended 2026-09-30).",
+       "Form 8-K filed 2026-10-20; Item 2.02 Results of Operations and Financial Condition; Item 9.01 Financial Statements and Exhibits.",
+       "8-K cover document: https://www.sec.gov/Archives/edgar/data/1181412/000162828026066482/spcx-20261020.htm"
+      ],
+      "originalUrl": "https://www.sec.gov/Archives/edgar/data/1181412/000162828026066482/spcx-20261020.htm",
+      "coverUrl": "https://www.sec.gov/Archives/edgar/data/1181412/000162828026066482/spcx-20261020.htm",
+      "originalLanguage": "en"
+     }
+    },
+    {
+     "id": "SPCX-2026Q2-quarterly",
+     "symbol": "SPCX",
+     "companyZh": "SpaceX",
+     "companyEn": "Space Exploration Technologies Corp.",
+     "category": "quarterly",
+     "form": "10-Q",
+     "formLabel": "季报 10-Q",
+     "period": "2026 Q2",
+     "filingDate": "2026-08-04",
+     "periodEnd": "2026-06-30",
+     "summaryMode": "auto_xbrl",
+     "coreMetrics": [
+      {
+       "label": "营收",
+       "value": "78.1 亿美元",
+       "sub": "同比 +91.9%"
+      },
+      {
+       "label": "净利润",
+       "value": "−5.4 亿美元"
+      },
+      {
+       "label": "稀释 EPS",
+       "value": "−$0.09"
+      }
+     ],
+     "headlineZh": "2026 Q2 营收 78.1 亿美元，同比 +91.9%，净利润 −5.4 亿美元。",
+     "detailZh": {
+      "summary": "基于 SEC EDGAR 官方 XBRL 自动整理（报告期截至 2026-06-30）：营收 78.1 亿美元，同比 +91.9%，净利润 −5.4 亿美元，稀释 EPS $-0.09。",
+      "highlights": [
+       "SEC XBRL 营收：78.1 亿美元，同比 +91.9%。",
+       "SEC XBRL 净利润：−5.4 亿美元，稀释 EPS $-0.09。"
+      ],
+      "segments": [],
+      "segmentsTitle": "业务要点",
+      "guidanceOrOutlook": [],
+      "risks": [],
+      "financialTable": [
+       {
+        "label": "报告期",
+        "value": "2026 Q2（截至 2026-06-30）",
+        "labelEn": "Period",
+        "valueEn": "2026 Q2 (ended 2026-06-30)"
+       },
+       {
+        "label": "营收（SEC XBRL）",
+        "value": "78.1 亿美元",
+        "labelEn": "Revenue (SEC XBRL)",
+        "valueEn": "$7.8B"
+       },
+       {
+        "label": "营收同比",
+        "value": "+91.9%",
+        "labelEn": "Revenue YoY",
+        "valueEn": "+91.9%"
+       },
+       {
+        "label": "净利润（SEC XBRL）",
+        "value": "−5.4 亿美元",
+        "labelEn": "Net income (SEC XBRL)",
+        "valueEn": "−$541M"
+       },
+       {
+        "label": "稀释每股收益（SEC XBRL）",
+        "value": "−0.09 美元",
+        "labelEn": "Diluted EPS (SEC XBRL)",
+        "valueEn": "-$0.09"
+       },
+       {
+        "label": "毛利率（Yahoo Finance）",
+        "value": "55.3%",
+        "labelEn": "GAAP gross margin (Yahoo Finance)",
+        "valueEn": "55.3%"
+       },
+       {
+        "label": "现金及等价物（SEC XBRL，期末）",
+        "value": "935 亿美元",
+        "labelEn": "Cash & equivalents (SEC XBRL, period end)",
+        "valueEn": "$93.5B"
+       },
+       {
+        "label": "上年同期营收（SEC XBRL）",
+        "value": "40.7 亿美元",
+        "labelEn": "Revenue, prior-year quarter (SEC XBRL)",
+        "valueEn": "$4.1B"
+       },
+       {
+        "label": "上年同期净利润（SEC XBRL）",
+        "value": "−10.1 亿美元",
+        "labelEn": "Net income, prior-year quarter (SEC XBRL)",
+        "valueEn": "−$1.0B"
+       }
+      ],
+      "note": "财务数字取自 SEC EDGAR 官方 XBRL（data/sec_xbrl_core.json / data/sec_xbrl_shards/）。"
+     },
+     "originalEn": {
+      "title": "Space Exploration Technologies Corp. Form 10-Q for the quarterly period ended 2026-06-30",
+      "form": "10-Q",
+      "filingDate": "2026-08-04",
+      "periodEnd": "2026-06-30",
+      "accessionNumber": "0001628280-26-052535",
+      "cik": "0001181412",
+      "sourceLabel": "SEC EDGAR",
+      "keyFactsEn": [
+       "Space Exploration Technologies Corp. quarterly figures from SEC EDGAR XBRL (period ended 2026-06-30): Revenue $7.8B, Net income −$541M.",
+       "Earnings release furnished on Form 8-K (Item 2.02,9.01) filed 2026-08-04, accession 0001628280-26-052515."
+      ],
+      "originalUrl": "https://www.sec.gov/Archives/edgar/data/1181412/000162828026052535/spcx-20260630.htm",
+      "earningsReleaseUrl": "https://www.sec.gov/Archives/edgar/data/1181412/000162828026052515/earningsreleaseq22608042.htm",
+      "originalLanguage": "en"
+     }
+    },
+    {
+     "id": "SPCX-2026Q2-release",
+     "symbol": "SPCX",
+     "companyZh": "SpaceX",
+     "companyEn": "Space Exploration Technologies Corp.",
+     "category": "earnings_release",
+     "form": "8-K",
+     "formLabel": "业绩快报 8-K",
+     "period": "2026 Q2",
+     "filingDate": "2026-08-04",
+     "periodEnd": "2026-06-30",
+     "summaryMode": "auto_xbrl",
+     "coreMetrics": [
+      {
+       "label": "营收",
+       "value": "78.1 亿美元",
+       "sub": "同比 +91.9%"
+      },
+      {
+       "label": "净利润",
+       "value": "−5.4 亿美元"
+      },
+      {
+       "label": "稀释 EPS",
+       "value": "−$0.09"
+      }
+     ],
+     "headlineZh": "2026 Q2 营收 78.1 亿美元，同比 +91.9%，净利润 −5.4 亿美元。",
+     "detailZh": {
+      "summary": "业绩快报（8-K 附件 99.1，2026-08-04 提交）：基于 SEC EDGAR 官方 XBRL 自动整理（报告期截至 2026-06-30）：营收 78.1 亿美元，同比 +91.9%，净利润 −5.4 亿美元，稀释 EPS $-0.09。",
+      "highlights": [
+       "SEC XBRL 营收：78.1 亿美元，同比 +91.9%。",
+       "SEC XBRL 净利润：−5.4 亿美元，稀释 EPS $-0.09。"
+      ],
+      "segments": [],
+      "segmentsTitle": "业务要点",
+      "guidanceOrOutlook": [],
+      "risks": [],
+      "financialTable": [
+       {
+        "label": "报告期",
+        "value": "2026 Q2（截至 2026-06-30）",
+        "labelEn": "Period",
+        "valueEn": "2026 Q2 (ended 2026-06-30)"
+       },
+       {
+        "label": "营收（SEC XBRL）",
+        "value": "78.1 亿美元",
+        "labelEn": "Revenue (SEC XBRL)",
+        "valueEn": "$7.8B"
+       },
+       {
+        "label": "营收同比",
+        "value": "+91.9%",
+        "labelEn": "Revenue YoY",
+        "valueEn": "+91.9%"
+       },
+       {
+        "label": "净利润（SEC XBRL）",
+        "value": "−5.4 亿美元",
+        "labelEn": "Net income (SEC XBRL)",
+        "valueEn": "−$541M"
+       },
+       {
+        "label": "稀释每股收益（SEC XBRL）",
+        "value": "−0.09 美元",
+        "labelEn": "Diluted EPS (SEC XBRL)",
+        "valueEn": "-$0.09"
+       },
+       {
+        "label": "毛利率（Yahoo Finance）",
+        "value": "55.3%",
+        "labelEn": "GAAP gross margin (Yahoo Finance)",
+        "valueEn": "55.3%"
+       },
+       {
+        "label": "现金及等价物（SEC XBRL，期末）",
+        "value": "935 亿美元",
+        "labelEn": "Cash & equivalents (SEC XBRL, period end)",
+        "valueEn": "$93.5B"
+       },
+       {
+        "label": "上年同期营收（SEC XBRL）",
+        "value": "40.7 亿美元",
+        "labelEn": "Revenue, prior-year quarter (SEC XBRL)",
+        "valueEn": "$4.1B"
+       },
+       {
+        "label": "上年同期净利润（SEC XBRL）",
+        "value": "−10.1 亿美元",
+        "labelEn": "Net income, prior-year quarter (SEC XBRL)",
+        "valueEn": "−$1.0B"
+       }
+      ],
+      "note": "财务数字取自 SEC EDGAR 官方 XBRL（data/sec_xbrl_core.json / data/sec_xbrl_shards/）；原文见 8-K 附件 99.1。"
+     },
+     "originalEn": {
+      "title": "Space Exploration Technologies Corp. Form 8-K Earnings Release (2026 Q2)",
+      "form": "8-K",
+      "items": "2.02,9.01",
+      "itemsZh": [
+       "2.02 业绩与财务状况公告",
+       "9.01 财务报表与附件"
+      ],
+      "filingDate": "2026-08-04",
+      "periodEnd": "2026-08-04",
+      "accessionNumber": "0001628280-26-052515",
+      "cik": "0001181412",
+      "exhibit": "EX-99.1",
+      "sourceLabel": "SEC EDGAR（8-K 附件 99.1 业绩新闻稿）",
+      "keyFactsEn": [
+       "Space Exploration Technologies Corp. Form 8-K earnings release (period ended 2026-06-30).",
+       "Form 8-K filed 2026-08-04; Item 2.02 Results of Operations and Financial Condition; Item 9.01 Financial Statements and Exhibits.",
+       "8-K cover document: https://www.sec.gov/Archives/edgar/data/1181412/000162828026052515/spcx-20260804.htm"
+      ],
+      "originalUrl": "https://www.sec.gov/Archives/edgar/data/1181412/000162828026052515/earningsreleaseq22608042.htm",
+      "coverUrl": "https://www.sec.gov/Archives/edgar/data/1181412/000162828026052515/spcx-20260804.htm",
+      "originalLanguage": "en"
+     }
+    },
+    {
+     "id": "SPCX-2026Q1-quarterly",
+     "symbol": "SPCX",
+     "companyZh": "SpaceX",
+     "companyEn": "Space Exploration Technologies Corp.",
+     "category": "quarterly",
+     "form": "10-Q",
+     "formLabel": "季报 10-Q",
+     "period": "2026 Q1",
+     "filingDate": null,
+     "periodEnd": "2026-03-31",
+     "summaryMode": "auto_xbrl",
+     "coreMetrics": [
+      {
+       "label": "营收",
+       "value": "46.9 亿美元",
+       "sub": "同比 —"
+      },
+      {
+       "label": "净利润",
+       "value": "−42.8 亿美元"
+      },
+      {
+       "label": "毛利率",
+       "value": "49.1%"
+      }
+     ],
+     "headlineZh": "2026 Q1 营收 —，净利润 —。",
+     "detailZh": {
+      "summary": "基于 SEC EDGAR 官方 XBRL 自动整理（报告期截至 2026-03-31）：营收 —，净利润 —。",
+      "highlights": [
+       "SEC XBRL 营收：—。",
+       "SEC XBRL 净利润：—。"
+      ],
+      "segments": [],
+      "segmentsTitle": "业务要点",
+      "guidanceOrOutlook": [],
+      "risks": [],
+      "financialTable": [
+       {
+        "label": "报告期",
+        "value": "2026 Q1（截至 2026-03-31）",
+        "labelEn": "Period",
+        "valueEn": "2026 Q1 (ended 2026-03-31)"
+       },
+       {
+        "label": "营收（Yahoo Finance）",
+        "value": "46.9 亿美元",
+        "labelEn": "Revenue (Yahoo Finance)",
+        "valueEn": "$4.694 billion"
+       },
+       {
+        "label": "营收同比",
+        "value": "—",
+        "labelEn": "Revenue YoY",
+        "valueEn": "—"
+       },
+       {
+        "label": "净利润（Yahoo Finance）",
+        "value": "−42.8 亿美元",
+        "labelEn": "Net income",
+        "valueEn": "-42.8 亿"
+       },
+       {
+        "label": "稀释每股收益（GAAP）",
+        "value": "−0.41 美元",
+        "labelEn": "Diluted EPS (GAAP)",
+        "valueEn": "$-0.41"
+       },
+       {
+        "label": "毛利率（Yahoo Finance）",
+        "value": "49.1%",
+        "labelEn": "GAAP gross margin (Yahoo Finance)",
+        "valueEn": "49.1%"
+       }
+      ],
+      "note": "财务数字取自 SEC EDGAR 官方 XBRL（data/sec_xbrl_core.json / data/sec_xbrl_shards/）。"
+     },
+     "originalEn": {
+      "title": "Space Exploration Technologies Corp. Form 10-Q for the quarterly period ended 2026-03-31",
+      "form": "10-Q",
+      "filingDate": null,
+      "periodEnd": "2026-03-31",
+      "accessionNumber": null,
+      "cik": "0001181412",
+      "sourceLabel": "SEC EDGAR",
+      "keyFactsEn": [
+       "Space Exploration Technologies Corp. quarterly figures from SEC EDGAR XBRL (period ended 2026-03-31): Revenue —, Net income —."
+      ],
+      "originalUrl": "https://www.sec.gov/edgar/browse/?CIK=0001181412",
+      "earningsReleaseUrl": null,
+      "originalLanguage": "en"
+     }
+    },
+    {
+     "id": "SPCX-2025Q4-quarterly",
+     "symbol": "SPCX",
+     "companyZh": "SpaceX",
+     "companyEn": "Space Exploration Technologies Corp.",
+     "category": "quarterly",
+     "form": "10-K",
+     "formLabel": "季报 · 全年 10-K",
+     "period": "2025 Q4",
+     "filingDate": null,
+     "periodEnd": "2025-12-31",
+     "summaryMode": "auto_xbrl",
+     "coreMetrics": [
+      {
+       "label": "营收",
+       "value": "49.6 亿美元",
+       "sub": "同比 —"
+      },
+      {
+       "label": "净利润",
+       "value": "−23.5 亿美元"
+      },
+      {
+       "label": "毛利率",
+       "value": "49.6%"
+      }
+     ],
+     "headlineZh": "2025 Q4 营收 —，净利润 —。",
+     "detailZh": {
+      "summary": "基于 SEC EDGAR 官方 XBRL 自动整理（报告期截至 2025-12-31）：营收 —，净利润 —。",
+      "highlights": [
+       "SEC XBRL 营收：—。",
+       "SEC XBRL 净利润：—。"
+      ],
+      "segments": [],
+      "segmentsTitle": "业务要点",
+      "guidanceOrOutlook": [],
+      "risks": [],
+      "financialTable": [
+       {
+        "label": "报告期",
+        "value": "2025 Q4（截至 2025-12-31）",
+        "labelEn": "Period",
+        "valueEn": "2025 Q4 (ended 2025-12-31)"
+       },
+       {
+        "label": "营收（Yahoo Finance）",
+        "value": "49.6 亿美元",
+        "labelEn": "Revenue (Yahoo Finance)",
+        "valueEn": "$4.96 billion"
+       },
+       {
+        "label": "营收同比",
+        "value": "—",
+        "labelEn": "Revenue YoY",
+        "valueEn": "—"
+       },
+       {
+        "label": "净利润（Yahoo Finance）",
+        "value": "−23.5 亿美元",
+        "labelEn": "Net income",
+        "valueEn": "-23.5 亿"
+       },
+       {
+        "label": "稀释每股收益（GAAP）",
+        "value": "0.38 美元",
+        "labelEn": "Diluted EPS (GAAP)",
+        "valueEn": "$0.38"
+       },
+       {
+        "label": "毛利率（Yahoo Finance）",
+        "value": "49.6%",
+        "labelEn": "GAAP gross margin (Yahoo Finance)",
+        "valueEn": "49.6%"
+       }
+      ],
+      "note": "第四季度业绩包含在年报 10-K 中（公司不单独提交第四季度 10-Q）；财务数字取自 SEC EDGAR 官方 XBRL。"
+     },
+     "originalEn": {
+      "title": "Space Exploration Technologies Corp. Form 10-K for the fiscal year ended 2025-12-31 (includes fourth-quarter results)",
+      "form": "10-K",
+      "filingDate": null,
+      "periodEnd": "2025-12-31",
+      "accessionNumber": null,
+      "cik": "0001181412",
+      "sourceLabel": "SEC EDGAR",
+      "keyFactsEn": [
+       "Space Exploration Technologies Corp. quarterly figures from SEC EDGAR XBRL (period ended 2025-12-31): Revenue —, Net income —."
+      ],
+      "originalUrl": "https://www.sec.gov/edgar/browse/?CIK=0001181412",
+      "earningsReleaseUrl": null,
       "originalLanguage": "en"
      }
     }

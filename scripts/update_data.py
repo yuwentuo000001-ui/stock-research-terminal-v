@@ -866,7 +866,19 @@ def update_one(cfg, stock, fx_usdkrw, yf, sec_xbrl_ciks, now_iso):
     try:
         cal = tk.calendar or {}
         eds = cal.get("Earnings Date") or []
-        future = [d for d in eds if isinstance(d, dt.date) and d >= dt.date.today() - dt.timedelta(days=1)]
+        ex_today = dt.datetime.now(exchange_tz_for(ticker, info)).date()
+        cutoff = ex_today - dt.timedelta(days=1)
+        future = []
+        for d in eds:
+            if isinstance(d, dt.datetime):
+                d = d.date()
+            elif hasattr(d, "date") and callable(d.date):
+                try:
+                    d = d.date()
+                except Exception:
+                    continue
+            if isinstance(d, dt.date) and d >= cutoff:
+                future.append(d)
         if future:
             d0 = future[0]
             est = "（预计）" if cal.get("Is Earnings Date Estimate") else ""
@@ -1030,6 +1042,13 @@ def main():
 
     valid_cfgs = [cfg for cfg in watch if cfg.get("ticker")]
 
+    def _lookup_cik(tk_str):
+        u = str(tk_str or "").strip().upper()
+        for v in (u, u.replace(".", "-"), u.replace("-", ".")):
+            if v in sec_cik_map:
+                return sec_cik_map[v]
+        return ""
+
     def _run_one(cfg):
         t = cfg["ticker"]
         stock = by_ticker.get(t) or blank_stock(cfg)
@@ -1037,17 +1056,8 @@ def main():
             if cfg.get(k):
                 stock[k] = cfg[k]
         stock["tvSymbol"] = tv_symbol(cfg)
-        log(f"[{t}] 更新中…")
-        ok = False
-        try:
-            ok = bool(update_one(cfg, stock, fx_usdkrw, yf, sec_xbrl_ciks, now_iso))
-        except Exception as e:
-            log(f"    [error] {t} 更新失败，保留原数据: {e!r}")
-            stock["stale"] = True
-            stock["lastError"] = f"更新异常: {e}"
-            stock["dataAsOf"] = stock.get("lastCloseDate") or dt.datetime.now(CN_TZ).date().isoformat()
-        # 统一由 update_data.py 合并 data/sec_filings.json，避免与 build_sec.py 双写 data/stocks.json
-        cik_raw = str(cfg.get("cik") or sec_cik_map.get(str(t).upper()) or "").strip()
+        # 在 update_one 之前合并 data/sec_filings.json，确保新增美股首轮即可做 SEC 财季对齐与来源展示
+        cik_raw = str(cfg.get("cik") or _lookup_cik(t) or "").strip()
         cik10 = cik_raw.zfill(10) if cik_raw.isdigit() else ""
         if cik10 and cik10 in sec_filings_ciks:
             snap_c = sec_filings_ciks[cik10]
@@ -1060,6 +1070,15 @@ def main():
                     "updatedAt": sec_filings_ts or now_iso,
                     "filings": new_filings,
                 }
+        log(f"[{t}] 更新中…")
+        ok = False
+        try:
+            ok = bool(update_one(cfg, stock, fx_usdkrw, yf, sec_xbrl_ciks, now_iso))
+        except Exception as e:
+            log(f"    [error] {t} 更新失败，保留原数据: {e!r}")
+            stock["stale"] = True
+            stock["lastError"] = f"更新异常: {e}"
+            stock["dataAsOf"] = stock.get("lastCloseDate") or dt.datetime.now(CN_TZ).date().isoformat()
         return t, stock, ok
 
     any_ok = False

@@ -10,7 +10,7 @@
   var ARCH_URL = "https://www.bls.gov/bls/news-release/cpi.htm";
   var API_URL = "https://api.bls.gov/publicAPI/v1/timeseries/data/";
 
-  var data = null, loading = null;
+  var data = null, loading = null, reqSeq = 0;
   var ui = { year: "all", status: "all", kind: "all" };
   var modal = null, modalState = null, lastFocus = null;
   var LS_COLLAPSE = "stockDashboardCpiCollapse";
@@ -29,17 +29,27 @@
 
   function esc(s) { return SD.esc(s); }
   function safeUrl(u) { return /^https?:\/\//i.test(u || "") ? u : "#"; }
-  function translateUrl(u) { return "https://translate.google.com/translate?sl=en&tl=zh-CN&u=" + encodeURIComponent(u); }
+  function translateUrl(u) {
+    var s = safeUrl(u);
+    return s === "#" ? "#" : "https://translate.google.com/translate?sl=en&tl=zh-CN&u=" + encodeURIComponent(s);
+  }
   function nn(v) { return v === null || v === undefined; }
 
   function load(force) {
     if (data && !force) return Promise.resolve(data);
     if (!loading || force) {
+      var mySeq = ++reqSeq;
       var req = SD.fetchJson ? SD.fetchJson("data/cpi.json", { force: !!force }) : fetch("data/cpi.json", { cache: force ? "reload" : "no-cache" }).then(function (r) {
         if (!r.ok) throw new Error("HTTP " + r.status);
         return r.json();
       });
-      loading = req.then(function (d) { data = d; return d; }, function (e) { loading = null; throw e; });
+      loading = req.then(function (d) {
+        if (mySeq === reqSeq) data = d;
+        return data || d;
+      }, function (e) {
+        if (mySeq === reqSeq) loading = null;
+        throw e;
+      });
     }
     return loading;
   }
@@ -55,8 +65,10 @@
 
   function bjToday() {
     try {
-      return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Shanghai", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
-    } catch (e) { return new Date().toISOString().slice(0, 10); }
+      var p = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Shanghai", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+      if (/^\d{4}-\d{2}-\d{2}$/.test(p)) return p;
+    } catch (e) {}
+    return new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10);
   }
   function daysUntil(m) {
     var a = Date.parse(bjToday() + "T00:00:00Z"), b = Date.parse(m.beijing.beijingDate + "T00:00:00Z");
@@ -66,6 +78,7 @@
     if (isReleased(m)) return "";
     if (isPending(m)) return "数据待发布";
     var d = daysUntil(m);
+    if (!isFinite(d)) return "待定";
     if (d <= 0) return "今天公布";
     if (d === 1) return "明天公布";
     return "还有 " + d + " 天";
@@ -149,8 +162,8 @@
   }
 
   function filterGroup(label, key, opts) {
-    return '<div class="fomc-fgroup"><span class="fomc-flabel">' + label + '</span><div class="filters">' + opts.map(function (o) {
-      return '<button type="button" data-cpi-filter="' + key + '" data-val="' + o[0] + '" aria-pressed="' + (ui[key] === o[0]) + '">' + o[1] + "</button>";
+    return '<div class="fomc-fgroup"><span class="fomc-flabel">' + esc(label) + '</span><div class="filters">' + opts.map(function (o) {
+      return '<button type="button" data-cpi-filter="' + esc(key) + '" data-val="' + esc(o[0]) + '" aria-pressed="' + (ui[key] === o[0]) + '">' + esc(o[1]) + "</button>";
     }).join("") + "</div></div>";
   }
   function yearOptions() {
@@ -369,9 +382,9 @@
     return '<div class="fomc-decision"><div class="fomc-top"><span class="fomc-badge fomc-b-upcoming">未公布</span><span class="fomc-count">' + esc(countdownText(m)) + "</span></div>" +
       '<div class="fomc-dec-grid">' +
       '<div><span class="k">数据所属月份</span><b>' + esc(m.refLabel) + "</b></div>" +
-      '<div><span class="k">美国公布时间</span><b>' + esc(m.releaseDate) + " 08:30 " + esc(m.beijing.usTimeZone || "") + "</b></div>" +
+      '<div><span class="k">美国公布时间</span><b>' + esc(m.releaseDate) + " " + esc(m.releaseTimeEt || "08:30") + " " + esc(m.beijing.usTimeZone || "") + "</b></div>" +
       '<div><span class="k">北京公布时间</span><b>' + esc(slash(m.beijing.beijingDate) + " " + m.beijing.beijingTime) + "</b></div>" +
-      '<div><span class="k">倒计时</span><b>' + esc(isPending(m) ? "数据待发布" : d <= 0 ? "今天" : d + " 天") + "</b></div>" +
+      '<div><span class="k">倒计时</span><b>' + esc(isPending(m) ? "数据待发布" : !isFinite(d) ? "待定" : d <= 0 ? "今天" : d + " 天") + "</b></div>" +
       "</div>" +
       '<div class="fomc-pending fomc-pending-lg">' + (isPending(m) ? "已到公布时间，官方数据待同步" : "暂时未公布数据") + "</div></div>" +
       '<div class="em-actions">' + linkBtn("BLS CPI 官方发布日程", SCHED_URL, true) + (data.scheduleArchiveUrl ? linkBtn("Internet Archive 日程快照", data.scheduleArchiveUrl) : "") + "</div>";
@@ -475,8 +488,10 @@
       }
       highlight(id);
       document.querySelectorAll(".fomc-node.is-active[data-cpi-node]").forEach(function (n) { n.classList.remove("is-active"); });
-      var activeNode = (host || document).querySelector('[data-cpi-node="' + String(id).replace(/"/g, "") + '"]');
-      if (activeNode) activeNode.classList.add("is-active");
+      var allNodes = (host || document).querySelectorAll("[data-cpi-node]");
+      for (var ni = 0; ni < allNodes.length; ni++) {
+        if (allNodes[ni].getAttribute("data-cpi-node") === String(id)) { allNodes[ni].classList.add("is-active"); break; }
+      }
       return;
     }
     openModal(id);
@@ -499,7 +514,7 @@
     load().then(function () {
       for (var i = 0; i < boxes.length; i++) if (boxes[i].isConnected) paint(boxes[i]);
     }, function (err) {
-      for (var i = 0; i < boxes.length; i++) boxes[i].innerHTML = '<div class="search-note">无法加载 data/cpi.json（' + esc(err.message) + '）。可直接查看 <a href="' + esc(SCHED_URL) + '" target="_blank" rel="noopener noreferrer">BLS CPI 官方发布日程 ↗</a>。</div>';
+      for (var i = 0; i < boxes.length; i++) if (boxes[i].isConnected) boxes[i].innerHTML = '<div class="search-note">无法加载 data/cpi.json（' + esc(err.message) + '）。可直接查看 <a href="' + esc(SCHED_URL) + '" target="_blank" rel="noopener noreferrer">BLS CPI 官方发布日程 ↗</a>。</div>';
     });
   };
 

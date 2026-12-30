@@ -110,7 +110,8 @@ def dump_stocks(data) -> str:
         body = ",\n".join("        [" + ", ".join(x.strip() for x in r.split(",")) + "]" for r in rows)
         return '"ohlcv": [\n' + body + "\n      ]"
 
-    return re.sub(r'"ohlcv": \[(.*?)\n      \]', compact, text, flags=re.S)
+    # 仅匹配标准 indent=2 序列化出的多行非空二维数组，避免 "ohlcv": [] 跨行吞掉后续股票
+    return re.sub(r'"ohlcv": \[\n((?:        \[[^\[\]]*\],?\n)+)      \]', compact, text)
 
 
 def http_get_bytes(
@@ -131,11 +132,21 @@ def http_get_bytes(
             req = urllib.request.Request(url, data=data, headers=h)
             with urllib.request.urlopen(req, timeout=timeout) as r:
                 raw = r.read()
-                if r.headers.get("Content-Encoding") == "gzip" or raw[:2] == b"\x1f\x8b":
+                ce = (r.headers.get("Content-Encoding") or "").lower()
+                if ce == "gzip" or raw[:2] == b"\x1f\x8b":
                     try:
                         raw = gzip.decompress(raw)
                     except OSError:
                         pass
+                elif ce == "deflate":
+                    import zlib
+                    try:
+                        raw = zlib.decompress(raw)
+                    except zlib.error:
+                        try:
+                            raw = zlib.decompress(raw, -zlib.MAX_WBITS)
+                        except zlib.error:
+                            pass
                 return r.status, raw
         except urllib.error.HTTPError as e:
             if e.code in no_retry_codes:

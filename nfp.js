@@ -9,7 +9,7 @@
   var SCHED_URL = "https://www.bls.gov/schedule/news_release/empsit.htm";
   var ARCH_URL = "https://www.bls.gov/bls/news-release/empsit.htm";
 
-  var data = null, loading = null;
+  var data = null, loading = null, reqSeq = 0;
   var ui = { year: "all", status: "all", kind: "all" };
   var modal = null, modalState = null, lastFocus = null;
   var LS_COLLAPSE = "stockDashboardNfpCollapse";
@@ -28,16 +28,27 @@
 
   function esc(s) { return SD.esc(s); }
   function safeUrl(u) { return /^https?:\/\//i.test(u || "") ? u : "#"; }
-  function translateUrl(u) { return "https://translate.google.com/translate?sl=en&tl=zh-CN&u=" + encodeURIComponent(u); }
+  function translateUrl(u) {
+    var s = safeUrl(u);
+    return s === "#" ? "#" : "https://translate.google.com/translate?sl=en&tl=zh-CN&u=" + encodeURIComponent(s);
+  }
+  function isNum(v) { return typeof v === "number" && isFinite(v); }
 
   function load(force) {
     if (data && !force) return Promise.resolve(data);
     if (!loading || force) {
+      var mySeq = ++reqSeq;
       var req = SD.fetchJson ? SD.fetchJson("data/nfp.json", { force: !!force }) : fetch("data/nfp.json", { cache: force ? "reload" : "no-cache" }).then(function (r) {
         if (!r.ok) throw new Error("HTTP " + r.status);
         return r.json();
       });
-      loading = req.then(function (d) { data = d; return d; }, function (e) { loading = null; throw e; });
+      loading = req.then(function (d) {
+        if (mySeq === reqSeq) data = d;
+        return data || d;
+      }, function (e) {
+        if (mySeq === reqSeq) loading = null;
+        throw e;
+      });
     }
     return loading;
   }
@@ -54,8 +65,10 @@
 
   function bjToday() {
     try {
-      return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Shanghai", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
-    } catch (e) { return new Date().toISOString().slice(0, 10); }
+      var p = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Shanghai", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+      if (/^\d{4}-\d{2}-\d{2}$/.test(p)) return p;
+    } catch (e) {}
+    return new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10);
   }
   function daysUntil(m) {
     var a = Date.parse(bjToday() + "T00:00:00Z"), b = Date.parse(m.beijing.beijingDate + "T00:00:00Z");
@@ -65,6 +78,7 @@
     if (isReleased(m)) return "";
     if (isPending(m)) return "数据待发布";
     var d = daysUntil(m);
+    if (!isFinite(d)) return "待定";
     if (d <= 0) return "今天公布";
     if (d === 1) return "明天公布";
     return "还有 " + d + " 天";
@@ -73,11 +87,11 @@
   function bjText(m) { return "北京时间 " + slash(m.beijing.beijingDate) + " " + m.beijing.beijingTime; }
   function usText(m) { return "美国 " + m.usDateText + " 美东 " + (m.releaseTimeEt || "08:30") + " " + (m.beijing.usTimeZone || ""); }
   function sign(v) { return v > 0 ? "+" : v < 0 ? "−" : ""; }
-  function fmtK(k) { if (k === null || k === undefined) return "—"; var r = Math.round(k * 10) / 10; return sign(r) + (Math.abs(r) % 1 ? Math.abs(r).toFixed(1) : String(Math.abs(r))) + "K"; }
-  function fmtWan(k) { if (k === null || k === undefined) return "—"; return sign(k) + (Math.abs(k) / 10).toFixed(1) + " 万"; }
+  function fmtK(k) { if (!isNum(k)) return "—"; var r = Math.round(k * 10) / 10; return sign(r) + (Math.abs(r) % 1 ? Math.abs(r).toFixed(1) : String(Math.abs(r))) + "K"; }
+  function fmtWan(k) { if (!isNum(k)) return "—"; return sign(k) + (Math.abs(k) / 10).toFixed(1) + " 万"; }
   function changeText(m) { return fmtWan(m.payrollChangeK) + "（" + fmtK(m.payrollChangeK) + "）"; }
-  function pct(v) { return v === null || v === undefined ? "—" : v.toFixed(1) + "%"; }
-  function signedPct(v) { return v === null || v === undefined ? "—" : sign(v) + Math.abs(v).toFixed(1) + "%"; }
+  function pct(v) { return !isNum(v) ? "—" : v.toFixed(1) + "%"; }
+  function signedPct(v) { return !isNum(v) ? "—" : sign(v) + Math.abs(v).toFixed(1) + "%"; }
   function momText(m) {
     if (m.aheMomLittleChanged) return "基本持平";
     return signedPct(m.aheMomPct);
@@ -87,7 +101,7 @@
   function strengthOf(m) {
     if (m.strength === "strong" || m.strength === "moderate" || m.strength === "weak") return m.strength;
     var k = m.payrollChangeK;
-    if (k === null || k === undefined) return "";
+    if (!isNum(k)) return "";
     return k >= 150 ? "strong" : k >= 50 ? "moderate" : "weak";
   }
 
@@ -103,9 +117,9 @@
     if (last) {
       h += '<div class="fomc-sum-item"><span class="k">最新非农新增（' + esc(last.refLabel) + '非农）</span><span class="v nfp-v-' + esc(strengthOf(last)) + '">' + esc(fmtWan(last.payrollChangeK)) + '（' + esc(fmtK(last.payrollChangeK)) + '）</span>' +
         '<span class="s">' + esc(last.usDateText) + "公布 · 首次公布值" +
-        (last.payrollChangeRevisedK !== null && last.payrollChangeRevisedK !== undefined && Math.abs(last.payrollChangeRevisedK - last.payrollChangeK) >= 0.5 ? " · 修正后 " + esc(fmtK(last.payrollChangeRevisedK)) : "") + "</span></div>";
+        (isNum(last.payrollChangeRevisedK) && isNum(last.payrollChangeK) && Math.abs(last.payrollChangeRevisedK - last.payrollChangeK) >= 0.5 ? " · 修正后 " + esc(fmtK(last.payrollChangeRevisedK)) : "") + "</span></div>";
       h += '<div class="fomc-sum-item"><span class="k">失业率</span><span class="v">' + esc(pct(last.unemploymentRate)) + "</span>" +
-        '<span class="s">平均时薪 ' + (last.aheLevel !== null && last.aheLevel !== undefined ? "$" + last.aheLevel.toFixed(2) : "—") + " · 同比 " + esc(signedPct(last.aheYoyPct)) + "</span></div>";
+        '<span class="s">平均时薪 ' + (isNum(last.aheLevel) ? "$" + last.aheLevel.toFixed(2) : "—") + " · 同比 " + esc(signedPct(last.aheYoyPct)) + "</span></div>";
     }
     if (nx) {
       h += '<div class="fomc-sum-item"><span class="k">下次公布（' + esc(nx.refLabel) + '非农）</span><span class="v">' + esc(bjText(nx)) + '</span><span class="s">' + esc(usText(nx)) + " · " + esc(countdownText(nx)) + "</span></div>";
@@ -144,8 +158,8 @@
   }
 
   function filterGroup(label, key, opts) {
-    return '<div class="fomc-fgroup"><span class="fomc-flabel">' + label + '</span><div class="filters">' + opts.map(function (o) {
-      return '<button type="button" data-nfp-filter="' + key + '" data-val="' + o[0] + '" aria-pressed="' + (ui[key] === o[0]) + '">' + o[1] + "</button>";
+    return '<div class="fomc-fgroup"><span class="fomc-flabel">' + esc(label) + '</span><div class="filters">' + opts.map(function (o) {
+      return '<button type="button" data-nfp-filter="' + esc(key) + '" data-val="' + esc(o[0]) + '" aria-pressed="' + (ui[key] === o[0]) + '">' + esc(o[1]) + "</button>";
     }).join("") + "</div></div>";
   }
   function yearOptions() {
@@ -175,21 +189,21 @@
 
   function revPairPct(initVal, revVal, signed) {
     var f = signed ? signedPct : pct;
-    if (initVal === null || initVal === undefined) return "—";
-    if (revVal !== null && revVal !== undefined && Math.abs(revVal - initVal) >= 0.05) {
+    if (!isNum(initVal)) return "—";
+    if (isNum(revVal) && Math.abs(revVal - initVal) >= 0.05) {
       return "初值 " + f(initVal) + " · BLS 最新修正 " + f(revVal);
     }
     return f(initVal);
   }
   function revPairUsd(initVal, revVal) {
-    if (initVal === null || initVal === undefined) return "—";
-    if (revVal !== null && revVal !== undefined && Math.abs(revVal - initVal) >= 0.005) {
+    if (!isNum(initVal)) return "—";
+    if (isNum(revVal) && Math.abs(revVal - initVal) >= 0.005) {
       return "初值 $" + initVal.toFixed(2) + " · BLS 最新修正 $" + revVal.toFixed(2);
     }
     return "$" + initVal.toFixed(2);
   }
   function revSub(initVal, revVal, tol, fmtFn) {
-    if (initVal === null || initVal === undefined || revVal === null || revVal === undefined) return "";
+    if (!isNum(initVal) || !isNum(revVal)) return "";
     if (Math.abs(revVal - initVal) < tol) return "";
     return '<em class="rev-sub">修正 ' + esc(fmtFn(revVal)) + "</em>";
   }
@@ -367,9 +381,9 @@
     return '<div class="fomc-decision"><div class="fomc-top"><span class="fomc-badge fomc-b-upcoming">未公布</span><span class="fomc-count">' + esc(countdownText(m)) + "</span></div>" +
       '<div class="fomc-dec-grid">' +
       '<div><span class="k">数据所属月份</span><b>' + esc(m.refLabel) + "</b></div>" +
-      '<div><span class="k">美国公布时间</span><b>' + esc(m.releaseDate) + " 08:30 " + esc(m.beijing.usTimeZone || "") + "</b></div>" +
+      '<div><span class="k">美国公布时间</span><b>' + esc(m.releaseDate) + " " + esc(m.releaseTimeEt || "08:30") + " " + esc(m.beijing.usTimeZone || "") + "</b></div>" +
       '<div><span class="k">北京公布时间</span><b>' + esc(slash(m.beijing.beijingDate) + ' ' + m.beijing.beijingTime) + "</b></div>" +
-      '<div><span class="k">倒计时</span><b>' + esc(isPending(m) ? "数据待发布" : d <= 0 ? "今天" : d + " 天") + "</b></div>" +
+      '<div><span class="k">倒计时</span><b>' + esc(isPending(m) ? "数据待发布" : !isFinite(d) ? "待定" : d <= 0 ? "今天" : d + " 天") + "</b></div>" +
       "</div>" +
       '<div class="fomc-pending fomc-pending-lg">' + (isPending(m) ? "已到公布时间，官方数据待同步" : "暂时未公布数据") + "</div></div>" +
       '<div class="em-actions">' + linkBtn("BLS 官方发布日程", SCHED_URL, true) + (data.scheduleArchiveUrl ? linkBtn("Internet Archive 日程快照", data.scheduleArchiveUrl) : "") + "</div>";
@@ -473,8 +487,10 @@
       }
       highlight(id);
       document.querySelectorAll(".fomc-node.is-active[data-nfp-node]").forEach(function (n) { n.classList.remove("is-active"); });
-      var activeNode = (host || document).querySelector('[data-nfp-node="' + String(id).replace(/"/g, "") + '"]');
-      if (activeNode) activeNode.classList.add("is-active");
+      var allNodes = (host || document).querySelectorAll("[data-nfp-node]");
+      for (var ni = 0; ni < allNodes.length; ni++) {
+        if (allNodes[ni].getAttribute("data-nfp-node") === String(id)) { allNodes[ni].classList.add("is-active"); break; }
+      }
       return;
     }
     openModal(id);
@@ -497,7 +513,7 @@
     load().then(function () {
       for (var i = 0; i < boxes.length; i++) if (boxes[i].isConnected) paint(boxes[i]);
     }, function (err) {
-      for (var i = 0; i < boxes.length; i++) boxes[i].innerHTML = '<div class="search-note">无法加载 data/nfp.json（' + esc(err.message) + '）。可直接查看 <a href="' + esc(SCHED_URL) + '" target="_blank" rel="noopener noreferrer">BLS 官方发布日程 ↗</a>。</div>';
+      for (var i = 0; i < boxes.length; i++) if (boxes[i].isConnected) boxes[i].innerHTML = '<div class="search-note">无法加载 data/nfp.json（' + esc(err.message) + '）。可直接查看 <a href="' + esc(SCHED_URL) + '" target="_blank" rel="noopener noreferrer">BLS 官方发布日程 ↗</a>。</div>';
     });
   };
 

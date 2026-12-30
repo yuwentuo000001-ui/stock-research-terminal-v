@@ -11,7 +11,17 @@
       .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
   }
   function isNum(v) { return typeof v === "number" && isFinite(v); }
-  function normTicker(t) { return String(t || "").trim().toUpperCase(); }
+  function normTicker(t) {
+    var s = String(t || "").trim().toUpperCase();
+    if (!s || !/^[A-Z0-9][A-Z0-9.\-]{0,15}$/.test(s)) return "";
+    var hk = /^0*(\d+)\.HK$/.exec(s);
+    if (hk) {
+      var digits = hk[1];
+      while (digits.length < 4) digits = "0" + digits;
+      return digits + ".HK";
+    }
+    return s;
+  }
   function inferCurrency(ticker, cur) {
     if (cur) return String(cur).toUpperCase();
     var t = normTicker(ticker);
@@ -94,7 +104,7 @@
     if (!raw || typeof raw !== "object") return null;
     var shares = Number(raw.shares);
     var avgCost = Number(raw.avgCost);
-    if (!isNum(shares) || shares <= 0 || !isNum(avgCost) || avgCost <= 0) return null;
+    if (!isNum(shares) || shares <= 0 || !isNum(avgCost) || avgCost <= 0 || !isFinite(shares * avgCost)) return null;
     var out = {
       shares: shares,
       avgCost: avgCost
@@ -152,13 +162,22 @@
   function remove(ticker) {
     var tk = normTicker(ticker);
     if (!holdings[tk]) return false;
+    var prev = holdings[tk];
     delete holdings[tk];
-    save();
+    if (!save()) {
+      holdings[tk] = prev;
+      return false;
+    }
     return true;
   }
   function clearAll() {
+    var prev = holdings;
     holdings = {};
-    save();
+    if (!save()) {
+      holdings = prev;
+      return false;
+    }
+    return true;
   }
   function exportData() {
     var out = {};
@@ -210,7 +229,8 @@
 
     var h = holdings[tk] || {};
     var name = (s && s.name) || h.name || tk;
-    var price = null, dayPct = null, currency = inferCurrency(tk, (s && s.currency) || h.currency), loading = false, clickable = true; // 所有持仓股票名称均可点击：不在自选中的以「预览」方式打开个股研究
+    var costCur = h.currency ? String(h.currency).toUpperCase() : null;
+    var price = null, dayPct = null, quoteCur = null, currency = inferCurrency(tk, costCur || (s && s.currency)), loading = false, clickable = true;
     var heldQuote = false;
 
     if (s) {
@@ -218,12 +238,12 @@
         var m = window.StockDashHooks.getDynOverviewData(s);
         price = isNum(m.price) ? m.price : null;
         dayPct = isNum(m.dayPct) ? m.dayPct : null;
-        currency = inferCurrency(tk, m.currency || currency);
+        quoteCur = m.currency ? String(m.currency).toUpperCase() : null;
         loading = !!m.loading;
       } else {
         price = isNum(s.price) ? s.price : null;
         dayPct = isNum(s.dayPct) ? s.dayPct : null;
-        currency = inferCurrency(tk, s.currency || currency);
+        quoteCur = s.currency ? String(s.currency).toUpperCase() : null;
       }
     }
     // 已持有但不在自选（也不在本地默认追踪数据）中的搜索股票：使用为其单独拉取的腾讯实时行情
@@ -233,10 +253,17 @@
         heldQuote = true;
         if (isNum(hq.price) && hq.price > 0) price = hq.price;
         if (isNum(hq.pct)) dayPct = hq.pct;
-        if (hq.currency) currency = inferCurrency(tk, hq.currency);
+        if (hq.currency) quoteCur = String(hq.currency).toUpperCase();
         loading = !!hq.loading;
         if ((!h.name || name === tk) && hq.name) name = hq.name;
       }
+    }
+    if (quoteCur && costCur && quoteCur !== costCur) {
+      // 双柜台等场景行情币种与录入成本币种不一致：拒绝混币直接相减
+      price = null;
+      dayPct = null;
+    } else if (quoteCur) {
+      currency = inferCurrency(tk, quoteCur);
     }
     // 即时报价（腾讯证券）：拿到且通过校验则覆盖价格与日涨跌；否则沿用上面的价格并标明来源
     var quote = null;

@@ -20,7 +20,6 @@
   var dynLoading = {};      // ticker -> boolean（防止重复并发拉取）
   var modal = null, modalState = null, lastFocus = null;
 
-  var TRACKED = ["NVDA", "INTC", "ORCL", "000660.KS", "TSLA"];
   var TYPE_OPTS = [["all", "全部"], ["quarterly", "季报"], ["annual", "年报"], ["earnings_release", "业绩快报"]];
   var CAT_ZH = { quarterly: "季报", annual: "年报", earnings_release: "业绩快报" };
   var FORM_ZH = {
@@ -60,7 +59,10 @@
   }
 
   function safeUrl(u) { return /^https?:\/\//i.test(u || "") ? u : "#"; }
-  function translateUrl(u) { return "https://translate.google.com/translate?sl=en&tl=zh-CN&u=" + encodeURIComponent(u); }
+  function translateUrl(u) {
+    var s = safeUrl(u);
+    return s === "#" ? "#" : "https://translate.google.com/translate?sl=en&tl=zh-CN&u=" + encodeURIComponent(s);
+  }
   function companyOf(sym) {
     if (!archive) return null;
     for (var i = 0; i < archive.companies.length; i++) if (archive.companies[i].symbol === sym) return archive.companies[i];
@@ -155,7 +157,7 @@
   function linkCard(title, desc, links, badge) {
     return '<div class="earn-card earn-linkcard"><span class="earn-top"><span class="earn-badge">' + esc(badge || "公告入口") + '</span><span class="earn-period">' + esc(title) + "</span></span>" +
       '<span class="earn-headline">' + esc(desc) + "</span>" +
-      '<span class="ext-links">' + links.map(function (l) { return '<a class="ext-link" href="' + esc(l[1]) + '" target="_blank" rel="noopener noreferrer">' + esc(l[0]) + " ↗</a>"; }).join("") + "</span></div>";
+      '<span class="ext-links">' + links.map(function (l) { return '<a class="ext-link" href="' + esc(safeUrl(l[1])) + '" target="_blank" rel="noopener noreferrer">' + esc(l[0]) + " ↗</a>"; }).join("") + "</span></div>";
   }
 
   function hkCards(s) {
@@ -168,8 +170,8 @@
         ["披露易英文公告搜索", "https://www1.hkexnews.hk/search/titlesearch.xhtml?lang=en"]
       ], "港股公告") +
       linkCard("财务数据与公告汇总", "第三方平台整理的港股财务报表与公告列表，便于对照阅读。", [
-        ["雪球公告", "https://xueqiu.com/S/" + code5],
-        ["东方财富港股财报", "https://emweb.securities.eastmoney.com/PC_HKF10/FinancialAnalysis/index?type=web&code=" + code5]
+        ["雪球公告", "https://xueqiu.com/S/" + encodeURIComponent(code5)],
+        ["东方财富港股财报", "https://emweb.securities.eastmoney.com/PC_HKF10/FinancialAnalysis/index?type=web&code=" + encodeURIComponent(code5)]
       ], "参考") + "</div>";
   }
 
@@ -181,14 +183,15 @@
     var pfx = isSh ? "SH" : isBj ? "BJ" : "SZ";
     var exName = isSh ? "上海证券交易所" : isBj ? "北京证券交易所" : "深圳证券交易所";
     var exUrl = isSh ? "https://www.sse.com.cn/" : isBj ? "https://www.bse.cn/" : "https://www.szse.cn/";
+    var encCode = encodeURIComponent(code6);
     return '<div class="earn-grid">' +
       linkCard("巨潮资讯 · A 股法定定期报告", (s.name || s.ticker) + " 在" + exName + "上市，一季报、半年报、三季报与年报原文以中国证监会指定信息披露平台巨潮资讯网为准。", [
-        ["巨潮资讯（官方公告）", "https://www.cninfo.com.cn/new/fulltextSearch?notautosubmit=&keyWord=" + encodeURIComponent(code6)],
+        ["巨潮资讯（官方公告）", "https://www.cninfo.com.cn/new/fulltextSearch?notautosubmit=&keyWord=" + encCode],
         [exName, exUrl]
       ], "A股公告") +
       linkCard("财务报表与指标汇总", "查看逐季利润表、资产负债表、现金流量表及关键财务指标。", [
-        ["东方财富 F10 财报", "https://emweb.securities.eastmoney.com/pc_hsf10/pages/index.html?type=web&code=" + pfx + code6 + "#/cwfx"],
-        ["雪球财务与公告", "https://xueqiu.com/S/" + pfx + code6]
+        ["东方财富 F10 财报", "https://emweb.securities.eastmoney.com/pc_hsf10/pages/index.html?type=web&code=" + pfx + encCode + "#/cwfx"],
+        ["雪球财务与公告", "https://xueqiu.com/S/" + pfx + encCode]
       ], "参考") + "</div>";
   }
 
@@ -212,16 +215,16 @@
     var h = (archive && archive.stale ? '<div class="stale-banner">数据截至 ' + esc(archive.dataAsOf || (archive.updatedAt || "").slice(0, 10) || "—") + '，本次自动更新失败，当前展示为历史缓存' + (archive.lastError ? "（" + esc(archive.lastError) + "）" : "") + "。</div>" : "") + scopeBar(s, !!tracked);
     if (ui.scope === "all") {
       h += companyPills();
-      if (dyn && mk === "US") {
+      if (!tracked && mk === "US") {
         var dr = dynReports[ticker];
-        h += '<section class="earn-group" data-earn-group="' + esc(ticker) + '"><header class="earn-group-head"><h3>' + esc(name) + ' <span class="t">' + esc(ticker) + '</span> <span class="mk mk-search">搜索结果</span></h3></header>' +
+        h += '<section class="earn-group" data-earn-group="' + esc(ticker) + '"><header class="earn-group-head"><h3>' + esc(name) + ' <span class="t">' + esc(ticker) + '</span> <span class="mk mk-search">' + (dyn ? "搜索结果" : "实时直连") + '</span></h3></header>' +
           (dr ? dynListHtml(dr, ticker) : '<p class="muted small">正在从 SEC EDGAR 读取…</p>') + "</section>";
       }
       if (!archive || archive.failed) h += '<p class="muted">财报档案 data/earnings_archive.json 加载失败。</p>';
       else archive.companies.forEach(function (c) { if (!ui.company || ui.company === c.symbol) h += groupHtml(c, c.reports); });
       h += '<p class="note">美股财报数字直接取自 <a href="https://www.sec.gov/edgar/searchedgar/companysearch" target="_blank" rel="noopener noreferrer">SEC EDGAR 官方 XBRL ↗</a> 与申报公告；SK 海力士数字取自 <a href="https://news.skhynix.com/en/" target="_blank" rel="noopener noreferrer">SK hynix Newsroom ↗</a>；点击卡片查看中文摘要与英文原文摘录（附官网原件链接）。</p>';
       box.innerHTML = h;
-      if (dyn && mk === "US" && !dynReports[ticker]) ensureDynamic(ticker, name, box);
+      if (!tracked && mk === "US" && !dynReports[ticker]) ensureDynamic(ticker, name, box);
       return;
     }
     if (tracked) {
@@ -314,12 +317,14 @@
           timer = setTimeout(function () { if (ctrl) ctrl.abort(); rej(new Error("请求超时")); }, 10000);
         });
         p = Promise.race([
-          fetch("https://data.sec.gov/submissions/CIK" + cik + ".json", ctrl ? { signal: ctrl.signal } : undefined),
+          fetch("https://data.sec.gov/submissions/CIK" + encodeURIComponent(cik) + ".json", ctrl ? { signal: ctrl.signal } : undefined).then(function (r) {
+            if (!r.ok) throw new Error("HTTP " + r.status);
+            return r.json();
+          }),
           timeoutP
-        ]).then(function (r) {
+        ]).then(function (d) {
           clearTimeout(timer);
-          if (!r.ok) throw new Error("HTTP " + r.status);
-          return r.json();
+          return d;
         }, function (e) {
           clearTimeout(timer);
           throw e;
@@ -343,10 +348,13 @@
   }
 
   function docUrl(cik, acc, doc) {
-    var base = "https://www.sec.gov/Archives/edgar/data/" + parseInt(cik, 10) + "/" + String(acc || "").replace(/-/g, "") + "/";
-    doc = doc || "";
+    var cikInt = parseInt(cik, 10);
+    var accClean = String(acc || "").replace(/-/g, "");
+    if (!isFinite(cikInt) || cikInt <= 0 || !accClean) return "#";
+    var base = "https://www.sec.gov/Archives/edgar/data/" + cikInt + "/" + encodeURIComponent(accClean) + "/";
+    doc = String(doc || "");
     if (doc.indexOf("/") >= 0) doc = doc.split("/").pop();
-    return doc ? base + doc : base;
+    return doc ? base + encodeURIComponent(doc) : base;
   }
 
   function daysBetween(a, b) { return Math.abs(new Date(a) - new Date(b)) / 86400000; }
@@ -408,6 +416,7 @@
     var annual = cat === "annual" || /^20-F|^40-F|^10-K/.test(r.form);
     var sixk = cat === "sixk";
     var m = cat === "earnings_release" ? { row: null, prev: null } : matchXbrl(x, r.end, annual);
+    var matchedAnnual = annual;
     if ((cat === "earnings_release" || sixk) && x) {
       // 业绩快报：匹配报告日之前最近结束的季度或年度
       var all = (x.q || []).map(function (q) { return { r: q, a: false }; }).concat((x.a || []).map(function (q) { return { r: q, a: true }; }));
@@ -415,17 +424,21 @@
       all.forEach(function (o) {
         if (o.r[0] <= r.filed && daysBetween(o.r[0], r.filed) <= 100 && (!best || o.r[0] > best.r[0])) best = o;
       });
-      if (best) m = matchXbrl(x, best.r[0], best.a);
+      if (best) {
+        m = matchXbrl(x, best.r[0], best.a);
+        matchedAnnual = !!best.a;
+      }
     }
+    var isAnnualData = annual || matchedAnnual;
     var row = m.row, prev = m.prev;
     var formZh = FORM_ZH[r.form] || r.form;
     var periodEnd = row ? row[0] : (r.end || "");
-    var period = sixk ? "提交于 " + r.filed : periodEnd ? (annual && cat === "annual" ? "截至 " + periodEnd + " 财年" : "截至 " + periodEnd) : "提交于 " + r.filed;
+    var period = sixk ? "提交于 " + r.filed : periodEnd ? (isAnnualData ? "截至 " + periodEnd + " 财年" : "截至 " + periodEnd) : "提交于 " + r.filed;
     var chips = [];
     var yoy = row && prev ? pctOf(row[2], prev[2]) : null;
     if (row) {
-      chips.push({ label: annual && cat === "annual" ? "全年营收" : "营收", value: bigZh(row[2], cur), sub: yoy !== null ? "同比 " + pctStr(yoy) : null });
-      chips.push({ label: "净利润", value: bigZh(row[3], cur) });
+      chips.push({ label: isAnnualData ? "全年营收" : "营收", value: bigZh(row[2], cur), sub: yoy !== null ? "同比 " + pctStr(yoy) : null });
+      chips.push({ label: isAnnualData ? "全年净利润" : "净利润", value: bigZh(row[3], cur) });
       if (typeof row[4] === "number") chips.push({ label: "稀释 EPS", value: epsFmt(row[4]) + " " + (CUR_ZH[cur] || cur) });
     } else {
       chips.push({ label: "表格", value: r.form });
@@ -433,9 +446,9 @@
     }
     var headline;
     if (sixk) {
-      headline = r.filed + " 提交 6-K 外国公司报告" + (row ? "；最近一期 SEC XBRL 数据（截至 " + row[0] + "）：营收 " + bigZh(row[2], cur) + "，净利润 " + bigZh(row[3], cur) : "") + "。6-K 内容可能是业绩公告，也可能是其他公司公告，请打开原件确认。";
+      headline = r.filed + " 提交 6-K 外国公司报告" + (row ? "；最近一期 SEC XBRL " + (isAnnualData ? "年度" : "") + "数据（截至 " + row[0] + "）：营收 " + bigZh(row[2], cur) + "，净利润 " + bigZh(row[3], cur) : "") + "。6-K 内容可能是业绩公告，也可能是其他公司公告，请打开原件确认。";
     } else if (row) {
-      headline = (cat === "annual" ? "财年" : "报告期") + "截至 " + row[0] + "：营收 " + bigZh(row[2], cur) + (yoy !== null ? "（同比 " + pctStr(yoy) + "）" : "") + "，净利润 " + bigZh(row[3], cur) + "。";
+      headline = (isAnnualData ? "财年" : "报告期") + "截至 " + row[0] + "：营收 " + bigZh(row[2], cur) + (yoy !== null ? "（同比 " + pctStr(yoy) + "）" : "") + "，净利润 " + bigZh(row[3], cur) + "。";
     } else if (cat === "earnings_release") {
       headline = r.filed + " 提交 " + r.form + "：" + (itemsZh(r.items).join("；") || "重大事件报告") + "。";
     } else {
@@ -443,12 +456,12 @@
     }
     var table = [];
     if (row) {
-      table.push({ label: "报告期截止", value: row[0], labelEn: "Period ended", valueEn: row[0] });
-      table.push({ label: "营收", value: bigZh(row[2], cur), labelEn: "Revenue", valueEn: bigEn(row[2], cur) });
+      table.push({ label: isAnnualData ? "财年截止" : "报告期截止", value: row[0], labelEn: isAnnualData ? "Fiscal year ended" : "Period ended", valueEn: row[0] });
+      table.push({ label: isAnnualData ? "全年营收" : "营收", value: bigZh(row[2], cur), labelEn: isAnnualData ? "Annual revenue" : "Revenue", valueEn: bigEn(row[2], cur) });
       if (prev) {
-        table.push({ label: annual && cat === "annual" ? "营收同比" : "营收同比", value: pctStr(yoy), labelEn: "Revenue YoY", valueEn: pctStr(yoy) });
+        table.push({ label: "营收同比", value: pctStr(yoy), labelEn: "Revenue YoY", valueEn: pctStr(yoy) });
       }
-      table.push({ label: "净利润", value: bigZh(row[3], cur), labelEn: "Net income (loss)", valueEn: bigEn(row[3], cur) });
+      table.push({ label: isAnnualData ? "全年净利润" : "净利润", value: bigZh(row[3], cur), labelEn: isAnnualData ? "Annual net income (loss)" : "Net income (loss)", valueEn: bigEn(row[3], cur) });
       table.push({ label: "稀释每股收益", value: epsFmt(row[4]) + (typeof row[4] === "number" ? " " + (CUR_ZH[cur] || cur) : ""), labelEn: "Diluted EPS", valueEn: typeof row[4] === "number" ? (row[4] < 0 ? "-" : "") + Math.abs(row[4]).toFixed(2) + " " + cur : "—" });
       table.push({ label: "经营现金流" + (row[9] ? "（由累计值推算）" : ""), value: bigZh(row[5], cur), labelEn: "Operating cash flow" + (row[9] ? " (derived from YTD)" : ""), valueEn: bigEn(row[5], cur) });
       table.push({ label: "现金及等价物（期末）", value: bigZh(row[6], cur), labelEn: "Cash & equivalents (period end)", valueEn: bigEn(row[6], cur) });

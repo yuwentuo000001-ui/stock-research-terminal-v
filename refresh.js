@@ -42,7 +42,7 @@
   var phase = "idle";            // idle | dispatching | finding | running | done | failed
   var notice = null;             // { kind: info|ok|warn|err, html }
   var jobs = null;
-  var pollTimer = null, tickTimer = null, busy = false;
+  var pollTimer = null, tickTimer = null, busy = false, trackSeq = 0;
   var liveBusy = false, liveMsg = null;
   var rerunWatch = null;         // 只重新部署：{ id, attempt, since }，等待重跑真正开始
   var tokenMsg = null;
@@ -164,9 +164,11 @@
       return;
     }
     if (phase === "running" && track && track.id) {
+      var mySeq = trackSeq;
+      var runId = track.id;
       polling = true;
-      fetchRun(track.id).then(function (run) {
-        if (phase !== "running") { polling = false; return; }
+      fetchRun(runId).then(function (run) {
+        if (mySeq !== trackSeq || phase !== "running" || !track || track.id !== runId) { polling = false; return; }
         if (run && rerunWatch && rerunWatch.id === run.id && run.status === "completed" &&
             (run.run_attempt || 1) <= rerunWatch.attempt && Date.now() - rerunWatch.since < 90000) {
           // 重跑请求刚被接受，GitHub 可能还没把任务状态改回排队中：继续等待，不把上一次的失败当成结果
@@ -176,12 +178,23 @@
         if (run) { track.run = run; if (latestRun && latestRun.id === run.id) latestRun = run; }
         if (run && run.status === "completed") { polling = false; finish(run); return; }
         if (run) rerunWatch = null;
-        return fetchJobs(track.id).then(function (j) { polling = false; if (j) jobs = j; renderAll(); schedulePoll(); });
+        return fetchJobs(runId).then(function (j) {
+          polling = false;
+          if (mySeq !== trackSeq || phase !== "running" || !track || track.id !== runId) return;
+          if (j) jobs = j;
+          renderAll(); schedulePoll();
+        });
       });
     }
   }
   function afterRunUpdate() {
-    if (track && track.id) fetchJobs(track.id).then(function (j) { if (j) jobs = j; renderAll(); });
+    var mySeq = trackSeq;
+    var runId = track && track.id;
+    if (runId) fetchJobs(runId).then(function (j) {
+      if (mySeq !== trackSeq || !track || track.id !== runId) return;
+      if (j) jobs = j;
+      renderAll();
+    });
     renderAll(); schedulePoll();
   }
   // 区分「数据已更新但部署失败」与其它失败：update-data 成功、deploy-pages 失败
@@ -195,6 +208,7 @@
 
   function finish(run) {
     stopPoll();
+    var mySeq = ++trackSeq;
     rerunWatch = null;
     if (!track) track = { id: run.id, run: run, scope: inferScopeFromRun(run) || "all" };
     track.run = run;
@@ -205,7 +219,7 @@
     var open = modal && !modal.hidden;
     if (ok) {
       phase = "done";
-      fetchJobs(run.id).then(function (j) { if (j) jobs = j; renderAll(); });
+      fetchJobs(run.id).then(function (j) { if (mySeq !== trackSeq) return; if (j) jobs = j; renderAll(); });
       if (!open) toast(esc(scShort) + "并部署完成！点击顶栏「刷新完成」可重载最新数据。");
       renderAll();
       return;
@@ -215,6 +229,7 @@
     notice = null;
     renderAll();
     fetchJobs(run.id).then(function (j) {
+      if (mySeq !== trackSeq || phase !== "checking") return;
       jobs = j || null;
       phase = "failed";
       var partial = deployOnlyFailed();
@@ -226,6 +241,7 @@
   }
 
   function startTracking(run, scope) {
+    trackSeq++;
     track = { id: run.id, dispatchedAt: null, run: run, scope: scope || inferScopeFromRun(run) || (track && track.scope) || "all" };
     jobs = null;
     if (run.status === "completed") { finish(run); return; }
@@ -379,10 +395,15 @@
     });
   }
 
+  function isValidTokenAscii(v) {
+    return /^[\x21-\x7E]+$/.test(String(v || ""));
+  }
+
   function testToken() {
     var inp = modal.querySelector("#rf-token");
     var val = (inp && inp.value.trim()) || getToken();
     if (!val) { tokenMsg = { kind: "warn", text: "请先输入 Token。" }; renderToken(); return; }
+    if (!isValidTokenAscii(val)) { tokenMsg = { kind: "err", text: "Token 包含非法空白、换行或非 ASCII 字符，请重新从 GitHub 复制纯英文 Token。" }; renderToken(); return; }
     tokenMsg = { kind: "info", text: "正在测试连接…" }; renderToken();
     var h = { "Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28", "Authorization": "Bearer " + val };
     fetch(API + "/actions/workflows/" + WF, { headers: h, cache: "no-store" }).then(function (r) {
@@ -702,12 +723,13 @@
     else if (a === "redeploy") redeploy();
     else if (a === "recheck") recheck();
     else if (a === "reload" || a === "reload-cache") reloadFresh();
-    else if (a === "reset") { phase = "idle"; track = null; jobs = null; notice = null; rerunWatch = null; saveTrack(); renderAll(); }
+    else if (a === "reset") { trackSeq++; stopPoll(); phase = "idle"; track = null; jobs = null; notice = null; rerunWatch = null; saveTrack(); renderAll(); }
     else if (a === "toast-open") { var tt = document.getElementById("rf-toast"); if (tt) tt.hidden = true; openModal(); }
     else if (a === "token-save") {
       var inp = modal.querySelector("#rf-token");
       var v = inp ? inp.value.trim() : "";
       if (!v) { tokenMsg = { kind: "warn", text: "请先输入 Token。" }; renderToken(); return; }
+      if (!isValidTokenAscii(v)) { tokenMsg = { kind: "err", text: "Token 包含非法空白、换行或非 ASCII 字符，请重新从 GitHub 复制。" }; renderToken(); return; }
       // [FIX-H8] 原先忽略 setToken 写入异常仍提示保存成功；改为检查返回值并在失败时明确报错
       if (!setToken(v)) {
         tokenMsg = { kind: "err", text: "保存失败：浏览器本地存储不可用或空间已满（例如无痕模式受限）。" };
@@ -735,17 +757,19 @@
     renderButton();
     if (!saved) return;
     fetchLatest().then(function (r) {
+      if (phase !== "idle") return;
       var runs = r && r.ok ? r.runs : [];
       var active = (runs || []).filter(isActive)[0];
       if (saved && saved.id) {
         return fetchRun(saved.id).then(function (run) {
+          if (phase !== "idle") return;
           if (run && isActive(run)) startTracking(run, saved.scope);
           else if (run && run.status === "completed") { track = { id: run.id, run: run, scope: saved.scope || inferScopeFromRun(run) || "all" }; finish(run); }
           else { track = null; saveTrack(); if (active) startTracking(active); }
           renderAll();
         });
       }
-      if (saved && saved.dispatchedAt && Date.now() - saved.dispatchedAt < 20 * 60000) {
+      if (saved && saved.dispatchedAt && Date.now() - saved.dispatchedAt < FIND_TIMEOUT_MS) {
         track = { id: null, dispatchedAt: saved.dispatchedAt, prevMaxRunId: saved.prevMaxRunId || 0, run: null, scope: saved.scope || "all" }; phase = "finding"; poll();
       } else if (saved) { saveTrack(); }
       if (active && phase === "idle") startTracking(active);

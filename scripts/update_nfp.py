@@ -46,12 +46,12 @@ CURRENT_URL = BASE + "/news.release/empsit.nr0.htm"
 API_URL = bls_api_endpoint()
 SERIES = {"payroll": "CES0000000001", "unemp": "LNS14000000", "ahe": "CES0500000003", "lfpr": "LNS11300000"}
 OUT = os.path.join(ROOT, "data", "nfp.json")
-# 动态滚动年份：至少包含 2026，并始终包含当前年份与下一年（2026 年时为 [2026, 2027]，进入 2027 年后自动包含 2028）
-NOW_YEAR = dt.datetime.now(dt.timezone.utc).year
-YEARS = sorted(set([2026, NOW_YEAR, NOW_YEAR + 1]))
-UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
 ET = ZoneInfo("America/New_York")
 BJ = ZoneInfo("Asia/Shanghai")
+# 动态滚动年份（按美东时区）：至少包含 2026，并始终包含当前年份与下一年
+NOW_YEAR = dt.datetime.now(ET).year
+YEARS = sorted(set([2026, NOW_YEAR, NOW_YEAR + 1]))
+UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
 MONTHS = {m: i + 1 for i, m in enumerate(["January", "February", "March", "April", "May", "June", "July",
                                           "August", "September", "October", "November", "December"])}
 MON_ABBR = {"Jan": 1, "Feb": 2, "Mar": 3, "Apr": 4, "May": 5, "Jun": 6, "Jul": 7, "Aug": 8, "Sep": 9, "Sept": 9,
@@ -80,7 +80,7 @@ def fetch_bls(url):
     if not _BLS_DIRECT_403:
         try:
             st, txt = _get(url, timeout=20, tries=2)
-            if st == 200 and "Access Denied" not in txt[:3000]:
+            if st == 200 and "Access Denied" not in txt[:3000] and ("THE EMPLOYMENT SITUATION" in txt.upper() or "Employment Situation" in txt):
                 return txt, "bls.gov", None
         except urllib.error.HTTPError as e:
             if e.code == 403:
@@ -160,14 +160,18 @@ def parse_release(page):
         raise ValueError("未找到新闻稿标题")
     title = ps[ti]
     m = re.search(r"THE EMPLOYMENT SITUATION\s*[-–—]+\s*([A-Z]+)\s+(\d{4})", title.upper())
-    ref = (int(m.group(2)), MONTHS[m.group(1).capitalize()]) if m else None
+    ref = (int(m.group(2)), MONTHS[m.group(1).capitalize()]) if (m and m.group(1).capitalize() in MONTHS) else None
     emb = re.search(r"8:30 a\.m\. \(ET\)\s+\w+,\s+([A-Z][a-z]+)\.?\s+(\d{1,2}),\s+(\d{4})", t)
     rel_date = None
     if emb:
         mon = emb.group(1)
         mi = MONTHS.get(mon) or MON_ABBR.get(mon[:3])
-        rel_date = dt.date(int(emb.group(3)), mi, int(emb.group(2)))
-    lead = ps[ti + 1]
+        if mi:
+            try:
+                rel_date = dt.date(int(emb.group(3)), mi, int(emb.group(2)))
+            except ValueError:
+                rel_date = None
+    lead = ps[ti + 1] if ti + 1 < len(ps) else ""
     # 正文摘要：标题到下期发布预告为止（不含表格、FAQ 与技术说明）
     excerpt = []
     for p in ps[ti:]:
@@ -206,8 +210,7 @@ def parse_release(page):
 
     ahe_p = next((p for p in body if "average hourly earnings for all employees on private nonfarm payrolls" in p), "")
     res["aheText"] = ahe_p or None
-    a = re.search(r"to \$(\d+\.\d+)|", ahe_p)
-    lv = re.search(r"\$(\d+\.\d+)", ahe_p)
+    lv = re.search(r"to \$(\d+\.\d+)", ahe_p) or re.search(r"\$(\d+\.\d+)", ahe_p)
     res["aheLevel"] = float(lv.group(1)) if lv else None
     mo = re.search(r"(?:rose|increased|edged up|edged down|declined|decreased|fell) by \d+ cents?, or (\d+\.\d) percent", ahe_p)
     res["aheMomPct"] = None
@@ -219,10 +222,18 @@ def parse_release(page):
     elif re.search(r"little changed|unchanged", ahe_p.split("Over the")[0]):
         res["aheMomPct"] = 0.0
         res["aheMomLittleChanged"] = True
-    yo = re.search(r"(?:[Oo]ver the (?:past 12 months|year)|over the year),? average hourly earnings have (?:increased|risen) by (\d+\.\d) percent", ahe_p)
+    yo = re.search(r"(?:[Oo]ver the (?:past 12 months|year)|over the year),? average hourly earnings have (increased|risen|declined|decreased|fallen) by (\d+\.\d) percent", ahe_p)
     if not yo:
-        yo = re.search(r"average hourly earnings have (?:increased|risen) by (\d+\.\d) percent", ahe_p)
-    res["aheYoyPct"] = float(yo.group(1)) if yo else None
+        yo = re.search(r"average hourly earnings have (increased|risen|declined|decreased|fallen) by (\d+\.\d) percent", ahe_p)
+    if yo:
+        yv = float(yo.group(2))
+        if yo.group(1) in ("declined", "decreased", "fallen"):
+            yv = -yv
+        res["aheYoyPct"] = yv
+    elif re.search(r"(?:[Oo]ver the (?:past 12 months|year)|over the year)[^.]*?(?:unchanged|little changed)", ahe_p):
+        res["aheYoyPct"] = 0.0
+    else:
+        res["aheYoyPct"] = None
 
     lf = None
     for p in body:
@@ -249,7 +260,7 @@ def parse_archive_index(page):
     for href, label in re.findall(r'<a[^>]+href="([^"]+)"[^>]*>(.*?)</a>', page, re.S):
         lab = html.unescape(re.sub(r"<[^>]+>", "", label)).strip()
         m = re.match(r"^([A-Z][a-z]+) (\d{4}) Employment Situation$", lab)
-        if m and "/news.release/archives/empsit_" in href and href.endswith(".htm"):
+        if m and m.group(1) in MONTHS and "/news.release/archives/empsit_" in href and href.endswith(".htm"):
             out[(int(m.group(2)), MONTHS[m.group(1)])] = BASE + href[href.find("/news.release"):]
     return out
 
@@ -264,8 +275,14 @@ def parse_schedule(page):
         a = re.match(r"^([A-Z][a-z]+)\s+(\d{4})$", cells[0])
         b = re.match(r"^([A-Z][a-z]+)\.?\s+(\d{1,2}),\s+(\d{4})$", cells[1])
         if a and b:
-            mi = MON_ABBR.get(b.group(1)[:3])
-            out[(int(a.group(2)), MONTHS[a.group(1)])] = (dt.date(int(b.group(3)), mi, int(b.group(2))), cells[2])
+            ref_m = MONTHS.get(a.group(1))
+            mi = MONTHS.get(b.group(1)) or MON_ABBR.get(b.group(1)[:3])
+            if not (ref_m and mi):
+                continue
+            try:
+                out[(int(a.group(2)), ref_m)] = (dt.date(int(b.group(3)), mi, int(b.group(2))), cells[2])
+            except ValueError:
+                continue
     return out
 
 
@@ -464,6 +481,24 @@ def mark_stale_file(err_msg):
     _mark_stale_file(OUT, err_msg, indent=1)
 
 
+def _required_cached_years(today_et: dt.date):
+    """BLS 通常在 10-12 月才发布下一年日程，1-9 月仅要求当年日程在缓存中，10 月起再要求次年。"""
+    req = {today_et.year}
+    if today_et.month >= 10:
+        req.add(today_et.year + 1)
+    return req
+
+
+def can_skip_bls_pages(latest_old_id, latest_entry, next_cached_d, cached_years, today_et: dt.date) -> bool:
+    return bool(
+        latest_old_id
+        and nfp_cache_complete(latest_entry)
+        and next_cached_d is not None
+        and next_cached_d > today_et
+        and _required_cached_years(today_et).issubset(cached_years)
+    )
+
+
 def main():
     today_et = dt.datetime.now(ET).date()
     old_doc = {}
@@ -481,13 +516,7 @@ def main():
     latest_old_id = latest_released_id(old)
     next_cached_d = next_release_date_after(latest_old_id, old, cached_schedule) if latest_old_id else None
     cached_years = {d.year for d, _ in cached_schedule.values()}
-    skip_bls_pages = bool(
-        latest_old_id
-        and nfp_cache_complete(old.get(latest_old_id))
-        and next_cached_d is not None
-        and next_cached_d > today_et
-        and all(y in cached_years for y in YEARS)
-    )
+    skip_bls_pages = can_skip_bls_pages(latest_old_id, old.get(latest_old_id), next_cached_d, cached_years, today_et)
 
     schedule, archives = {}, {}
     via1 = old_doc.get("scheduleVia") if isinstance(old_doc, dict) else None
@@ -520,6 +549,13 @@ def main():
                     mark_stale_file(sched_err)
                     return 0
                 return 1
+    current, via3, cur_arch = None, None, None
+    if not skip_bls_pages:
+        try:
+            cur_page, via3, cur_arch = fetch_bls(CURRENT_URL)
+            current = parse_release(cur_page)
+        except Exception as e:
+            log("最新稿 %s 获取失败：%s" % (CURRENT_URL, e))
     api = None
     api_err = None
     try:
@@ -537,6 +573,8 @@ def main():
         m = re.search(r"empsit_(\d{2})(\d{2})(\d{4})\.htm", url)
         if m and int(m.group(3)) in YEARS:
             refs.add((ry, rm))
+    if current and current.get("ref"):
+        refs.add(tuple(current["ref"]))
     for rid0, o0 in old.items():
         if isinstance(o0, dict) and o0.get("status") == "released" and o0.get("refYear") and o0.get("refMonth"):
             refs.add((int(o0["refYear"]), int(o0["refMonth"])))
@@ -544,10 +582,10 @@ def main():
 
     releases = []
     stale_ids = []
+    now_et = dt.datetime.now(ET)
     for ref in sorted(refs):
         ry, rm = ref
         rid = "nfp-%d%02d" % ref
-        url = archives.get(ref)
         item = {"id": rid, "refYear": ry, "refMonth": rm, "refLabel": "%d年%d月" % ref,
                 "title": "%d年%d月非农就业报告" % ref}
         parsed = None
@@ -561,16 +599,32 @@ def main():
             releases.append(reuse_nfp_item(o_it, ref, api))
             reused_ids.append(rid)
             continue
-        if not url and o_it and o_it.get("releaseUrl"):
-            url = o_it.get("releaseUrl")
-        if not url and ref in schedule and schedule[ref][0] <= today_et:
-            url = archive_url_for_date(schedule[ref][0])
-        if url:
+        candidates = []
+        if ref in archives:
+            candidates.append(archives[ref])
+        if o_it and o_it.get("releaseUrl") and o_it.get("releaseUrl") not in candidates:
+            candidates.append(o_it.get("releaseUrl"))
+        if ref in schedule and schedule[ref][0] <= today_et:
+            u_arch = archive_url_for_date(schedule[ref][0])
+            if u_arch not in candidates:
+                candidates.append(u_arch)
+        if current and current.get("ref") and tuple(current["ref"]) == ref:
+            candidates.append(CURRENT_URL)
+        url = candidates[0] if candidates else None
+        for u in candidates:
             try:
-                page, rel_via, rel_arch = fetch_bls(url)
-                parsed = parse_release(page)
+                if u == CURRENT_URL:
+                    parsed, rel_via, rel_arch = current, via3, cur_arch
+                else:
+                    page, rel_via, rel_arch = fetch_bls(u)
+                    parsed = parse_release(page)
+                if parsed and parsed.get("ref") and tuple(parsed["ref"]) != ref:
+                    parsed = None
+                    continue
+                url = u
+                break
             except Exception as e:
-                log("新闻稿获取失败 %s: %s" % (url, e))
+                log("新闻稿获取失败 %s: %s" % (u, e))
         rel_d = None
         if parsed and parsed.get("releaseDate"):
             rel_d = dt.date.fromisoformat(parsed["releaseDate"])
@@ -578,7 +632,8 @@ def main():
             rel_d = schedule[ref][0]
         elif url:
             m = re.search(r"empsit_(\d{2})(\d{2})(\d{4})\.htm", url)
-            rel_d = dt.date(int(m.group(3)), int(m.group(1)), int(m.group(2)))
+            if m:
+                rel_d = dt.date(int(m.group(3)), int(m.group(1)), int(m.group(2)))
         if rel_d is None:
             continue
         if ref in schedule and schedule[ref][0] != rel_d:
@@ -587,7 +642,8 @@ def main():
                      "usDateText": "%d 年 %d 月 %d 日" % (rel_d.year, rel_d.month, rel_d.day),
                      "beijing": beijing(rel_d), "year": rel_d.year,
                      "scheduleConfirmed": ref in schedule or bool(url)})
-        released = rel_d <= today_et and parsed is not None
+        due = now_et >= dt.datetime(rel_d.year, rel_d.month, rel_d.day, 8, 30, tzinfo=ET)
+        released = due and parsed is not None
         if released:
             revised = None
             api_vals = {}
@@ -631,18 +687,18 @@ def main():
                 "excerptEn": parsed["excerpt"],
                 "revisionsEn": parsed.get("revisionsText"),
             })
-        elif rel_d <= today_et and old.get(rid, {}).get("status") == "released":
+        elif due and old.get(rid, {}).get("status") == "released":
             item = dict(old[rid])
             item["stale"] = True
             item["lastError"] = "本次 BLS 新闻稿获取失败，沿用历史缓存"
             stale_ids.append(rid)
-        elif rel_d <= today_et:
+        elif due:
             item.update({
                 "status": "upcoming",
-                "content": "官方已到公布日，但本次暂未抓取到新闻稿，稍后重试",
+                "content": "官方已过公布时间，但本次暂未抓取到新闻稿，稍后重试",
                 "releaseUrl": url,
                 "stale": True,
-                "lastError": "已过公布日但本次未能抓取到 BLS 新闻稿",
+                "lastError": "已过公布时间但本次未能抓取到 BLS 新闻稿",
             })
             stale_ids.append(rid)
         else:

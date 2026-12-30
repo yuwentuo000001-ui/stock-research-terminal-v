@@ -300,14 +300,16 @@
     return map;
   }
   function saveWatchlist() {
+    var ok = true;
     try {
       localStorage.setItem(LS_WATCHLIST, JSON.stringify({ version: 1, order: wl.order, custom: wl.custom }));
-    } catch (e) {}
+    } catch (e) { ok = false; }
     try {
       var pinsArr = [];
       wl.order.forEach(function (t) { if (wl.custom[t]) pinsArr.push(wl.custom[t]); });
       localStorage.setItem(LS_PINS_LEGACY, JSON.stringify(pinsArr));
     } catch (e) {}
+    return ok;
   }
   function initWatchlist() {
     var defs = defaultTickers();
@@ -434,28 +436,41 @@
       if (!rawOrder || !rawOrder.length) return { ok: false, error: "配置中缺少有效的自选股列表。" };
       var baseMap = baseStockMap();
       var nextOrder = [], nextCustom = {}, seen = {};
+      var validTickerRe = /^[A-Z0-9][A-Z0-9.\-]{0,11}$/;
       rawOrder.forEach(function (t) {
-        if (typeof t !== "string" || !t || seen[t]) return;
-        if (baseMap[t]) {
-          seen[t] = true; nextOrder.push(t);
-        } else if (rawCustom[t] && typeof rawCustom[t].symbol === "string") {
-          seen[t] = true; nextOrder.push(t);
-          nextCustom[t] = {
-            symbol: rawCustom[t].symbol,
-            zh: rawCustom[t].zh || "",
-            en: rawCustom[t].en || "",
-            ex: rawCustom[t].ex || "",
-            market: rawCustom[t].market || (/\.HK$/i.test(t) ? "HK" : /\.(SS|SZ|BJ)$/i.test(t) ? "CN" : /\.K[SQ]$/i.test(t) ? "KR" : "US")
+        if (typeof t !== "string") return;
+        var norm = t.trim().toUpperCase();
+        if (!norm || !validTickerRe.test(norm) || seen[norm]) return;
+        if (baseMap[norm]) {
+          seen[norm] = true; nextOrder.push(norm);
+        } else {
+          var meta = rawCustom[t] || rawCustom[norm];
+          if (!meta || typeof meta.symbol !== "string") return;
+          var sym = meta.symbol.trim().toUpperCase();
+          if (!sym || sym !== norm || !validTickerRe.test(sym)) return;
+          seen[norm] = true; nextOrder.push(norm);
+          nextCustom[norm] = {
+            symbol: sym,
+            zh: String(meta.zh || "").slice(0, 40),
+            en: String(meta.en || "").slice(0, 80),
+            ex: String(meta.ex || "").slice(0, 30),
+            market: meta.market || (/\.HK$/i.test(norm) ? "HK" : /\.(SS|SZ|BJ)$/i.test(norm) ? "CN" : /\.K[SQ]$/i.test(norm) ? "KR" : "US")
           };
         }
       });
       if (!nextOrder.length) return { ok: false, error: "未识别到可导入的股票代码。" };
+      var prevOrder = wl.order, prevCustom = wl.custom;
       wl.order = nextOrder;
       wl.custom = nextCustom;
-      saveWatchlist();
+      if (!saveWatchlist()) {
+        wl.order = prevOrder;
+        wl.custom = prevCustom;
+        return { ok: false, error: "保存失败：浏览器本地存储不可用或空间已满。" };
+      }
       var pfCount = 0;
       if (obj.p && typeof obj.p === "object" && window.StockPortfolio) {
         var pr = window.StockPortfolio.importData(obj.p, "replace_empty");
+        if (pr && !pr.ok) return { ok: false, error: pr.error || "持仓数据导入失败。" };
         if (pr && pr.ok) pfCount = pr.count;
       }
       if (state.view !== "TODAY" && state.view !== "ALL" && state.view !== "MACRO" && wl.order.indexOf(state.view) < 0) {
@@ -657,7 +672,7 @@
     }).join("") + "</div>";
   }
   function stat(label, value, detail, cls) {
-    return '<div class="stat"><div class="l">' + esc(label) + '</div><div class="v ' + (cls || "") + '">' + esc(value) + "</div>" +
+    return '<div class="stat"><div class="l">' + esc(label) + '</div><div class="v ' + esc(cls || "") + '">' + esc(value) + "</div>" +
       (detail ? '<div class="d">' + esc(detail) + "</div>" : "") + "</div>";
   }
   function block(title, items) {
@@ -705,7 +720,12 @@
     { key: "m1", label: "近 1 月" }, { key: "ytd", label: "年初至今" }, { key: "mcap", label: "市值" },
     { key: "revYoY", label: "最新营收同比" }, { key: "margin", label: "利润率" }, { key: "pe", label: "市盈率 TTM" }
   ];
-  function parsePct(t) { return /^[+-−-]?\d/.test(String(t || "")) ? parseFloat(String(t).replace("−", "-").replace("+", "")) : null; }
+  function parsePct(t) {
+    var s = String(t || "").trim();
+    if (!/^[+\-−]?\d/.test(s)) return null;
+    var n = parseFloat(s.replace("−", "-").replace("+", ""));
+    return isFinite(n) ? n : null;
+  }
   function overviewMetricOf(s) {
     if (s.dynamic && window.StockDashHooks && window.StockDashHooks.getDynOverviewData) {
       return window.StockDashHooks.getDynOverviewData(s);
@@ -1148,7 +1168,7 @@
     var o = { tab: tab };
     if (tab === "stocks") {
       if (parts[1] && STOCK_SUBS[parts[1]]) o.stockSub = parts[1];
-      if (parts[2]) o.stock = parts[2];
+      if (parts[2]) o.stock = parts[2].trim().toUpperCase();
     } else if (tab === "macro" && parts[1] && MACRO_SUBS.indexOf(parts[1]) >= 0) o.macroSub = parts[1];
     return o;
   }
@@ -1273,7 +1293,7 @@
     if (s.sources && s.sources.length) {
       h += '<div class="src-foot">数据来源：' + s.sources.map(function (src) {
         return esc(src.type) + '：<a href="' + esc(safeUrl(src.url)) + '" target="_blank" rel="noopener noreferrer">' + esc(src.name) + " ↗</a>";
-      }).join(" · ") + (state.data && state.data.updatedAt ? "（更新于 " + esc(fmtUpdated(state.data.updatedAt)) + " UTC+8）" : "") + "</div>";
+      }).join(" · ") + (state.data && state.data.updatedAt ? "（" + esc(fmtUpdated(state.data.updatedAt)) + "）" : "") + "</div>";
     } else if (s.source) {
       h += '<p class="note" style="margin-top:16px">数据来源：' + esc(s.source) + "</p>";
     }
@@ -1316,6 +1336,11 @@
   }
 
   function render() {
+    if (!state.data) return;
+    var oldKx = $("#kx-host");
+    if (oldKx && window.StockKline && typeof window.StockKline.unmount === "function") {
+      window.StockKline.unmount(oldKx);
+    }
     state.stocks = buildStocks();
     if (window.StockDashHooks && window.StockDashHooks.beforeRender) window.StockDashHooks.beforeRender();
     state.stocks = buildStocks();
@@ -1457,7 +1482,7 @@
       saveLayout();
       render();
     });
-    $("#theme-toggle").addEventListener("click", function () { applyTheme(currentTheme() === "dark" ? "light" : "dark", true); render(); });
+    $("#theme-toggle").addEventListener("click", function () { applyTheme(currentTheme() === "dark" ? "light" : "dark", true); if (state.data) render(); });
     if (window.matchMedia) {
       var mq = window.matchMedia("(prefers-color-scheme: dark)");
       var onChange = function (ev) {
@@ -1544,9 +1569,10 @@
         return;
       }
       if (e.target.closest("[data-wl-reset]")) {
-        if (!window.confirm("确定恢复为默认 5 只自选股吗？当前自定义的自选股与排序将被覆盖。")) return;
+        var defN = defaultTickers().length;
+        if (!window.confirm("确定恢复为默认 " + defN + " 只自选股吗？当前自定义的自选股与排序将被覆盖。")) return;
         watchlistApi.resetDefaults();
-        wlMsg = { text: "已恢复默认 5 只自选股。", kind: "ok" };
+        wlMsg = { text: "已恢复默认 " + defN + " 只自选股。", kind: "ok" };
         saveLayout();
         render();
         renderWatchlistModal();
@@ -1649,7 +1675,7 @@
           (wlMsg.text ? '<div class="wl-msg ' + (wlMsg.kind === "err" ? "is-err" : "is-ok") + '">' + esc(wlMsg.text) + "</div>" : "") +
           '<div class="wl-top-actions">' +
             '<button type="button" class="btn em-btn-primary" data-wl-search>+ 搜索添加股票</button>' +
-            '<button type="button" class="btn" data-wl-reset>恢复默认 5 只</button>' +
+            '<button type="button" class="btn" data-wl-reset>恢复默认 ' + defaultTickers().length + ' 只</button>' +
           "</div>" +
           '<div class="wl-list">' + itemsHtml + "</div>" +
           '<div class="wl-sync">' +

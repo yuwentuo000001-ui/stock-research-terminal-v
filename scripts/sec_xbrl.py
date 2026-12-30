@@ -87,13 +87,18 @@ def _collect(facts, metric):
     top = cands[0]
     unit = top[4]
     merged = {}
-    # 先放低优先级，再让最新/高优先级覆盖
-    for c in sorted([c for c in cands if c[4] == unit and c[2] == top[2]], key=lambda c: (c[0], c[1])):
+    # 先放低优先级，再让最新/高优先级覆盖；记录优先级顺序 rank 供后续同 end 择优
+    ordered_cands = sorted([c for c in cands if c[4] == unit and c[2] == top[2]], key=lambda c: (c[0], c[1]))
+    for rank, c in enumerate(ordered_cands):
         for x in c[5]:
             k = (x.get("start") or "", x["end"])
             prev = merged.get(k)
-            if prev is None or (x.get("filed") or "") >= (prev.get("filed") or ""):
-                merged[k] = x
+            cur_key = (x.get("filed") or "", rank)
+            prev_key = ((prev.get("filed") or ""), prev.get("_rank", -1)) if prev is not None else ("", -1)
+            if prev is None or cur_key >= prev_key:
+                rec = dict(x)
+                rec["_rank"] = rank
+                merged[k] = rec
     return {"ns": top[2], "tag": top[3], "unit": unit, "vals": merged}
 
 
@@ -119,13 +124,27 @@ def _duration_periods(series, derive=True):
     quarters, annual, ytd = {}, {}, {}
     if not series:
         return quarters, annual
+
+    def _put_best(bucket, end_key, rec):
+        prev = bucket.get(end_key)
+        if prev is None:
+            bucket[end_key] = rec
+            return
+        cur_k = (rec.get("filed") or "", rec.get("_rank", -1))
+        prev_k = (prev.get("filed") or "", prev.get("_rank", -1))
+        if cur_k >= prev_k:
+            bucket[end_key] = rec
+
     for (start, end), x in series["vals"].items():
         c = _classify(start, end)
-        rec = {"start": start, "end": end, "val": x["val"], "form": x.get("form"), "filed": x.get("filed")}
+        rec = {
+            "start": start, "end": end, "val": x["val"],
+            "form": x.get("form"), "filed": x.get("filed"), "_rank": x.get("_rank", 0),
+        }
         if c == "q":
-            quarters.setdefault(end, rec)
+            _put_best(quarters, end, rec)
         elif c == "a":
-            annual.setdefault(end, rec)
+            _put_best(annual, end, rec)
         elif c in ("h", "n"):
             ytd[(start, end)] = rec
     if derive and ytd:
@@ -217,7 +236,7 @@ def compact_company(cf, max_q=6, max_a=4):
         nz = [s for s in starts if s]
         if nz:
             start = min(nz)
-        form = max(set(forms), key=forms.count) if forms else ""
+        form = max(sorted(set(forms)), key=forms.count) if forms else ""
         filed = max(fileds) if fileds else ""
         r = [end, start] + vals + [form, filed]
         if derived:
@@ -228,8 +247,8 @@ def compact_company(cf, max_q=6, max_a=4):
     a = [r for r in (row(e, "a") for e in aends) if r]
     if not q and not a:
         return None
-    units = [series[m]["unit"] for m in ("rev", "ni", "ocf", "cash") if series[m]]
-    cur = units[0].split("/")[0] if units else "USD"
+    units = [series[m]["unit"].split("/")[0] for m in ("rev", "ni", "ocf", "cash") if series[m]]
+    cur = units[0] if units else "USD"
     tax = next((series[m]["ns"] for m in ORDER if series[m]), "us-gaap")
     out = {"n": cf.get("entityName") or "", "cur": cur, "tax": tax}
     if q:

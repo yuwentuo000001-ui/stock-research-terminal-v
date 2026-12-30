@@ -29,6 +29,7 @@ import os
 import re
 import subprocess
 import sys
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -67,6 +68,7 @@ BJ = ZoneInfo("Asia/Shanghai")
 MONTHS = {m: i + 1 for i, m in enumerate(["January", "February", "March", "April", "May", "June", "July",
                                           "August", "September", "October", "November", "December"])}
 NOTES = []
+NOTES_LOCK = threading.Lock()
 
 
 def log(*a):
@@ -96,7 +98,8 @@ def fetch_bea(url, marker):
         try:
             st, txt = _get(snap_raw, timeout=35, tries=1)
             if st == 200 and marker.lower() in txt.lower():
-                NOTES.append("wayback:" + url)
+                with NOTES_LOCK:
+                    NOTES.append("wayback:" + url)
                 return txt, "internet_archive", snap_view
             last = RuntimeError("快照内容不是预期的 BEA 页面")
         except Exception as e:  # noqa
@@ -119,12 +122,19 @@ def parse_schedule(page, year):
             continue
         dm = re.search(r'class="release-date">\s*([A-Z][a-z]+)\s+(\d{1,2})\s*<', row)
         tm = re.search(r'<small class="text-muted">\s*(\d{1,2}):(\d{2})\s*(AM|PM)\s*</small>', row)
-        title = clean(re.search(r'class="release-title[^"]*"[^>]*>(.*?)</td>', row, re.S).group(1))
+        tm_title = re.search(r'class="release-title[^"]*"[^>]*>(.*?)</td>', row, re.S)
         href = re.search(r'href="(/news/\d{4}/personal-income-and-outlays[^"]*)"', row)
-        if not (dm and tm):
+        if not (dm and tm and tm_title):
             continue
+        mon_num = MONTHS.get(dm.group(1))
+        if not mon_num:
+            continue
+        title = clean(tm_title.group(1))
         hh = int(tm.group(1)) % 12 + (12 if tm.group(3) == "PM" else 0)
-        d = dt.date(year, MONTHS[dm.group(1)], int(dm.group(2)))
+        try:
+            d = dt.date(year, mon_num, int(dm.group(2)))
+        except ValueError:
+            continue
         refs = parse_refs(title)
         out.append({"releaseDate": d, "timeEt": "%02d:%s" % (hh, tm.group(2)), "title": title, "refs": refs,
                     "url": BASE + href.group(1) if href else None, "year": year})
@@ -158,9 +168,11 @@ NS = {"m": "http://schemas.openxmlformats.org/spreadsheetml/2006/main",
 
 
 def col_idx(ref):
-    s = re.match(r"[A-Z]+", ref).group(0)
+    m = re.match(r"[A-Z]+", str(ref or ""))
+    if not m:
+        return None
     n = 0
-    for ch in s:
+    for ch in m.group(0):
         n = n * 26 + ord(ch) - 64
     return n - 1
 
@@ -188,6 +200,7 @@ def read_xlsx_sheet(blob, sheet_name):
     rows = []
     for row in ET.fromstring(sheet_xml).iter("{%s}row" % NS["m"]):
         cells = {}
+        next_ci = 0
         for c in row.findall("m:c", NS):
             v = c.find("m:v", NS)
             if c.get("t") == "s" and v is not None:
@@ -196,7 +209,11 @@ def read_xlsx_sheet(blob, sheet_name):
                 val = "".join(t.text or "" for t in c.iter("{%s}t" % NS["m"]))
             else:
                 val = v.text if v is not None else None
-            cells[col_idx(c.get("r"))] = val
+            ci = col_idx(c.get("r"))
+            if ci is None:
+                ci = next_ci
+            next_ci = ci + 1
+            cells[ci] = val
         rows.append([cells.get(i) for i in range(max(cells) + 1)] if cells else [])
     return rows
 
@@ -218,7 +235,9 @@ def table_series(blob, sheet, codes):
             meta["published"] = str(r[0]).replace("Data published", "").strip()
         if r and r[0] and str(r[0]).startswith("Monthly data from"):
             meta["range"] = str(r[0])
-    hi = next(i for i, r in enumerate(rows) if r and r[0] == "Line")
+    hi = next((i for i, r in enumerate(rows) if r and r[0] == "Line"), None)
+    if hi is None:
+        raise ValueError("NIPA sheet %s 缺少 Line 表头行" % sheet)
     hdr = rows[hi]
     out = {}
     for r in rows[hi + 1:]:
@@ -522,32 +541,45 @@ def main():
             except Exception as e:
                 log("%d 年日程获取失败（%s）：%s；尝试沿用缓存日程" % (fallback_y, u, e))
                 sched_errs.append("%d年日程：%s" % (fallback_y, e))
+    # 先合并旧缓存中属 YEARS 的历史已公布期及失败年份预告期，再做 rd_check（避免跨年或单年失败清空预告与误判 rd_check）
+    failed_years = set()
+    for err_s in sched_errs:
+        m_fy = re.match(r"^(\d{4})年", err_s)
+        if m_fy:
+            failed_years.add(int(m_fy.group(1)))
+    sched_ids = {"pce-" + s["releaseDate"].strftime("%Y%m%d") for s in sched}
+    for rid0, o0 in old.items():
+        if rid0 in sched_ids or not isinstance(o0, dict):
+            continue
+        if o0.get("year") not in YEARS or not o0.get("releaseDate"):
+            continue
+        keep_from_cache = (o0.get("status") == "released") or (o0.get("year") in failed_years) or (not sched)
+        if not keep_from_cache:
+            continue
+        try:
+            d0 = dt.date.fromisoformat(o0["releaseDate"])
+            refs0 = [(int(m["year"]), int(m["month"])) for m in (o0.get("refMonths") or []) if "year" in m and "month" in m]
+            if not refs0:
+                continue
+            sched.append({
+                "releaseDate": d0,
+                "timeEt": o0.get("releaseTimeEt") or "08:30",
+                "title": o0.get("scheduleTitle") or o0.get("releaseTitleEn") or o0.get("title") or "",
+                "refs": refs0,
+                "url": o0.get("releaseUrl"),
+                "year": d0.year,
+            })
+            sched_ids.add(rid0)
+        except Exception:
+            continue
+    sched.sort(key=lambda s: s["releaseDate"])
     if not sched:
-        # 两年日程均失败时尝试从旧缓存恢复日程继续刷新 NIPA，无缓存时才标 stale 退出
-        for o0 in old.values():
-            if not isinstance(o0, dict) or o0.get("year") not in YEARS or not o0.get("releaseDate"):
-                continue
-            try:
-                d0 = dt.date.fromisoformat(o0["releaseDate"])
-                refs0 = [(int(m["year"]), int(m["month"])) for m in (o0.get("refMonths") or []) if "year" in m and "month" in m]
-                if refs0:
-                    sched.append({
-                        "releaseDate": d0,
-                        "timeEt": o0.get("releaseTimeEt") or "08:30",
-                        "title": o0.get("scheduleTitle") or o0.get("releaseTitleEn") or o0.get("title") or "",
-                        "refs": refs0,
-                        "url": o0.get("releaseUrl"),
-                        "year": d0.year,
-                    })
-            except Exception:
-                continue
-        if not sched:
-            err_txt = "；".join(sched_errs) or "BEA 发布日程获取失败"
-            log("日程获取全部失败且无可用缓存：%s；保留旧文件" % err_txt)
-            if os.path.exists(OUT):
-                mark_stale_file("BEA 发布日程获取失败：%s" % err_txt)
-                return 0
-            return 1
+        err_txt = "；".join(sched_errs) or "BEA 发布日程获取失败"
+        log("日程获取全部失败且无可用缓存：%s；保留旧文件" % err_txt)
+        if os.path.exists(OUT):
+            mark_stale_file("BEA 发布日程获取失败：%s" % err_txt)
+            return 0
+        return 1
 
     # 并发拉取：BEA 机器可读发布日期 + NIPA 月度表 XLSX + FRED 交叉核对
     def _fetch_rd():
@@ -598,30 +630,20 @@ def main():
         fred_status["note"] = "FRED PCEPI / PCEPILFE 与 BEA Table 2.8.4 逐月核对一致。" if not fred_status["mismatches"] else "FRED 与 BEA Table 2.8.4 存在差异。"
 
     releases, stale_ids = [], []
-    # [FIX-P0] 跨年后 BEA /full 会切至新年日程，需将旧缓存中仍属 YEARS（如 2026）的历史已公布期并入，避免历史数据被清空或 1 月整月 stale
-    sched_ids = {"pce-" + s["releaseDate"].strftime("%Y%m%d") for s in sched}
-    for rid0, o0 in old.items():
-        if rid0 in sched_ids or not isinstance(o0, dict) or o0.get("status") != "released":
-            continue
-        if o0.get("year") not in YEARS or not o0.get("releaseDate"):
-            continue
-        try:
-            d0 = dt.date.fromisoformat(o0["releaseDate"])
-            refs0 = [(int(m["year"]), int(m["month"])) for m in (o0.get("refMonths") or []) if "year" in m and "month" in m]
-            if not refs0:
-                continue
-            sched.append({
-                "releaseDate": d0,
-                "timeEt": o0.get("releaseTimeEt") or "08:30",
-                "title": o0.get("scheduleTitle") or o0.get("releaseTitleEn") or o0.get("title") or "",
-                "refs": refs0,
-                "url": o0.get("releaseUrl"),
-                "year": d0.year,
-            })
-            sched_ids.add(rid0)
-        except Exception:
-            continue
-    sched.sort(key=lambda s: s["releaseDate"])
+
+    def _guess_bea_url(s_item):
+        refs_l = s_item.get("refs") or []
+        if not refs_l:
+            return None
+        mon_names = {v: k.lower() for k, v in MONTHS.items()}
+        slug_parts = [mon_names.get(m, "") for _, m in refs_l if mon_names.get(m)]
+        if not slug_parts:
+            return None
+        y_slug = refs_l[-1][0]
+        rel_y = s_item["releaseDate"].year
+        if len(slug_parts) == 1:
+            return "%s/news/%d/personal-income-and-outlays-%s-%d" % (BASE, rel_y, slug_parts[0], y_slug)
+        return "%s/news/%d/personal-income-and-outlays-%s-%d" % (BASE, rel_y, "-and-".join(slug_parts), y_slug)
 
     # 先筛选可复用的历史不可变新闻稿，其余新发布/近14天/缺失项并发抓取
     prefetched = {}
@@ -631,7 +653,11 @@ def main():
         d = s["releaseDate"]
         rid = "pce-" + d.strftime("%Y%m%d")
         release_dt = dt.datetime(d.year, d.month, d.day, int(s["timeEt"][:2]), int(s["timeEt"][3:]), tzinfo=ET_TZ)
-        if now_et < release_dt or not s["url"]:
+        if now_et < release_dt:
+            continue
+        if not s["url"]:
+            s["url"] = _guess_bea_url(s)
+        if not s["url"]:
             continue
         hit = _reuse_cached_release(old.get(rid), s["url"], s["refs"], d, today_et)
         if hit is not None:
@@ -750,6 +776,11 @@ def main():
     now = dt.datetime.now(dt.timezone.utc).replace(microsecond=0)
     counts = {str(y): len([r for r in releases if r["year"] == y]) for y in YEARS}
     used_ia = bool(NOTES)
+    err_parts = []
+    if sched_errs:
+        err_parts.append("日程抓取部分失败（已沿用缓存）：" + "；".join(sched_errs))
+    if stale_ids:
+        err_parts.append("部分新闻稿回退缓存或获取失败：" + ", ".join(stale_ids))
     data = {
         "updatedAt": now.isoformat().replace("+00:00", "Z"),
         "sourceUrl": SCHED_URL,
@@ -769,8 +800,8 @@ def main():
         "counts": counts,
         "releasedCounts": {str(y): len([r for r in rel if r["year"] == y]) for y in YEARS},
         "usedInternetArchive": used_ia,
-        "stale": bool(stale_ids),
-        "lastError": ("部分新闻稿回退缓存或获取失败：" + ", ".join(stale_ids)) if stale_ids else None,
+        "stale": bool(stale_ids or sched_errs),
+        "lastError": "；".join(err_parts) if err_parts else None,
         "dataAsOf": dt.datetime.now(BJ).date().isoformat(),
         "fetchNotes": sorted(set(NOTES)),
         "releases": releases,

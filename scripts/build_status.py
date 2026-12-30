@@ -71,8 +71,18 @@ def build_status():
     }
 
 
+def has_meaningful_change(prev, cur):
+    if not isinstance(prev, dict):
+        return True
+    return prev.get("staleNames") != cur.get("staleNames") or prev.get("sources") != cur.get("sources")
+
+
 def main():
     doc = build_status()
+    prev = read_json(OUT, None) if os.path.exists(OUT) else None
+    if not has_meaningful_change(prev, doc):
+        print("[status] unchanged -> skip rewriting %s (stale=%s)" % (OUT, doc["staleNames"] or "none"))
+        return 0
     atomic_write_json(OUT, doc, separators=(",", ":"))
     print("[status] wrote %s (size=%d B, stale=%s)" % (OUT, os.path.getsize(OUT), doc["staleNames"] or "none"))
     return 0
