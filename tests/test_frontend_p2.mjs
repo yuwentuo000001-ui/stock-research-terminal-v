@@ -588,4 +588,159 @@ test("screener.js renders A-share core business, latest margins, dividends, top5
   assert.ok(appEl.innerHTML.includes("近12个月前复权日K线"), "should switch K-line range to 12M");
 });
 
+test("screener.js renders US core business, latest margins, dividends, top5 13F/major holders with dedup, and 6M/12M USD SVG K-line", async () => {
+  const src = read("screener.js");
+  const appListeners = new Map();
+  const appEl = makeEl("div");
+  appEl.addEventListener = (ev, fn) => {
+    if (!appListeners.has(ev)) appListeners.set(ev, []);
+    appListeners.get(ev).push(fn);
+  };
+  const doc = {
+    documentElement: makeEl("html"),
+    body: makeEl("body"),
+    activeElement: null,
+    createElement: (tag) => makeEl(tag),
+    addEventListener() {},
+    querySelector() { return null; },
+    querySelectorAll() { return []; },
+  };
+  const usPayload = {
+    updatedAt: "2026-12-30T00:00:00Z",
+    universeUsCount: 1,
+    coveredCount: 1,
+    rows: [
+      ["NVDA", "0001045810", "NASDAQ", "FY2026", "2026-01-25", 102718000000, 6042000000, 96676000000, 215938000000, 130497000000, 65.5, 120067000000, 153463000000, 71.1, 55.6, 10605000000, 206803000000, 49510000000, 157293000000, 23.9, 18497000000, "0001045810-26-000021", "US-CA", "2026-01-25"],
+    ],
+  };
+  const universePayload = {
+    rows: [["NVDA", "英伟达", "NVIDIA Corp", "NASDAQ", "US"]],
+  };
+  const klineDays = [];
+  for (let i = 0; i < 240; i++) {
+    const dt = new Date(Date.UTC(2026, 0, 1) + i * 86400000).toISOString().slice(0, 10);
+    const base = 110 + i * 0.15;
+    klineDays.push([dt, String(base), String(base + 1), String(base + 2), String(base - 1), "50000000"]);
+  }
+  const mockFetch = (url) => {
+    if (url.includes("qt.gtimg.cn")) {
+      return Promise.resolve({ ok: true, text: () => Promise.resolve('v_usNVDA="200~英伟达~NVDA.OQ~140.11";') });
+    }
+    let payload = {};
+    if (url.includes("universe")) payload = universePayload;
+    else if (url.includes("us_screener")) payload = usPayload;
+    else if (url.includes("RPT_USF10_INFO_ORGPROFILE")) {
+      payload = { success: true, result: { data: [{ BELONG_INDUSTRY: "半导体产品", ORG_PROFILE: "英伟达公司发明GPU并引领人工智能计算平台。" }] } };
+    } else if (url.includes("RPT_USF10_INFO_PRODUCTSTRUCTURE")) {
+      payload = {
+        success: true,
+        result: {
+          data: [
+            { REPORT_DATE: "2026-10-25 00:00:00", PRODUCT_NAME: "总计", MBI_RATIO: 1, IS_TOTAL: "1" },
+            { REPORT_DATE: "2026-10-25 00:00:00", PRODUCT_NAME: "数据中心", MBI_RATIO: 0.9258, IS_TOTAL: "0" },
+            { REPORT_DATE: "2026-10-25 00:00:00", PRODUCT_NAME: "边缘计算", MBI_RATIO: 0.0742, IS_TOTAL: "0" },
+          ],
+        },
+      };
+    } else if (url.includes("RPT_USF10_DATA_MAININDICATOR")) {
+      payload = {
+        success: true,
+        result: {
+          data: [{ REPORT_DATE: "2026-10-25 00:00:00", SALE_GPR: 74.9, TURNOVER: 293681000000, HOLDER_PROFIT: 183297000000, DPS_USD: 0.76, DIVIDEND_RATE: 0.55 }],
+        },
+      };
+    } else if (url.includes("RPT_USF10_INFO_DIVIDEND")) {
+      payload = {
+        success: true,
+        result: {
+          data: [
+            { EX_DIVIDEND_DATE: "2026-12-02 00:00:00", ASSIGN_TYPE: "Cash", PLAN_EXPLAIN: "每1股派0.25美元股息", ASSIGN_PERIOD: "2026季度分配" },
+          ],
+        },
+      };
+    } else if (url.includes("RPT_USF10_SH_ORGHOLDDETAILS")) {
+      payload = {
+        success: true,
+        result: {
+          data: [
+            { REPORT_DATE: "2026-09-30 00:00:00", ORG_NAME: "Blackrock, Inc.", HOLD_RATIO: 8.05 },
+            { REPORT_DATE: "2026-09-30 00:00:00", ORG_NAME: "Vanguard Capital", HOLD_RATIO: 6.39 },
+            { REPORT_DATE: "2026-09-30 00:00:00", ORG_NAME: "State Street Corp", HOLD_RATIO: 4.25 },
+            { REPORT_DATE: "2026-09-30 00:00:00", ORG_NAME: "Fmr Llc", HOLD_RATIO: 3.87 },
+            { REPORT_DATE: "2026-09-30 00:00:00", ORG_NAME: "Geode Capital", HOLD_RATIO: 2.55 },
+          ],
+        },
+      };
+    } else if (url.includes("RPT_PCUSF10_STOCK_HOLDERS")) {
+      // 验证同名股东/董事不重复累加
+      payload = {
+        success: true,
+        result: {
+          data: [
+            { END_DATE: "2026-03-23 00:00:00", HOLDER_NAME: "BlackRock, Inc.", TOTAL_EQUITY_RATIO: 7.43, EQUITY_TYPE: "股东" },
+            { END_DATE: "2026-03-23 00:00:00", HOLDER_NAME: "Jen-Hsun Huang", TOTAL_EQUITY_RATIO: 3.58, EQUITY_TYPE: "股东" },
+            { END_DATE: "2026-03-23 00:00:00", HOLDER_NAME: "Jen-Hsun Huang", TOTAL_EQUITY_RATIO: 3.58, EQUITY_TYPE: "董事" },
+          ],
+        },
+      };
+    } else if (url.includes("usfqkline")) {
+      payload = { code: 0, data: { "usNVDA.OQ": { qfqday: klineDays } } };
+    }
+    return Promise.resolve({ ok: true, json: () => Promise.resolve(payload) });
+  };
+
+  const storage = makeStorage();
+  storage.setItem("stockdash.screener.market.v1", "US");
+  storage.setItem("stockdash.screener.cards.v1", JSON.stringify(["NVDA"]));
+  const win = {
+    document: doc,
+    localStorage: storage,
+    sessionStorage: makeStorage(),
+    setTimeout,
+    clearTimeout,
+    StockDashHooks: {},
+    StockDash: {
+      state: { tab: "screener", config: { watchlist: [] } },
+      safeUrl: (u) => (/^https?:\/\//i.test(u || "") ? u : "#"),
+      fetchJson: (url) => mockFetch(url).then((r) => r.json()),
+    },
+    fetch: mockFetch,
+  };
+  win.window = win;
+  vm.runInContext(src, vm.createContext(win));
+  win.StockDashHooks.renderScreener(appEl);
+  await new Promise((r) => setTimeout(r, 60));
+
+  (appListeners.get("click") || []).forEach((fn) => fn({
+    stopPropagation() {},
+    target: {
+      closest: (sel) => (sel === "[data-sc-panel]" ? { getAttribute: (k) => (k === "data-sc-panel" ? "holders" : "NVDA") } : null),
+    },
+  }));
+  assert.ok(appEl.innerHTML.includes("英伟达公司发明GPU"), "should display US core business");
+  assert.ok(appEl.innerHTML.includes("数据中心") && appEl.innerHTML.includes("92.6%") && !appEl.innerHTML.includes(">总计<"), "should display US revenue breakdown without 总计");
+  assert.ok(appEl.innerHTML.includes("74.9%") && appEl.innerHTML.includes("62.4%"), "should display latest US quarterly margins");
+  assert.ok(appEl.innerHTML.includes("每股派$0.25") && appEl.innerHTML.includes("0.55%"), "should display US dividend and TTM yield");
+  assert.ok(appEl.innerHTML.includes("25.11%") && appEl.innerHTML.includes("Blackrock, Inc."), "should sum top5 13F institutions");
+
+  // 切换至 DEF 14A 主要股东，验证 Jen-Hsun Huang 不重复累加 (7.43 + 3.58 = 11.01)
+  (appListeners.get("click") || []).forEach((fn) => fn({
+    stopPropagation() {},
+    target: {
+      closest: (sel) => (sel === "[data-sc-hmode]" ? { getAttribute: (k) => (k === "data-sc-hmode" ? "major" : "NVDA") } : null),
+    },
+  }));
+  assert.ok(appEl.innerHTML.includes("11.01%") && appEl.innerHTML.includes("Jen-Hsun Huang"), "should deduplicate duplicate shareholder/director entries");
+
+  // 切换到美股 6M/12M SVG K 线
+  (appListeners.get("click") || []).forEach((fn) => fn({
+    stopPropagation() {},
+    target: {
+      closest: (sel) => (sel === "[data-sc-panel]" ? { getAttribute: (k) => (k === "data-sc-panel" ? "kline" : "NVDA") } : null),
+    },
+  }));
+  assert.ok(appEl.innerHTML.includes('<svg class="sc-kl-svg"') && appEl.innerHTML.includes("$14"), "should render USD SVG K-line");
+});
+
+
 

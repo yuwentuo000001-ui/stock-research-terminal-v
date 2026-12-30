@@ -65,6 +65,11 @@ DURATION_TAGS = {
     "gp": [
         "GrossProfit",
     ],
+    "cor": [
+        "CostOfRevenue",
+        "CostOfGoodsAndServicesSold",
+        "CostOfGoodsSold",
+    ],
     "rd": [
         "ResearchAndDevelopmentExpense",
     ],
@@ -83,6 +88,9 @@ INSTANT_TAGS = {
     ],
     "eq": [
         "StockholdersEquity",
+    ],
+    "eq_total": [
+        "StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest",
     ],
 }
 
@@ -282,8 +290,8 @@ def build():
     now_utc = datetime.now(timezone.utc)
     cur_year = now_utc.year
     cur_q = (now_utc.month - 1) // 3 + 1
-    # 最近三个完整日历年度（如 2027 年 -> CY2026, CY2025, CY2024），确保年初多数公司未发最新 10-K 回退到 CY{y-2} 时仍可计算营收同比
-    years = [cur_year - 1, cur_year - 2, cur_year - 3]
+    # 覆盖当年及此前三年（如 2026 年 -> CY2026, CY2025, CY2024, CY2023），及时纳入财年截止在 6–11 月的 AAPL/MSFT 等巨头最新 10-K
+    years = [cur_year, cur_year - 1, cur_year - 2, cur_year - 3]
     dur_periods = [f"CY{y}" for y in years]
     # 资产负债表跨季度末快照：按当前真实季度截断，避免跨年年初请求尚未发生的未来季度（404）
     inst_periods = []
@@ -367,7 +375,7 @@ def build():
                 pass
     log(f"Loaded {len(shard_by_sym)} USD companies from local sec_xbrl_shards for supplemental coverage.")
 
-    p_new, p_old, p_older = dur_periods[0], dur_periods[1], dur_periods[2]
+    min_valid_end = f"{cur_year - 3}-01-01"
 
     def get_shard_for(sym):
         for v in ticker_variants(sym):
@@ -393,7 +401,7 @@ def build():
             within_15 = 1 if (dd is not None and dd <= 15) else 0
             candidates.append((within_15, accn_match, -(dd if dd is not None else 99999), bs_end, ip))
         if not candidates:
-            return None, None, None, None, ""
+            return None, None, None, None, "", False
         # 优先 within_15 -> accn_match -> 距离最近 -> 日期最新
         candidates.sort(key=lambda x: (x[0], x[1], x[2], x[3]), reverse=True)
         _, _, _, best_end, best_ip = candidates[0]
@@ -401,12 +409,24 @@ def build():
         assets_it, _ = pick_tag_item(inst_store[best_ip]["assets"], INSTANT_TAGS["assets"], c, ref_end=best_end, max_days=15)
         liab_it, _ = pick_tag_item(inst_store[best_ip]["liab"], INSTANT_TAGS["liab"], c, ref_end=best_end, max_days=15)
         eq_it, _ = pick_tag_item(inst_store[best_ip]["eq"], INSTANT_TAGS["eq"], c, ref_end=best_end, max_days=15)
+        eq_tot_it, _ = pick_tag_item(inst_store[best_ip]["eq_total"], INSTANT_TAGS["eq_total"], c, ref_end=best_end, max_days=15)
+        assets_val = assets_it["val"] if assets_it else None
+        liab_val = liab_it["val"] if liab_it else None
+        eq_val = eq_it["val"] if eq_it else None
+        eq_for_liab = eq_tot_it["val"] if eq_tot_it else eq_val
+        liab_derived = False
+        if liab_val is None and assets_val is not None and eq_for_liab is not None and assets_val > 0:
+            derived = assets_val - eq_for_liab
+            if 0 <= derived <= assets_val * 1.5:
+                liab_val = derived
+                liab_derived = True
         return (
             cash_it["val"] if cash_it else None,
-            assets_it["val"] if assets_it else None,
-            liab_it["val"] if liab_it else None,
-            eq_it["val"] if eq_it else None,
+            assets_val,
+            liab_val,
+            eq_val,
             best_end,
+            liab_derived,
         )
 
     rows_out = []
@@ -419,9 +439,12 @@ def build():
         "ni_shard_fallback": 0,
         "ni_dropped_def14a": 0,
         "capex_abs_fixed": 0,
+        "gp_cor_derived": 0,
+        "liab_eq_derived": 0,
         "gm_guarded": 0,
         "bs_aligned": 0,
         "bs_diff_date": 0,
+        "stale_shard_skipped": 0,
     }
 
     for sym, ex, c, non_op in us_items:
@@ -437,12 +460,27 @@ def build():
                             return True
                 return False
 
-            has_new = has_core_dur(p_new)
-            has_old = has_core_dur(p_old)
+            def has_rev_dur(p, cik=c):
+                for t in DURATION_TAGS["rev"]:
+                    if cik in dur_store[p]["rev"][t]:
+                        return True
+                return False
 
-            if has_new or has_old:
-                p_use = p_new if has_new else p_old
+            p_use = None
+            p_prev = None
+            for idx_p in range(len(dur_periods) - 1):
+                cand_p = dur_periods[idx_p]
+                next_p = dur_periods[idx_p + 1]
+                if not has_core_dur(cand_p):
+                    continue
+                # 防止 10-Q 汇报 TTM 经营现金流（如 AMZN 2026Q3 仅报 12 个月 OCF 未报 12 个月营收）覆盖上一年度完整 10-K 年报
+                if idx_p == 0 and not has_rev_dur(cand_p) and has_rev_dur(next_p):
+                    continue
+                p_use = cand_p
+                p_prev = next_p
+                break
 
+            if p_use is not None:
                 # 1) 确定 10-K/20-F 主锚点（ocf > rev > gp > capex > rd，这些科目绝不出现在 DEF 14A）
                 ocf_it, _ = pick_tag_item(dur_store[p_use]["ocf"], DURATION_TAGS["ocf"], c)
                 rev_it_raw, _ = pick_tag_item(dur_store[p_use]["rev"], DURATION_TAGS["rev"], c)
@@ -457,6 +495,7 @@ def build():
                 ocf_it, _ = pick_tag_item(dur_store[p_use]["ocf"], DURATION_TAGS["ocf"], c, ref_end=primary_end)
                 capex_it, _ = pick_tag_item(dur_store[p_use]["capex"], DURATION_TAGS["capex"], c, ref_end=primary_end)
                 gp_it, _ = pick_tag_item(dur_store[p_use]["gp"], DURATION_TAGS["gp"], c, ref_end=primary_end)
+                cor_it, _ = pick_tag_item(dur_store[p_use]["cor"], DURATION_TAGS["cor"], c, ref_end=primary_end)
                 rd_it, _ = pick_tag_item(dur_store[p_use]["rd"], DURATION_TAGS["rd"], c, ref_end=primary_end)
                 rev_it, rev_tag = pick_tag_item(dur_store[p_use]["rev"], DURATION_TAGS["rev"], c, ref_end=primary_end)
 
@@ -474,28 +513,19 @@ def build():
                 # 收集已知的 10-K/20-F 申报号 accn（用于严格过滤 DEF 14A 混入的净利润）
                 primary_accns = {
                     x["accn"]
-                    for x in (ocf_it, rev_it, gp_it, capex_it, rd_it)
+                    for x in (ocf_it, rev_it, gp_it, cor_it, capex_it, rd_it)
                     if x and x.get("accn")
                 }
 
-                # 3) 净利润（ni）：严格要求与 10-K/20-F accn 及 primary_end（±15 天）一致，彻底清除 DEF 14A 缩放值
+                # 3) 归母净利润（ni）：优先 10-K NetIncomeLoss -> 其次本地 shard 同截止日 10-K NetIncomeLoss -> 最后才回退 ProfitLoss（避免含少数股东损益）
                 ni = None
-                for t in DURATION_TAGS["ni"]:
-                    cand = dur_store[p_use]["ni"][t].get(c)
-                    if not cand:
-                        continue
-                    dd = days_abs_diff(cand["end"], primary_end)
-                    if dd is not None and dd > 15:
-                        continue
-                    if primary_accns and cand["accn"] in primary_accns:
-                        ni = cand["val"]
-                        if t == "ProfitLoss":
-                            stats["ni_profitloss_fallback"] += 1
-                        break
+                cand_ni = dur_store[p_use]["ni"]["NetIncomeLoss"].get(c)
+                if cand_ni:
+                    dd = days_abs_diff(cand_ni["end"], primary_end)
+                    if (dd is None or dd <= 15) and primary_accns and cand_ni["accn"] in primary_accns:
+                        ni = cand_ni["val"]
 
                 if ni is None:
-                    # Frames 的 NetIncomeLoss/ProfitLoss 均未匹配 10-K accn（多为 DEF 14A 覆盖了 Frames 槽位）
-                    # 优先尝试本地 sec_xbrl_shards 中同截止日的 10-K/20-F 官方净利润
                     sh = get_shard_for(sym)
                     if sh and sh.get("a") and primary_end:
                         for arow in sh["a"]:
@@ -506,10 +536,18 @@ def build():
                                 ni = arow[3]
                                 stats["ni_shard_fallback"] += 1
                                 break
-                    if ni is None:
-                        # 检查是否确实丢弃了错配的 Frames ni
-                        if any(c in dur_store[p_use]["ni"][t] for t in DURATION_TAGS["ni"]):
-                            stats["ni_dropped_def14a"] += 1
+
+                if ni is None:
+                    cand_pl = dur_store[p_use]["ni"]["ProfitLoss"].get(c)
+                    if cand_pl:
+                        dd = days_abs_diff(cand_pl["end"], primary_end)
+                        if (dd is None or dd <= 15) and primary_accns and cand_pl["accn"] in primary_accns:
+                            ni = cand_pl["val"]
+                            stats["ni_profitloss_fallback"] += 1
+
+                if ni is None:
+                    if any(c in dur_store[p_use]["ni"][t] for t in DURATION_TAGS["ni"]):
+                        stats["ni_dropped_def14a"] += 1
 
                 # 4) 现金流与 CapEx 符号归一化（SAH 等偶发负值资本开支取绝对流出）
                 ocf = ocf_it["val"] if ocf_it else None
@@ -523,7 +561,6 @@ def build():
                 rev = rev_it["val"] if rev_it else None
                 rev_prev = None
                 rev_yoy = None
-                p_prev = p_old if p_use == p_new else (p_older if p_use == p_old else None)
                 if p_prev and rev_it and rev_tag:
                     prev_it = dur_store[p_prev]["rev"][rev_tag].get(c)
                     if prev_it and prev_it["val"] > 0:
@@ -533,6 +570,12 @@ def build():
                             rev_yoy = round1((rev - rev_prev) / rev_prev * 100.0)
 
                 gp = gp_it["val"] if gp_it else None
+                if gp is None and rev is not None and rev > 0 and cor_it is not None:
+                    cor_val = cor_it["val"]
+                    if 0 <= cor_val <= rev * 2.0:
+                        gp = rev - cor_val
+                        stats["gp_cor_derived"] += 1
+
                 gm = None
                 if gp is not None and rev is not None and rev > 0:
                     raw_gm = gp / rev * 100.0
@@ -544,7 +587,9 @@ def build():
                 rd = rd_it["val"] if rd_it else None
 
                 # 6) 跨季度末匹配资产负债表快照
-                cash, assets, liab, eq, bs_end = pick_best_instant(c, primary_end, primary_accns)
+                cash, assets, liab, eq, bs_end, liab_derived = pick_best_instant(c, primary_end, primary_accns)
+                if liab_derived:
+                    stats["liab_eq_derived"] += 1
                 if bs_end and primary_end:
                     dd_bs = days_abs_diff(bs_end, primary_end)
                     if dd_bs is not None and dd_bs <= 15:
@@ -565,7 +610,7 @@ def build():
                     rd, meta_src.get("accn", ""), meta_src.get("loc", ""), bs_end,
                 ]
 
-        # 若 Frames 未覆盖，尝试用本地 sec_xbrl_shards 中的 USD 年报补充
+        # 若 Frames 未覆盖，尝试用本地 sec_xbrl_shards 中的 USD 年报补充（过滤超过 3 年的僵尸财年）
         if rec is None:
             sh = get_shard_for(sym)
             if sh and sh.get("a"):
@@ -574,6 +619,9 @@ def build():
                     latest = ann[0]
                     prev = ann[1] if len(ann) > 1 else None
                     end_d = str(latest[0] or "")
+                    if end_d < min_valid_end:
+                        stats["stale_shard_skipped"] += 1
+                        continue
                     rev = latest[2] if len(latest) > 2 else None
                     ni = latest[3] if len(latest) > 3 else None
                     ocf = latest[5] if len(latest) > 5 else None
