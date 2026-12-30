@@ -1,5 +1,5 @@
 {
- "updatedAt": "2026-12-30T02:35:40Z",
+ "updatedAt": "2026-12-30T20:45:18Z",
  "sourceUrl": "https://www.bls.gov/schedule/news_release/empsit.htm",
  "archiveUrl": "https://www.bls.gov/bls/news-release/empsit.htm",
  "currentReleaseUrl": "https://www.bls.gov/news.release/empsit.nr0.htm",
@@ -47,7 +47,7 @@
   "nfp-202610",
   "nfp-202611"
  ],
- "dataAsOf": "2026-12-30",
+ "dataAsOf": "2026-12-31",
  "fetchNotes": [],
  "releases": [
   {
