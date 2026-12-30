@@ -19,7 +19,6 @@ import json
 import os
 import re
 import sys
-import urllib.request
 import zipfile
 import xml.etree.ElementTree as ET
 from datetime import datetime, timezone

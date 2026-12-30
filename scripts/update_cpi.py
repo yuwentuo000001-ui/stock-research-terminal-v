@@ -18,9 +18,7 @@ bls.gov 网页对部分自动抓取返回 403 时，改读 Internet Archive 保�
 仅使用 Python 标准库。关键数据获取失败时保留已有 data/cpi.json（标记 stale）并以 0 退出。
 """
 import datetime as dt
-import gzip
 import html
-import json
 import os
 import re
 import sys
@@ -96,7 +94,7 @@ def fetch_bls(url):
                 _BLS_DIRECT_403 = True
                 log("bls.gov 返回 403，本次运行后续直接使用 Internet Archive 快照")
             log("bls.gov 直接访问失败 %s: %s" % (url, e))
-        except Exception as e:  # noqa
+        except Exception as e:
             log("bls.gov 直接访问失败 %s: %s" % (url, e))
     # [FIX-P0] 使用当前 UTC 时间戳，避免 /web/{YEAR}id_/ 被 Wayback 重定向至当年 1 月 1 日旧快照
     wb_ts = dt.datetime.now(dt.timezone.utc).strftime("%Y%m%d%H%M%S")
@@ -110,7 +108,7 @@ def fetch_bls(url):
                 NOTES.append("wayback:" + url)
                 return txt, "internet_archive", snap_view
             last = RuntimeError("快照内容不是 CPI 页面")
-        except Exception as e:  # noqa
+        except Exception as e:
             last = e
         if i == 0:
             time.sleep(2)
@@ -406,7 +404,7 @@ def next_release_date_after(latest_id, old, schedule):
                 continue
             if d > ld:
                 cands.append(d)
-    for _ref, sd in (schedule or {}).items():
+    for sd in (schedule or {}).values():
         d = sd[0] if isinstance(sd, tuple) else sd
         if isinstance(d, dt.date) and d > ld:
             cands.append(d)
@@ -537,7 +535,7 @@ def main():
         refs.add(tuple(current["ref"]))
 
     # 缓存中的已公布月份也纳入，避免日程/存档索引缺失时丢失历史月份
-    for rid0, o0 in old.items():
+    for o0 in old.values():
         if isinstance(o0, dict) and o0.get("status") == "released" and o0.get("refYear") and o0.get("refMonth"):
             refs.add((int(o0["refYear"]), int(o0["refMonth"])))
     latest_old_id = latest_released_id(old)

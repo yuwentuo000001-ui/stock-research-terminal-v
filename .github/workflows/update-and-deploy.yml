@@ -316,7 +316,7 @@ jobs:
           ref: ${{ github.ref_name }}
 
       - name: 配置 Pages
-        uses: actions/configure-pages@v5
+        uses: actions/configure-pages@v6
 
       - name: 清理本次运行已存在的 github-pages 产物（支持单独重跑部署，避免产物重名失败）
         env:

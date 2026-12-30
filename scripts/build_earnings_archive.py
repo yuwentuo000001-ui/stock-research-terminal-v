@@ -122,7 +122,7 @@ def fetch_exhibit(cik, acc):
         res = cand[0] if cand else None
         _EXHIBIT_CACHE[key] = res
         return res
-    except Exception as e:  # noqa
+    except Exception as e:
         print("[archive] index fetch failed", acc, e)
         FETCH_ERRORS.append("%s (%s)" % (acc, e))
         _EXHIBIT_CACHE[key] = None
@@ -842,7 +842,7 @@ def fetch_sk_newsroom_posts(online=True):
                 req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (StockResearchTerminal/1.0)"})
                 with urllib.request.urlopen(req, timeout=10) as r:
                     html = r.read(3_000_000).decode("utf-8", "replace")
-            except Exception as e:  # noqa
+            except Exception as e:
                 print("[archive] SK hynix Newsroom fetch failed", url, e)
                 continue
             for m in re.finditer(r'<item>.*?<title>(.*?)</title>.*?<link>(.*?)</link>.*?</item>', html, re.S):

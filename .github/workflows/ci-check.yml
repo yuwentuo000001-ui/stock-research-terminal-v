@@ -34,9 +34,14 @@ jobs:
           python-version: "3.11"
 
       - name: 安装 Node.js 22
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: "22"
+
+      - name: 运行 Python 核心静态缺陷检查（ruff）
+        run: |
+          pip install --quiet ruff
+          ruff check scripts/ tests/ --select F,B023,PLW1510,SIM114,RUF059,PERF102
 
       - name: 运行跨文件数据与静态契约校验
         run: python scripts/check_contracts.py

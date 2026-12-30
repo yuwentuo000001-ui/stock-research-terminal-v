@@ -16,7 +16,6 @@
 
 import datetime as dt
 import json
-import math
 import os
 import re
 import time
@@ -226,9 +225,9 @@ def extract_en_numbers(src: str):
         if unit in ("t", "b", "m", "k"):
             # 只有前面有 $ / US$ 或后面是空格/标点/结尾，且不是时间(8:30)或纯型号时才当量级
             prefix = (src[max(0, m.start() - 4): m.start()] or "")
-            if unit == "m" and re.search(r":\d*$", prefix):
-                unit = ""
-            elif unit == "k" and re.search(r"10-?$", src[max(0, m.start() - 3): max(0, m.end() - 1)], re.I):
+            if (unit == "m" and re.search(r":\d*$", prefix)) or (
+                unit == "k" and re.search(r"10-?$", src[max(0, m.start() - 3): max(0, m.end() - 1)], re.I)
+            ):
                 unit = ""
         scale = EN_SCALE_MAP.get(unit, 1.0)
         required.append((val * scale, m.group(0).strip()))

@@ -21,7 +21,6 @@ bea.gov 网页若对自动抓取返回 403，则改读 Internet Archive 保存�
 """
 import concurrent.futures
 import datetime as dt
-import gzip
 import html
 import io
 import json
@@ -31,8 +30,6 @@ import subprocess
 import sys
 import threading
 import time
-import urllib.error
-import urllib.request
 import zipfile
 import xml.etree.ElementTree as ET
 from decimal import Decimal, ROUND_HALF_UP
@@ -87,7 +84,7 @@ def fetch_bea(url, marker):
         st, txt = _get(url, timeout=25, tries=2)
         if st == 200 and marker.lower() in txt.lower():
             return txt, "bea.gov", None
-    except Exception as e:  # noqa
+    except Exception as e:
         log("bea.gov 直接访问失败 %s: %s" % (url, e))
     # [FIX-P0] 使用当前 UTC 时间戳，避免 /web/{YEAR}id_/ 被 Wayback 重定向至当年 1 月 1 日旧快照
     wb_ts = dt.datetime.now(dt.timezone.utc).strftime("%Y%m%d%H%M%S")
@@ -102,7 +99,7 @@ def fetch_bea(url, marker):
                     NOTES.append("wayback:" + url)
                 return txt, "internet_archive", snap_view
             last = RuntimeError("快照内容不是预期的 BEA 页面")
-        except Exception as e:  # noqa
+        except Exception as e:
             last = e
         if i + 1 < 2:
             time.sleep(2)
@@ -271,11 +268,11 @@ def _fetch_fred_one(sid):
     url = FRED_CSV % sid
     txt = None
     try:
-        st, txt = _get(url, timeout=20, tries=1)
+        _st, txt = _get(url, timeout=20, tries=1)
     except Exception:
         try:
             p = subprocess.run(["curl", "-s", "--http1.1", "-A", "curl/8.0", "--max-time", "25", url],
-                               capture_output=True, timeout=30)
+                               check=False, capture_output=True, timeout=30)
             if p.returncode == 0:
                 txt = p.stdout.decode("utf-8", "replace")
         except Exception:
@@ -583,7 +580,7 @@ def main():
 
     # 并发拉取：BEA 机器可读发布日期 + NIPA 月度表 XLSX + FRED 交叉核对
     def _fetch_rd():
-        st, txt = _get(RD_JSON_URL, timeout=25, tries=2)
+        _st, txt = _get(RD_JSON_URL, timeout=25, tries=2)
         return json.loads(txt)
 
     with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:

@@ -13,7 +13,6 @@
 """
 import datetime as dt
 import html
-import json
 import os
 import re
 import sys
@@ -354,7 +353,7 @@ def main():
     today = dt.datetime.now(ET).date()
     try:
         cal = parse_calendar(fetch(CAL_URL))
-    except Exception as e:  # noqa
+    except Exception as e:
         print("下载或解析 FOMC 日历失败：%s" % e)
         if os.path.exists(OUT):
             mark_stale_file("FOMC 日历抓取失败：%s" % e)
@@ -422,7 +421,7 @@ def main():
             if stmt_url and end <= today:
                 try:
                     parsed = parse_statement(fetch(stmt_url))
-                except Exception as e:  # noqa
+                except Exception as e:
                     fetch_err = str(e)
                     print("声明下载失败 %s: %s" % (stmt_url, e))
                     parsed = None

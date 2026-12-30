@@ -430,10 +430,10 @@ def build():
 
         rec = None
         if c:
-            def has_core_dur(p):
+            def has_core_dur(p, cik=c):
                 for m in ("ocf", "rev", "gp", "capex", "rd"):
                     for t in DURATION_TAGS[m]:
-                        if c in dur_store[p][m][t]:
+                        if cik in dur_store[p][m][t]:
                             return True
                 return False
 
@@ -445,7 +445,7 @@ def build():
 
                 # 1) 确定 10-K/20-F 主锚点（ocf > rev > gp > capex > rd，这些科目绝不出现在 DEF 14A）
                 ocf_it, _ = pick_tag_item(dur_store[p_use]["ocf"], DURATION_TAGS["ocf"], c)
-                rev_it_raw, rev_tag_raw = pick_tag_item(dur_store[p_use]["rev"], DURATION_TAGS["rev"], c)
+                rev_it_raw, _ = pick_tag_item(dur_store[p_use]["rev"], DURATION_TAGS["rev"], c)
                 gp_it_raw, _ = pick_tag_item(dur_store[p_use]["gp"], DURATION_TAGS["gp"], c)
                 capex_it_raw, _ = pick_tag_item(dur_store[p_use]["capex"], DURATION_TAGS["capex"], c)
                 rd_it_raw, _ = pick_tag_item(dur_store[p_use]["rd"], DURATION_TAGS["rd"], c)
@@ -480,7 +480,6 @@ def build():
 
                 # 3) 净利润（ni）：严格要求与 10-K/20-F accn 及 primary_end（±15 天）一致，彻底清除 DEF 14A 缩放值
                 ni = None
-                ni_it = None
                 for t in DURATION_TAGS["ni"]:
                     cand = dur_store[p_use]["ni"][t].get(c)
                     if not cand:
@@ -489,7 +488,6 @@ def build():
                     if dd is not None and dd > 15:
                         continue
                     if primary_accns and cand["accn"] in primary_accns:
-                        ni_it = cand
                         ni = cand["val"]
                         if t == "ProfitLoss":
                             stats["ni_profitloss_fallback"] += 1

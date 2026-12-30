@@ -12,5 +12,5 @@ outputs:
   page_url:
     description: 部署后的 Pages 地址（由 actions/deploy-pages 写出）
 runs:
-  using: node20
+  using: node24
   main: index.js
