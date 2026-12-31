@@ -803,9 +803,23 @@
     if (q === null) return '<div class="tv-fallback">暂时无法从行情接口获取 ' + esc(s.ticker) + ' 的报价（可能是网络问题，或该证券刚上市/已停牌）。可使用下方外部链接查看。</div>';
     var cur = q.currency;
     var cn = s.market === "CN";
-    var tzLabel = s.market === "HK" ? "（北京时间，免费行情约延迟 15 分钟）" : cn ? "（北京时间）" : s.market === "KR" ? "（首尔时间）" : "（美东常规盘，不含盘前盘后）";
+    var tzLabel = s.market === "HK" ? "（北京时间，免费行情约延迟 15 分钟）" : cn ? "（北京时间）" : s.market === "KR" ? "（首尔时间）" : "（美东常规盘）";
     var h = '<div class="quote-hero"><span class="qh-price">' + px(q.price, cur) + '</span><span class="qh-chg ' + cls(q.pct) + '">' + chgStr(q.change) + "（" + pctStr(q.pct) + "）</span>" +
       '<span class="muted small">更新 ' + esc(q.time || "") + tzLabel + "</span></div>";
+    var ext = !cn && s.market === "US" && window.StockLiveQuotes && typeof window.StockLiveQuotes.getExtended === "function"
+      ? window.StockLiveQuotes.getExtended(s.ticker)
+      : null;
+    if (ext && isNum(ext.price)) {
+      var extBadge = ext.type === "POST_MKT" ? "lq-ext-badge lq-ext-post" : "lq-ext-badge lq-ext-pre";
+      var extMeta = [];
+      if (ext.time) extMeta.push(ext.time);
+      if (ext.volume) extMeta.push("成交量 " + ext.volume);
+      extMeta.push("来源 " + (ext.source || "CNBC"));
+      h += '<div class="lq-ext lq-ext-hero"><span class="' + extBadge + '">' + esc(ext.label || "盘前") + "</span>" +
+        '<span class="lq-ext-px">' + esc(px(ext.price, cur || "USD")) + "</span>" +
+        (isNum(ext.pct) ? '<span class="lq-ext-pct ' + esc(cls(ext.pct)) + '">' + esc((isNum(ext.change) ? chgStr(ext.change) + "（" : "") + pctStr(ext.pct) + (isNum(ext.change) ? "）" : "")) + "</span>" : "") +
+        '<span class="lq-ext-meta">' + esc(extMeta.join(" · ")) + "</span></div>";
+    }
     if (cn) {
       h += '<div class="stats">' +
         stat("昨收", px(q.prevClose, cur)) +
@@ -1574,6 +1588,9 @@
     }
     if (mounts.indexOf("dyn-news") >= 0) loadDynNews(s, false);
 
+    if (s.market === "US" && window.StockLiveQuotes && typeof window.StockLiveQuotes.ensureExtended === "function") {
+      window.StockLiveQuotes.ensureExtended([s.ticker], false);
+    }
     if (!key) {
       paintActiveDynStockDom();
       return;
@@ -1959,6 +1976,14 @@
       var hk = heldKey(h);
       if (hk && keys.indexOf(hk) < 0) keys.push(hk);
     });
+    var usExtTickers = [];
+    if (cur && cur.dynamic && cur.market === "US") usExtTickers.push(cur.ticker);
+    list.forEach(function (s) {
+      if (s.market === "US" && usExtTickers.indexOf(s.ticker) < 0) usExtTickers.push(s.ticker);
+    });
+    if (usExtTickers.length && window.StockLiveQuotes && typeof window.StockLiveQuotes.ensureExtended === "function") {
+      window.StockLiveQuotes.ensureExtended(usExtTickers, true);
+    }
     if (!keys.length) return Promise.resolve({ count: 0 });
     return fetchQuotes(keys).then(function (res) {
       paintChips();
@@ -1978,6 +2003,19 @@
       paintChips();
       return { count: 0 };
     });
+  };
+
+  window.StockDashHooks.refreshDynExtendedDom = function () {
+    if (state.tab !== "stocks" || !state.view) return;
+    var cur = SD.findStock(state.view);
+    if (!cur || !cur.dynamic) return;
+    var curKey = gtSymbol(cur.meta);
+    var q = curKey ? quotes[curKey] : null;
+    if (q === undefined) return;
+    var box = $("#dyn-quote");
+    if (box) box.innerHTML = quoteStatsHtml(cur, q);
+    var hq = $("#stock-head-quote");
+    if (hq && SD.stockHeaderQuote) hq.innerHTML = SD.stockHeaderQuote(cur);
   };
 
   window.StockDashHooks._parseQuotes = parseQuotes;

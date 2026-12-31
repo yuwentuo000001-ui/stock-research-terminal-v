@@ -298,6 +298,10 @@
           else if (!baseStock) quote.label = "行情来源：腾讯证券";
         }
       }
+      if (quote && typeof LQ.getExtended === "function") {
+        quote.ext = LQ.getExtended(tk);
+        quote.currency = currency;
+      }
     }
     var liveChange = null, livePrevClose = null;
     if (lqAccepted) {
@@ -413,6 +417,14 @@
     if (q.time) h += '<span class="lq-time">' + (q.kind === "live" ? "报价时间 " : "") + esc(q.time) + (q.kind === "live" ? "" : " 收盘") + "</span>";
     if (q.kind !== "live" && q.why) h += '<span class="lq-why">' + esc(q.why) + "，沿用快照</span>";
     else if (q.pending) h += '<span class="lq-why">即时报价获取中…</span>';
+    if (q.ext && isNum(q.ext.price)) {
+      var extBadge = q.ext.type === "POST_MKT" ? "lq-ext-badge lq-ext-post" : "lq-ext-badge lq-ext-pre";
+      var extMeta = (q.ext.time ? q.ext.time + " · " : "") + (q.ext.source || "CNBC");
+      h += '<div class="lq-ext"><span class="' + extBadge + '">' + esc(q.ext.label || "盘前") + "</span>" +
+        '<span class="lq-ext-px">' + esc(fmtUnitPrice(q.ext.price, q.currency || "USD")) + "</span>" +
+        (isNum(q.ext.pct) ? '<span class="lq-ext-pct ' + esc(pctClass(q.ext.pct)) + '">' + esc(fmtPct(q.ext.pct)) + "</span>" : "") +
+        '<span class="lq-ext-meta">' + esc(extMeta) + "</span></div>";
+    }
     return h + "</div>";
   }
   function pfQuoteSummary(groups) {
@@ -427,7 +439,7 @@
       });
     });
     if (!total) return "";
-    var txt = "持仓计价：" + live + " 只按腾讯公开行情（A股/美股常规盘实时，港股约延迟15分钟）";
+    var txt = "持仓计价：" + live + " 只按腾讯公开行情（A股/美股常规盘实时，港股约延迟15分钟；美股盘前/盘后另附 CNBC 实时参考，主盈亏按常规盘计算）";
     if (snap.length) txt += "；" + snap.length + " 只按收盘快照：" + esc(snap.join("、"));
     if (pend) txt += "；" + pend + " 只报价获取中，暂按收盘快照";
     return '<div class="lq-status lq-pf-status" id="lq-pf-status">' + txt + "。市值与浮盈亏按各自标注的价格计算。</div>";
