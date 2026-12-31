@@ -196,10 +196,24 @@
     return m ? m[1].trim() : "Yahoo Finance";
   }
 
+  function labelFor(ticker) {
+    var t = String(ticker || "").toUpperCase();
+    if (/\.HK$/.test(t)) return "延迟报价（约15分）· 腾讯证券";
+    if (/\.(SS|SZ|BJ)$/.test(t)) return "即时报价 · 腾讯证券";
+    return "常规盘报价 · 腾讯证券";
+  }
+
+  function shortTagFor(ticker) {
+    var t = String(ticker || "").toUpperCase();
+    if (/\.HK$/.test(t)) return "延迟15分";
+    if (/\.(SS|SZ|BJ)$/.test(t)) return "实时";
+    return "常规盘";
+  }
+
   // 返回某只股票在总览/持仓中的报价状态说明
   function describe(ticker, snapshotStock) {
     var q = get(ticker);
-    if (q) return { kind: "live", label: "即时报价 · 腾讯证券", time: q.time };
+    if (q) return { kind: "live", label: labelFor(ticker), shortTag: shortTagFor(ticker), delayed: /\.HK$/i.test(String(ticker || "")), time: q.time };
     var date = snapshotStock && snapshotStock.lastCloseDate ? snapshotStock.lastCloseDate : "";
     if (isPending(ticker)) return { kind: "pending", label: "收盘快照 · " + snapshotSource(snapshotStock), time: date, pending: true };
     var why = !keyOf(ticker) ? "该市场未接入即时报价" : lastError ? "即时报价获取失败" : "未取得即时报价";
@@ -216,6 +230,7 @@
 
   window.StockLiveQuotes = {
     ensure: ensure, refresh: refresh, isLoading: isLoading, lastUpdatedAt: lastUpdatedAt,
-    get: get, isPending: isPending, describe: describe, statusOf: statusOf, keyOf: keyOf, _parse: parseQuotes
+    get: get, isPending: isPending, describe: describe, statusOf: statusOf, keyOf: keyOf,
+    labelFor: labelFor, shortTagFor: shortTagFor, _parse: parseQuotes
   };
 })();
