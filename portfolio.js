@@ -281,14 +281,16 @@
           lqAccepted = lq;
           price = lq.price;
           dayPct = lq.pct;
-          quote = { kind: "live", label: "即时报价 · 腾讯证券", time: lq.time };
+          var lqLabel = typeof LQ.labelFor === "function" ? LQ.labelFor(tk) : "即时报价 · 腾讯证券";
+          quote = { kind: "live", label: lqLabel, time: lq.time };
         }
       }
       if (!quote) {
+        var fallbackLabel = typeof LQ.labelFor === "function" ? LQ.labelFor(tk) : "即时报价 · 腾讯证券";
         if (heldQuote && isNum(price) && price > 0) {
-          quote = { kind: "live", label: "即时报价 · 腾讯证券", time: "" };
+          quote = { kind: "live", label: fallbackLabel, time: "" };
         } else if (s && s.dynamic && isNum(price) && price > 0) {
-          quote = { kind: "live", label: "即时报价 · 腾讯证券", time: "" };
+          quote = { kind: "live", label: fallbackLabel, time: "" };
         } else {
           var d = LQ.describe(tk, baseStock);
           quote = { kind: d.kind, label: d.label, time: d.time || "", why: d.why || "", pending: !!d.pending };
@@ -425,9 +427,9 @@
       });
     });
     if (!total) return "";
-    var txt = "持仓计价：" + live + " 只按即时报价（腾讯证券公开行情）";
+    var txt = "持仓计价：" + live + " 只按腾讯公开行情（A股/美股常规盘实时，港股约延迟15分钟）";
     if (snap.length) txt += "；" + snap.length + " 只按收盘快照：" + esc(snap.join("、"));
-    if (pend) txt += "；" + pend + " 只即时报价获取中，暂按收盘快照";
+    if (pend) txt += "；" + pend + " 只报价获取中，暂按收盘快照";
     return '<div class="lq-status lq-pf-status" id="lq-pf-status">' + txt + "。市值与浮盈亏按各自标注的价格计算。</div>";
   }
 

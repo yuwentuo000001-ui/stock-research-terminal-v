@@ -742,5 +742,96 @@ test("screener.js renders US core business, latest margins, dividends, top5 13F/
   assert.ok(appEl.innerHTML.includes('<svg class="sc-kl-svg"') && appEl.innerHTML.includes("$14"), "should render USD SVG K-line");
 });
 
+test("search.js parseQuotes maps US PB to f[51] (not EPS f[47]), HK PB to f[58] (not yield f[47]), and CN PB to f[46]", () => {
+  const src = read("search.js");
+  const storage = makeStorage();
+  const dummyEl = {
+    innerHTML: "",
+    hidden: false,
+    className: "",
+    value: "",
+    style: {},
+    setAttribute() {},
+    removeAttribute() {},
+    addEventListener() {},
+    appendChild() {},
+    insertBefore() {},
+    contains: () => false,
+    querySelector: () => null,
+    querySelectorAll: () => [],
+  };
+  const win = {
+    StockDash: {
+      state: { stocks: [], tab: "overview", view: "ALL" },
+      render() {},
+      saveLayout() {},
+      findStock: () => null,
+      baseStockMap: () => ({}),
+      fetchJson: () => Promise.resolve({}),
+    },
+    StockDashHooks: {},
+    localStorage: storage,
+    document: {
+      querySelector: () => null,
+      querySelectorAll: () => [],
+      getElementById: () => null,
+      createElement: () => ({ ...dummyEl }),
+      addEventListener() {},
+      activeElement: null,
+    },
+    addEventListener() {},
+    scrollTo() {},
+    setTimeout,
+    clearTimeout,
+    TextDecoder,
+    AbortController,
+    URLSearchParams,
+    console,
+  };
+  win.window = win;
+  vm.runInContext(src, vm.createContext(win));
+  const parseQuotes = win.StockDashHooks._parseQuotes;
+  assert.equal(typeof parseQuotes, "function", "search.js should expose _parseQuotes hook");
+
+  // 构造与腾讯 qt.gtimg.cn 实测字段位一致的样本（US: f[47]=EPS 8.98, f[51]=PB 44.08；HK: f[47]=股息率 1.52, f[58]=PB 2.26；CN: f[46]=PB 8.19）
+  const usFields = new Array(65).fill("");
+  usFields[1] = "苹果"; usFields[2] = "AAPL.OQ"; usFields[3] = "339.98"; usFields[4] = "343.40"; usFields[5] = "342.28"; usFields[6] = "27782067";
+  usFields[30] = "2026-12-30 16:00:01"; usFields[31] = "-3.42"; usFields[32] = "-1.00"; usFields[33] = "343.18"; usFields[34] = "338.12"; usFields[35] = "USD";
+  usFields[38] = "0.19"; usFields[39] = "37.86"; usFields[44] = "49375.67"; usFields[45] = "49406.51"; usFields[47] = "8.98"; usFields[48] = "360.83"; usFields[49] = "242.57"; usFields[51] = "44.08";
+
+  const hkFields = new Array(76).fill("");
+  hkFields[1] = "腾讯控股"; hkFields[2] = "00700"; hkFields[3] = "350.600"; hkFields[4] = "352.800"; hkFields[5] = "350.000"; hkFields[6] = "11393768.0";
+  hkFields[30] = "2026/12/31 11:59:59"; hkFields[31] = "-2.200"; hkFields[32] = "-0.62"; hkFields[33] = "354.400"; hkFields[34] = "346.400";
+  hkFields[37] = "3980608732.42"; hkFields[39] = "12.80"; hkFields[43] = "2.27"; hkFields[44] = "31871.50"; hkFields[45] = "31871.50";
+  hkFields[47] = "1.52"; hkFields[48] = "633.700"; hkFields[49] = "333.000"; hkFields[58] = "2.26"; hkFields[60] = "100"; hkFields[75] = "HKD";
+
+  const cnFields = new Array(55).fill("");
+  cnFields[1] = "贵州茅台"; cnFields[2] = "600519"; cnFields[3] = "1568.00"; cnFields[4] = "1568.00"; cnFields[5] = "1567.90"; cnFields[6] = "28825";
+  cnFields[30] = "20261231161459"; cnFields[31] = "0.00"; cnFields[32] = "0.00"; cnFields[33] = "1576.00"; cnFields[34] = "1555.88";
+  cnFields[37] = "451342"; cnFields[38] = "0.23"; cnFields[39] = "23.86"; cnFields[43] = "1.28"; cnFields[44] = "19601.28"; cnFields[45] = "19601.28";
+  cnFields[46] = "8.19"; cnFields[47] = "1724.80"; cnFields[48] = "1411.20";
+
+  const payload = `v_usAAPL="${usFields.join("~")}";v_hk00700="${hkFields.join("~")}";v_sh600519="${cnFields.join("~")}";`;
+  const parsed = parseQuotes(payload);
+  assert.equal(parsed.usAAPL.pb, 44.08, "US PB must come from f[51], not EPS f[47]");
+  assert.equal(parsed.usAAPL.eps, 8.98, "US EPS should come from f[47]");
+  assert.equal(parsed.hk00700.pb, 2.26, "HK PB must come from f[58], not dividend yield f[47]");
+  assert.equal(parsed.sh600519.pb, 8.19, "CN PB must come from f[46]");
+});
+
+test("livequote.js exposes market-aware timeliness labels distinguishing HK 15m delay, US regular hours, and CN real-time", () => {
+  const src = read("livequote.js");
+  const win = { StockDash: {}, setTimeout, clearTimeout, TextDecoder, AbortController };
+  win.window = win;
+  vm.runInContext(src, vm.createContext(win));
+  const LQ = win.StockLiveQuotes;
+  assert.equal(LQ.labelFor("0700.HK"), "延迟报价（约15分）· 腾讯证券");
+  assert.equal(LQ.shortTagFor("0700.HK"), "延迟15分");
+  assert.equal(LQ.labelFor("NVDA"), "常规盘报价 · 腾讯证券");
+  assert.equal(LQ.shortTagFor("NVDA"), "常规盘");
+  assert.equal(LQ.labelFor("600519.SS"), "即时报价 · 腾讯证券");
+  assert.equal(LQ.shortTagFor("600519.SS"), "实时");
+});
+
 
 

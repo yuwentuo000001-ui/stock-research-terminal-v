@@ -414,9 +414,11 @@
       } else if (hk) {
         q.currency = f[75] || "HKD";
         q.turnover = num(f[37]);
-        q.pe = num(f[39]); q.pb = num(f[47]); q.amplitude = num(f[43]);
+        q.pe = num(f[39]);
+        // 腾讯港股字段：f[47] 为股息率(%)，f[58] 为市净率 PB
+        q.pb = num(f[58]);
+        q.amplitude = num(f[43]);
         q.mcap = num(f[45]); q.floatMcap = num(f[44]);
-        q.dividend = num(f[47]) !== null ? null : null;
         q.lot = num(f[60]);
         q.suffix = f[2];
       } else {
@@ -424,10 +426,10 @@
         q.turnoverRate = num(f[38]);
         q.pe = num(f[39]);
         q.mcap = num(f[45]); q.floatMcap = num(f[44]);
-        q.pb = num(f[47]) || num(f[51]);
-        q.eps = null;
+        // 腾讯美股字段：f[47] 为每股收益 EPS，f[51] 为市净率 PB
+        q.pb = num(f[51]);
+        q.eps = num(f[47]);
         q.suffix = f[2]; // e.g. AAPL.OQ
-        q.dividendYield = num(f[47]) !== null && f[56] === "GP-ETF" ? null : null;
       }
       if (q.mcap !== null && q.mcap <= 0) q.mcap = null;
       if (q.pe !== null && q.pe === 0) q.pe = null;
@@ -801,7 +803,7 @@
     if (q === null) return '<div class="tv-fallback">暂时无法从行情接口获取 ' + esc(s.ticker) + ' 的报价（可能是网络问题，或该证券刚上市/已停牌）。可使用下方外部链接查看。</div>';
     var cur = q.currency;
     var cn = s.market === "CN";
-    var tzLabel = (s.market === "HK" || cn) ? "（北京时间）" : s.market === "KR" ? "（首尔时间）" : "（美东时间）";
+    var tzLabel = s.market === "HK" ? "（北京时间，免费行情约延迟 15 分钟）" : cn ? "（北京时间）" : s.market === "KR" ? "（首尔时间）" : "（美东常规盘，不含盘前盘后）";
     var h = '<div class="quote-hero"><span class="qh-price">' + px(q.price, cur) + '</span><span class="qh-chg ' + cls(q.pct) + '">' + chgStr(q.change) + "（" + pctStr(q.pct) + "）</span>" +
       '<span class="muted small">更新 ' + esc(q.time || "") + tzLabel + "</span></div>";
     if (cn) {
@@ -1978,6 +1980,7 @@
     });
   };
 
+  window.StockDashHooks._parseQuotes = parseQuotes;
   loadPins();
   buildSearchDom();
   // 不再在空闲时预下载 data/universe.json（约 905 KB / 压缩约 235 KB），手机首屏不加载搜索名单
