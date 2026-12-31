@@ -833,5 +833,143 @@ test("livequote.js exposes market-aware timeliness labels distinguishing HK 15m 
   assert.equal(LQ.shortTagFor("600519.SS"), "实时");
 });
 
+test("livequote.js _parseExtended parses PRE_MKT/POST_MKT with comma prices, suppresses REG_MKT, and tolerates invalid symbols", () => {
+  const src = read("livequote.js");
+  const win = { StockDash: {}, setTimeout, clearTimeout, TextDecoder, AbortController };
+  win.window = win;
+  vm.runInContext(src, vm.createContext(win));
+  const parseExt = win.StockLiveQuotes._parseExtended;
+  assert.equal(typeof parseExt, "function");
+
+  const parsed = parseExt({
+    FormattedQuoteResult: {
+      FormattedQuote: [
+        {
+          symbol: "NVDA",
+          code: 0,
+          curmktstatus: "PRE_MKT",
+          ExtendedMktQuote: {
+            type: "PRE_MKT",
+            last: "135.70",
+            change: "-0.97",
+            change_pct: "-0.71%",
+            last_timedate: "6:57 AM EST",
+            last_time: "2026-12-31T06:57:07.529-0500",
+            volume_alt: "2.7M"
+          }
+        },
+        {
+          symbol: "BRK.A",
+          code: 0,
+          curmktstatus: "POST_MKT",
+          ExtendedMktQuote: {
+            type: "POST_MKT",
+            last: "886,260.00",
+            change: "+1,200.50",
+            change_pct: "+0.14%",
+            last_timedate: "4:15 PM EST",
+            volume: "120"
+          }
+        },
+        {
+          symbol: "AAPL",
+          code: 0,
+          curmktstatus: "REG_MKT",
+          ExtendedMktQuote: {
+            type: "PRE_MKT",
+            last: "338.70",
+            change: "-1.28",
+            change_pct: "-0.38%"
+          }
+        },
+        {
+          symbol: "ZZZZBAD",
+          code: 1
+        }
+      ]
+    }
+  });
+
+  assert.equal(parsed.NVDA.type, "PRE_MKT");
+  assert.equal(parsed.NVDA.label, "盘前");
+  assert.equal(parsed.NVDA.price, 135.7);
+  assert.equal(parsed.NVDA.change, -0.97);
+  assert.equal(parsed.NVDA.pct, -0.71);
+  assert.equal(parsed.NVDA.volume, "2.7M");
+  assert.equal(parsed["BRK.A"].type, "POST_MKT");
+  assert.equal(parsed["BRK.A"].label, "盘后");
+  assert.equal(parsed["BRK.A"].price, 886260);
+  assert.equal(parsed["BRK.A"].change, 1200.5);
+  assert.equal(parsed.AAPL, null, "REG_MKT must suppress stale morning PRE_MKT quote");
+  assert.equal(parsed.ZZZZBAD, null);
+
+  // 单对象响应兼容
+  const single = parseExt({
+    FormattedQuoteResult: {
+      FormattedQuote: {
+        symbol: "TSLA",
+        code: 0,
+        curmktstatus: "PRE_MKT",
+        ExtendedMktQuote: { type: "PRE_MKT", last: "385.92", change: "-1.62", change_pct: "-0.42%", last_timedate: "6:56 AM EST" }
+      }
+    }
+  });
+  assert.equal(single.TSLA.price, 385.92);
+});
+
+test("livequote.js fetches CNBC extended quotes in parallel for US tickers and degrades gracefully on CNBC error", async () => {
+  const src = read("livequote.js");
+  const urls = [];
+  const tencentBuf = new TextEncoder().encode(
+    'v_usNVDA="200~NVIDIA~NVDA.OQ~136.67~140.11~140.38~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~2026-12-30 16:00:01~-3.44~-2.46~140.48~135.24~USD";' +
+    'v_hk00700="100~TENCENT~00700~350.60~352.80~350.00~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~2026/12/31 11:59:59~-2.20~-0.62~354.40~346.40~350.60";'
+  );
+  let failCnbc = false;
+  const win = {
+    StockDash: { state: { tab: "overview" }, refreshOverviewDom() {} },
+    setTimeout,
+    clearTimeout,
+    TextDecoder,
+    AbortController,
+    fetch: async (url) => {
+      urls.push(String(url));
+      if (String(url).includes("quote.cnbc.com")) {
+        if (failCnbc) return { ok: false, status: 503 };
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            FormattedQuoteResult: {
+              FormattedQuote: {
+                symbol: "NVDA",
+                code: 0,
+                curmktstatus: "PRE_MKT",
+                ExtendedMktQuote: { type: "PRE_MKT", last: "135.70", change: "-0.97", change_pct: "-0.71%", last_timedate: "6:57 AM EST", volume_alt: "2.7M" }
+              }
+            }
+          })
+        };
+      }
+      return { ok: true, status: 200, arrayBuffer: async () => tencentBuf.buffer };
+    }
+  };
+  win.window = win;
+  vm.runInContext(src, vm.createContext(win));
+  const LQ = win.StockLiveQuotes;
+
+  await LQ.refresh(["NVDA", "0700.HK"]);
+  const cnbcUrl = urls.find((u) => u.includes("quote.cnbc.com"));
+  assert.ok(cnbcUrl && cnbcUrl.includes("symbols=NVDA") && !cnbcUrl.includes("0700"), "CNBC should only query US tickers");
+  assert.equal(LQ.get("NVDA").price, 136.67, "regular price must stay intact");
+  assert.equal(LQ.getExtended("NVDA").price, 135.7);
+  assert.equal(LQ.getExtended("NVDA").label, "盘前");
+  assert.equal(LQ.getExtended("0700.HK"), null);
+
+  // CNBC 报错时不应破坏腾讯常规盘报价
+  failCnbc = true;
+  await LQ.refresh(["NVDA"]);
+  assert.equal(LQ.get("NVDA").price, 136.67);
+});
+
 
 
