@@ -1,4 +1,4 @@
-/* 全美股 & 全 A 股公司筛选与对比卡片模块（#screener）
+/* 全美股、全 A 股 & 全港股公司筛选与对比卡片模块（#screener）
  * 数据全部来自官方/权威公开来源，零编造：
  *   美股：
  *     1. data/universe.json：NASDAQ Trader 全美股名单（NASDAQ / NYSE / AMEX）
@@ -12,6 +12,11 @@
  *     2. data/cn_screener.json：东方财富数据中心全市场 A 股年报三表与业绩报表标准销售毛利率（源自沪深北交易所经审计年报）
  *     3. https://datacenter-web.eastmoney.com/api/data/v1/get：浏览器按需直连，获取核心业务/主营构成、最新报告期销售毛利率与销售净利率、分红方案及前五大股东/流通股东持仓占比
  *     4. https://web.ifzq.gtimg.cn/appstock/app/newfqkline/get：浏览器按需直连，获取 6–12 个月前复权日 K 线
+ *   港股：
+ *     1. data/universe.json：港交所（HKEX）全港股名单
+ *     2. data/hk_screener.json：东方财富港股 F10 年报主要财务指标与现金流量表（按报告期汇率统一折算为人民币 CNY 便于横向对比；每股派息为港元）
+ *     3. https://datacenter-web.eastmoney.com/api/data/v1/get：浏览器按需直连港股 F10，获取核心业务/产品构成、最新报告期利润率、分红派息记录与主要股东持仓占比
+ *     4. https://web.ifzq.gtimg.cn/appstock/app/hkfqkline/get：浏览器按需直连腾讯证券获取港股 6–12 个月前复权日 K 线
  * 仅在用户进入「公司筛选」Tab 时按需懒加载当前市场数据，不影响首页首屏加载速度。
  */
 (function () {
@@ -19,14 +24,17 @@
 
   var LS_CARDS = "stockdash.screener.cards.v1";
   var LS_CN_CARDS = "stockdash.screener.cn.cards.v1";
+  var LS_HK_CARDS = "stockdash.screener.hk.cards.v1";
   var LS_MARKET = "stockdash.screener.market.v1";
   var SS_SUBS = "stockdash.screener.subs.v2";
   var SS_CN_EXT = "stockdash.screener.cn.ext.v1";
   var SS_US_EXT = "stockdash.screener.us.ext.v1";
+  var SS_HK_EXT = "stockdash.screener.hk.ext.v1";
   var CN_EXT_TTL = 30 * 60 * 1000;
   var EM_DC_API = "https://datacenter-web.eastmoney.com/api/data/v1/get";
   var DEFAULT_CARDS = ["NVDA", "INTC", "ORCL", "TSLA", "AAPL"];
   var DEFAULT_CN_CARDS = ["600519.SS", "300750.SZ", "002594.SZ", "600036.SS", "000333.SZ"];
+  var DEFAULT_HK_CARDS = ["0700.HK", "9988.HK", "0941.HK", "0388.HK", "1810.HK"];
 
   var store = {
     universeLoading: null,
@@ -60,15 +68,27 @@
     cnFinBySym: {},      // sym -> normalized financial object
     cnFinRows: [],       // array of normalized financial objects (sorted)
     cnCounts: null,
-    cnExt: {}            // sym -> { status, ts, mainBiz, bizDate, bizItems, latestPeriod, latestDate, latestGm, latestNm, latestPnm, latestDiv, divHistory, ttmDivPerShare, ttmHasBonusShare, holders, freeHolders, klineStatus, kline }
+    cnExt: {},           // sym -> { status, ts, mainBiz, bizDate, bizItems, latestPeriod, latestDate, latestGm, latestNm, latestPnm, latestDiv, divHistory, ttmDivPerShare, ttmHasBonusShare, holders, freeHolders, klineStatus, kline }
+
+    // 港股（HK）状态
+    hkLoading: false,
+    hkLoaded: false,
+    hkError: null,
+    hkMeta: null,
+    hkList: [],          // [{ sym, code, code4, zh, en, ex, hay }]
+    hkBySym: {},         // sym -> item
+    hkFinBySym: {},      // sym -> normalized financial object
+    hkFinRows: [],       // array of normalized financial objects (sorted)
+    hkCounts: null,
+    hkExt: {}            // sym -> { status, ts, industry, mainBiz, bizDate, bizItems, latestPeriod, latestDate, latestGm, latestNm, dpsHkd, divRate, latestDiv, divHistory, divPaused, directHolders, allHolders, klineStatus, kline }
   };
 
   var ui = {
-    market: "US",        // US | CN
+    market: "US",        // US | CN | HK
     query: "",
     searchOpen: false,
     cfFilter: "all",     // all | ocf_pos | ocf_neg | fcf_pos | fcf_neg
-    exFilter: "all",     // US: all|NASDAQ|NYSE|AMEX ; CN: all|SSE|SZSE|BSE
+    exFilter: "all",     // US: all|NASDAQ|NYSE|AMEX ; CN: all|SSE|SZSE|BSE ; HK: all|non_fin|fin
     profFilter: "all",   // all | ni_pos | ni_neg | rev_up
     sortBy: "ocf_desc",  // ocf_desc | ocf_asc | fcf_desc | fcf_asc | rev_desc | yoy_desc
     advOpen: false,      // 高级筛选折叠状态（默认折叠，保持界面清爽）
@@ -81,14 +101,18 @@
     usHolderMode: {},    // sym -> "inst" | "major"（美股 Top5 持仓占比口径：SEC 13F 机构 / DEF 14A 主要股东）
     usPanel: {},         // sym -> "" | "kline" | "holders" | "div"（美股卡片内原地展开的子面板）
     usKlineRange: {},    // sym -> "6M" | "12M"（美股卡片内 K 线时间窗口）
+    hkHolderMode: {},    // sym -> "direct" | "all"（港股 Top5 持仓口径：直接持股去重 / 全部权益披露）
+    hkPanel: {},         // sym -> "" | "kline" | "holders" | "div"（港股卡片内原地展开的子面板）
+    hkKlineRange: {},    // sym -> "6M" | "12M"（港股卡片内 K 线时间窗口）
     cards: null,         // string[]（美股已选）
     cnCards: null,       // string[]（A股已选）
+    hkCards: null,       // string[]（港股已选）
     host: null
   };
 
   try {
     var savedMk = localStorage.getItem(LS_MARKET);
-    if (savedMk === "CN" || savedMk === "US") ui.market = savedMk;
+    if (savedMk === "CN" || savedMk === "US" || savedMk === "HK") ui.market = savedMk;
   } catch (e) {}
 
   // ---------------------------------------------------------------- utils
@@ -103,7 +127,33 @@
     return SD && SD.safeUrl ? SD.safeUrl(u) : (/^https?:\/\//i.test(String(u || "")) ? u : "#");
   }
   function isCnMarket() { return ui.market === "CN"; }
+  function isHkMarket() { return ui.market === "HK"; }
   function isCnSym(sym) { return /\.(SS|SZ|BJ)$/i.test(String(sym || "")); }
+  function isHkSym(sym) { return /\.HK$/i.test(String(sym || "")); }
+
+  function hkCode5Of(sym) {
+    var s = String(sym || "").trim().toUpperCase().replace(/\.HK$/i, "");
+    if (!/^\d+$/.test(s)) return "";
+    while (s.length < 5) s = "0" + s;
+    return s;
+  }
+  function hkCode4Of(sym) {
+    var s = String(sym || "").trim().toUpperCase().replace(/\.HK$/i, "").replace(/^0+/, "");
+    if (!s) return "0000";
+    while (s.length < 4) s = "0" + s;
+    return s;
+  }
+  function hkSecuCode(sym) {
+    var c5 = hkCode5Of(sym);
+    return c5 ? (c5 + ".HK") : "";
+  }
+  function hkexNewsUrl() {
+    return "https://www1.hkexnews.hk/search/titlesearch.xhtml?lang=zh";
+  }
+  function hkEastmoneyUrl(sym) {
+    var c5 = hkCode5Of(sym);
+    return c5 ? ("https://quote.eastmoney.com/hk/" + encodeURIComponent(c5) + ".html") : "https://quote.eastmoney.com/";
+  }
 
   function toSimp(s) {
     var str = String(s || "");
@@ -221,18 +271,24 @@
 
   // ---------------------------------------------------------------- persistence
   function loadCardsFor(market) {
-    var isCn = market === "CN";
-    if (isCn && ui.cnCards !== null) return ui.cnCards;
-    if (!isCn && ui.cards !== null) return ui.cards;
-    var key = isCn ? LS_CN_CARDS : LS_CARDS;
-    var def = isCn ? DEFAULT_CN_CARDS : DEFAULT_CARDS;
+    var mk = market === "CN" ? "CN" : market === "HK" ? "HK" : "US";
+    if (mk === "CN" && ui.cnCards !== null) return ui.cnCards;
+    if (mk === "HK" && ui.hkCards !== null) return ui.hkCards;
+    if (mk === "US" && ui.cards !== null) return ui.cards;
+    var key = mk === "CN" ? LS_CN_CARDS : mk === "HK" ? LS_HK_CARDS : LS_CARDS;
+    var def = mk === "CN" ? DEFAULT_CN_CARDS : mk === "HK" ? DEFAULT_HK_CARDS : DEFAULT_CARDS;
+    function assign(arr) {
+      if (mk === "CN") ui.cnCards = arr;
+      else if (mk === "HK") ui.hkCards = arr;
+      else ui.cards = arr;
+      return arr;
+    }
     try {
       var raw = localStorage.getItem(key);
       if (raw === null) {
-        if (isCn) ui.cnCards = def.slice();
-        else ui.cards = def.slice();
-        saveCardsFor(market);
-        return isCn ? ui.cnCards : ui.cards;
+        assign(def.slice());
+        saveCardsFor(mk);
+        return def.slice();
       }
       var parsed = JSON.parse(raw);
       if (Array.isArray(parsed)) {
@@ -241,20 +297,16 @@
           var s = String(x || "").trim().toUpperCase();
           if (s && !seen[s]) { seen[s] = true; clean.push(s); }
         });
-        if (isCn) ui.cnCards = clean;
-        else ui.cards = clean;
-        return clean;
+        return assign(clean);
       }
     } catch (e) {}
-    if (isCn) ui.cnCards = def.slice();
-    else ui.cards = def.slice();
-    return isCn ? ui.cnCards : ui.cards;
+    return assign(def.slice());
   }
 
   function saveCardsFor(market) {
-    var isCn = market === "CN";
-    var key = isCn ? LS_CN_CARDS : LS_CARDS;
-    var list = isCn ? ui.cnCards : ui.cards;
+    var mk = market === "CN" ? "CN" : market === "HK" ? "HK" : "US";
+    var key = mk === "CN" ? LS_CN_CARDS : mk === "HK" ? LS_HK_CARDS : LS_CARDS;
+    var list = mk === "CN" ? ui.cnCards : mk === "HK" ? ui.hkCards : ui.cards;
     try { localStorage.setItem(key, JSON.stringify(list || [])); } catch (e) {}
   }
 
@@ -351,6 +403,36 @@
     } catch (e) {}
   }
 
+  function loadHkExtCache() {
+    try {
+      var raw = sessionStorage.getItem(SS_HK_EXT);
+      if (!raw) return;
+      var obj = JSON.parse(raw);
+      if (!obj || typeof obj !== "object") return;
+      var now = Date.now();
+      var clean = {};
+      Object.keys(obj).forEach(function (k) {
+        var v = obj[k];
+        if (v && v.status === "ok" && isNum(v.ts) && (now - v.ts) < CN_EXT_TTL) {
+          clean[k] = v;
+        }
+      });
+      store.hkExt = clean;
+    } catch (e) {}
+  }
+
+  function saveHkExtCache() {
+    try {
+      var persist = {};
+      var okKeys = Object.keys(store.hkExt).filter(function (k) {
+        return store.hkExt[k] && store.hkExt[k].status === "ok";
+      });
+      if (okKeys.length > 40) okKeys = okKeys.slice(okKeys.length - 40);
+      okKeys.forEach(function (k) { persist[k] = store.hkExt[k]; });
+      sessionStorage.setItem(SS_HK_EXT, JSON.stringify(persist));
+    } catch (e) {}
+  }
+
   function hasCard(sym) {
     return loadCards().indexOf(sym) >= 0;
   }
@@ -362,9 +444,11 @@
     if (list.indexOf(s) >= 0) return false;
     list.unshift(s); // 新添加的置顶，方便用户立刻看到
     if (isCnMarket()) ui.cnCards = list;
+    else if (isHkMarket()) ui.hkCards = list;
     else ui.cards = list;
     saveCards();
     if (isCnMarket() || isCnSym(s)) enrichCnCard(s);
+    else if (isHkMarket() || isHkSym(s)) enrichHkCard(s);
     else enrichCard(s);
     redraw();
     return true;
@@ -383,7 +467,11 @@
     delete ui.usHolderMode[s];
     delete ui.usPanel[s];
     delete ui.usKlineRange[s];
+    delete ui.hkHolderMode[s];
+    delete ui.hkPanel[s];
+    delete ui.hkKlineRange[s];
     if (isCnMarket()) ui.cnCards = list;
+    else if (isHkMarket()) ui.hkCards = list;
     else ui.cards = list;
     saveCards();
     redraw();
@@ -417,6 +505,7 @@
       var aliases = uni.aliases || {};
       var usList = [], usBySym = {};
       var cnList = [], cnBySym = {};
+      var hkList = [], hkBySym = {};
       (uni.rows || []).forEach(function (r) {
         if (!r || r.length < 5) return;
         var mk = r[4];
@@ -447,12 +536,28 @@
           };
           cnList.push(cItem);
           cnBySym[sym] = cItem;
+        } else if (mk === "HK") {
+          var code5 = hkCode5Of(sym);
+          var code4 = hkCode4Of(sym);
+          var hItem = {
+            sym: sym,
+            code: code5,
+            code4: code4,
+            zh: zh,
+            en: en,
+            ex: ex || "HKEX",
+            hay: (sym + " " + code5 + " " + code4 + " " + zh + " " + toSimp(zh) + " " + en + " " + al.join(" ")).toLowerCase()
+          };
+          hkList.push(hItem);
+          hkBySym[sym] = hItem;
         }
       });
       store.usList = usList;
       store.usBySym = usBySym;
       store.cnList = cnList;
       store.cnBySym = cnBySym;
+      store.hkList = hkList;
+      store.hkBySym = hkBySym;
       store.universeLoaded = true;
       store.universeLoading = null;
     }).catch(function (err) {
@@ -648,6 +753,93 @@
     return store.cnLoading;
   }
 
+  function ensureHkData() {
+    if (store.hkLoaded) return Promise.resolve();
+    if (store.hkLoading) return store.hkLoading;
+    loadHkExtCache();
+    store.hkError = null;
+    store.hkLoading = Promise.all([
+      fetchJson("data/hk_screener.json"),
+      ensureUniverse()
+    ]).then(function (res) {
+      var sc = res[0] || {};
+      var hkBySym = store.hkBySym;
+
+      store.hkMeta = {
+        updatedAt: sc.updatedAt || "",
+        universeUpdatedAt: store.universeUpdatedAt || "",
+        source: sc.source || "东方财富港股 F10 年报主要财务指标与现金流量表",
+        sourceUrl: sc.sourceUrl || "https://emweb.securities.eastmoney.com/PC_HKF10/FinancialAnalysis/index",
+        periods: sc.periods || [],
+        universeHkCount: sc.universeHkCount || store.hkList.length || 0,
+        coveredCount: sc.coveredCount || 0,
+        ocfPositiveCount: sc.ocfPositiveCount || 0,
+        ocfNegativeCount: sc.ocfNegativeCount || 0,
+        fcfPositiveCount: sc.fcfPositiveCount || 0,
+        fcfNegativeCount: sc.fcfNegativeCount || 0
+      };
+
+      var finRows = [];
+      var finBySym = {};
+      var hc = { covered: 0, ocfPos: 0, ocfNeg: 0, fcfPos: 0, fcfNeg: 0 };
+      (sc.rows || []).forEach(function (r) {
+        if (!r || !r[0]) return;
+        var sym = String(r[0]).toUpperCase();
+        var obj = {
+          sym: sym,
+          code: r[1] || hkCode5Of(sym),
+          ex: r[2] || (hkBySym[sym] ? hkBySym[sym].ex : "HKEX"),
+          period: r[3] || "",
+          end: r[4] || "",
+          ocf: isNum(r[5]) ? r[5] : null,
+          capex: isNum(r[6]) ? r[6] : null,
+          fcf: isNum(r[7]) ? r[7] : null,
+          rev: isNum(r[8]) ? r[8] : null,
+          revPrev: isNum(r[9]) ? r[9] : null,
+          revYoY: isNum(r[10]) ? r[10] : null,
+          ni: isNum(r[11]) ? r[11] : null,
+          gm: isNum(r[12]) ? r[12] : null,
+          nm: isNum(r[13]) ? r[13] : null,
+          roe: isNum(r[14]) ? r[14] : null,
+          cash: isNum(r[15]) ? r[15] : null,
+          assets: isNum(r[16]) ? r[16] : null,
+          liab: isNum(r[17]) ? r[17] : null,
+          eq: isNum(r[18]) ? r[18] : null,
+          dta: isNum(r[19]) ? r[19] : null,
+          ind: r[20] || "",
+          dpsHkd: isNum(r[21]) ? r[21] : null,
+          divRate: isNum(r[22]) ? r[22] : null,
+          orgType: r[23] || "",
+          cur: "CNY",
+          sourceType: "港股经审计年报（CNY 折算）"
+        };
+        finRows.push(obj);
+        finBySym[sym] = obj;
+        hc.covered++;
+        if (isNum(obj.ocf)) {
+          if (obj.ocf > 0) hc.ocfPos++;
+          else if (obj.ocf < 0) hc.ocfNeg++;
+        }
+        if (isNum(obj.fcf)) {
+          if (obj.fcf > 0) hc.fcfPos++;
+          else if (obj.fcf < 0) hc.fcfNeg++;
+        }
+      });
+      store.hkFinRows = finRows;
+      store.hkFinBySym = finBySym;
+      store.hkCounts = hc;
+      store.hkLoaded = true;
+      store.hkLoading = false;
+      loadCardsFor("HK").forEach(enrichHkCard);
+      redraw();
+    }).catch(function (err) {
+      store.hkLoading = false;
+      store.hkError = err ? err.message : "加载失败";
+      redraw();
+    });
+    return store.hkLoading;
+  }
+
   function patchCardEl(sym) {
     if (!ui.host || !isScreenerActive()) return false;
     var btn = null;
@@ -665,7 +857,7 @@
   }
 
   function patchCardsByCik(cik) {
-    if (!ui.host || !isScreenerActive() || isCnMarket()) return;
+    if (!ui.host || !isScreenerActive() || isCnMarket() || isHkMarket()) return;
     var cards = loadCardsFor("US");
     cards.forEach(function (sym) {
       if (lookupCik(sym) === cik) patchCardEl(sym);
@@ -674,7 +866,7 @@
 
   // 按需加载本地 SEC XBRL 分片（仅当用户添加了 us_screener.json 未收录的美股时）
   function ensureShardFor(sym) {
-    if (isCnSym(sym) || store.finBySym[sym] || store.shardData[sym]) return;
+    if (isCnSym(sym) || isHkSym(sym) || store.finBySym[sym] || store.shardData[sym]) return;
     var ch = sym.charAt(0).toUpperCase();
     var key = /^[A-Z]$/.test(ch) ? ch : "other";
     if (!store.shardLoaded[key]) {
@@ -823,6 +1015,10 @@
     var s = String(sym || "").toUpperCase();
     if (isCnSym(s)) {
       enrichCnCard(s);
+      return;
+    }
+    if (isHkSym(s)) {
+      enrichHkCard(s);
       return;
     }
     if (!store.finBySym[s]) ensureShardFor(s);
@@ -1416,7 +1612,7 @@
 
   function fetchUsExt(sym) {
     var s = String(sym || "").toUpperCase();
-    if (!s || isCnSym(s)) return;
+    if (!s || isCnSym(s) || isHkSym(s)) return;
     var existing = store.usExt[s];
     if (existing && (existing.status === "loading" || (existing.status === "ok" && isNum(existing.ts) && (Date.now() - existing.ts) < CN_EXT_TTL))) {
       return;
@@ -1475,13 +1671,13 @@
     }).then(function () {
       usExtActive = Math.max(0, usExtActive - 1);
       drainUsExtQueue();
-      if (!isCnMarket()) patchCardEl(s);
+      if (!isCnMarket() && !isHkMarket()) patchCardEl(s);
     });
   }
 
   function enrichUsCard(sym) {
     var s = String(sym || "").toUpperCase();
-    if (!s || isCnSym(s)) return;
+    if (!s || isCnSym(s) || isHkSym(s)) return;
     var cur = store.usExt[s];
     if (cur && (cur.status === "loading" || (cur.status === "ok" && isNum(cur.ts) && (Date.now() - cur.ts) < CN_EXT_TTL))) {
       return;
@@ -1490,9 +1686,263 @@
     drainUsExtQueue();
   }
 
+  // ---------------------------------------------------------------- HK-share live enrichment (CORS direct)
+  function fetchHkKline(sym) {
+    var c5 = hkCode5Of(sym);
+    if (!c5) return Promise.resolve([]);
+    var u = "https://web.ifzq.gtimg.cn/appstock/app/hkfqkline/get?param=hk" + encodeURIComponent(c5) + ",day,,,260,qfq";
+    return fetchWithTimeoutJson(u, 10000).then(parseTencentKline).catch(function () { return []; });
+  }
+
+  function parseHkBiz(orgRows, prodRows) {
+    var industry = "";
+    var mainBiz = "";
+    if (Array.isArray(orgRows) && orgRows.length && orgRows[0]) {
+      industry = String(orgRows[0].BELONG_INDUSTRY || "").trim();
+      mainBiz = String(orgRows[0].MAIN_BUSINESS || orgRows[0].ORG_PROFILE || "").trim().replace(/\s+/g, " ");
+    }
+    var bizDate = "";
+    var bizItems = [];
+    if (Array.isArray(prodRows) && prodRows.length) {
+      var latestDate = "";
+      prodRows.forEach(function (r) {
+        if (!r || String(r.IS_TOTAL) === "1") return;
+        var dt = cleanIsoDate(r.REPORT_DATE);
+        if (dt && dt > latestDate) latestDate = dt;
+      });
+      bizDate = latestDate;
+      var seen = {};
+      prodRows.forEach(function (r) {
+        if (!r || String(r.IS_TOTAL) === "1") return;
+        if (cleanIsoDate(r.REPORT_DATE) !== latestDate) return;
+        var name = String(r.PRODUCT_NAME_SIMPLE || r.PRODUCT_NAME || "").trim();
+        if (!name || name === "总计" || name === "合计" || /^其中[:：]/.test(name) || seen[name]) return;
+        var ratio = toFinNum(r.MBI_RATIO);
+        if (ratio === null || ratio <= 0) return;
+        seen[name] = true;
+        var pct = ratio <= 1.05 ? ratio * 100 : ratio;
+        bizItems.push({ name: name, ratio: Math.round(pct * 10) / 10 });
+      });
+      bizItems.sort(function (a, b) { return b.ratio - a.ratio; });
+      bizItems = bizItems.slice(0, 3);
+    }
+    return { industry: industry, mainBiz: mainBiz, bizDate: bizDate, bizItems: bizItems };
+  }
+
+  function parseHkMainInd(rows) {
+    if (!Array.isArray(rows) || !rows.length || !rows[0]) {
+      return { latestPeriod: "", latestDate: "", latestGm: null, latestNm: null, dpsHkd: null, divRate: null };
+    }
+    var r = rows[0];
+    var dt = cleanIsoDate(r.REPORT_DATE);
+    var rtype = String(r.REPORT_TYPE || "").trim();
+    var gm = toFinNum(r.GROSS_PROFIT_RATIO);
+    var nm = toFinNum(r.NET_PROFIT_RATIO);
+    if (nm === null) {
+      var rev = toFinNum(r.OPERATE_INCOME);
+      var ni = toFinNum(r.HOLDER_PROFIT);
+      if (rev !== null && rev > 0 && ni !== null) nm = (ni / rev) * 100;
+    }
+    var dps = toFinNum(r.DPS_HKD);
+    var dr = toFinNum(r.DIVIDEND_RATE);
+    return {
+      latestPeriod: rtype || (dt ? ("截至 " + dt.slice(0, 7)) : ""),
+      latestDate: dt,
+      latestGm: gm !== null && gm >= -200 && gm <= 100 ? Math.round(gm * 10) / 10 : null,
+      latestNm: nm !== null && nm >= -500 && nm <= 500 ? Math.round(nm * 10) / 10 : null,
+      dpsHkd: dps !== null && dps > 0 ? Math.round(dps * 10000) / 10000 : null,
+      divRate: dr !== null && dr > 0 && dr <= 100 ? Math.round(dr * 100) / 100 : null
+    };
+  }
+
+  function shortHkDivProfile(raw) {
+    var s = String(raw || "").trim();
+    if (!s) return "";
+    var idx = s.indexOf("(");
+    var idx2 = s.indexOf("（");
+    var cut = idx >= 0 && idx2 >= 0 ? Math.min(idx, idx2) : (idx >= 0 ? idx : idx2);
+    var core = cut > 0 ? s.slice(0, cut).trim() : s;
+    return core.replace(/每股派港币\s*([0-9.]+)\s*元/, "每股派HK$$$1")
+      .replace(/每股派人民币\s*([0-9.]+)\s*元/, "每股派¥$1")
+      .replace(/每股派美元\s*([0-9.]+)\s*元/, "每股派$$$1");
+  }
+
+  function parseHkDividends(rows) {
+    if (!Array.isArray(rows) || !rows.length) {
+      return { latestDiv: null, divHistory: [], divPaused: false };
+    }
+    var seen = {};
+    var valid = [];
+    rows.forEach(function (r) {
+      if (!r) return;
+      if (String(r.IS_DIVIDEND) === "0") return;
+      var prog = String(r.ASSIGN_PROGRESS || "").trim();
+      if (/不分配|取消|不派/.test(prog)) return;
+      var exp = String(r.PLAN_EXPLAIN || "").trim();
+      if (!exp || /不派/.test(exp)) return;
+      var exDate = cleanIsoDate(r.EX_DIVIDEND_DATE);
+      var period = String(r.ASSIGN_PERIOD || "").trim();
+      var key = (exDate || period) + "|" + exp;
+      if (seen[key]) return;
+      seen[key] = true;
+      valid.push({
+        exDate: exDate,
+        period: period,
+        progress: prog,
+        profile: shortHkDivProfile(exp),
+        fullProfile: exp
+      });
+    });
+    if (!valid.length) return { latestDiv: null, divHistory: [], divPaused: false };
+    var latest = valid[0];
+    var divPaused = false;
+    if (latest.exDate) {
+      var exMs = Date.parse(latest.exDate + "T00:00:00Z");
+      if (isFinite(exMs) && (Date.now() - exMs) > 420 * 86400000) {
+        divPaused = true;
+      }
+    }
+    return { latestDiv: latest, divHistory: valid.slice(0, 4), divPaused: divPaused };
+  }
+
+  function parseHkHolders(rows, directOnly) {
+    if (!Array.isArray(rows) || !rows.length) {
+      return { endDate: "", top5Sum: null, items: [] };
+    }
+    var groups = {};
+    var dates = [];
+    rows.forEach(function (r) {
+      if (!r) return;
+      var dt = cleanIsoDate(r.REPORT_DATE) || cleanIsoDate(r.NOTICE_DATE);
+      var nm = String(r.HOLDER_NAME || "").trim();
+      var ratio = toFinNum(r.TOTAL_SHARES_RATIO);
+      if (!dt || !nm || ratio === null || ratio <= 0) return;
+      if (!groups[dt]) {
+        groups[dt] = [];
+        dates.push(dt);
+      }
+      groups[dt].push({
+        name: nm,
+        ratio: ratio,
+        isDirect: String(r.IS_ZJ) === "1",
+        tag: String(r.HOLD_IDENTITY || "").trim()
+      });
+    });
+    dates.sort(function (a, b) { return b.localeCompare(a); });
+    if (!dates.length) return { endDate: "", top5Sum: null, items: [] };
+    var chosenDate = dates[0];
+    var pool = groups[chosenDate].slice();
+    if (directOnly) {
+      var directs = pool.filter(function (x) { return x.isDirect; });
+      if (directs.length) pool = directs;
+    }
+    pool.sort(function (a, b) { return b.ratio - a.ratio; });
+    var seenName = {};
+    var items = [];
+    var sum = 0;
+    for (var j = 0; j < pool.length && items.length < 5; j++) {
+      var it = pool[j];
+      var norm = it.name.toLowerCase().replace(/[^a-z0-9\u4e00-\u9fa5]/g, "");
+      if (!norm || seenName[norm]) continue;
+      seenName[norm] = true;
+      var r2 = Math.round(it.ratio * 100) / 100;
+      items.push({ rank: items.length + 1, name: it.name, ratio: r2, tag: it.tag });
+      sum += it.ratio;
+    }
+    return {
+      endDate: chosenDate,
+      top5Sum: items.length ? Math.round(sum * 100) / 100 : null,
+      items: items
+    };
+  }
+
+  var hkExtQueue = [];
+  var hkExtActive = 0;
+
+  function drainHkExtQueue() {
+    while (hkExtActive < 3 && hkExtQueue.length) {
+      var sym = hkExtQueue.shift();
+      fetchHkExt(sym);
+    }
+  }
+
+  function fetchHkExt(sym) {
+    var s = String(sym || "").toUpperCase();
+    var sc = hkSecuCode(s);
+    if (!sc) return;
+    var existing = store.hkExt[s];
+    if (existing && (existing.status === "loading" || (existing.status === "ok" && isNum(existing.ts) && (Date.now() - existing.ts) < CN_EXT_TTL))) {
+      return;
+    }
+    store.hkExt[s] = { status: "loading", klineStatus: "loading", kline: [] };
+    hkExtActive++;
+
+    var filt = '(SECUCODE="' + sc + '")';
+    var pOrg = fetchEmDc("RPT_HKF10_INFO_ORGPROFILE", filt, "BELONG_INDUSTRY,MAIN_BUSINESS,ORG_PROFILE", "", "", 1).catch(function () { return null; });
+    var pProd = fetchEmDc("RPT_HKF10_INFO_PRODUCTSTRUCTURE", filt, "REPORT_DATE,PRODUCT_NAME_SIMPLE,MBI_RATIO,IS_TOTAL", "REPORT_DATE,MBI_RATIO", "-1,-1", 15).catch(function () { return null; });
+    var pMain = fetchEmDc("RPT_HKF10_FN_MAININDICATOR", filt, "REPORT_DATE,REPORT_TYPE,GROSS_PROFIT_RATIO,NET_PROFIT_RATIO,OPERATE_INCOME,HOLDER_PROFIT,DPS_HKD,DIVIDEND_RATE", "REPORT_DATE", "-1", 2).catch(function () { return null; });
+    var pDiv = fetchEmDc("RPT_HKF10_INFO_DIVIDEND", filt, "EX_DIVIDEND_DATE,ASSIGN_PERIOD,PLAN_EXPLAIN,ASSIGN_PROGRESS,IS_DIVIDEND", "EX_DIVIDEND_DATE", "-1", 10).catch(function () { return null; });
+    var pHold = fetchEmDc("RPT_HKF10_EQUITYCHG_HOLDER", filt, "REPORT_DATE,NOTICE_DATE,HOLDER_NAME,TOTAL_SHARES_RATIO,HOLD_IDENTITY,IS_ZJ", "REPORT_DATE,TOTAL_SHARES_RATIO", "-1,-1", 30).catch(function () { return null; });
+    var pKline = fetchHkKline(s).catch(function () { return null; });
+
+    Promise.all([pOrg, pProd, pMain, pDiv, pHold, pKline]).then(function (res) {
+      var orgRows = res[0], prodRows = res[1], mainRows = res[2], divRows = res[3], holdRows = res[4], klineBars = res[5];
+      var anyOk = !!(orgRows || prodRows || mainRows || divRows || holdRows || (klineBars && klineBars.length));
+      if (!anyOk) {
+        store.hkExt[s] = { status: "err", klineStatus: "err", kline: [] };
+        return;
+      }
+      var biz = parseHkBiz(orgRows, prodRows);
+      var main = parseHkMainInd(mainRows);
+      var div = parseHkDividends(divRows);
+      var directHolders = parseHkHolders(holdRows, true);
+      var allHolders = parseHkHolders(holdRows, false);
+      store.hkExt[s] = {
+        status: "ok",
+        ts: Date.now(),
+        industry: biz.industry,
+        mainBiz: biz.mainBiz,
+        bizDate: biz.bizDate,
+        bizItems: biz.bizItems,
+        latestPeriod: main.latestPeriod,
+        latestDate: main.latestDate,
+        latestGm: main.latestGm,
+        latestNm: main.latestNm,
+        dpsHkd: main.dpsHkd,
+        divRate: main.divRate,
+        latestDiv: div.latestDiv,
+        divHistory: div.divHistory,
+        divPaused: div.divPaused,
+        directHolders: directHolders,
+        allHolders: allHolders,
+        klineStatus: klineBars && klineBars.length >= 2 ? "ok" : "err",
+        kline: klineBars || []
+      };
+      saveHkExtCache();
+    }).catch(function () {
+      store.hkExt[s] = { status: "err", klineStatus: "err", kline: [] };
+    }).then(function () {
+      hkExtActive = Math.max(0, hkExtActive - 1);
+      drainHkExtQueue();
+      if (isHkMarket()) patchCardEl(s);
+    });
+  }
+
+  function enrichHkCard(sym) {
+    var s = String(sym || "").toUpperCase();
+    if (!isHkSym(s)) return;
+    var cur = store.hkExt[s];
+    if (cur && (cur.status === "loading" || (cur.status === "ok" && isNum(cur.ts) && (Date.now() - cur.ts) < CN_EXT_TTL))) {
+      return;
+    }
+    if (hkExtQueue.indexOf(s) < 0) hkExtQueue.push(s);
+    drainHkExtQueue();
+  }
+
   // ---------------------------------------------------------------- deterministic evidence-backed analysis (ZERO fabrication)
   function getFin(sym) {
     if (isCnSym(sym)) return store.cnFinBySym[sym] || null;
+    if (isHkSym(sym)) return store.hkFinBySym[sym] || null;
     return store.finBySym[sym] || store.shardData[sym] || null;
   }
 
@@ -1506,8 +1956,12 @@
     return "";
   }
 
-  function formatPeriodText(fin, isCn) {
-    if (!fin) return isCn ? "暂无 A 股年报索引" : "暂无 SEC XBRL 年报";
+  function formatPeriodText(fin, marketKind) {
+    if (!fin) {
+      if (marketKind === true || marketKind === "CN") return "暂无 A 股年报索引";
+      if (marketKind === "HK") return "暂无港股年报索引";
+      return "暂无 SEC XBRL 年报";
+    }
     if (fin.end) return "财年截至 " + fin.end;
     return fin.period || "最新财年";
   }
@@ -1523,6 +1977,11 @@
   function isCnFinancialCompany(fin) {
     var ind = fin && fin.ind ? String(fin.ind) : "";
     return /银行|保险|证券|多元金融|信托/.test(ind);
+  }
+
+  function isHkFinancialCompany(fin) {
+    var s = ((fin && fin.orgType) || "") + " " + ((fin && fin.ind) || "");
+    return /银行|保险|证券|其他金融|多元金融|信托/.test(s);
   }
 
   function analyzeCompany(fin, sub) {
@@ -1726,20 +2185,123 @@
     return { strengths: strengths, weaknesses: weaknesses, risks: risks };
   }
 
+  function analyzeHkCompany(fin) {
+    var strengths = [];
+    var weaknesses = [];
+    var risks = [];
+
+    if (!fin) {
+      return {
+        strengths: ["暂未在港股年报索引中检索到该标的的完整年报数据（可能为次新股、ETF、停牌或尚未发布最新年报）"],
+        weaknesses: ["缺少标准化港股年报财务科目，无法自动对比现金流与盈利能力"],
+        risks: ["信息披露口径差异：建议直接点击下方披露易链接核查官方年报与最新公告"]
+      };
+    }
+
+    var p = formatPeriodText(fin, "HK");
+    var isFin = isHkFinancialCompany(fin);
+    var fmtMoney = function (v, signed) { return fmtCny(v, signed); };
+
+    if (isNum(fin.ocf) && fin.ocf > 0) {
+      strengths.push("经营现金流为正：" + fmtMoney(fin.ocf, true) + "（" + p + "，主营业务实现正向现金流入）");
+    }
+    if (isNum(fin.fcf) && fin.fcf > 0) {
+      strengths.push("自由现金流为正：" + fmtMoney(fin.fcf, true) + "（扣除资本开支 " + fmtMoney(fin.capex, false) + " 后仍实现净流入）");
+    }
+    if (isNum(fin.revYoY) && fin.revYoY >= 10) {
+      strengths.push("营收较上期高速增长：" + fmtPct(fin.revYoY, true) + "（" + p + " 营收 " + fmtMoney(fin.rev, false) + "）");
+    } else if (isNum(fin.revYoY) && fin.revYoY > 0) {
+      strengths.push("营收保持正增长：" + fmtPct(fin.revYoY, true) + "（" + p + " 营收 " + fmtMoney(fin.rev, false) + "）");
+    }
+    if (!isFin && isNum(fin.gm) && fin.gm >= 50) {
+      strengths.push("毛利率处于高水平：" + fmtPct(fin.gm, false));
+    } else if (!isFin && isNum(fin.gm) && fin.gm >= 35) {
+      strengths.push("毛利率稳健：" + fmtPct(fin.gm, false));
+    }
+    if (isNum(fin.nm) && fin.nm >= 15) {
+      strengths.push("盈利能力突出：净利率 " + fmtPct(fin.nm, false) + "，归母净利润 " + fmtMoney(fin.ni, true));
+    } else if (isNum(fin.ni) && fin.ni > 0) {
+      strengths.push("实现正向盈利：归母净利润 " + fmtMoney(fin.ni, true) + (isNum(fin.nm) ? "（净利率 " + fmtPct(fin.nm, false) + "）" : ""));
+    }
+    if (isNum(fin.roe) && fin.roe >= 15) {
+      strengths.push("净资产收益率较高：ROE " + fmtPct(fin.roe, false));
+    }
+    if (isNum(fin.divRate) && fin.divRate >= 4) {
+      strengths.push("股息回报较高：股息率 " + fin.divRate.toFixed(2) + "%" + (isNum(fin.dpsHkd) ? "（年每股派息 HK$" + fin.dpsHkd.toFixed(2) + "）" : ""));
+    }
+    if (isNum(fin.cash) && isNum(fin.liab) && fin.cash > fin.liab) {
+      strengths.push("期末现金覆盖全部负债：期末现金 " + fmtMoney(fin.cash, false) + " > 总负债 " + fmtMoney(fin.liab, false));
+    } else if (!isFin && isNum(fin.dta) && fin.dta < 35) {
+      strengths.push("资产负债率较低：" + fmtPct(fin.dta, false) + "，财务结构稳健");
+    }
+    if (!strengths.length) {
+      strengths.push("已收录 " + p + " 港股年报数据，核心正向财务亮点暂不突出，可展开查看完整财务明细");
+    }
+
+    if (isNum(fin.ocf) && fin.ocf < 0) {
+      weaknesses.push("经营现金流为负：" + fmtMoney(fin.ocf, true) + "（" + p + " 主营业务现金净流出）");
+    }
+    if (isNum(fin.fcf) && fin.fcf < 0) {
+      weaknesses.push("自由现金流为负：" + fmtMoney(fin.fcf, true) + "（资本开支 " + fmtMoney(fin.capex, false) + " 高于经营现金流）");
+    }
+    if (isNum(fin.ni) && fin.ni < 0) {
+      weaknesses.push("归母净利润录得亏损：" + fmtMoney(fin.ni, true) + (isNum(fin.nm) ? "（净利率 " + fmtPct(fin.nm, false) + "）" : ""));
+    }
+    if (isNum(fin.revYoY) && fin.revYoY < 0) {
+      weaknesses.push("营收同比下降：" + fmtPct(fin.revYoY, true) + "（" + p + (isNum(fin.revPrev) ? "，上期 " + fmtMoney(fin.revPrev, false) + " → 本期 " + fmtMoney(fin.rev, false) : "") + "）");
+    }
+    if (!isFin && isNum(fin.gm) && fin.gm < 20) {
+      weaknesses.push("毛利率偏低：" + fmtPct(fin.gm, false) + "（盈利缓冲空间较薄）");
+    }
+    if (!isFin && isNum(fin.dta) && fin.dta >= 70) {
+      weaknesses.push("资产负债率偏高：" + fmtPct(fin.dta, false) + "（总负债 " + fmtMoney(fin.liab, false) + " / 总资产 " + fmtMoney(fin.assets, false) + "）");
+    }
+    if (!weaknesses.length) {
+      weaknesses.push("按已披露 " + p + " 核心财务指标暂未触发负现金流、亏损、营收下滑" + (isFin ? "等弱项" : "或高负债弱项"));
+    }
+
+    if (isNum(fin.ocf) && fin.ocf < 0) {
+      risks.push("经营现金流净流出：" + p + " 净流出 " + fmtMoney(fin.ocf, true) + (isNum(fin.cash) ? "，期末现金 " + fmtMoney(fin.cash, false) : ""));
+    }
+    if (isNum(fin.fcf) && fin.fcf < 0 && isNum(fin.ocf) && fin.ocf > 0) {
+      risks.push("资本开支（" + fmtMoney(fin.capex, false) + "）高于经营现金流，导致自由现金流为负（" + fmtMoney(fin.fcf, true) + "）");
+    }
+    if (isNum(fin.ni) && fin.ni < 0) {
+      risks.push("盈利承压：" + p + " 归母净亏损 " + fmtMoney(fin.ni, true));
+    }
+    if (!isFin && isNum(fin.dta) && fin.dta >= 75) {
+      risks.push("负债占比偏高：资产负债率达 " + fmtPct(fin.dta, false) + "（总负债 " + fmtMoney(fin.liab, false) + "）");
+    } else if (isFin && isNum(fin.dta) && fin.dta >= 70) {
+      risks.push("银行/保险/金融类机构负债结构受业务属性影响，资产负债率 " + fmtPct(fin.dta, false) + " 不直接等同于高杠杆风险，请结合港交所年报监管资本披露阅读");
+    }
+    if (isNum(fin.revYoY) && fin.revYoY <= -10) {
+      risks.push("营收同比下降 " + fmtPct(fin.revYoY, true) + "（" + p + (isNum(fin.revPrev) ? "，上期 " + fmtMoney(fin.revPrev, false) + " → 本期 " + fmtMoney(fin.rev, false) : "") + "）");
+    }
+    if (!risks.length) {
+      risks.push("按已披露核心财务指标暂未触发负现金流/亏损" + (isFin ? "" : "/高负债") + "预警，请结合港交所披露易官方年报风险提示阅读");
+    }
+
+    return { strengths: strengths, weaknesses: weaknesses, risks: risks };
+  }
+
   // ---------------------------------------------------------------- filtering & searching
   function searchUniverse(q) {
     var s = toSimp(String(q || "").trim()).toLowerCase();
     if (!s) return [];
     var t1 = [], t2 = [], t3 = [], t4 = [];
     var isCn = isCnMarket();
-    var list = isCn ? store.cnList : store.usList;
+    var isHk = isHkMarket();
+    var list = isCn ? store.cnList : isHk ? store.hkList : store.usList;
+    var sDigits = isHk && /^\d+$/.test(s) ? s.replace(/^0+/, "") : "";
     for (var i = 0; i < list.length; i++) {
       var it = list[i];
       var sl = it.sym.toLowerCase();
-      var codeL = isCn ? String(it.code || "").toLowerCase() : "";
-      if (sl === s || (codeL && codeL === s)) t1.push(it);
-      else if (sl.indexOf(s) === 0 || (codeL && codeL.indexOf(s) === 0)) t2.push(it);
-      else if (sl.indexOf(s) > 0 || (isCn && it.zh && it.zh.toLowerCase().indexOf(s) === 0)) t3.push(it);
+      var codeL = (isCn || isHk) ? String(it.code || "").toLowerCase() : "";
+      var code4L = isHk ? String(it.code4 || "").toLowerCase() : "";
+      var codeTrim = isHk && codeL ? codeL.replace(/^0+/, "") : "";
+      if (sl === s || (codeL && codeL === s) || (code4L && code4L === s) || (sDigits && codeTrim === sDigits)) t1.push(it);
+      else if (sl.indexOf(s) === 0 || (codeL && codeL.indexOf(s) === 0) || (code4L && code4L.indexOf(s) === 0)) t2.push(it);
+      else if (sl.indexOf(s) > 0 || ((isCn || isHk) && it.zh && toSimp(it.zh).toLowerCase().indexOf(s) === 0)) t3.push(it);
       else if (it.hay.indexOf(s) >= 0) t4.push(it);
     }
     return t1.concat(t2, t3, t4).slice(0, 20);
@@ -1748,7 +2310,8 @@
   var filterMemo = { key: "", rows: null, finRef: null };
   function filteredRows() {
     var isCn = isCnMarket();
-    var baseRows = isCn ? store.cnFinRows : store.finRows;
+    var isHk = isHkMarket();
+    var baseRows = isCn ? store.cnFinRows : isHk ? store.hkFinRows : store.finRows;
     var mKey = ui.market + "|" + ui.cfFilter + "|" + ui.exFilter + "|" + ui.profFilter + "|" + ui.sortBy;
     if (filterMemo.finRef === baseRows && filterMemo.key === mKey && filterMemo.rows) {
       return filterMemo.rows;
@@ -1758,7 +2321,15 @@
       if (ui.cfFilter === "ocf_neg" && !(isNum(r.ocf) && r.ocf < 0)) return false;
       if (ui.cfFilter === "fcf_pos" && !(isNum(r.fcf) && r.fcf > 0)) return false;
       if (ui.cfFilter === "fcf_neg" && !(isNum(r.fcf) && r.fcf < 0)) return false;
-      if (ui.exFilter !== "all" && r.ex !== ui.exFilter) return false;
+      if (ui.exFilter !== "all") {
+        if (isHk) {
+          var finCo = isHkFinancialCompany(r);
+          if (ui.exFilter === "fin" && !finCo) return false;
+          if (ui.exFilter === "non_fin" && finCo) return false;
+        } else if (r.ex !== ui.exFilter) {
+          return false;
+        }
+      }
       if (ui.profFilter === "ni_pos" && !(isNum(r.ni) && r.ni > 0)) return false;
       if (ui.profFilter === "ni_neg" && !(isNum(r.ni) && r.ni < 0)) return false;
       if (ui.profFilter === "rev_up" && !(isNum(r.revYoY) && r.revYoY > 0)) return false;
@@ -1786,7 +2357,7 @@
       if (!an) return a.sym.localeCompare(b.sym);
       var diff = (av - bv) * dir;
       if (diff !== 0) return diff;
-      if (!isCn) {
+      if (!isCn && !isHk) {
         var pa = sharePriority(a.sym), pb = sharePriority(b.sym);
         if (pa !== pb) return pa - pb;
       }
@@ -1794,7 +2365,7 @@
     });
 
     var finalRows;
-    if (isCn) {
+    if (isCn || isHk) {
       finalRows = out;
     } else {
       var seenCik = {};
@@ -1817,10 +2388,11 @@
   // ---------------------------------------------------------------- navigation to stock detail
   function openStockDetail(sym) {
     var cn = isCnSym(sym);
-    var item = cn ? store.cnBySym[sym] : store.usBySym[sym];
+    var hk = isHkSym(sym);
+    var item = cn ? store.cnBySym[sym] : hk ? store.hkBySym[sym] : store.usBySym[sym];
     var displayName = item ? (item.zh || item.en || sym) : sym;
     // [FIX-H3] 透传交易所代码 item.ex，避免 openPreview 缺失交易所拼出 ":SYMBOL" 导致 TradingView 全部失效
-    var ex = item && item.ex ? item.ex : "";
+    var ex = (item && item.ex) || (hk ? "HKEX" : "");
     if (window.StockDash && window.StockDash.state) {
       window.StockDash.state.stockSub = "market";
     }
@@ -1861,7 +2433,7 @@
 
   function fmtPriceCur(v, cur) {
     if (!isNum(v)) return "—";
-    var symPfx = cur === "USD" ? "$" : "¥";
+    var symPfx = cur === "USD" ? "$" : cur === "HKD" ? "HK$" : "¥";
     if (v >= 1000) return symPfx + v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     return symPfx + v.toFixed(v < 1 ? 3 : 2);
   }
@@ -1882,7 +2454,7 @@
   }
 
   function renderCnMiniKline(ext, range, sym, currency) {
-    var cur = currency === "USD" ? "USD" : "CNY";
+    var cur = currency === "USD" ? "USD" : currency === "HKD" ? "HKD" : "CNY";
     var r = range === "12M" ? "12M" : "6M";
     var rangeBtns =
       '<div class="sc-seg" role="group" aria-label="K线时间范围">' +
@@ -2397,8 +2969,330 @@
     '</div>';
   }
 
+  function renderHkHoldersPanel(ext, mode, sym) {
+    var m = mode === "all" ? "all" : "direct";
+    var toggleHtml =
+      '<div class="sc-seg" role="group" aria-label="港股前五大股东口径">' +
+        '<button type="button" class="sc-seg-btn' + (m === "direct" ? " is-active" : "") + '" data-sc-hmode="direct" data-sc-sym="' + esc(sym) + '" aria-pressed="' + (m === "direct") + '">直接持股</button>' +
+        '<button type="button" class="sc-seg-btn' + (m === "all" ? " is-active" : "") + '" data-sc-hmode="all" data-sc-sym="' + esc(sym) + '" aria-pressed="' + (m === "all") + '">全部披露</button>' +
+      '</div>';
+
+    if (!ext || ext.status === "loading") {
+      return '<div class="sc-subpanel" data-sc-stop="1">' +
+        '<div class="sc-sub-hd"><span class="sc-sub-title">Top5 持仓明细</span>' + toggleHtml + '</div>' +
+        '<div class="sc-sub-empty muted">正在从东方财富港股 F10 获取主要股东持股明细…</div>' +
+      '</div>';
+    }
+    var bucket = m === "all" ? ext.allHolders : ext.directHolders;
+    var items = (bucket && bucket.items) || [];
+    var endDate = (bucket && bucket.endDate) || "";
+    var titleText = (m === "all" ? "主要权益披露前五（含间接控股）" : "直接持股前五（已去重间接关联）") +
+      (bucket && isNum(bucket.top5Sum) ? " · 合计 " + bucket.top5Sum.toFixed(2) + "%" : "") +
+      (endDate ? "（截至 " + endDate + "）" : "");
+
+    if (!items.length) {
+      return '<div class="sc-subpanel" data-sc-stop="1">' +
+        '<div class="sc-sub-hd"><span class="sc-sub-title">' + esc(titleText) + '</span>' + toggleHtml + '</div>' +
+        '<div class="sc-sub-empty muted">暂无该口径股东持股披露</div>' +
+      '</div>';
+    }
+
+    var rowsHtml = items.map(function (h) {
+      var w = Math.max(2, Math.min(100, h.ratio));
+      var labelName = h.name + (h.tag ? " (" + h.tag + ")" : "");
+      return '<div class="sc-h-row">' +
+        '<span class="sc-h-rk">' + esc(h.rank) + '</span>' +
+        '<span class="sc-h-nm" title="' + esc(labelName) + '">' + esc(labelName) + '</span>' +
+        '<span class="sc-h-bar"><i style="width:' + w.toFixed(1) + '%"></i></span>' +
+        '<span class="sc-h-pct num">' + esc(h.ratio.toFixed(2)) + '%</span>' +
+      '</div>';
+    }).join("");
+
+    return '<div class="sc-subpanel" data-sc-stop="1">' +
+      '<div class="sc-sub-hd"><span class="sc-sub-title">' + esc(titleText) + '</span>' + toggleHtml + '</div>' +
+      '<div class="sc-h-list">' + rowsHtml + '</div>' +
+    '</div>';
+  }
+
+  function renderHkDivPanel(ext, fin, sym) {
+    if (!ext || ext.status === "loading") {
+      return '<div class="sc-subpanel" data-sc-stop="1">' +
+        '<div class="sc-sub-hd"><span class="sc-sub-title">分红派息记录</span></div>' +
+        '<div class="sc-sub-empty muted">正在从东方财富港股 F10 获取分红记录…</div>' +
+      '</div>';
+    }
+    var list = (ext && ext.divHistory) || [];
+    if (!list.length) {
+      return '<div class="sc-subpanel" data-sc-stop="1">' +
+        '<div class="sc-sub-hd"><span class="sc-sub-title">分红派息记录</span></div>' +
+        '<div class="sc-sub-empty muted">近期暂无已公告的现金分红记录 ' +
+          (ext.status === "err" ? '<button type="button" class="sc-mini-link" data-sc-cn-retry="1" data-sc-sym="' + esc(sym) + '">重试</button>' : "") +
+        '</div>' +
+      '</div>';
+    }
+    var dps = isNum(ext.dpsHkd) ? ext.dpsHkd : (fin && isNum(fin.dpsHkd) ? fin.dpsHkd : null);
+    var dr = isNum(ext.divRate) ? ext.divRate : (fin && isNum(fin.divRate) ? fin.divRate : null);
+    var ttmText = "";
+    if (!ext.divPaused && (isNum(dps) || isNum(dr))) {
+      var parts = [];
+      if (isNum(dps)) parts.push("年度每股派息 HK$" + dps.toFixed(2));
+      if (isNum(dr)) parts.push("股息率 " + dr.toFixed(2) + "%");
+      ttmText = parts.join(" · ");
+    } else if (ext.divPaused && ext.latestDiv) {
+      ttmText = "最近一次现金派息距今已超 1 年（" + (ext.latestDiv.exDate || "—") + "），当前可能暂停分红";
+    }
+    var rowsHtml = list.map(function (d) {
+      return '<div class="sc-div-row">' +
+        '<span class="sc-div-rd num">' + esc(d.period || d.exDate || "—") + '</span>' +
+        '<span class="sc-div-pf" title="' + esc(d.fullProfile) + '">' + esc(d.profile) + '</span>' +
+        '<span class="sc-div-ex muted num">' + esc(d.exDate ? ("除权 " + d.exDate) : (d.progress || "待除权")) + '</span>' +
+      '</div>';
+    }).join("");
+    return '<div class="sc-subpanel" data-sc-stop="1">' +
+      '<div class="sc-sub-hd"><span class="sc-sub-title">近 ' + list.length + ' 期现金分红（东方财富港股 F10）</span></div>' +
+      (ttmText ? '<div class="sc-div-ttm muted num">' + esc(ttmText) + '</div>' : "") +
+      '<div class="sc-div-list">' + rowsHtml + '</div>' +
+    '</div>';
+  }
+
+  function renderHkCard(sym) {
+    var item = store.hkBySym[sym] || { sym: sym, code: hkCode5Of(sym), code4: hkCode4Of(sym), zh: "", en: "", ex: "HKEX" };
+    var fin = getFin(sym);
+    var ext = store.hkExt[sym] || null;
+    var note = getConfigNote(sym);
+    var expanded = !!ui.expandedCards[sym];
+    var hMode = ui.hkHolderMode[sym] === "all" ? "all" : "direct";
+    var activePanel = ui.hkPanel[sym] || "";
+    var kRange = ui.hkKlineRange[sym] === "12M" ? "12M" : "6M";
+    var analysis = analyzeHkCompany(fin);
+
+    var code5 = (fin && fin.code) || item.code || hkCode5Of(sym);
+    var titleMain = item.zh || item.en || sym;
+    var titleSub = item.zh && item.en ? item.en : "";
+    var periodText = formatPeriodText(fin, "HK") + " · 金额按报告期折算 CNY";
+
+    // 1. 核心业务（所属行业 + 官方主营业务简述 + 产品构成前 3 占比）
+    var bizParts = [];
+    if (note) bizParts.push('<strong>' + esc(note) + '</strong><span class="muted">（看板摘要）</span>');
+    var indText = (ext && ext.status === "ok" && ext.industry) || (fin && fin.ind) || "";
+    if (indText) bizParts.push('<span class="sc-ind-tag">' + esc(indText) + '</span>');
+    if (ext && ext.status === "ok" && ext.mainBiz) {
+      bizParts.push('<span>' + esc(ext.mainBiz) + '</span>');
+    } else if (ext && ext.status === "loading") {
+      bizParts.push('<span class="muted">正在加载主营业务与收入构成…</span>');
+    } else if (!indText) {
+      bizParts.push('<span class="muted">暂无行业与主营披露</span>');
+    }
+    var bizChipsHtml = "";
+    if (ext && ext.status === "ok" && ext.bizItems && ext.bizItems.length) {
+      bizChipsHtml = '<div class="sc-biz-chips">' +
+        ext.bizItems.map(function (b) {
+          return '<span class="sc-biz-chip">' + esc(b.name) + ' <b class="num">' + esc(b.ratio.toFixed(1)) + '%</b></span>';
+        }).join("") +
+        (ext.bizDate ? '<span class="sc-biz-dt muted">(' + esc(ext.bizDate) + ')</span>' : "") +
+      '</div>';
+    }
+
+    // 2. 最新利润率 / 分红 / Top5 持仓 主视图摘要条
+    var isExtLoading = !ext || ext.status === "loading";
+    var isExtErr = ext && ext.status === "err";
+    var isFinCo = isHkFinancialCompany(fin);
+
+    var marginSub = "最新财报";
+    var marginValHtml = "";
+    if (ext && ext.status === "ok" && (isNum(ext.latestGm) || isNum(ext.latestNm))) {
+      marginSub = ext.latestPeriod || (ext.latestDate ? ("截至 " + ext.latestDate.slice(0, 7)) : "最新财报");
+      var gmStr = !isFinCo && isNum(ext.latestGm) ? fmtPct(ext.latestGm, false) : "—";
+      var nmStr = isNum(ext.latestNm) ? fmtPct(ext.latestNm, false) : "—";
+      marginValHtml = '<div class="sc-snap-val num">毛利 ' + esc(gmStr) + ' / 净利 ' + esc(nmStr) + '</div>' +
+        '<div class="sc-snap-hint muted num">' + esc(ext.latestDate ? ("报告期 " + ext.latestDate) : "港股 F10 口径") + '</div>';
+    } else if (isExtLoading) {
+      marginValHtml = '<div class="sc-snap-val muted">加载中…</div>' +
+        (fin ? '<div class="sc-snap-hint muted num">年报 毛 ' + esc(fmtPct(fin.gm, false)) + ' / 净 ' + esc(fmtPct(fin.nm, false)) + '</div>' : "");
+    } else {
+      marginSub = (fin && fin.period) || "年报";
+      marginValHtml = '<div class="sc-snap-val num">毛利 ' + esc(fin ? fmtPct(fin.gm, false) : "—") + ' / 净利 ' + esc(fin ? fmtPct(fin.nm, false) : "—") + '</div>' +
+        '<div class="sc-snap-hint muted">年报口径</div>';
+    }
+
+    var divSub = "最新分红";
+    var divValHtml = "";
+    var effDps = (ext && ext.status === "ok" && isNum(ext.dpsHkd)) ? ext.dpsHkd : (fin && isNum(fin.dpsHkd) ? fin.dpsHkd : null);
+    var effRate = (ext && ext.status === "ok" && isNum(ext.divRate)) ? ext.divRate : (fin && isNum(fin.divRate) ? fin.divRate : null);
+    if (ext && ext.status === "ok") {
+      if (ext.latestDiv) {
+        if (ext.divPaused) {
+          divSub = "分红状态";
+          divValHtml = '<div class="sc-snap-val muted">暂停分红</div>' +
+            '<div class="sc-snap-hint muted num">末次 ' + esc(ext.latestDiv.exDate || "—") + '</div>';
+        } else {
+          divSub = ext.latestDiv.period || (ext.latestDiv.exDate ? ("除权 " + ext.latestDiv.exDate.slice(0, 7)) : "最新分红");
+          var yldHint = isNum(effRate)
+            ? ("股息率 " + effRate.toFixed(2) + "%" + (isNum(effDps) ? " · 年派 HK$" + effDps.toFixed(2) : ""))
+            : (ext.latestDiv.exDate ? ("除权 " + ext.latestDiv.exDate) : (ext.latestDiv.progress || "现金派息"));
+          divValHtml = '<div class="sc-snap-val num" title="' + esc(ext.latestDiv.fullProfile) + '">' + esc(ext.latestDiv.profile) + '</div>' +
+            '<div class="sc-snap-hint muted num">' + esc(yldHint) + '</div>';
+        }
+      } else if (isNum(effDps) && effDps > 0) {
+        divValHtml = '<div class="sc-snap-val num">年派 HK$' + esc(effDps.toFixed(2)) + '</div>' +
+          '<div class="sc-snap-hint muted num">' + esc(isNum(effRate) ? ("股息率 " + effRate.toFixed(2) + "%") : "港股 F10 口径") + '</div>';
+      } else {
+        divValHtml = '<div class="sc-snap-val muted">暂无分红</div><div class="sc-snap-hint muted">近期无现金派息</div>';
+      }
+    } else if (isExtLoading) {
+      divValHtml = isNum(effDps)
+        ? '<div class="sc-snap-val num">年派 HK$' + esc(effDps.toFixed(2)) + '</div><div class="sc-snap-hint muted">明细加载中…</div>'
+        : '<div class="sc-snap-val muted">加载中…</div><div class="sc-snap-hint muted">东方财富港股 F10</div>';
+    } else {
+      divValHtml = '<div class="sc-snap-val muted">加载失败</div><div class="sc-snap-hint"><button type="button" class="sc-mini-link" data-sc-cn-retry="1" data-sc-sym="' + esc(sym) + '">重试</button></div>';
+    }
+
+    var holdBucket = ext && ext.status === "ok" ? (hMode === "all" ? ext.allHolders : ext.directHolders) : null;
+    var holdValHtml = "";
+    if (ext && ext.status === "ok") {
+      if (holdBucket && isNum(holdBucket.top5Sum)) {
+        holdValHtml = '<div class="sc-snap-val num">' + esc(holdBucket.top5Sum.toFixed(2)) + '%</div>' +
+          '<div class="sc-snap-hint muted num">' + esc(holdBucket.endDate ? ("截至 " + holdBucket.endDate) : (hMode === "all" ? "全部权益披露" : "直接持股去重")) + '</div>';
+      } else {
+        holdValHtml = '<div class="sc-snap-val muted">暂无披露</div><div class="sc-snap-hint muted">' + (hMode === "all" ? "全部权益披露" : "直接持股口径") + '</div>';
+      }
+    } else if (isExtLoading) {
+      holdValHtml = '<div class="sc-snap-val muted">加载中…</div><div class="sc-snap-hint muted">' + (hMode === "all" ? "全部权益披露" : "直接持股口径") + '</div>';
+    } else {
+      holdValHtml = '<div class="sc-snap-val muted">加载失败</div><div class="sc-snap-hint"><button type="button" class="sc-mini-link" data-sc-cn-retry="1" data-sc-sym="' + esc(sym) + '">重试</button></div>';
+    }
+
+    var snapHtml =
+      '<div class="sc-cn-snap" data-sc-stop="1">' +
+        '<div class="sc-snap-cell">' +
+          '<div class="sc-snap-hd"><span class="sc-snap-lbl">最新利润率</span><span class="sc-snap-tag">' + esc(marginSub) + '</span></div>' +
+          marginValHtml +
+        '</div>' +
+        '<div class="sc-snap-cell">' +
+          '<div class="sc-snap-hd"><span class="sc-snap-lbl">' + esc(divSub) + '</span></div>' +
+          divValHtml +
+        '</div>' +
+        '<div class="sc-snap-cell sc-snap-hold">' +
+          '<div class="sc-snap-hd">' +
+            '<span class="sc-snap-lbl">Top5 持仓</span>' +
+            '<span class="sc-mini-seg" role="group" aria-label="切换港股前五大股东口径">' +
+              '<button type="button" class="sc-mini-seg-btn' + (hMode === "direct" ? " is-active" : "") + '" data-sc-hmode="direct" data-sc-sym="' + esc(sym) + '" aria-pressed="' + (hMode === "direct") + '">直接</button>' +
+              '<button type="button" class="sc-mini-seg-btn' + (hMode === "all" ? " is-active" : "") + '" data-sc-hmode="all" data-sc-sym="' + esc(sym) + '" aria-pressed="' + (hMode === "all") + '">全部</button>' +
+            '</span>' +
+          '</div>' +
+          holdValHtml +
+        '</div>' +
+      '</div>';
+
+    var quickBarHtml =
+      '<div class="sc-cn-tools" data-sc-stop="1">' +
+        '<button type="button" class="sc-tool-btn' + (activePanel === "kline" ? " is-active" : "") + '" data-sc-panel="kline" data-sc-sym="' + esc(sym) + '" aria-expanded="' + (activePanel === "kline") + '">6M/12M K线</button>' +
+        '<button type="button" class="sc-tool-btn' + (activePanel === "holders" ? " is-active" : "") + '" data-sc-panel="holders" data-sc-sym="' + esc(sym) + '" aria-expanded="' + (activePanel === "holders") + '">Top5 股东明细</button>' +
+        '<button type="button" class="sc-tool-btn' + (activePanel === "div" ? " is-active" : "") + '" data-sc-panel="div" data-sc-sym="' + esc(sym) + '" aria-expanded="' + (activePanel === "div") + '">分红记录</button>' +
+        (isExtErr ? '<button type="button" class="sc-tool-btn" data-sc-cn-retry="1" data-sc-sym="' + esc(sym) + '">重试实时数据</button>' : "") +
+      '</div>';
+
+    var subPanelHtml = "";
+    if (activePanel === "kline") subPanelHtml = renderCnMiniKline(ext, kRange, sym, "HKD");
+    else if (activePanel === "holders") subPanelHtml = renderHkHoldersPanel(ext, hMode, sym);
+    else if (activePanel === "div") subPanelHtml = renderHkDivPanel(ext, fin, sym);
+
+    var hkexHref = hkexNewsUrl();
+    var emHref = hkEastmoneyUrl(sym);
+
+    var metricsHtml = "";
+    if (expanded && fin) {
+      var items = [
+        ["营业收入(CNY折算)", fmtCny(fin.rev, false)],
+        ["营收同比(年报)", fmtPct(fin.revYoY, true)],
+        ["归母净利润(CNY)", fmtCny(fin.ni, true)],
+        ["毛利率(年报)", fmtPct(fin.gm, false)],
+        ["净利率(年报)", fmtPct(fin.nm, false)],
+        ["ROE(年报)", fmtPct(fin.roe, false)],
+        ["资本开支(CNY)", fmtCny(fin.capex, false)],
+        ["期末现金(CNY)", fmtCny(fin.cash, false)],
+        ["总资产(CNY)", fmtCny(fin.assets, false)],
+        ["总负债(CNY)", fmtCny(fin.liab, false)],
+        ["资产负债率", fmtPct(fin.dta, false)],
+        ["财年截止", fin.end || fin.period || "—"]
+      ];
+      if (ext && ext.status === "ok" && (isNum(ext.latestGm) || isNum(ext.latestNm))) {
+        var lp = ext.latestPeriod || "最新财报";
+        items.unshift(
+          ["净利率(" + lp + ")", fmtPct(ext.latestNm, false)],
+          ["毛利率(" + lp + ")", isFinCo ? "—" : fmtPct(ext.latestGm, false)]
+        );
+      }
+      metricsHtml = '<div class="sc-metrics">' + items.map(function (kv) {
+        return '<div class="sc-m"><div class="sc-m-k">' + esc(kv[0]) + '</div><div class="sc-m-v num">' + esc(kv[1]) + '</div></div>';
+      }).join("") + '</div>';
+    }
+
+    var riskLinkHtml = expanded
+      ? '<div class="sc-risk-link" data-sc-stop="1">' +
+          '<a href="' + esc(safeUrl(hkexHref)) + '" target="_blank" rel="noopener noreferrer">查看港交所披露易官方年报与公告 ↗</a>' +
+          ' · <a href="' + esc(safeUrl(emHref)) + '" target="_blank" rel="noopener noreferrer">东方财富港股行情 ↗</a>' +
+        '</div>'
+      : "";
+
+    var srcExtra = ext && ext.status === "ok" && ext.latestPeriod ? (" · 最新指标/股东/分红：" + ext.latestPeriod + "（东方财富港股 F10）") : "";
+
+    return '<article class="sc-card' + (expanded ? " is-expanded" : "") + '" data-sc-open="' + esc(sym) + '">' +
+      '<div class="sc-card-hd">' +
+        '<div class="sc-card-id">' +
+          '<div class="sc-card-title-row">' +
+            '<span class="sc-sym">' + esc(code5) + '</span>' +
+            '<span class="sc-ex">港交所</span>' +
+            '<span class="sc-cik muted">' + esc(sym) + '</span>' +
+          '</div>' +
+          '<div class="sc-name">' + esc(titleMain) + (titleSub ? ' <span class="sc-name-en">' + esc(titleSub) + '</span>' : '') + '</div>' +
+        '</div>' +
+        '<button type="button" class="sc-del" data-sc-del="' + esc(sym) + '" data-sc-stop="1" aria-label="删除 ' + esc(titleMain) + ' 卡片" title="删除卡片（可随时重新添加）">×</button>' +
+      '</div>' +
+
+      '<div class="sc-biz-wrap">' +
+        '<div class="sc-biz' + (expanded ? " is-full" : "") + '">' +
+          '<span class="sc-biz-lbl">核心业务</span>' +
+          '<span class="sc-biz-val">' + bizParts.join(" ") + '</span>' +
+        '</div>' +
+        bizChipsHtml +
+      '</div>' +
+
+      '<div class="sc-cf-box">' +
+        cfBadgeHtml("经营现金流 OCF", fin ? fin.ocf : null, "暂无年报披露", "CNY") +
+        cfBadgeHtml("自由现金流 FCF", fin ? fin.fcf : null, fin && isNum(fin.ocf) ? "暂缺资本开支数据" : "暂无年报披露", "CNY") +
+      '</div>' +
+
+      snapHtml +
+
+      '<div class="sc-dims">' +
+        renderDimRow("pos", "优势", analysis.strengths, expanded) +
+        renderDimRow("neg", "不足", analysis.weaknesses, expanded) +
+        renderDimRow("risk", "风险", analysis.risks, expanded) +
+      '</div>' +
+
+      quickBarHtml +
+      subPanelHtml +
+      metricsHtml +
+      riskLinkHtml +
+
+      '<div class="sc-card-ft">' +
+        '<button type="button" class="sc-toggle" data-sc-toggle="' + esc(sym) + '" data-sc-stop="1" aria-expanded="' + expanded + '">' +
+          (expanded ? "收起详细指标 ▴" : "展开详细指标与完整分析 ▾") +
+        '</button>' +
+        '<button type="button" class="sc-open-hint" data-sc-open="' + esc(sym) + '" aria-label="查看 ' + esc(titleMain) + ' 详情">看详情 →</button>' +
+      '</div>' +
+
+      '<div class="sc-src" data-sc-stop="1">' +
+        '<span>口径：' + esc(periodText + srcExtra) + ' · 来源：东方财富港股 F10 / 腾讯证券</span>' +
+        '<a href="' + esc(safeUrl(hkexHref)) + '" target="_blank" rel="noopener noreferrer">港交所披露易 ↗</a>' +
+      '</div>' +
+    '</article>';
+  }
+
   function renderCard(sym) {
     if (isCnSym(sym)) return renderCnCard(sym);
+    if (isHkSym(sym)) return renderHkCard(sym);
 
     var item = store.usBySym[sym] || { sym: sym, zh: "", en: "", ex: "" };
     var fin = getFin(sym);
@@ -2643,23 +3537,28 @@
   function renderSearchDrop() {
     if (!ui.searchOpen || !ui.query.trim()) return "";
     var isCn = isCnMarket();
+    var isHk = isHkMarket();
     var matches = searchUniverse(ui.query);
     if (!matches.length) {
       var emptyMsg = isCn
         ? ('未在全 A 股 ' + store.cnList.length.toLocaleString("en-US") + ' 家公司中找到匹配标的，请尝试输入 6 位代码、中文简称或拼音首字母（如 600519、茅台、300750、宁德时代）。')
+        : isHk
+        ? ('未在全港股 ' + store.hkList.length.toLocaleString("en-US") + ' 家公司中找到匹配标的，请尝试输入代码或名称（如 0700、腾讯、9988、阿里巴巴、0388）。')
         : ('未在全美股 ' + store.usList.length.toLocaleString("en-US") + ' 家公司中找到匹配标的，请尝试输入美股代码（如 MSFT、RIVN、PLTR）。');
       return '<div class="sc-drop"><div class="sc-drop-empty muted">' + emptyMsg + '</div></div>';
     }
     return '<div class="sc-drop">' + matches.map(function (it) {
-      var fin = isCn ? store.cnFinBySym[it.sym] : store.finBySym[it.sym];
+      var fin = isCn ? store.cnFinBySym[it.sym] : isHk ? store.hkFinBySym[it.sym] : store.finBySym[it.sym];
       var added = hasCard(it.sym);
       var cfPreview = fin && isNum(fin.ocf)
-        ? ('<span class="sc-drop-cf ' + (fin.ocf > 0 ? "up" : fin.ocf < 0 ? "down" : "muted") + '">OCF ' + esc(isCn ? fmtCny(fin.ocf, true) : fmtUsd(fin.ocf, true)) + '</span>')
-        : ('<span class="sc-drop-cf muted">' + (isCn ? "无年报索引" : "无 XBRL 索引") + '</span>');
-      var dispSym = isCn ? (it.code || cnCodeOf(it.sym)) : it.sym;
-      var dispEx = isCn ? cnExLabel(it.ex, it.sym) : it.ex;
+        ? ('<span class="sc-drop-cf ' + (fin.ocf > 0 ? "up" : fin.ocf < 0 ? "down" : "muted") + '">OCF ' + esc((isCn || isHk) ? fmtCny(fin.ocf, true) : fmtUsd(fin.ocf, true)) + '</span>')
+        : ('<span class="sc-drop-cf muted">' + ((isCn || isHk) ? "无年报索引" : "无 XBRL 索引") + '</span>');
+      var dispSym = isCn ? (it.code || cnCodeOf(it.sym)) : isHk ? (it.code || hkCode5Of(it.sym)) : it.sym;
+      var dispEx = isCn ? cnExLabel(it.ex, it.sym) : isHk ? "港交所" : it.ex;
       var dispName = isCn
         ? (it.zh + (fin && fin.ind ? " · " + fin.ind : ""))
+        : isHk
+        ? ((it.zh || it.en) + (fin && fin.ind ? " · " + fin.ind : (it.zh && it.en ? " · " + it.en : "")))
         : ((it.zh || it.en) + (it.zh && it.en ? " · " + it.en : ""));
       return '<div class="sc-drop-item">' +
         '<div class="sc-drop-info">' +
@@ -2677,17 +3576,25 @@
 
   function renderFilterResults(rows) {
     var isCn = isCnMarket();
+    var isHk = isHkMarket();
     var total = rows.length;
     var uniCount = isCn
       ? ((store.cnMeta && store.cnMeta.universeCnCount) || store.cnList.length)
+      : isHk
+      ? ((store.hkMeta && store.hkMeta.universeHkCount) || store.hkList.length)
       : ((store.meta && store.meta.universeUsCount) || store.usList.length);
     var covered = isCn
       ? (store.cnCounts ? store.cnCounts.covered : (store.cnMeta ? store.cnMeta.coveredCount : 0))
+      : isHk
+      ? (store.hkCounts ? store.hkCounts.covered : (store.hkMeta ? store.hkMeta.coveredCount : 0))
       : (store.dedupCounts ? store.dedupCounts.covered : (store.meta ? store.meta.coveredCount : 0));
 
     var summaryText = isCn
       ? ('符合条件 <strong>' + total.toLocaleString("en-US") + '</strong> 家 A 股' +
           '<span class="muted">（全 A 股 ' + (uniCount ? uniCount.toLocaleString("en-US") : "—") + ' 家，其中 ' + (covered ? covered.toLocaleString("en-US") : "—") + ' 家含经审计年报）</span>')
+      : isHk
+      ? ('符合条件 <strong>' + total.toLocaleString("en-US") + '</strong> 家港股' +
+          '<span class="muted">（全港股 ' + (uniCount ? uniCount.toLocaleString("en-US") : "—") + ' 家，其中 ' + (covered ? covered.toLocaleString("en-US") : "—") + ' 家含港股 F10 年报，金额折算 CNY）</span>')
       : ('符合条件 <strong>' + total.toLocaleString("en-US") + '</strong> 家美股' +
           '<span class="muted">（全美股 ' + (uniCount ? uniCount.toLocaleString("en-US") : "—") + ' 家，其中 ' + (covered ? covered.toLocaleString("en-US") : "—") + ' 家含 SEC 官方财报）</span>');
 
@@ -2705,14 +3612,14 @@
     }
     var slice = rows.slice(0, ui.resultsLimit);
     var listHtml = '<div class="sc-res-list">' + slice.map(function (r) {
-      var it = isCn ? (store.cnBySym[r.sym] || {}) : (store.usBySym[r.sym] || {});
+      var it = isCn ? (store.cnBySym[r.sym] || {}) : isHk ? (store.hkBySym[r.sym] || {}) : (store.usBySym[r.sym] || {});
       var added = hasCard(r.sym);
-      var dispSym = isCn ? (r.code || cnCodeOf(r.sym)) : r.sym;
-      var dispEx = isCn ? cnExLabel(r.ex, r.sym) : r.ex;
-      var dispName = isCn
-        ? ((it.zh || r.sym) + (r.ind ? " · " + r.ind : ""))
+      var dispSym = isCn ? (r.code || cnCodeOf(r.sym)) : isHk ? (r.code || hkCode5Of(r.sym)) : r.sym;
+      var dispEx = isCn ? cnExLabel(r.ex, r.sym) : isHk ? "港交所" : r.ex;
+      var dispName = (isCn || isHk)
+        ? ((it.zh || it.en || r.sym) + (r.ind ? " · " + r.ind : ""))
         : (it.zh || it.en || r.sym);
-      var fmt = isCn ? fmtCny : fmtUsd;
+      var fmt = (isCn || isHk) ? fmtCny : fmtUsd;
       return '<div class="sc-res-row">' +
         '<div class="sc-res-main">' +
           '<span class="sc-sym">' + esc(dispSym) + '</span>' +
@@ -2742,40 +3649,56 @@
   function renderMarketSwitcher() {
     var usCnt = (store.meta && store.meta.universeUsCount) || store.usList.length || 0;
     var cnCnt = (store.cnMeta && store.cnMeta.universeCnCount) || store.cnList.length || 0;
+    var hkCnt = (store.hkMeta && store.hkMeta.universeHkCount) || store.hkList.length || 0;
     return '<div class="sc-mkt-tabs" role="tablist" aria-label="选择筛选市场">' +
       '<button type="button" class="sc-mkt-tab' + (ui.market === "US" ? " is-active" : "") + '" role="tab" aria-selected="' + (ui.market === "US") + '" data-sc-market="US">美股' + (usCnt ? '<span class="sc-mkt-cnt">' + usCnt.toLocaleString("en-US") + '</span>' : '') + '</button>' +
       '<button type="button" class="sc-mkt-tab' + (ui.market === "CN" ? " is-active" : "") + '" role="tab" aria-selected="' + (ui.market === "CN") + '" data-sc-market="CN">A股' + (cnCnt ? '<span class="sc-mkt-cnt">' + cnCnt.toLocaleString("en-US") + '</span>' : '') + '</button>' +
+      '<button type="button" class="sc-mkt-tab' + (ui.market === "HK" ? " is-active" : "") + '" role="tab" aria-selected="' + (ui.market === "HK") + '" data-sc-market="HK">港股' + (hkCnt ? '<span class="sc-mkt-cnt">' + hkCnt.toLocaleString("en-US") + '</span>' : '') + '</button>' +
     '</div>';
   }
 
   function renderHtml() {
     var isCn = isCnMarket();
-    var err = isCn ? store.cnError : store.error;
-    var loaded = isCn ? store.cnLoaded : store.loaded;
+    var isHk = isHkMarket();
+    var err = isCn ? store.cnError : isHk ? store.hkError : store.error;
+    var loaded = isCn ? store.cnLoaded : isHk ? store.hkLoaded : store.loaded;
+    var mktTitle = isCn ? "A股公司筛选" : isHk ? "港股公司筛选" : "美股公司筛选";
 
     if (err) {
       return '<div class="section-head sc-head">' +
-          '<h2 class="stock-title">' + (isCn ? "A股公司筛选" : "美股公司筛选") + '</h2>' +
+          '<h2 class="stock-title">' + mktTitle + '</h2>' +
           renderMarketSwitcher() +
         '</div>' +
         '<div class="card"><div class="card-body"><p class="down">公司筛选数据加载失败：' + esc(err) + '</p>' +
         '<button type="button" class="btn" data-sc-retry="1">重试加载</button></div></div>';
     }
     if (!loaded) {
+      var loadingSub = isCn
+        ? '覆盖全 A 股 · 沪深北经审计年报'
+        : isHk
+        ? '覆盖全港股 · 港交所经审计年报'
+        : '覆盖全美股 · SEC EDGAR 官方财报';
+      var loadingBody = isCn
+        ? "正在加载全 A 股名单与沪深北年报现金流/财务索引…"
+        : isHk
+        ? "正在加载全港股名单与港交所年报现金流/财务索引…"
+        : "正在加载全美股名单与 SEC EDGAR 官方现金流/财务索引…";
       return '<div class="section-head sc-head">' +
-          '<h2 class="stock-title">' + (isCn ? 'A股公司筛选 <span class="n">覆盖全 A 股 · 沪深北经审计年报</span>' : '美股公司筛选 <span class="n">覆盖全美股 · SEC EDGAR 官方财报</span>') + '</h2>' +
+          '<h2 class="stock-title">' + mktTitle + ' <span class="n">' + loadingSub + '</span></h2>' +
           renderMarketSwitcher() +
         '</div>' +
-        '<div class="card"><div class="card-body"><p class="muted">' +
-          (isCn ? "正在加载全 A 股名单与沪深北年报现金流/财务索引…" : "正在加载全美股名单与 SEC EDGAR 官方现金流/财务索引…") +
-        '</p></div></div>';
+        '<div class="card"><div class="card-body"><p class="muted">' + loadingBody + '</p></div></div>';
     }
 
     var cards = loadCards();
     var rows = filteredRows();
-    var m = isCn ? (store.cnMeta || {}) : (store.meta || {});
-    var dc = isCn ? (store.cnCounts || {}) : (store.dedupCounts || {});
-    var uniCount = isCn ? (m.universeCnCount || store.cnList.length) : (m.universeUsCount || store.usList.length);
+    var m = isCn ? (store.cnMeta || {}) : isHk ? (store.hkMeta || {}) : (store.meta || {});
+    var dc = isCn ? (store.cnCounts || {}) : isHk ? (store.hkCounts || {}) : (store.dedupCounts || {});
+    var uniCount = isCn
+      ? (m.universeCnCount || store.cnList.length)
+      : isHk
+      ? (m.universeHkCount || store.hkList.length)
+      : (m.universeUsCount || store.usList.length);
 
     var cfPills = [
       ["all", "全部"],
@@ -2785,19 +3708,22 @@
       ["fcf_neg", "自由现金流为负 (" + (dc.fcfNeg != null ? dc.fcfNeg : (m.fcfNegativeCount || 0)) + ")"]
     ];
 
+    var exLabel = isHk ? "企业类型" : "交易所";
     var exOptions = isCn
       ? [["all", "全部"], ["SSE", "上交所"], ["SZSE", "深交所"], ["BSE", "北交所"]]
+      : isHk
+      ? [["all", "全部"], ["non_fin", "非金融企业"], ["fin", "银行 / 保险 / 金融"]]
       : [["all", "全部"], ["NASDAQ", "NASDAQ"], ["NYSE", "NYSE"], ["AMEX", "AMEX"]];
 
-    var profOptions = isCn
+    var profOptions = (isCn || isHk)
       ? [["all", "全部"], ["ni_pos", "归母净利为正"], ["ni_neg", "归母净利亏损"], ["rev_up", "营收正增长"]]
       : [["all", "全部"], ["ni_pos", "净利润为正"], ["ni_neg", "净利润亏损"], ["rev_up", "营收正增长"]];
 
     var advHtml = ui.advOpen ? (
       '<div class="sc-adv-panel">' +
         '<div class="sc-adv-group">' +
-          '<span class="sc-adv-lbl">交易所</span>' +
-          '<div class="sc-pills" role="group" aria-label="按交易所筛选">' +
+          '<span class="sc-adv-lbl">' + exLabel + '</span>' +
+          '<div class="sc-pills" role="group" aria-label="按' + exLabel + '筛选">' +
             exOptions.map(function (p) {
               var on = ui.exFilter === p[0];
               return '<button type="button" class="btn' + (on ? " is-active" : "") + '" data-sc-ex="' + p[0] + '" aria-pressed="' + on + '">' + p[1] + '</button>';
@@ -2834,29 +3760,45 @@
           '<p class="muted" style="margin:0 0 12px">' +
             (isCn
               ? '你可以在上方搜索全 A 股任意代码/名称添加卡片，或从现金流筛选结果中批量加入（已删除的公司随时可重新添加）。'
+              : isHk
+              ? '你可以在上方搜索全港股任意代码/名称添加卡片，或从现金流筛选结果中批量加入（已删除的公司随时可重新添加）。'
               : '你可以在上方搜索全美股任意代码/名称添加卡片，或从现金流筛选结果中批量加入（已删除的公司随时可重新添加）。') +
           '</p>' +
           '<button type="button" class="btn" data-sc-reset-default="1">' +
-            (isCn ? "恢复默认 5 家（贵州茅台 / 宁德时代 / 比亚迪 / 招商银行 / 美的集团）" : "恢复默认 5 家（NVDA / INTC / ORCL / TSLA / AAPL）") +
+            (isCn
+              ? "恢复默认 5 家（贵州茅台 / 宁德时代 / 比亚迪 / 招商银行 / 美的集团）"
+              : isHk
+              ? "恢复默认 5 家（腾讯控股 / 阿里巴巴 / 中国移动 / 香港交易所 / 小米集团）"
+              : "恢复默认 5 家（NVDA / INTC / ORCL / TSLA / AAPL）") +
           '</button>' +
         '</div></div>');
 
     var headSub = isCn
       ? ('覆盖全 A 股 ' + uniCount.toLocaleString("en-US") + ' 家 · 数据源自沪深北经审计年报')
+      : isHk
+      ? ('覆盖全港股 ' + uniCount.toLocaleString("en-US") + ' 家 · 港交所经审计年报（统一折算 CNY）')
       : ('覆盖全美股 ' + uniCount.toLocaleString("en-US") + ' 家 · 数据源自 SEC EDGAR');
 
     var searchPlaceholder = isCn
       ? ('搜索全 A 股 ' + uniCount.toLocaleString("en-US") + ' 家公司代码、名称或拼音（如 600519、茅台、300750、宁德时代）并添加卡片…')
+      : isHk
+      ? ('搜索全港股 ' + uniCount.toLocaleString("en-US") + ' 家公司代码或名称（如 0700、腾讯、9988、阿里巴巴、0388、汇丰）并添加卡片…')
       : ('搜索全美股 ' + uniCount.toLocaleString("en-US") + ' 家公司代码或名称（如 MSFT、RIVN、PLTR、英伟达）并添加卡片…');
 
-    var searchAria = isCn ? "搜索全 A 股公司代码或名称并添加卡片" : "搜索全美股公司代码或名称并添加卡片";
+    var searchAria = isCn
+      ? "搜索全 A 股公司代码或名称并添加卡片"
+      : isHk
+      ? "搜索全港股公司代码或名称并添加卡片"
+      : "搜索全美股公司代码或名称并添加卡片";
 
     var footnoteHtml = isCn
       ? ('<p class="note sc-footnote">数据来源声明：全 A 股证券名单来自中国证监会指定信息披露平台 <a href="https://www.cninfo.com.cn/" target="_blank" rel="noopener noreferrer">巨潮资讯 ↗</a>（上交所 / 深交所 / 北交所' + (m.universeUpdatedAt ? '，同步于 ' + esc(String(m.universeUpdatedAt).slice(0, 10)) : '') + '）；年报现金流、营收、归母/扣非净利润、资产负债及标准销售毛利率汇编自 <a href="' + esc(safeUrl(m.sourceUrl || "https://data.eastmoney.com/bbsj/")) + '" target="_blank" rel="noopener noreferrer">东方财富数据中心公开财报接口 ↗</a>（' + esc((m.periods || []).join(" / ")) + (m.updatedAt ? '；索引同步于 ' + esc(String(m.updatedAt).replace("T", " ").replace("Z", " UTC")) : '') + '；年报毛利率以营业收入为分母，年报净利率为归母口径）；核心业务与主营构成、最新报告期销售毛利率/销售净利率、分红方案及前五大股东/流通股东持仓占比由浏览器按需直连东方财富数据中心 F10 公开接口获取；6–12 个月前复权日 K 线按需直连腾讯证券公开接口获取。金额口径均为人民币，仅供参考，不构成投资建议。</p>')
+      : isHk
+      ? ('<p class="note sc-footnote">数据来源声明：全港股名单来自港交所（HKEX' + (m.universeUpdatedAt ? '，同步于 ' + esc(String(m.universeUpdatedAt).slice(0, 10)) : '') + '）；年报现金流、资本开支、营收、归母净利润、利润率、ROE、资产负债与股息率汇编自 <a href="' + esc(safeUrl(m.sourceUrl || "https://emweb.securities.eastmoney.com/PC_HKF10/FinancialAnalysis/index")) + '" target="_blank" rel="noopener noreferrer">东方财富港股 F10 公开接口 ↗</a>（' + esc((m.periods || []).join(" / ")) + (m.updatedAt ? '；索引同步于 ' + esc(String(m.updatedAt).replace("T", " ").replace("Z", " UTC")) : '') + '；财报金额由东方财富按报告期汇率统一折算为人民币 CNY 便于跨财报币种公司横向比较，每股派息与行情报价为港元 HKD）；核心业务/产品构成、最新报告期利润率、分红记录及前五大主要股东持仓占比（默认按直接持股去重间接控制人重复披露）按需直连东方财富港股 F10 获取；6–12 个月前复权日 K 线按需直连腾讯证券公开接口获取。仅供参考，不构成投资建议。</p>')
       : ('<p class="note sc-footnote">数据来源声明：全美股证券名单来自 NASDAQ Trader（NASDAQ / NYSE / AMEX' + (m.universeUpdatedAt ? '，同步于 ' + esc(String(m.universeUpdatedAt).slice(0, 10)) : '') + '）；年报现金流、营收、归母净利润、毛利、资产负债与研发费用直接提取自美国证监会 <a href="' + esc(safeUrl(m.sourceUrl || "https://www.sec.gov/edgar/sec-api-documentation")) + '" target="_blank" rel="noopener noreferrer">SEC EDGAR 官方 XBRL 接口 ↗</a>（' + esc((m.periods || []).join(" / ")) + (m.updatedAt ? '；索引同步于 ' + esc(String(m.updatedAt).replace("T", " ").replace("Z", " UTC")) : '') + '；缺毛利/负债字段按同财年营收减成本及资产减权益核验兜底）；SIC 分类与 10-K/20-F 原文按需直连 SEC Submissions 接口；核心业务/产品构成、最新报告期利润率、现金分红与 TTM 股息率、前五大 SEC 13F 机构/DEF 14A 主要股东持仓占比由浏览器按需直连东方财富美股 F10 公开接口获取；6–12 个月前复权日 K 线按需直连腾讯证券公开接口获取。金额口径均为美元，仅供参考，不构成投资建议。</p>');
 
     return '<div class="section-head sc-head">' +
-        '<h2 class="stock-title">' + (isCn ? "A股公司筛选" : "美股公司筛选") + ' <span class="n">' + headSub + '</span></h2>' +
+        '<h2 class="stock-title">' + mktTitle + ' <span class="n">' + headSub + '</span></h2>' +
         renderMarketSwitcher() +
       '</div>' +
 
@@ -2881,7 +3823,7 @@
       '</div></section>' +
 
       '<div class="sc-board-hd">' +
-        '<div class="sc-board-title">已选' + (isCn ? " A 股" : "美股") + '公司卡片 <span class="muted">（' + cards.length + ' 家 · 点击卡片进入个股详情）</span></div>' +
+        '<div class="sc-board-title">已选' + (isCn ? " A 股" : isHk ? "港股" : "美股") + '公司卡片 <span class="muted">（' + cards.length + ' 家 · 点击卡片进入个股详情）</span></div>' +
         '<div class="sc-board-acts">' +
           (cards.length ? '<button type="button" class="btn" data-sc-clear-all="1">清空全部</button>' : '') +
         '</div>' +
@@ -2912,7 +3854,7 @@
   }
 
   function switchMarket(nextMarket) {
-    var mk = nextMarket === "CN" ? "CN" : "US";
+    var mk = nextMarket === "CN" ? "CN" : nextMarket === "HK" ? "HK" : "US";
     if (ui.market === mk) return;
     ui.market = mk;
     try { localStorage.setItem(LS_MARKET, mk); } catch (e) {}
@@ -2928,6 +3870,9 @@
     if (mk === "CN") {
       if (!store.cnLoaded && !store.cnLoading) ensureCnData();
       else if (store.cnLoaded) loadCardsFor("CN").forEach(enrichCnCard);
+    } else if (mk === "HK") {
+      if (!store.hkLoaded && !store.hkLoading) ensureHkData();
+      else if (store.hkLoaded) loadCardsFor("HK").forEach(enrichHkCard);
     } else {
       if (!store.loaded && !store.loading) ensureData();
       else if (store.loaded) loadCardsFor("US").forEach(enrichCard);
@@ -3046,6 +3991,8 @@
         if (hSym) {
           if (isCnSym(hSym)) {
             ui.cnHolderMode[hSym] = rawMode === "free" ? "free" : "all";
+          } else if (isHkSym(hSym)) {
+            ui.hkHolderMode[hSym] = rawMode === "all" ? "all" : "direct";
           } else {
             ui.usHolderMode[hSym] = rawMode === "major" ? "major" : "inst";
           }
@@ -3063,6 +4010,9 @@
           if (isCnSym(pSym)) {
             ui.cnPanel[pSym] = ui.cnPanel[pSym] === pName ? "" : pName;
             enrichCnCard(pSym);
+          } else if (isHkSym(pSym)) {
+            ui.hkPanel[pSym] = ui.hkPanel[pSym] === pName ? "" : pName;
+            enrichHkCard(pSym);
           } else {
             ui.usPanel[pSym] = ui.usPanel[pSym] === pName ? "" : pName;
             enrichUsCard(pSym);
@@ -3079,6 +4029,7 @@
         var kVal = krangeBtn.getAttribute("data-sc-krange") === "12M" ? "12M" : "6M";
         if (kSym) {
           if (isCnSym(kSym)) ui.cnKlineRange[kSym] = kVal;
+          else if (isHkSym(kSym)) ui.hkKlineRange[kSym] = kVal;
           else ui.usKlineRange[kSym] = kVal;
           if (!patchCardEl(kSym)) redraw();
         }
@@ -3093,6 +4044,9 @@
           if (isCnSym(rSym)) {
             delete store.cnExt[rSym];
             enrichCnCard(rSym);
+          } else if (isHkSym(rSym)) {
+            delete store.hkExt[rSym];
+            enrichHkCard(rSym);
           } else {
             delete store.usExt[rSym];
             enrichUsCard(rSym);
@@ -3175,22 +4129,25 @@
         var added = 0;
         var list = loadCards();
         var isCn = isCnMarket();
+        var isHk = isHkMarket();
         var usedCik = {};
-        if (!isCn) {
+        if (!isCn && !isHk) {
           list.forEach(function (s) { var ck = lookupCik(s); if (ck) usedCik[ck] = true; });
         }
         for (var i = 0; i < rows.length && added < n; i++) {
           var bSym = rows[i].sym;
-          var ck = !isCn ? (rows[i].cik || lookupCik(bSym)) : "";
+          var ck = (!isCn && !isHk) ? (rows[i].cik || lookupCik(bSym)) : "";
           if (list.indexOf(bSym) < 0 && (!ck || !usedCik[ck])) {
             list.unshift(bSym);
             if (ck) usedCik[ck] = true;
             if (isCn) enrichCnCard(bSym);
+            else if (isHk) enrichHkCard(bSym);
             else enrichCard(bSym);
             added++;
           }
         }
         if (isCn) ui.cnCards = list;
+        else if (isHk) ui.hkCards = list;
         else ui.cards = list;
         saveCards();
         redraw();
@@ -3198,7 +4155,7 @@
       }
 
       if (t.closest("[data-sc-clear-all]")) {
-        var label = isCnMarket() ? "A股" : "美股";
+        var label = isCnMarket() ? "A股" : isHkMarket() ? "港股" : "美股";
         if (!window.confirm("确定清空当前所有已选" + label + "筛选公司卡片吗？（清空后可随时重新搜索添加）")) return;
         var curCards = loadCards();
         curCards.forEach(function (s) {
@@ -3209,8 +4166,12 @@
           delete ui.usHolderMode[s];
           delete ui.usPanel[s];
           delete ui.usKlineRange[s];
+          delete ui.hkHolderMode[s];
+          delete ui.hkPanel[s];
+          delete ui.hkKlineRange[s];
         });
         if (isCnMarket()) ui.cnCards = [];
+        else if (isHkMarket()) ui.hkCards = [];
         else ui.cards = [];
         saveCards();
         redraw();
@@ -3221,6 +4182,9 @@
         if (isCnMarket()) {
           ui.cnCards = DEFAULT_CN_CARDS.slice();
           ui.cnCards.forEach(enrichCnCard);
+        } else if (isHkMarket()) {
+          ui.hkCards = DEFAULT_HK_CARDS.slice();
+          ui.hkCards.forEach(enrichHkCard);
         } else {
           ui.cards = DEFAULT_CARDS.slice();
           ui.cards.forEach(enrichCard);
@@ -3236,6 +4200,11 @@
           store.cnLoaded = false;
           store.cnLoading = false;
           ensureCnData();
+        } else if (isHkMarket()) {
+          store.hkError = null;
+          store.hkLoaded = false;
+          store.hkLoading = false;
+          ensureHkData();
         } else {
           store.error = null;
           store.loaded = false;
@@ -3301,6 +4270,9 @@
     if (isCnMarket()) {
       if (!store.cnLoaded && !store.cnLoading) ensureCnData();
       else if (store.cnLoaded) loadCardsFor("CN").forEach(enrichCnCard);
+    } else if (isHkMarket()) {
+      if (!store.hkLoaded && !store.hkLoading) ensureHkData();
+      else if (store.hkLoaded) loadCardsFor("HK").forEach(enrichHkCard);
     } else {
       if (!store.loaded && !store.loading) ensureData();
       else if (store.loaded) loadCardsFor("US").forEach(enrichCard);

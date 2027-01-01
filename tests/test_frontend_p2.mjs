@@ -1632,6 +1632,153 @@ test("portfolio.js records daily snapshots, protects manual snapshots, builds eq
   assert.equal(P.getMeta().bench, "HSI");
 });
 
+test("screener.js supports HKEX third market tab with live F10 core business, margins, HKD dividends, direct-holder dedup, and 6M/12M HKD K-line", async () => {
+  const src = read("screener.js");
+  const appListeners = new Map();
+  const appEl = makeEl("div");
+  appEl.addEventListener = (ev, fn) => {
+    if (!appListeners.has(ev)) appListeners.set(ev, []);
+    appListeners.get(ev).push(fn);
+  };
+  const doc = {
+    documentElement: makeEl("html"),
+    body: makeEl("body"),
+    activeElement: null,
+    createElement: (tag) => makeEl(tag),
+    addEventListener() {},
+    querySelector() { return null; },
+    querySelectorAll() { return []; },
+  };
+  const hkPayload = {
+    updatedAt: "2027-01-01T11:00:00Z",
+    universeHkCount: 2,
+    coveredCount: 2,
+    periods: ["FY2025"],
+    rows: [
+      ["0700.HK", "00700", "HKEX", "FY2025", "2025-12-31", 303052000000, 25393000000, 277659000000, 751766000000, 660257000000, 13.9, 224842000000, 56.2, 30.6, 21.1, 141041000000, 2038986000000, 797921000000, 1154152000000, 39.1, "软件服务", 5.3, 1.51, "一般企业"],
+      ["0005.HK", "00005", "HKEX", "FY2025", "2025-12-31", 209219260800, 32761236800, 176458024000, 452823411200, 448843696000, 0.9, 148321737600, null, 35.9, 11.0, 3042676145600, 22724349379200, 21278764198400, 1393283880000, 93.6, "银行", 5.8734, 4.8, "银行"],
+    ],
+  };
+  const universePayload = {
+    rows: [
+      ["NVDA", "英伟达", "NVIDIA Corp", "NASDAQ", "US"],
+      ["0700.HK", "腾讯控股", "TENCENT", "HKEX", "HK"],
+      ["0005.HK", "汇丰控股", "HSBC HOLDINGS", "HKEX", "HK"],
+    ],
+  };
+  const klineDays = [];
+  for (let i = 0; i < 240; i++) {
+    const dt = new Date(Date.UTC(2026, 0, 1) + i * 86400000).toISOString().slice(0, 10);
+    const base = 380 + i * 0.3;
+    klineDays.push([dt, String(base), String(base + 4), String(base + 8), String(base - 3), "12000000"]);
+  }
+  const mockFetch = (url) => {
+    let payload = {};
+    if (url.includes("universe")) payload = universePayload;
+    else if (url.includes("hk_screener")) payload = hkPayload;
+    else if (url.includes("RPT_HKF10_INFO_ORGPROFILE")) {
+      payload = { success: true, result: { data: [{ BELONG_INDUSTRY: "软件服务", MAIN_BUSINESS: "主要提供增值服务、网络广告及金融科技与企业服务" }] } };
+    } else if (url.includes("RPT_HKF10_INFO_PRODUCTSTRUCTURE")) {
+      payload = {
+        success: true,
+        result: {
+          data: [
+            { REPORT_DATE: "2026-09-30 00:00:00", PRODUCT_NAME_SIMPLE: "增值服务", MBI_RATIO: 0.4812, IS_TOTAL: "0" },
+            { REPORT_DATE: "2026-09-30 00:00:00", PRODUCT_NAME_SIMPLE: "金融科技及企业服务", MBI_RATIO: 0.3125, IS_TOTAL: "0" },
+          ],
+        },
+      };
+    } else if (url.includes("RPT_HKF10_FN_MAININDICATOR")) {
+      payload = {
+        success: true,
+        result: {
+          data: [{ REPORT_DATE: "2026-09-30 00:00:00", REPORT_TYPE: "2026年三季报", GROSS_PROFIT_RATIO: 56.8, NET_PROFIT_RATIO: 31.2, DPS_HKD: 5.3, DIVIDEND_RATE: 1.51 }],
+        },
+      };
+    } else if (url.includes("RPT_HKF10_INFO_DIVIDEND")) {
+      payload = {
+        success: true,
+        result: {
+          data: [
+            { EX_DIVIDEND_DATE: "2026-05-15 00:00:00", ASSIGN_PERIOD: "2025末期", PLAN_EXPLAIN: "每股派港币5.3元", ASSIGN_PROGRESS: "实施分配", IS_DIVIDEND: "1" },
+          ],
+        },
+      };
+    } else if (url.includes("RPT_HKF10_EQUITYCHG_HOLDER")) {
+      // 模拟直接股东 + 间接控制人重复披露（Advance Data Services 8.8522% 与 马化腾 8.8522%）
+      payload = {
+        success: true,
+        result: {
+          data: [
+            { REPORT_DATE: "2026-06-30 00:00:00", HOLDER_NAME: "MIH Internet Holdings B.V.", TOTAL_SHARES_RATIO: 22.6043, HOLD_IDENTITY: "实益拥有人", IS_ZJ: "1" },
+            { REPORT_DATE: "2026-06-30 00:00:00", HOLDER_NAME: "Advance Data Services Limited", TOTAL_SHARES_RATIO: 8.8522, HOLD_IDENTITY: "实益拥有人", IS_ZJ: "1" },
+            { REPORT_DATE: "2026-06-30 00:00:00", HOLDER_NAME: "马化腾", TOTAL_SHARES_RATIO: 8.8522, HOLD_IDENTITY: "受控制企业权益", IS_ZJ: "0" },
+          ],
+        },
+      };
+    } else if (url.includes("hkfqkline")) {
+      payload = { code: 0, data: { hk00700: { qfqday: klineDays } } };
+    }
+    return Promise.resolve({ ok: true, json: () => Promise.resolve(payload) });
+  };
+
+  const storage = makeStorage();
+  storage.setItem("stockdash.screener.cards.v1", JSON.stringify(["NVDA"]));
+  storage.setItem("stockdash.screener.market.v1", "HK");
+  storage.setItem("stockdash.screener.hk.cards.v1", JSON.stringify(["0700.HK"]));
+  const win = {
+    document: doc,
+    localStorage: storage,
+    sessionStorage: makeStorage(),
+    setTimeout,
+    clearTimeout,
+    StockDashHooks: {},
+    StockDash: {
+      state: { tab: "screener", config: { watchlist: [] } },
+      safeUrl: (u) => (/^https?:\/\//i.test(u || "") ? u : "#"),
+      fetchJson: (url) => mockFetch(url).then((r) => r.json()),
+    },
+    fetch: mockFetch,
+  };
+  win.window = win;
+  vm.runInContext(src, vm.createContext(win));
+  win.StockDashHooks.renderScreener(appEl);
+  await new Promise((r) => setTimeout(r, 60));
+
+  // 展开 Top5 股东明细，核验主视图与直接持股去重
+  (appListeners.get("click") || []).forEach((fn) => fn({
+    stopPropagation() {},
+    target: {
+      closest: (sel) => (sel === "[data-sc-panel]" ? { getAttribute: (k) => (k === "data-sc-panel" ? "holders" : "0700.HK") } : null),
+    },
+  }));
+  assert.ok(appEl.innerHTML.includes("港股公司筛选") && appEl.innerHTML.includes("data-sc-market=\"HK\""), "should render HKEX market tab and heading");
+  assert.ok(appEl.innerHTML.includes("腾讯控股") && appEl.innerHTML.includes("软件服务"), "should render HK card and industry");
+  assert.ok(appEl.innerHTML.includes("主要提供增值服务") && appEl.innerHTML.includes("增值服务") && appEl.innerHTML.includes("48.1%"), "should render HK core business and product mix");
+  assert.ok(appEl.innerHTML.includes("56.8%") && appEl.innerHTML.includes("31.2%"), "should render latest HK margins");
+  assert.ok(appEl.innerHTML.includes("每股派HK$5.3") && appEl.innerHTML.includes("股息率 1.51%"), "should render HKD dividend and yield");
+  assert.ok(appEl.innerHTML.includes("31.46%") && !appEl.innerHTML.includes("40.31%"), "direct holder mode must deduplicate indirect controlling entity (22.6043 + 8.8522 = 31.46%)");
+
+  // 切换全部权益披露口径
+  (appListeners.get("click") || []).forEach((fn) => fn({
+    stopPropagation() {},
+    target: {
+      closest: (sel) => (sel === "[data-sc-hmode]" ? { getAttribute: (k) => (k === "data-sc-hmode" ? "all" : "0700.HK") } : null),
+    },
+  }));
+  assert.ok(appEl.innerHTML.includes("40.31%") && appEl.innerHTML.includes("马化腾"), "all holder mode should show full disclosures including indirect holdings");
+
+  // 展开 6M/12M 港股 K 线并验证 HK$ 报价前缀
+  (appListeners.get("click") || []).forEach((fn) => fn({
+    stopPropagation() {},
+    target: {
+      closest: (sel) => (sel === "[data-sc-panel]" ? { getAttribute: (k) => (k === "data-sc-panel" ? "kline" : "0700.HK") } : null),
+    },
+  }));
+  assert.ok(appEl.innerHTML.includes('<svg class="sc-kl-svg"') && appEl.innerHTML.includes("HK$"), "should render HKD SVG K-line");
+  assert.deepEqual(JSON.parse(storage.getItem("stockdash.screener.cards.v1")), ["NVDA"], "US saved cards must remain intact");
+});
+
 
 
 

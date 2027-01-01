@@ -40,7 +40,7 @@ def check_data_contracts(errors):
     optional = [
         "data/universe.json", "data/status.json", "data/sec_cik.json",
         "data/sec_xbrl_core.json", "data/sec_filings.json",
-        "data/earnings_archive.json", "data/us_screener.json", "data/cn_screener.json",
+        "data/earnings_archive.json", "data/us_screener.json", "data/cn_screener.json", "data/hk_screener.json",
         "data/fomc.json", "data/nfp.json", "data/cpi.json", "data/pce.json",
     ] + sorted(os.path.relpath(p, ROOT) for p in glob.glob(os.path.join(DATA, "sec_xbrl_shards", "*.json")))
 
