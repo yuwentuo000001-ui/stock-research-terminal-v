@@ -508,6 +508,8 @@
       if (window.StockPortfolio) {
         var p = window.StockPortfolio.exportData();
         if (p && Object.keys(p).length) payload.p = p;
+        var pm = typeof window.StockPortfolio.exportMeta === "function" ? window.StockPortfolio.exportMeta() : null;
+        if (pm) payload.pm = pm;
       }
       return wlEncode(payload);
     },
@@ -555,6 +557,9 @@
         var pr = window.StockPortfolio.importData(obj.p, "replace_empty");
         if (pr && !pr.ok) return { ok: false, error: pr.error || "持仓数据导入失败。" };
         if (pr && pr.ok) pfCount = pr.count;
+      }
+      if (obj.pm && typeof obj.pm === "object" && window.StockPortfolio && typeof window.StockPortfolio.importMeta === "function") {
+        window.StockPortfolio.importMeta(obj.pm);
       }
       if (state.view !== "TODAY" && state.view !== "ALL" && state.view !== "MACRO" && wl.order.indexOf(state.view) < 0) {
         state.view = wl.order[0] || "ALL";

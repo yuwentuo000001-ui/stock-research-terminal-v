@@ -2155,3 +2155,172 @@ html[data-theme="dark"] .td-tag-warn { color: #fbbf24; }
   fill: var(--on-accent);
 }
 
+/* ---------- 持仓组合升级（多币种总览、仓位水位、交易流水） ---------- */
+.pf-agg-card {
+  border: 1px solid color-mix(in srgb, var(--accent) 28%, var(--border));
+  border-radius: 12px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 6%, var(--surface)) 0%, var(--surface) 100%);
+  padding: 14px 16px;
+  margin-bottom: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.pf-agg-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.pf-agg-total {
+  font-size: 26px;
+  font-weight: 800;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.3px;
+  line-height: 1.15;
+}
+.pf-agg-kpis {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(132px, 1fr));
+  gap: 8px 14px;
+  font-variant-numeric: tabular-nums;
+}
+.pf-agg-kpis > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+}
+.pf-agg-kpis .pf-mv { text-align: left; font-size: 13.5px; }
+.pf-inline-link {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+  padding: 0 2px;
+  text-decoration: underline;
+}
+.pf-alloc-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 10px 16px;
+}
+.pf-alloc { display: flex; flex-direction: column; gap: 5px; }
+.pf-alloc-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+.pf-stack-bar {
+  height: 8px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  overflow: hidden;
+  display: flex;
+}
+.pf-stack-bar i { display: block; height: 100%; }
+.pf-seg-eq { background: var(--accent); }
+.pf-seg-cash { background: var(--c2); }
+.pf-exp-legend {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+}
+.pf-exp-legend span { display: inline-flex; align-items: center; gap: 4px; }
+.pf-exp-legend i { display: inline-block; width: 7px; height: 7px; border-radius: 50%; }
+.pf-agg-foot { line-height: 1.45; }
+.pf-tr-cnt {
+  display: inline-block;
+  font-size: 10.5px;
+  line-height: 16px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 600;
+  vertical-align: middle;
+}
+.pf-realized-sub { margin-top: 2px; font-variant-numeric: tabular-nums; }
+.pf-strip-acts { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; }
+.pf-strip-acts .pf-strip-edit { margin-left: 0; }
+.pf-side-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.pf-ledger {
+  margin-top: 6px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.pf-ledger-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--text-2);
+}
+.pf-ledger-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 180px;
+  overflow-y: auto;
+}
+.pf-ledger-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  font-size: 12px;
+  padding: 5px 8px;
+  border-radius: 7px;
+  background: var(--surface-2);
+  font-variant-numeric: tabular-nums;
+}
+.pf-tr-side {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 18px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 700;
+}
+.pf-tr-side.is-buy {
+  background: color-mix(in srgb, var(--up) 16%, transparent);
+  color: var(--up);
+}
+.pf-tr-side.is-sell {
+  background: color-mix(in srgb, var(--down) 16%, transparent);
+  color: var(--down);
+}
+.pf-tr-real { margin-left: auto; font-weight: 650; }
+@media (max-width: 767px) {
+  .pf-agg-total { font-size: 22px; }
+  .pf-strip-acts { margin-left: 0; }
+}
+
+
