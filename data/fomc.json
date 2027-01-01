@@ -1,9 +1,9 @@
 {
- "updatedAt": "2027-01-01T02:03:18Z",
+ "updatedAt": "2027-01-01T21:18:51Z",
  "sourceUrl": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm",
  "stale": false,
  "lastError": null,
- "dataAsOf": "2027-01-01",
+ "dataAsOf": "2027-01-02",
  "currentTargetRange": "4.00%–4.25%",
  "currentTargetLow": 4.0,
  "currentTargetHigh": 4.25,
@@ -11,11 +11,13 @@
  "nextMeetingId": "fomc-20270127",
  "years": [
   2026,
-  2027
+  2027,
+  2028
  ],
  "counts": {
   "2026": 8,
-  "2027": 8
+  "2027": 8,
+  "2028": 0
  },
  "meetings": [
   {
