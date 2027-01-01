@@ -1140,5 +1140,154 @@ test("livequote.js Finnhub WebSocket persists key, subscribes US tickers only, r
   assert.equal(LQ.getWsState().status, "off");
 });
 
+test("today.js Market Pulse parses CNBC yields/UNCH and Tencent indices accurately and formats US10Y in bp", () => {
+  const src = read("today.js");
+  const storage = makeStorage();
+  const win = {
+    StockDash: {
+      esc: (s) => String(s == null ? "" : s),
+      isNum: (v) => typeof v === "number" && Number.isFinite(v),
+      state: { tab: "overview", stocks: [] }
+    },
+    localStorage: storage,
+    document: { addEventListener() {}, querySelector() { return null; } },
+    setTimeout,
+    clearTimeout,
+    Intl
+  };
+  win.window = win;
+  vm.runInContext(src, vm.createContext(win));
+  const ST = win.StockToday;
+  assert.ok(ST && typeof ST.parsePulseCnbc === "function");
+
+  const cnbcMap = ST.parsePulseCnbc({
+    FormattedQuoteResult: {
+      FormattedQuote: [
+        { symbol: ".SPX", last: "7,265.61", change: "-65.83", change_pct: "-0.90%", curmktstatus: "REG_MKT", realTime: "true", last_timedate: "12/31/26 EST" },
+        { symbol: "US10Y", last: "5.20%", change: "+0.144", change_pct: "+2.8481%", curmktstatus: "REG_MKT", realTime: "true", previous_day_closing: "5.056%" },
+        { symbol: ".VIX", last: "17.69", change: "UNCH", change_pct: "UNCH", curmktstatus: "REG_MKT", realTime: "true" },
+        { symbol: "CNH=", last: "6.6687", change: "-0.0002", change_pct: "-0.003%", curmktstatus: "REG_MKT", realTime: "true" }
+      ]
+    }
+  });
+  assert.equal(cnbcMap[".SPX"].price, 7265.61);
+  assert.equal(cnbcMap[".SPX"].pct, -0.9);
+  assert.equal(cnbcMap["US10Y"].price, 5.2);
+  assert.equal(cnbcMap["US10Y"].change, 0.144);
+  assert.equal(cnbcMap[".VIX"].pct, 0);
+  assert.equal(cnbcMap["CNH="].price, 6.6687);
+
+  // US10Y 必须按 bp 显示，避免误把相对涨跌幅当利率变动
+  const yItem = ST.pulseItems.find((x) => x.id === "US10Y");
+  const yDelta = ST.fmtPulseDelta(yItem, cnbcMap["US10Y"]);
+  assert.equal(yDelta.text, "+14.4bp");
+  assert.equal(yDelta.cls, "up");
+
+  const vixItem = ST.pulseItems.find((x) => x.id === ".VIX");
+  const vixDelta = ST.fmtPulseDelta(vixItem, cnbcMap[".VIX"]);
+  assert.equal(vixDelta.text, "0.00%");
+  assert.equal(vixDelta.cls, "");
+
+  // 腾讯港A指数解析：沪深300实时，恒生延迟15分
+  const tRaw =
+    'v_sh000300="1~CSI300~000300~4120.50~4090.00~4100.00~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~20261231150000~30.50~0.75~4130~4085";' +
+    'v_hkHSI="100~HSI~HSI~20150.20~20300.00~20200.00~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~2026/12/31 12:00:00~-149.80~-0.74~20320~20100";';
+  const tMap = ST.parsePulseTencent(tRaw);
+  assert.equal(tMap.sh000300.price, 4120.5);
+  assert.equal(tMap.sh000300.pct, 0.75);
+  assert.equal(tMap.sh000300.realTime, true);
+  assert.equal(tMap.hkHSI.price, 20150.2);
+  assert.equal(tMap.hkHSI.pct, -0.74);
+  assert.equal(tMap.hkHSI.realTime, false);
+});
+
+test("kline.js resolves holding cost basis with currency guard and maps earnings dates across day/week/month bars", () => {
+  const src = read("kline.js");
+  const storage = makeStorage();
+  const win = {
+    localStorage: storage,
+    StockPortfolio: {
+      get(sym) {
+        if (sym === "NVDA") return { shares: 100, avgCost: 118.5, currency: "USD" };
+        if (sym === "0700.HK") return { shares: 200, avgCost: 340, currency: "USD" }; // 刻意制造币种不匹配
+        return null;
+      }
+    },
+    setTimeout,
+    clearTimeout
+  };
+  win.window = win;
+  vm.runInContext(src, vm.createContext(win));
+  const SK = win.StockKline;
+
+  // 币种一致时自动读取持仓成本，不一致时拒绝叠加避免错币种画线
+  const cNvda = SK.resolveCostBasis({ symbol: "NVDA" }, "USD");
+  assert.equal(cNvda.avgCost, 118.5);
+  assert.equal(cNvda.shares, 100);
+  assert.equal(SK.resolveCostBasis({ symbol: "0700.HK" }, "HKD"), null);
+  const cExplicit = SK.resolveCostBasis({ symbol: "AAPL", costBasis: { avgCost: 210, shares: 10, currency: "USD" } }, "USD");
+  assert.equal(cExplicit.avgCost, 210);
+
+  // 财报日标准化与去重
+  const evs = SK.normalizeEvents([
+    { date: "2026-11-17", label: "FY27 Q3", form: "8-K", title: "营收超预期" },
+    { date: "2026-11-17", label: "", form: "10-Q", title: "" },
+    { date: "bad-date", label: "无效" },
+    { date: "2026-11-21", label: "周末发布", form: "8-K" } // 周六 -> 应吸附至周一 2026-11-23
+  ]);
+  assert.equal(evs.length, 2);
+  assert.equal(evs[0].label, "FY27 Q3");
+
+  // 日K映射：精确匹配 + 周末顺延吸附
+  const dayBars = [
+    { d: "2026-11-16" },
+    { d: "2026-11-17" },
+    { d: "2026-11-20" },
+    { d: "2026-11-23" }
+  ];
+  const dayMap = SK.mapEventsToBars(evs, dayBars, "day");
+  assert.equal(dayMap[1].length, 1);
+  assert.equal(dayMap[1][0].date, "2026-11-17");
+  assert.equal(dayMap[3].length, 1);
+  assert.equal(dayMap[3][0].date, "2026-11-21");
+
+  // 周K映射：同自然周匹配
+  const wkBars = [{ d: "2026-11-20" }, { d: "2026-11-27" }];
+  const wkMap = SK.mapEventsToBars(evs, wkBars, "week");
+  assert.equal(wkMap[0].length, 2); // 11-17(周二) 与 11-21(周六) 同属 11-16 当周
+
+  // 月K映射：同月匹配
+  const moBars = [{ d: "2026-10-30" }, { d: "2026-11-30" }];
+  const moMap = SK.mapEventsToBars(evs, moBars, "month");
+  assert.equal(moMap[1].length, 2);
+});
+
+test("app.js extractEarningsEvents deduplicates 8-K vs 10-Q by quarter and handles non-SEC reportDate", () => {
+  const appSrc = read("app.js");
+  // 验证函数存在且通过正则检查核心去重契约，再加载真实 earnings_archive.json 做端到端验证
+  assert.ok(appSrc.includes("function extractEarningsEvents("));
+  const archive = JSON.parse(read("data/earnings_archive.json"));
+  const stocksData = JSON.parse(read("data/stocks.json"));
+  const nvda = stocksData.stocks.find((x) => x.ticker === "NVDA");
+  const skh = stocksData.stocks.find((x) => x.ticker === "000660.KS");
+
+  // 提取 extractEarningsEvents + parseYmdDay 在隔离上下文中直接验证真实数据
+  const startIdx = appSrc.indexOf("var earningsArchiveCache = null;");
+  const endIdx = appSrc.indexOf("function enrichKlineEvents(");
+  assert.ok(startIdx > 0 && endIdx > startIdx);
+  const ctx = vm.createContext({});
+  vm.runInContext(appSrc.slice(startIdx, endIdx), ctx);
+
+  const nvdaEvs = ctx.extractEarningsEvents(nvda, archive);
+  assert.ok(nvdaEvs.length >= 3, "NVDA should extract quarterly earnings release dates");
+  const q3 = nvdaEvs.filter((e) => e.label === "FY27 Q3");
+  assert.equal(q3.length, 1, "same quarter 8-K and 10-Q must deduplicate to 1 event");
+  assert.equal(q3[0].date, "2026-11-17", "should prefer 8-K earnings release date over later 10-Q date");
+
+  const skhEvs = ctx.extractEarningsEvents(skh, archive);
+  assert.ok(skhEvs.some((e) => e.date === "2026-10-28"), "SK hynix press release date must be extracted");
+});
+
+
 
 

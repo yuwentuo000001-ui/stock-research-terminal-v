@@ -17,11 +17,13 @@
   } catch (e) {}
   function savePref() { try { localStorage.setItem("stockdash.klinePref", JSON.stringify(pref)); } catch (e) {} }
 
-  var indPref = { overlay: "MA", sub: "VOL" };
+  var indPref = { overlay: "MA", sub: "VOL", showCost: true, showEvents: true };
   try {
     var savedInd = JSON.parse(localStorage.getItem("stockdash.kline.ind.v1") || "null");
     if (savedInd && ["MA", "BOLL", "NONE"].indexOf(savedInd.overlay) >= 0) indPref.overlay = savedInd.overlay;
     if (savedInd && ["VOL", "MACD", "RSI"].indexOf(savedInd.sub) >= 0) indPref.sub = savedInd.sub;
+    if (savedInd && typeof savedInd.showCost === "boolean") indPref.showCost = savedInd.showCost;
+    if (savedInd && typeof savedInd.showEvents === "boolean") indPref.showEvents = savedInd.showEvents;
   } catch (e) {}
   function saveIndPref() { try { localStorage.setItem("stockdash.kline.ind.v1", JSON.stringify(indPref)); } catch (e) {} }
 
@@ -387,6 +389,113 @@
     return p;
   }
 
+  // ------------------------------------------------------------ cost basis & earnings markers
+  function ymdToDayNum(ymd) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(ymd || "").trim());
+    if (!m) return NaN;
+    return Math.floor(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])) / 86400000);
+  }
+
+  function weekKeyOf(ymd) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(ymd || "").trim());
+    if (!m) return "";
+    var dt = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
+    var day = (dt.getUTCDay() + 6) % 7;
+    return new Date(dt.getTime() - day * 86400000).toISOString().slice(0, 10);
+  }
+
+  function resolveCostBasis(src, cur) {
+    var c = src && src.costBasis;
+    if (c && isNum(Number(c.avgCost)) && Number(c.avgCost) > 0) {
+      var cc = c.currency ? String(c.currency).toUpperCase() : cur;
+      if (!cur || !cc || cc === cur) {
+        return { avgCost: Number(c.avgCost), shares: isNum(Number(c.shares)) ? Number(c.shares) : 0, currency: cc || cur };
+      }
+      return null;
+    }
+    if (window.StockPortfolio && typeof window.StockPortfolio.get === "function" && src && src.symbol) {
+      var h = window.StockPortfolio.get(src.symbol);
+      if (h && isNum(h.avgCost) && h.avgCost > 0 && isNum(h.shares) && h.shares > 0) {
+        var hc = h.currency ? String(h.currency).toUpperCase() : cur;
+        if (!cur || !hc || hc === cur) {
+          return { avgCost: h.avgCost, shares: h.shares, currency: hc || cur };
+        }
+      }
+    }
+    return null;
+  }
+
+  function normalizeEvents(rawEvents) {
+    if (!Array.isArray(rawEvents) || !rawEvents.length) return [];
+    var byDate = {};
+    rawEvents.forEach(function (ev) {
+      if (!ev || typeof ev !== "object") return;
+      var d = String(ev.date || "").trim().slice(0, 10);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return;
+      var item = {
+        date: d,
+        label: String(ev.label || "").trim(),
+        form: String(ev.form || "").trim(),
+        title: String(ev.title || "").trim()
+      };
+      var prev = byDate[d];
+      if (!prev || (item.label && !prev.label) || (item.title && !prev.title)) {
+        byDate[d] = item;
+      }
+    });
+    return Object.keys(byDate).sort().map(function (k) { return byDate[k]; });
+  }
+
+  function mapEventsToBars(events, bars, period) {
+    var map = {};
+    if (!events || !events.length || !bars || !bars.length) return map;
+    if (period === "month") {
+      var byYm = {};
+      bars.forEach(function (b, i) { byYm[String(b.d || "").slice(0, 7)] = i; });
+      events.forEach(function (ev) {
+        var idx = byYm[ev.date.slice(0, 7)];
+        if (idx !== undefined) {
+          if (!map[idx]) map[idx] = [];
+          map[idx].push(ev);
+        }
+      });
+      return map;
+    }
+    if (period === "week") {
+      var byWk = {};
+      bars.forEach(function (b, i) {
+        var wk = weekKeyOf(b.d);
+        if (wk) byWk[wk] = i;
+      });
+      events.forEach(function (ev) {
+        var idx = byWk[weekKeyOf(ev.date)];
+        if (idx !== undefined) {
+          if (!map[idx]) map[idx] = [];
+          map[idx].push(ev);
+        }
+      });
+      return map;
+    }
+    // 日K：精确匹配或向后顺延最多 4 个自然日吸附至紧随其后的交易日
+    var firstDay = ymdToDayNum(bars[0].d);
+    var lastDay = ymdToDayNum(bars[bars.length - 1].d);
+    var barDays = bars.map(function (b) { return ymdToDayNum(b.d); });
+    events.forEach(function (ev) {
+      var ed = ymdToDayNum(ev.date);
+      if (!isFinite(ed) || ed < firstDay - 3 || ed > lastDay) return;
+      var best = -1;
+      for (var i = 0; i < barDays.length; i++) {
+        var diff = barDays[i] - ed;
+        if (diff >= 0 && diff <= 4) { best = i; break; }
+      }
+      if (best >= 0) {
+        if (!map[best]) map[best] = [];
+        map[best].push(ev);
+      }
+    });
+    return map;
+  }
+
   // ------------------------------------------------------------ component
   function segHtml(kind, value, opts) {
     return '<div class="seg kx-seg" role="group">' + opts.map(function (o) {
@@ -397,7 +506,12 @@
   function mount(host, src) {
     if (!host) return;
     var cur = src.currency || "USD";
-    var st = { all: [], view: [], ind: null, offset: 0, source: "", active: -1, pinned: false, seq: 0, geom: null };
+    var st = {
+      all: [], view: [], ind: null, offset: 0, source: "", active: -1, pinned: false, seq: 0, geom: null,
+      costBasis: resolveCostBasis(src, cur),
+      events: normalizeEvents(src.events),
+      eventMap: {}
+    };
     host.classList.add("kx");
     host.innerHTML =
       '<div class="kx-readout" id="kx-readout"><div class="kx-loading muted small">正在加载 K 线…</div></div>' +
@@ -407,6 +521,7 @@
         '<div class="kx-ind-groups">' +
           segHtml("overlay", indPref.overlay, [["MA", "MA"], ["BOLL", "BOLL"], ["NONE", "无"]]) +
           segHtml("sub", indPref.sub, [["VOL", "成交量"], ["MACD", "MACD"], ["RSI", "RSI"]]) +
+          '<div class="kx-aux-toggles" id="kx-aux-toggles"></div>' +
         "</div>" +
       "</div>" +
       '<div class="kx-ind-strip" id="kx-ind-strip"></div>' +
@@ -417,6 +532,21 @@
     var indStrip = host.querySelector("#kx-ind-strip");
     var plot = host.querySelector("#kx-plot");
     var foot = host.querySelector("#kx-foot");
+    var auxToggles = host.querySelector("#kx-aux-toggles");
+
+    function renderAuxToggles() {
+      if (!auxToggles) return;
+      var html = "";
+      if (st.costBasis) {
+        html += '<button type="button" class="kx-tog-btn' + (indPref.showCost ? " is-on" : "") + '" data-kx-toggle-cost="1" aria-pressed="' + (!!indPref.showCost) + '">成本线</button>';
+      }
+      if (st.events.length) {
+        html += '<button type="button" class="kx-tog-btn' + (indPref.showEvents ? " is-on" : "") + '" data-kx-toggle-events="1" aria-pressed="' + (!!indPref.showEvents) + '">财报日</button>';
+      }
+      auxToggles.innerHTML = html;
+      auxToggles.style.display = html ? "" : "none";
+    }
+    renderAuxToggles();
 
     host.querySelector(".kx-tools").addEventListener("click", function (e) {
       var b = e.target.closest("button");
@@ -436,6 +566,14 @@
       } else if (b.hasAttribute("data-kx-sub")) {
         indPref.sub = b.getAttribute("data-kx-sub");
         saveIndPref();
+      } else if (b.hasAttribute("data-kx-toggle-cost")) {
+        indPref.showCost = !indPref.showCost;
+        saveIndPref();
+        renderAuxToggles();
+      } else if (b.hasAttribute("data-kx-toggle-events")) {
+        indPref.showEvents = !indPref.showEvents;
+        saveIndPref();
+        renderAuxToggles();
       } else {
         return;
       }
@@ -451,6 +589,13 @@
         showReadout(st.pinned && st.active >= 0 ? st.active : -1, st.pinned && st.active >= 0);
       }
     });
+
+    function updateFoot() {
+      if (!st.source) return;
+      foot.textContent = (st.source === "tencent" ? "K 线数据：腾讯证券公开行情（前复权）" : "K 线数据：每日更新的本地数据（Yahoo Finance）") +
+        (st.events.length ? "；财报日节点来自 SEC EDGAR / 财报档案" : "") +
+        "。左右拖动或按住图表可逐根查看；上下滑动仍可滚动页面。技术指标均由真实 OHLCV 实时计算，仅供参考。";
+    }
 
     function count() {
       if (pref.period === "month") {
@@ -475,8 +620,7 @@
         st.ind = computeIndicators(st.all);
         st.view = st.all.slice(Math.max(0, st.all.length - count()));
         st.offset = st.all.length - st.view.length;
-        foot.textContent = (r.source === "tencent" ? "K 线数据：腾讯证券公开行情（前复权）" : "K 线数据：每日更新的本地数据（Yahoo Finance）") +
-          "。左右拖动或按住图表可逐根查看；上下滑动仍可滚动页面。技术指标均由真实 OHLCV 实时计算，仅供参考。";
+        updateFoot();
         draw();
         showReadout(st.pinned && st.active >= 0 ? st.active : -1, false);
       }).catch(function (e) {
@@ -503,20 +647,31 @@
         return;
       }
       // Main overlay readout (non-occluded HTML strip above plot)
+      var stripHtml = "";
       if (indPref.overlay === "MA") {
-        indStrip.innerHTML =
+        stripHtml =
           '<span class="kx-iv"><i class="kx-dot-c" style="background:var(--c2)"></i>MA5 <b>' + esc(fmtIndPrice(ind.ma5[gi], cur)) + "</b></span>" +
           '<span class="kx-iv"><i class="kx-dot-c" style="background:var(--c1)"></i>MA20 <b>' + esc(fmtIndPrice(ind.ma20[gi], cur)) + "</b></span>" +
           '<span class="kx-iv"><i class="kx-dot-c" style="background:var(--c4)"></i>MA60 <b>' + esc(fmtIndPrice(ind.ma60[gi], cur)) + "</b></span>";
       } else if (indPref.overlay === "BOLL") {
-        indStrip.innerHTML =
+        stripHtml =
           '<span class="kx-iv kx-iv-label">BOLL(20,2)</span>' +
           '<span class="kx-iv"><i class="kx-dot-c" style="background:var(--c2)"></i>上 <b>' + esc(fmtIndPrice(ind.bollUp[gi], cur)) + "</b></span>" +
           '<span class="kx-iv"><i class="kx-dot-c" style="background:var(--c1)"></i>中 <b>' + esc(fmtIndPrice(ind.bollMid[gi], cur)) + "</b></span>" +
           '<span class="kx-iv"><i class="kx-dot-c" style="background:var(--c4)"></i>下 <b>' + esc(fmtIndPrice(ind.bollDn[gi], cur)) + "</b></span>";
       } else {
-        indStrip.innerHTML = '<span class="kx-iv muted">主图指标：无（裸K）</span>';
+        stripHtml = '<span class="kx-iv muted">主图指标：无（裸K）</span>';
       }
+      if (st.costBasis && indPref.showCost) {
+        var ac = st.costBasis.avgCost;
+        var diffPct = bar && isNum(bar.c) && ac > 0 ? ((bar.c / ac - 1) * 100) : null;
+        var outNote = st.costOutOfRange === "above" ? "（高于视图）" : st.costOutOfRange === "below" ? "（低于视图）" : "";
+        stripHtml += '<span class="kx-iv kx-iv-cost"><i class="kx-dot-c kx-dot-dash"></i>持仓成本 <b>' + esc(fmtP(ac, cur)) + "</b>" +
+          (isNum(diffPct) ? ' <em class="' + cls(diffPct) + '">(' + esc(fmtPct(diffPct)) + ")</em>" : "") +
+          (outNote ? '<span class="muted">' + outNote + "</span>" : "") +
+          "</span>";
+      }
+      indStrip.innerHTML = stripHtml;
 
       // Sub-pane readout inside SVG separator strip
       var svg = plot.querySelector("svg");
@@ -539,6 +694,8 @@
       var bars = st.view;
       var ind = st.ind;
       if (bars.length < 2 || !ind) { plot.innerHTML = '<p class="muted">暂无 K 线数据</p>'; return; }
+      st.eventMap = (st.events.length && indPref.showEvents) ? mapEventsToBars(st.events, bars, pref.period) : {};
+      var hasVisibleEvents = Object.keys(st.eventMap).length > 0;
       var W = Math.max(240, Math.floor(plot.clientWidth || host.clientWidth || 320));
       var H = W < 520 ? 375 : 445;
       var axisW = W < 400 ? 58 : 64;
@@ -550,7 +707,8 @@
       var stripTop = priceTop + priceH, stripH = 20;
       var volTop = stripTop + stripH, volBot = H - dateH;
       var volH = volBot - volTop;
-      var padT = priceH * 0.11, padB = priceH * 0.09;
+      var padT = priceH * 0.11;
+      var padB = hasVisibleEvents ? Math.max(priceH * 0.09, 24) : priceH * 0.09;
 
       var lo = Infinity, hi = -Infinity;
       bars.forEach(function (b, i) {
@@ -566,6 +724,16 @@
           });
         }
       });
+      // 若持仓成本落在视图价格区间合理范围内（避免极端早年低成本压扁 K 线），纳入纵轴范围
+      var showCostLine = !!(st.costBasis && indPref.showCost && isNum(st.costBasis.avgCost) && st.costBasis.avgCost > 0);
+      st.costOutOfRange = "";
+      if (showCostLine && isFinite(lo) && isFinite(hi) && hi > 0) {
+        var ac = st.costBasis.avgCost;
+        if (ac >= lo * 0.65 && ac <= hi * 1.35) {
+          lo = Math.min(lo, ac);
+          hi = Math.max(hi, ac);
+        }
+      }
       if (!(hi > lo)) { hi = lo * 1.02 + 0.01; lo = lo * 0.98; }
       var span = hi - lo;
       var innerH = priceH - padT - padB;
@@ -580,6 +748,7 @@
       var onAccent = cssVar("--on-accent") || "#fff";
       var c1 = cssVar("--c1"), c2 = cssVar("--c2"), c4 = cssVar("--c4");
       var surf = cssVar("--surface");
+      var costCol = cssVar("--c2") || "#d97706";
 
       function linePath(arr, yFn) {
         var d = "", started = false;
@@ -594,13 +763,21 @@
 
       var s = '<svg class="kx-svg" width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="' + esc(src.name || src.symbol) + ' 交互 K 线">';
       // price grid + right axis ticks
+      var costY = null;
+      if (showCostLine) {
+        var acVal = st.costBasis.avgCost;
+        if (acVal > yHi) st.costOutOfRange = "above";
+        else if (acVal < yLo) st.costOutOfRange = "below";
+        else costY = y(acVal);
+      }
       var tickStep = niceStep(yHi - yLo, 4);
       var t0 = Math.ceil(yLo / tickStep) * tickStep;
       for (var tv = t0; tv <= yHi + 1e-9; tv += tickStep) {
         var yy = y(tv);
         if (yy < priceTop + 6 || yy > priceTop + priceH - 4) continue;
         s += '<line x1="' + Lp + '" x2="' + Rp + '" y1="' + yy.toFixed(1) + '" y2="' + yy.toFixed(1) + '" stroke="' + grid + '" stroke-dasharray="2 3"/>';
-        s += '<text class="kx-ytick" data-y="' + yy.toFixed(1) + '" x="' + (Rp + 6) + '" y="' + (yy + 3.5).toFixed(1) + '" font-size="10.5" fill="' + txt + '">' + esc(fmtAxis(tv, cur)) + "</text>";
+        var hideForCost = isNum(costY) && Math.abs(yy - costY) < 11;
+        s += '<text class="kx-ytick" data-y="' + yy.toFixed(1) + '" x="' + (Rp + 6) + '" y="' + (yy + 3.5).toFixed(1) + '" font-size="10.5" fill="' + txt + '"' + (hideForCost ? ' data-cost-hidden="1" style="visibility:hidden"' : "") + ">" + esc(fmtAxis(tv, cur)) + "</text>";
       }
 
       // BOLL translucent band fill (behind candles)
@@ -616,6 +793,15 @@
         if (upPts.length >= 2) {
           s += '<polygon points="' + upPts.concat(dnPts.reverse()).join(" ") + '" fill="' + c1 + '" opacity="0.08"/>';
         }
+      }
+
+      // Earnings vertical reference guides (behind candles, subtle)
+      if (hasVisibleEvents) {
+        Object.keys(st.eventMap).forEach(function (k) {
+          var idx = Number(k);
+          var ex = x(idx);
+          s += '<line class="kx-ev-guide" x1="' + ex.toFixed(1) + '" x2="' + ex.toFixed(1) + '" y1="' + priceTop + '" y2="' + (priceTop + priceH - 18) + '" stroke="' + accent + '" stroke-width="1" stroke-dasharray="2 3" opacity="0.24"/>';
+        });
       }
 
       // candles
@@ -637,6 +823,40 @@
         [[ind.bollUp, c2, "1.1"], [ind.bollMid, c1, "1.2"], [ind.bollDn, c4, "1.1"]].forEach(function (m) {
           var d = linePath(m[0], y);
           if (d) s += '<path d="' + d + '" fill="none" stroke="' + m[1] + '" stroke-width="' + m[2] + '" opacity="0.9"/>';
+        });
+      }
+
+      // Holding cost basis horizontal dashed line + right axis badge
+      if (showCostLine) {
+        if (isNum(costY)) {
+          var cby = Math.max(priceTop, Math.min(priceTop + priceH - 16, costY - 8));
+          var cLbl = (st.costBasis.avgCost < 1 && cur !== "KRW") ? st.costBasis.avgCost.toFixed(3) : fmtAxis(st.costBasis.avgCost, cur);
+          s += '<g class="kx-cost-layer">' +
+            '<line class="kx-cost-line" x1="' + Lp + '" x2="' + Rp + '" y1="' + costY.toFixed(1) + '" y2="' + costY.toFixed(1) + '" stroke="' + costCol + '" stroke-width="1.35" stroke-dasharray="5 3" opacity="0.92"/>' +
+            '<g class="kx-cost-badge"><rect x="' + (Rp + 2) + '" y="' + cby.toFixed(1) + '" width="' + (axisW - 4) + '" height="16" rx="3" fill="' + costCol + '"/>' +
+            '<text x="' + (Rp + axisW / 2) + '" y="' + (cby + 11.5).toFixed(1) + '" text-anchor="middle" font-size="10" font-weight="700" fill="#fff">' + esc(cLbl) + "</text></g>" +
+            "</g>";
+        } else if (st.costOutOfRange) {
+          var edgeY = st.costOutOfRange === "above" ? priceTop + 2 : priceTop + priceH - 2;
+          s += '<line class="kx-cost-line is-edge" x1="' + Lp + '" x2="' + Rp + '" y1="' + edgeY + '" y2="' + edgeY + '" stroke="' + costCol + '" stroke-width="1.2" stroke-dasharray="3 3" opacity="0.7"/>';
+        }
+      }
+
+      // Earnings release date markers along bottom padding of price pane (non-occluding)
+      if (hasVisibleEvents) {
+        var evCy = priceTop + priceH - 10;
+        Object.keys(st.eventMap).forEach(function (k) {
+          var idx = Number(k);
+          var evs = st.eventMap[idx];
+          var ex = x(idx);
+          var tipTxt = evs.map(function (ev) {
+            return "财报日 " + ev.date + (ev.label ? " · " + ev.label : "") + (ev.form ? " (" + ev.form + ")" : "");
+          }).join(" / ");
+          s += '<g class="kx-ev-marker" data-ev-idx="' + idx + '">' +
+            "<title>" + esc(tipTxt) + "</title>" +
+            '<rect x="' + (ex - 7.5).toFixed(1) + '" y="' + (evCy - 7).toFixed(1) + '" width="15" height="14" rx="4" fill="' + surf + '" stroke="' + accent + '" stroke-width="1.2"/>' +
+            '<text x="' + ex.toFixed(1) + '" y="' + (evCy + 3.5).toFixed(1) + '" text-anchor="middle" font-size="9.5" font-weight="750" fill="' + accent + '">E</text>' +
+            "</g>";
         });
       }
 
@@ -744,7 +964,14 @@
       var g = st.geom, svg = plot.querySelector("svg");
       if (!g || !svg) return;
       var layer = svg.querySelector(".kx-active");
-      if (i < 0 || i >= st.view.length) { layer.style.display = "none"; svg.querySelectorAll(".kx-ytick").forEach(function (tk) { tk.style.visibility = ""; }); return; }
+      if (i < 0 || i >= st.view.length) {
+        layer.style.display = "none";
+        svg.querySelectorAll(".kx-ytick").forEach(function (tk) {
+          tk.style.visibility = tk.getAttribute("data-cost-hidden") === "1" ? "hidden" : "";
+        });
+        svg.querySelectorAll(".kx-ev-marker.is-active").forEach(function (m) { m.classList.remove("is-active"); });
+        return;
+      }
       var b = st.view[i], cx = g.x(i), cy = g.y(b.c);
       layer.style.display = "";
       var band = layer.querySelector(".kx-band");
@@ -757,7 +984,11 @@
       var by = Math.max(g.priceTop, Math.min(g.priceTop + g.priceH - 18, cy - 9));
       svg.querySelectorAll(".kx-ytick").forEach(function (tk) {
         var ty = +tk.getAttribute("data-y");
-        tk.style.visibility = (ty + 4 > by - 2 && ty - 9 < by + 20) ? "hidden" : "";
+        var hideByCost = tk.getAttribute("data-cost-hidden") === "1";
+        tk.style.visibility = (hideByCost || (ty + 4 > by - 2 && ty - 9 < by + 20)) ? "hidden" : "";
+      });
+      svg.querySelectorAll(".kx-ev-marker").forEach(function (m) {
+        m.classList.toggle("is-active", Number(m.getAttribute("data-ev-idx")) === i);
       });
       badge.querySelector("rect").setAttribute("y", by.toFixed(1));
       var bt = badge.querySelector("text");
@@ -779,6 +1010,14 @@
       var chg = b.c - pc, pct = pc ? (b.c / pc - 1) * 100 : null;
       var per = pref.period === "month" ? "月" : pref.period === "week" ? "周" : "日";
       var dateLabel = pref.period === "month" ? fmtD(b.d).slice(0, 7) + " 当月" : fmtD(b.d) + (pref.period === "week" ? " 当周" : "");
+      var evList = (indPref.showEvents && st.eventMap && st.eventMap[idx]) ? st.eventMap[idx] : [];
+      var evHtml = evList.length ? '<div class="kx-r-ev">' + evList.map(function (ev) {
+        var meta = [ev.label, ev.form].filter(Boolean).join(" · ");
+        return '<span class="kx-ev-pill"><i>E</i><b>财报日</b> ' + esc(ev.date) +
+          (meta ? " · " + esc(meta) : "") +
+          (ev.title ? ' <span class="muted">— ' + esc(ev.title) + "</span>" : "") +
+          "</span>";
+      }).join("") + "</div>" : "";
       readout.classList.toggle("is-active", !!active);
       readout.setAttribute("data-idx", String(idx));
       readout.setAttribute("data-date", b.d);
@@ -795,6 +1034,7 @@
           "<span><i>低</i>" + esc(fmtPlain(b.l, cur)) + "</span>" +
           "<span><i>量</i>" + esc(b.v ? fmtVol(b.v) : "—") + "</span>" +
         "</div>" +
+        evHtml +
         '<div class="kx-r3 muted">' + (active ? "当前" + per + "涨跌相对上一" + per + "收盘价" : "显示最新一根 K 线 · 在图表上左右拖动可查看历史") + "</div>";
       updateIndReadouts(st.offset + idx, b);
     }
@@ -913,7 +1153,22 @@
       ro.observe(plot);
       host._kxRo = ro;
     }
+    host._kxSetEvents = function (rawEvents) {
+      var next = normalizeEvents(rawEvents);
+      if (JSON.stringify(next) === JSON.stringify(st.events)) return;
+      st.events = next;
+      renderAuxToggles();
+      updateFoot();
+      if (st.view.length >= 2) {
+        draw();
+        showReadout(st.pinned && st.active >= 0 ? st.active : -1, st.pinned && st.active >= 0);
+      }
+    };
     reload();
+  }
+
+  function setEvents(host, rawEvents) {
+    if (host && typeof host._kxSetEvents === "function") host._kxSetEvents(rawEvents);
   }
 
   function unmount(host) {
@@ -921,7 +1176,18 @@
       try { host._kxRo.disconnect(); } catch (e) {}
       host._kxRo = null;
     }
+    if (host && host._kxSetEvents) host._kxSetEvents = null;
   }
 
-  window.StockKline = { mount: mount, unmount: unmount, load: load, pref: pref, indPref: indPref };
+  window.StockKline = {
+    mount: mount,
+    unmount: unmount,
+    setEvents: setEvents,
+    load: load,
+    pref: pref,
+    indPref: indPref,
+    resolveCostBasis: resolveCostBasis,
+    normalizeEvents: normalizeEvents,
+    mapEventsToBars: mapEventsToBars
+  };
 })();
