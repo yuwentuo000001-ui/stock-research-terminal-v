@@ -1655,8 +1655,8 @@ test("screener.js supports HKEX third market tab with live F10 core business, ma
     coveredCount: 2,
     periods: ["FY2025"],
     rows: [
-      ["0700.HK", "00700", "HKEX", "FY2025", "2025-12-31", 303052000000, 25393000000, 277659000000, 751766000000, 660257000000, 13.9, 224842000000, 56.2, 30.6, 21.1, 141041000000, 2038986000000, 797921000000, 1154152000000, 39.1, "软件服务", 5.3, 1.51, "一般企业"],
-      ["0005.HK", "00005", "HKEX", "FY2025", "2025-12-31", 209219260800, 32761236800, 176458024000, 452823411200, 448843696000, 0.9, 148321737600, null, 35.9, 11.0, 3042676145600, 22724349379200, 21278764198400, 1393283880000, 93.6, "银行", 5.8734, 4.8, "银行"],
+      ["0700.HK", "00700", "HKEX", "FY2025", "2025-12-31", 303052000000, 25393000000, null, 751766000000, 660257000000, 13.9, 224842000000, 56.2, 30.6, 21.1, 141041000000, 2038986000000, 797921000000, 1154152000000, 39.1, "软件服务", 5.3, 1.51, "一般企业", 1],
+      ["0005.HK", "00005", "HKEX", "FY2025", "2025-12-31", 209219260800, 32761236800, 176458024000, 452823411200, 448843696000, 0.9, 148321737600, null, 35.9, 11.0, 3042676145600, 22724349379200, 21278764198400, 1393283880000, 93.6, "银行", 5.8734, 4.8, "银行", 0],
     ],
   };
   const universePayload = {
@@ -1754,10 +1754,20 @@ test("screener.js supports HKEX third market tab with live F10 core business, ma
   }));
   assert.ok(appEl.innerHTML.includes("港股公司筛选") && appEl.innerHTML.includes("data-sc-market=\"HK\""), "should render HKEX market tab and heading");
   assert.ok(appEl.innerHTML.includes("腾讯控股") && appEl.innerHTML.includes("软件服务"), "should render HK card and industry");
+  assert.ok(appEl.innerHTML.includes("未单列固定资产开支"), "should guard FCF display when capexPartial is set");
   assert.ok(appEl.innerHTML.includes("主要提供增值服务") && appEl.innerHTML.includes("增值服务") && appEl.innerHTML.includes("48.1%"), "should render HK core business and product mix");
   assert.ok(appEl.innerHTML.includes("56.8%") && appEl.innerHTML.includes("31.2%"), "should render latest HK margins");
   assert.ok(appEl.innerHTML.includes("每股派HK$5.3") && appEl.innerHTML.includes("股息率 1.51%"), "should render HKD dividend and yield");
   assert.ok(appEl.innerHTML.includes("31.46%") && !appEl.innerHTML.includes("40.31%"), "direct holder mode must deduplicate indirect controlling entity (22.6043 + 8.8522 = 31.46%)");
+
+  // 展开详细指标，核验资本开支(仅无形资产)标注
+  (appListeners.get("click") || []).forEach((fn) => fn({
+    stopPropagation() {},
+    target: {
+      closest: (sel) => (sel === "[data-sc-toggle]" ? { getAttribute: () => "0700.HK", closest: () => null } : null),
+    },
+  }));
+  assert.ok(appEl.innerHTML.includes("资本开支(仅无形资产)"), "expanded metrics should explicitly label intangible-only CapEx");
 
   // 切换全部权益披露口径
   (appListeners.get("click") || []).forEach((fn) => fn({
