@@ -877,8 +877,8 @@
       base.why = chk.reason;
       return base;
     }
-    var qLabel = typeof LQ.labelFor === "function" ? LQ.labelFor(s.ticker) : "即时报价 · 腾讯证券";
-    var qTag = typeof LQ.shortTagFor === "function" ? LQ.shortTagFor(s.ticker) : "实时";
+    var qLabel = typeof LQ.labelFor === "function" ? LQ.labelFor(s.ticker, q) : "即时报价 · 腾讯证券";
+    var qTag = typeof LQ.shortTagFor === "function" ? LQ.shortTagFor(s.ticker, q) : "实时";
     var ext = typeof LQ.getExtended === "function" ? LQ.getExtended(s.ticker) : null;
     return {
       price: q.price,
@@ -891,6 +891,16 @@
       sub: q.time ? ("报价时间 " + q.time) : fmtDate(s.lastCloseDate),
       why: ""
     };
+  }
+  function fastToggleBtnHtml() {
+    var LQ = window.StockLiveQuotes;
+    if (!LQ || typeof LQ.isFastMode !== "function") return "";
+    var on = LQ.isFastMode();
+    var active = typeof LQ.isActiveMarketSession === "function" ? LQ.isActiveMarketSession() : false;
+    var label = on
+      ? (active ? "⚡ 10秒高频：运行中" : "⚡ 10秒高频：开（休市60秒）")
+      : "高频刷新：关（60秒）";
+    return '<button type="button" class="lq-fast-btn' + (on ? " on" : "") + '" data-action="toggle-live-fast" aria-pressed="' + on + '" title="切换美股/A股交易时段 10 秒高频自动刷新（休市或切后台自动降频/暂停）">' + esc(label) + "</button>";
   }
   function extLineHtml(ext, cur, showVol) {
     if (!ext || !isNum(ext.price)) return "";
@@ -950,15 +960,15 @@
     if (!LQ) return "";
     var st = LQ.statusOf(activeRows.map(function (x) { return x.ticker; }));
     var txt;
-    if (st.pending.length && !st.live.length) txt = "正在获取腾讯证券公开报价，当前先显示收盘快照（Yahoo Finance）…";
-    else if (!st.live.length) txt = (st.error ? "腾讯报价获取失败（" + esc(st.error) + "）" : "未取得腾讯报价") + "，当前全部显示收盘快照（Yahoo Finance）。";
+    if (st.pending.length && !st.live.length) txt = "正在获取实时行情，当前先显示收盘快照（Yahoo Finance）…";
+    else if (!st.live.length) txt = (st.error ? "行情获取失败（" + esc(st.error) + "）" : "未取得实时报价") + "，当前全部显示收盘快照（Yahoo Finance）。";
     else {
-      txt = "腾讯公开行情 " + st.live.length + " 只（A股实时、美股常规盘实时；美股盘前/盘后直连 CNBC 实时补充，港股约延迟15分钟；页面停留每 60 秒自动刷新）";
+      txt = "实时行情 " + st.live.length + " 只（美股常规+盘前盘后优先 CNBC 实时源、腾讯兜底；A股腾讯实时；港股约延迟15分钟）";
       if (st.snap.length) txt += "；" + st.snap.length + " 只沿用收盘快照（Yahoo Finance）：" + esc(st.snap.join("、"));
       if (st.pending.length) txt += "；" + st.pending.length + " 只报价获取中";
       txt += "。";
     }
-    return '<div class="lq-status" id="lq-status" role="status">' + txt + "</div>";
+    return '<div class="lq-status" id="lq-status" role="status"><span>' + txt + "</span>" + fastToggleBtnHtml() + "</div>";
   }
 
   function sortVal(s, key) {
@@ -1133,7 +1143,8 @@
     var h = "";
     if (!unsupported) {
       h += '<div class="controls price-mode">' + seg("priceMode", tv ? "tv" : "kline", [["kline", "交互 K 线"], ["tv", "TradingView"]]) +
-        '<span class="muted small">' + (tv ? "TradingView K 线（" + esc(tvSymbolOf(s)) + "），已隐藏图内图例" : "原生交互 K 线：读数栏位于图表上方，不遮挡 K 线；拖动可逐根查看") + "</span></div>";
+        '<span class="muted small">' + (tv ? "TradingView K 线（" + esc(tvSymbolOf(s)) + "），已隐藏图内图例" : "原生交互 K 线：读数栏位于图表上方，不遮挡 K 线；拖动可逐根查看") + "</span>" +
+        '<span data-live-fast-slot="1">' + fastToggleBtnHtml() + "</span></div>";
     }
     var sq = resolvedStockQuote(s);
     var extCard = sq.ext && isNum(sq.ext.price)
@@ -1429,6 +1440,8 @@
         eEl.innerHTML = "";
       }
     }
+    var fEl = document.querySelector('[data-live-fast-slot="1"]');
+    if (fEl) fEl.innerHTML = fastToggleBtnHtml();
   }
 
   function subModules() {
@@ -1666,6 +1679,12 @@
         }
       } else if (t.getAttribute("data-action") === "reset") { resetLayout(); return; }
       else if (t.getAttribute("data-action") === "manage-watchlist") { openWatchlistModal(); return; }
+      else if (t.getAttribute("data-action") === "toggle-live-fast") {
+        if (window.StockLiveQuotes && typeof window.StockLiveQuotes.setFastMode === "function") {
+          window.StockLiveQuotes.setFastMode(!window.StockLiveQuotes.isFastMode());
+        }
+        return;
+      }
       else if (t.hasAttribute("data-collapse")) { var m = t.getAttribute("data-collapse"); state.collapsed[m] = !state.collapsed[m]; }
       else if (t.hasAttribute("data-move")) { moveBy(t.getAttribute("data-move"), Number(t.getAttribute("data-dir"))); }
       else if (t.hasAttribute("data-news")) { state.newsFilter = t.getAttribute("data-news"); }

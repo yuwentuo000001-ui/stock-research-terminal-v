@@ -971,5 +971,84 @@ test("livequote.js fetches CNBC extended quotes in parallel for US tickers and d
   assert.equal(LQ.get("NVDA").price, 136.67);
 });
 
+test("livequote.js prefers CNBC realTime=true regular quote for US stocks, falls back to Tencent on failure, and switches 10s/60s by market session", async () => {
+  const src = read("livequote.js");
+  const storage = makeStorage();
+  const tencentBuf = new TextEncoder().encode(
+    'v_usNVDA="200~NVIDIA~NVDA.OQ~134.80~136.67~135.45~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~2026-12-31 15:59:50~-1.87~-1.37~136.64~133.91~USD";'
+  );
+  let failCnbc = false;
+  const win = {
+    StockDash: { state: { tab: "overview" }, refreshOverviewDom() {} },
+    localStorage: storage,
+    setTimeout,
+    clearTimeout,
+    TextDecoder,
+    AbortController,
+    Intl,
+    fetch: async (url) => {
+      if (String(url).includes("quote.cnbc.com")) {
+        if (failCnbc) return { ok: false, status: 502 };
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            FormattedQuoteResult: {
+              FormattedQuote: {
+                symbol: "NVDA",
+                code: 0,
+                realTime: "true",
+                curmktstatus: "REG_MKT",
+                currencyCode: "USD",
+                last: "134.85",
+                previous_day_closing: "136.67",
+                change: "-1.82",
+                change_pct: "-1.33%",
+                last_time: "2026-12-31T16:00:00.000-0500",
+                timeZone: "EST"
+              }
+            }
+          })
+        };
+      }
+      return { ok: true, status: 200, arrayBuffer: async () => tencentBuf.buffer };
+    }
+  };
+  win.window = win;
+  vm.runInContext(src, vm.createContext(win));
+  const LQ = win.StockLiveQuotes;
+
+  await LQ.refresh(["NVDA"]);
+  const q = LQ.get("NVDA");
+  assert.equal(q.source, "cnbc");
+  assert.equal(q.realTime, true);
+  assert.equal(q.price, 134.85);
+  assert.equal(q.time, "2026-12-31 16:00:00 EST");
+  assert.equal(LQ.labelFor("NVDA"), "实时报价 · CNBC");
+  assert.equal(LQ.shortTagFor("NVDA"), "实时");
+
+  // CNBC 失败时自动回退腾讯常规盘报价
+  failCnbc = true;
+  await LQ.refresh(["NVDA"]);
+  const fb = LQ.get("NVDA");
+  assert.equal(fb.source, "tencent");
+  assert.equal(fb.price, 134.8);
+  assert.equal(LQ.labelFor("NVDA"), "常规盘报价 · 腾讯证券");
+
+  // 交易时段 10s vs 休市 60s 以及手动关闭高频 60s
+  const usRegular = new Date("2026-12-31T15:00:00Z"); // 10:00 AM EST (Thu)
+  const weekend = new Date("2027-01-02T15:00:00Z");   // Sat
+  assert.equal(LQ.isFastMode(), true);
+  assert.equal(LQ.isActiveMarketSession(usRegular), true);
+  assert.equal(LQ.currentIntervalMs(usRegular), 10000);
+  assert.equal(LQ.isActiveMarketSession(weekend), false);
+  assert.equal(LQ.currentIntervalMs(weekend), 60000);
+
+  LQ.setFastMode(false);
+  assert.equal(LQ.isFastMode(), false);
+  assert.equal(LQ.currentIntervalMs(usRegular), 60000);
+  assert.equal(storage.getItem("stockdash.liveFast.v1"), "0");
+});
+
 
 

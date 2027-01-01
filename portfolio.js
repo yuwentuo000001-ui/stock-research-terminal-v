@@ -281,7 +281,7 @@
           lqAccepted = lq;
           price = lq.price;
           dayPct = lq.pct;
-          var lqLabel = typeof LQ.labelFor === "function" ? LQ.labelFor(tk) : "即时报价 · 腾讯证券";
+          var lqLabel = typeof LQ.labelFor === "function" ? LQ.labelFor(tk, lq) : "即时报价 · 腾讯证券";
           quote = { kind: "live", label: lqLabel, time: lq.time };
         }
       }
@@ -439,7 +439,7 @@
       });
     });
     if (!total) return "";
-    var txt = "持仓计价：" + live + " 只按腾讯公开行情（A股/美股常规盘实时，港股约延迟15分钟；美股盘前/盘后另附 CNBC 实时参考，主盈亏按常规盘计算）";
+    var txt = "持仓计价：" + live + " 只按实时/公开行情（美股优先 CNBC 实时源、腾讯兜底；A股腾讯实时；港股约延迟15分钟；美股盘前/盘后另附参考，主盈亏按常规盘计算）";
     if (snap.length) txt += "；" + snap.length + " 只按收盘快照：" + esc(snap.join("、"));
     if (pend) txt += "；" + pend + " 只报价获取中，暂按收盘快照";
     return '<div class="lq-status lq-pf-status" id="lq-pf-status">' + txt + "。市值与浮盈亏按各自标注的价格计算。</div>";
