@@ -1050,5 +1050,88 @@ test("livequote.js prefers CNBC realTime=true regular quote for US stocks, falls
   assert.equal(storage.getItem("stockdash.liveFast.v1"), "0");
 });
 
+test("livequote.js Finnhub WebSocket persists key, subscribes US tickers only, routes regular vs pre-market trades, and clears cleanly", async () => {
+  const src = read("livequote.js");
+  const storage = makeStorage();
+  const sockets = [];
+  class FakeWebSocket {
+    constructor(url) {
+      this.url = url;
+      this.readyState = 0;
+      this.sent = [];
+      this.closed = false;
+      sockets.push(this);
+    }
+    send(data) { this.sent.push(JSON.parse(data)); }
+    close() { this.closed = true; this.readyState = 3; if (this.onclose) this.onclose({ code: 1000 }); }
+    triggerOpen() { this.readyState = 1; if (this.onopen) this.onopen(); }
+    triggerMsg(obj) { if (this.onmessage) this.onmessage({ data: JSON.stringify(obj) }); }
+  }
+  const tencentBuf = new TextEncoder().encode(
+    'v_usNVDA="200~NVIDIA~NVDA.OQ~134.85~136.67~135.45~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~2026-12-31 16:00:00~-1.82~-1.33~136.64~133.91~USD";' +
+    'v_hk00700="100~TENCENT~00700~350.60~352.80~350.00~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~2026/12/31 11:59:59~-2.20~-0.62~354.40~346.40~350.60";'
+  );
+  const win = {
+    StockDash: { state: { tab: "overview" }, refreshOverviewDom() {} },
+    localStorage: storage,
+    WebSocket: FakeWebSocket,
+    setTimeout,
+    clearTimeout,
+    TextDecoder,
+    AbortController,
+    Intl,
+    fetch: async (url) => {
+      if (String(url).includes("quote.cnbc.com")) return { ok: false, status: 503 };
+      return { ok: true, status: 200, arrayBuffer: async () => tencentBuf.buffer };
+    }
+  };
+  win.window = win;
+  vm.runInContext(src, vm.createContext(win));
+  const LQ = win.StockLiveQuotes;
+
+  await LQ.refresh(["NVDA", "0700.HK"]);
+  assert.equal(LQ.getWsState().status, "off");
+  assert.equal(sockets.length, 0);
+
+  // 保存 Key 后建立连接并仅订阅美股 NVDA
+  LQ.setFinnhubKey("demo_key_123");
+  assert.equal(storage.getItem("stockdash.finnhubKey.v1"), "demo_key_123");
+  assert.equal(sockets.length, 1);
+  assert.ok(sockets[0].url.includes("wss://ws.finnhub.io?token=demo_key_123"));
+  sockets[0].triggerOpen();
+  assert.equal(LQ.getWsState().status, "connected");
+  assert.deepEqual(sockets[0].sent, [{ type: "subscribe", symbol: "NVDA" }]);
+
+  // 美股常规盘逐笔成交（10:00 AM EST = 15:00 UTC）更新主价并按 prevClose 重算涨跌幅
+  const regTs = Date.parse("2026-12-31T15:00:00Z");
+  sockets[0].triggerMsg({ type: "trade", data: [{ s: "NVDA", p: 138.00, t: regTs, v: 500 }] });
+  const q = LQ.get("NVDA");
+  assert.equal(q.source, "finnhub_ws");
+  assert.equal(q.price, 138);
+  assert.ok(Math.abs(q.change - (138 - 136.67)) < 1e-6);
+  assert.equal(LQ.labelFor("NVDA"), "逐笔实时 · Finnhub");
+  assert.equal(LQ.shortTagFor("NVDA"), "逐笔");
+
+  // 美股盘前逐笔成交（06:55 AM EST = 11:55 UTC）仅更新 extended，不覆盖常规盘主价
+  const preTs = Date.parse("2026-12-31T11:55:00Z");
+  sockets[0].triggerMsg({ type: "trade", data: [{ s: "NVDA", p: 135.25, t: preTs, v: 200 }] });
+  assert.equal(LQ.get("NVDA").price, 138, "pre-market trade must not overwrite regular price");
+  const ext = LQ.getExtended("NVDA");
+  assert.equal(ext.type, "PRE_MKT");
+  assert.equal(ext.label, "盘前");
+  assert.equal(ext.price, 135.25);
+  assert.equal(ext.source, "Finnhub WS");
+
+  // 认证错误应标记 error 并断开
+  sockets[0].triggerMsg({ type: "error", msg: "Invalid API key" });
+  assert.equal(LQ.getWsState().status, "error");
+  assert.equal(sockets[0].closed, true);
+
+  // 清除 Key 应删除本地存储并恢复 off
+  LQ.setFinnhubKey("");
+  assert.equal(storage.getItem("stockdash.finnhubKey.v1"), null);
+  assert.equal(LQ.getWsState().status, "off");
+});
+
 
 
