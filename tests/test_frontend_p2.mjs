@@ -1386,6 +1386,78 @@ test("portfolio.js supports multi-currency summary conversion, cash ratio, weigh
   assert.equal(P.get("AAPL").shares, 10);
 });
 
+test("notes.js persists research plans, evaluates target/stop alerts with currency guard, and integrates with kline.js resolvePlanLevels", () => {
+  const notesSrc = read("notes.js");
+  const klineSrc = read("kline.js");
+  const storage = makeStorage();
+  const win = {
+    StockDash: {
+      state: { stocks: [{ ticker: "NVDA", name: "英伟达", currency: "USD", price: 150 }] },
+      findStock(tk) { return this.state.stocks.find((x) => x.ticker === tk) || null; },
+      baseStockMap() { return {}; },
+      overviewMetricOf: (s) => ({ price: s.price, currency: s.currency }),
+      withLiveQuote: (s, m) => m,
+      bjToday() { return "2027-01-01"; },
+      render() {}
+    },
+    localStorage: storage,
+    document: { addEventListener() {}, querySelector() { return null; } },
+    setTimeout,
+    clearTimeout,
+    Intl
+  };
+  win.window = win;
+  const ctx = vm.createContext(win);
+  vm.runInContext(notesSrc, ctx);
+  vm.runInContext(klineSrc, ctx);
+
+  const N = win.StockNotes;
+  const K = win.StockKline;
+
+  // 1. 写入研究计划并归一化港股代码
+  assert.equal(N.set("NVDA", {
+    stance: "bull",
+    targetPrice: 180,
+    stopPrice: 120,
+    currency: "USD",
+    thesis: "Blackwell 放量带动数据中心增长",
+    catalysts: "下季财报指引",
+    risks: "出口管制"
+  }), true);
+  assert.equal(N.set("700.HK", { stance: "hold", targetPrice: 450, stopPrice: 320, currency: "HKD", thesis: "广告与游戏稳健" }), true);
+  assert.ok(N.get("0700.HK"), "HK ticker should normalize to 0700.HK");
+
+  // 2. 触价预警计算（含币种隔离校验）
+  const mid = N.evaluateAlert("NVDA", 150, "USD");
+  assert.equal(mid.hitTarget, false);
+  assert.equal(mid.hitStop, false);
+  assert.ok(Math.abs(mid.targetPct - 20) < 1e-6);
+  assert.ok(Math.abs(mid.stopPct - (-20)) < 1e-6);
+
+  assert.equal(N.evaluateAlert("NVDA", 182, "USD").hitTarget, true);
+  assert.equal(N.evaluateAlert("NVDA", 118, "USD").hitStop, true);
+  assert.equal(N.evaluateAlert("NVDA", 182, "HKD"), null, "mismatched currency must not trigger false alert");
+
+  // 3. 个股摘要条与 K 线目标/止损线读取
+  const stripHtml = N.renderStockStrip({ ticker: "NVDA", name: "英伟达", currency: "USD", price: 150 });
+  assert.ok(stripHtml.includes("重点看多") && stripHtml.includes("$180.00") && stripHtml.includes("$120.00"));
+  assert.equal(K.indPref.showPlan, true);
+  const plan = K.resolvePlanLevels({ symbol: "NVDA" }, "USD");
+  assert.equal(plan.targetPrice, 180);
+  assert.equal(plan.stopPrice, 120);
+  assert.equal(K.resolvePlanLevels({ symbol: "NVDA" }, "HKD"), null, "currency mismatch must suppress K-line plan lines");
+
+  // 4. 导出与导入（用于跨设备配置码）
+  const exported = N.exportData();
+  N.clearAll();
+  assert.equal(N.get("NVDA"), null);
+  const imp = N.importData(exported, "replace");
+  assert.equal(imp.ok, true);
+  assert.equal(imp.count, 2);
+  assert.equal(N.get("NVDA").thesis, "Blackwell 放量带动数据中心增长");
+});
+
+
 
 
 

@@ -17,13 +17,14 @@
   } catch (e) {}
   function savePref() { try { localStorage.setItem("stockdash.klinePref", JSON.stringify(pref)); } catch (e) {} }
 
-  var indPref = { overlay: "MA", sub: "VOL", showCost: true, showEvents: true };
+  var indPref = { overlay: "MA", sub: "VOL", showCost: true, showEvents: true, showPlan: true };
   try {
     var savedInd = JSON.parse(localStorage.getItem("stockdash.kline.ind.v1") || "null");
     if (savedInd && ["MA", "BOLL", "NONE"].indexOf(savedInd.overlay) >= 0) indPref.overlay = savedInd.overlay;
     if (savedInd && ["VOL", "MACD", "RSI"].indexOf(savedInd.sub) >= 0) indPref.sub = savedInd.sub;
     if (savedInd && typeof savedInd.showCost === "boolean") indPref.showCost = savedInd.showCost;
     if (savedInd && typeof savedInd.showEvents === "boolean") indPref.showEvents = savedInd.showEvents;
+    if (savedInd && typeof savedInd.showPlan === "boolean") indPref.showPlan = savedInd.showPlan;
   } catch (e) {}
   function saveIndPref() { try { localStorage.setItem("stockdash.kline.ind.v1", JSON.stringify(indPref)); } catch (e) {} }
 
@@ -425,6 +426,30 @@
     return null;
   }
 
+  function resolvePlanLevels(src, cur) {
+    var p = src && src.planLevels;
+    if (p && typeof p === "object") {
+      var pc = p.currency ? String(p.currency).toUpperCase() : cur;
+      if (cur && pc && pc !== cur) return null;
+      var tp = isNum(Number(p.targetPrice)) && Number(p.targetPrice) > 0 ? Number(p.targetPrice) : null;
+      var sp = isNum(Number(p.stopPrice)) && Number(p.stopPrice) > 0 ? Number(p.stopPrice) : null;
+      if (tp !== null || sp !== null) return { targetPrice: tp, stopPrice: sp, currency: pc || cur };
+      return null;
+    }
+    if (window.StockNotes && typeof window.StockNotes.get === "function" && src && src.symbol) {
+      var n = window.StockNotes.get(src.symbol);
+      if (n) {
+        var nc = n.currency ? String(n.currency).toUpperCase() : cur;
+        if (!cur || !nc || nc === cur) {
+          var ntp = isNum(n.targetPrice) && n.targetPrice > 0 ? n.targetPrice : null;
+          var nsp = isNum(n.stopPrice) && n.stopPrice > 0 ? n.stopPrice : null;
+          if (ntp !== null || nsp !== null) return { targetPrice: ntp, stopPrice: nsp, currency: nc || cur };
+        }
+      }
+    }
+    return null;
+  }
+
   function normalizeEvents(rawEvents) {
     if (!Array.isArray(rawEvents) || !rawEvents.length) return [];
     var byDate = {};
@@ -509,6 +534,7 @@
     var st = {
       all: [], view: [], ind: null, offset: 0, source: "", active: -1, pinned: false, seq: 0, geom: null,
       costBasis: resolveCostBasis(src, cur),
+      planLevels: resolvePlanLevels(src, cur),
       events: normalizeEvents(src.events),
       eventMap: {}
     };
@@ -540,6 +566,9 @@
       if (st.costBasis) {
         html += '<button type="button" class="kx-tog-btn' + (indPref.showCost ? " is-on" : "") + '" data-kx-toggle-cost="1" aria-pressed="' + (!!indPref.showCost) + '">成本线</button>';
       }
+      if (st.planLevels) {
+        html += '<button type="button" class="kx-tog-btn' + (indPref.showPlan ? " is-on" : "") + '" data-kx-toggle-plan="1" aria-pressed="' + (!!indPref.showPlan) + '">目标/止损</button>';
+      }
       if (st.events.length) {
         html += '<button type="button" class="kx-tog-btn' + (indPref.showEvents ? " is-on" : "") + '" data-kx-toggle-events="1" aria-pressed="' + (!!indPref.showEvents) + '">财报日</button>';
       }
@@ -568,6 +597,10 @@
         saveIndPref();
       } else if (b.hasAttribute("data-kx-toggle-cost")) {
         indPref.showCost = !indPref.showCost;
+        saveIndPref();
+        renderAuxToggles();
+      } else if (b.hasAttribute("data-kx-toggle-plan")) {
+        indPref.showPlan = !indPref.showPlan;
         saveIndPref();
         renderAuxToggles();
       } else if (b.hasAttribute("data-kx-toggle-events")) {
@@ -671,6 +704,26 @@
           (outNote ? '<span class="muted">' + outNote + "</span>" : "") +
           "</span>";
       }
+      if (st.planLevels && indPref.showPlan) {
+        if (isNum(st.planLevels.targetPrice)) {
+          var tp = st.planLevels.targetPrice;
+          var tDiff = bar && isNum(bar.c) && bar.c > 0 ? ((tp / bar.c - 1) * 100) : null;
+          var tOut = st.targetOutOfRange === "above" ? "（高于视图）" : st.targetOutOfRange === "below" ? "（低于视图）" : "";
+          stripHtml += '<span class="kx-iv kx-iv-plan"><i class="kx-dot-c kx-dot-dash-up"></i>目标 <b>' + esc(fmtP(tp, cur)) + "</b>" +
+            (isNum(tDiff) ? ' <em class="' + cls(tDiff) + '">(' + esc(fmtPct(tDiff)) + ")</em>" : "") +
+            (tOut ? '<span class="muted">' + tOut + "</span>" : "") +
+            "</span>";
+        }
+        if (isNum(st.planLevels.stopPrice)) {
+          var sp = st.planLevels.stopPrice;
+          var sDiff = bar && isNum(bar.c) && bar.c > 0 ? ((sp / bar.c - 1) * 100) : null;
+          var sOut = st.stopOutOfRange === "above" ? "（高于视图）" : st.stopOutOfRange === "below" ? "（低于视图）" : "";
+          stripHtml += '<span class="kx-iv kx-iv-plan"><i class="kx-dot-c kx-dot-dash-down"></i>止损 <b>' + esc(fmtP(sp, cur)) + "</b>" +
+            (isNum(sDiff) ? ' <em class="' + cls(sDiff) + '">(' + esc(fmtPct(sDiff)) + ")</em>" : "") +
+            (sOut ? '<span class="muted">' + sOut + "</span>" : "") +
+            "</span>";
+        }
+      }
       indStrip.innerHTML = stripHtml;
 
       // Sub-pane readout inside SVG separator strip
@@ -724,15 +777,25 @@
           });
         }
       });
-      // 若持仓成本落在视图价格区间合理范围内（避免极端早年低成本压扁 K 线），纳入纵轴范围
+      // 若持仓成本/目标价/止损价落在视图价格区间合理范围内（避免极端参考价压扁 K 线），纳入纵轴范围
+      var rawLo = lo, rawHi = hi;
       var showCostLine = !!(st.costBasis && indPref.showCost && isNum(st.costBasis.avgCost) && st.costBasis.avgCost > 0);
+      var showPlanLines = !!(st.planLevels && indPref.showPlan);
       st.costOutOfRange = "";
-      if (showCostLine && isFinite(lo) && isFinite(hi) && hi > 0) {
-        var ac = st.costBasis.avgCost;
-        if (ac >= lo * 0.65 && ac <= hi * 1.35) {
-          lo = Math.min(lo, ac);
-          hi = Math.max(hi, ac);
+      st.targetOutOfRange = "";
+      st.stopOutOfRange = "";
+      function maybeExpandRange(val) {
+        if (isNum(val) && val > 0 && isFinite(rawLo) && isFinite(rawHi) && rawHi > 0) {
+          if (val >= rawLo * 0.65 && val <= rawHi * 1.35) {
+            lo = Math.min(lo, val);
+            hi = Math.max(hi, val);
+          }
         }
+      }
+      if (showCostLine) maybeExpandRange(st.costBasis.avgCost);
+      if (showPlanLines) {
+        if (isNum(st.planLevels.targetPrice)) maybeExpandRange(st.planLevels.targetPrice);
+        if (isNum(st.planLevels.stopPrice)) maybeExpandRange(st.planLevels.stopPrice);
       }
       if (!(hi > lo)) { hi = lo * 1.02 + 0.01; lo = lo * 0.98; }
       var span = hi - lo;
@@ -763,21 +826,34 @@
 
       var s = '<svg class="kx-svg" width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="' + esc(src.name || src.symbol) + ' 交互 K 线">';
       // price grid + right axis ticks
-      var costY = null;
+      var costY = null, targetY = null, stopY = null;
       if (showCostLine) {
         var acVal = st.costBasis.avgCost;
         if (acVal > yHi) st.costOutOfRange = "above";
         else if (acVal < yLo) st.costOutOfRange = "below";
         else costY = y(acVal);
       }
+      if (showPlanLines && isNum(st.planLevels.targetPrice)) {
+        var tpVal = st.planLevels.targetPrice;
+        if (tpVal > yHi) st.targetOutOfRange = "above";
+        else if (tpVal < yLo) st.targetOutOfRange = "below";
+        else targetY = y(tpVal);
+      }
+      if (showPlanLines && isNum(st.planLevels.stopPrice)) {
+        var spVal = st.planLevels.stopPrice;
+        if (spVal > yHi) st.stopOutOfRange = "above";
+        else if (spVal < yLo) st.stopOutOfRange = "below";
+        else stopY = y(spVal);
+      }
+      var refYs = [costY, targetY, stopY].filter(isNum);
       var tickStep = niceStep(yHi - yLo, 4);
       var t0 = Math.ceil(yLo / tickStep) * tickStep;
       for (var tv = t0; tv <= yHi + 1e-9; tv += tickStep) {
         var yy = y(tv);
         if (yy < priceTop + 6 || yy > priceTop + priceH - 4) continue;
         s += '<line x1="' + Lp + '" x2="' + Rp + '" y1="' + yy.toFixed(1) + '" y2="' + yy.toFixed(1) + '" stroke="' + grid + '" stroke-dasharray="2 3"/>';
-        var hideForCost = isNum(costY) && Math.abs(yy - costY) < 11;
-        s += '<text class="kx-ytick" data-y="' + yy.toFixed(1) + '" x="' + (Rp + 6) + '" y="' + (yy + 3.5).toFixed(1) + '" font-size="10.5" fill="' + txt + '"' + (hideForCost ? ' data-cost-hidden="1" style="visibility:hidden"' : "") + ">" + esc(fmtAxis(tv, cur)) + "</text>";
+        var hideForRef = refYs.some(function (ry) { return Math.abs(yy - ry) < 11; });
+        s += '<text class="kx-ytick" data-y="' + yy.toFixed(1) + '" x="' + (Rp + 6) + '" y="' + (yy + 3.5).toFixed(1) + '" font-size="10.5" fill="' + txt + '"' + (hideForRef ? ' data-cost-hidden="1" style="visibility:hidden"' : "") + ">" + esc(fmtAxis(tv, cur)) + "</text>";
       }
 
       // BOLL translucent band fill (behind candles)
@@ -826,21 +902,25 @@
         });
       }
 
-      // Holding cost basis horizontal dashed line + right axis badge
-      if (showCostLine) {
-        if (isNum(costY)) {
-          var cby = Math.max(priceTop, Math.min(priceTop + priceH - 16, costY - 8));
-          var cLbl = (st.costBasis.avgCost < 1 && cur !== "KRW") ? st.costBasis.avgCost.toFixed(3) : fmtAxis(st.costBasis.avgCost, cur);
-          s += '<g class="kx-cost-layer">' +
-            '<line class="kx-cost-line" x1="' + Lp + '" x2="' + Rp + '" y1="' + costY.toFixed(1) + '" y2="' + costY.toFixed(1) + '" stroke="' + costCol + '" stroke-width="1.35" stroke-dasharray="5 3" opacity="0.92"/>' +
-            '<g class="kx-cost-badge"><rect x="' + (Rp + 2) + '" y="' + cby.toFixed(1) + '" width="' + (axisW - 4) + '" height="16" rx="3" fill="' + costCol + '"/>' +
-            '<text x="' + (Rp + axisW / 2) + '" y="' + (cby + 11.5).toFixed(1) + '" text-anchor="middle" font-size="10" font-weight="700" fill="#fff">' + esc(cLbl) + "</text></g>" +
+      // Helper to render horizontal reference dashed line + right-axis badge
+      function drawRefLine(val, py, outDir, col, clsName, dash) {
+        if (isNum(py)) {
+          var by = Math.max(priceTop, Math.min(priceTop + priceH - 16, py - 8));
+          var lbl = (val < 1 && cur !== "KRW") ? val.toFixed(3) : fmtAxis(val, cur);
+          s += '<g class="' + clsName + '">' +
+            '<line x1="' + Lp + '" x2="' + Rp + '" y1="' + py.toFixed(1) + '" y2="' + py.toFixed(1) + '" stroke="' + col + '" stroke-width="1.35" stroke-dasharray="' + dash + '" opacity="0.92"/>' +
+            '<g><rect x="' + (Rp + 2) + '" y="' + by.toFixed(1) + '" width="' + (axisW - 4) + '" height="16" rx="3" fill="' + col + '"/>' +
+            '<text x="' + (Rp + axisW / 2) + '" y="' + (by + 11.5).toFixed(1) + '" text-anchor="middle" font-size="10" font-weight="700" fill="#fff">' + esc(lbl) + "</text></g>" +
             "</g>";
-        } else if (st.costOutOfRange) {
-          var edgeY = st.costOutOfRange === "above" ? priceTop + 2 : priceTop + priceH - 2;
-          s += '<line class="kx-cost-line is-edge" x1="' + Lp + '" x2="' + Rp + '" y1="' + edgeY + '" y2="' + edgeY + '" stroke="' + costCol + '" stroke-width="1.2" stroke-dasharray="3 3" opacity="0.7"/>';
+        } else if (outDir) {
+          var ey = outDir === "above" ? priceTop + 2 : priceTop + priceH - 2;
+          s += '<line class="' + clsName + ' is-edge" x1="' + Lp + '" x2="' + Rp + '" y1="' + ey + '" y2="' + ey + '" stroke="' + col + '" stroke-width="1.2" stroke-dasharray="3 3" opacity="0.7"/>';
         }
       }
+
+      if (showCostLine) drawRefLine(st.costBasis.avgCost, costY, st.costOutOfRange, costCol, "kx-cost-layer", "5 3");
+      if (showPlanLines && isNum(st.planLevels.targetPrice)) drawRefLine(st.planLevels.targetPrice, targetY, st.targetOutOfRange, up, "kx-target-layer", "4 3");
+      if (showPlanLines && isNum(st.planLevels.stopPrice)) drawRefLine(st.planLevels.stopPrice, stopY, st.stopOutOfRange, down, "kx-stop-layer", "4 3");
 
       // Earnings release date markers along bottom padding of price pane (non-occluding)
       if (hasVisibleEvents) {
@@ -1187,6 +1267,7 @@
     pref: pref,
     indPref: indPref,
     resolveCostBasis: resolveCostBasis,
+    resolvePlanLevels: resolvePlanLevels,
     normalizeEvents: normalizeEvents,
     mapEventsToBars: mapEventsToBars
   };

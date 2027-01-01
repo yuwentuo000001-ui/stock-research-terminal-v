@@ -1519,8 +1519,9 @@
     var h = '<div class="section-head stock-head"><h2 class="stock-title">' + esc(s.name) + '<span class="t">' + esc(s.ticker) + "</span>" +
       '<span class="n">' + subEn + "</span>" + mkBadge +
       '<span class="mk mk-search">搜索结果</span></h2>' + hq +
-      '<div class="toolbar spacer">' + pinButton(s) + (window.StockPortfolio ? window.StockPortfolio.renderStockActionBtn(s) : "") + SD.seg("cols", state.cols, [["1", "单列"], ["2", "双列"]]) + "</div></div>";
+      '<div class="toolbar spacer">' + pinButton(s) + (window.StockPortfolio ? window.StockPortfolio.renderStockActionBtn(s) : "") + (window.StockNotes ? window.StockNotes.renderStockActionBtn(s) : "") + SD.seg("cols", state.cols, [["1", "单列"], ["2", "双列"]]) + "</div></div>";
     if (window.StockPortfolio && window.StockPortfolio.renderStockStrip) h += window.StockPortfolio.renderStockStrip(s);
+    if (window.StockNotes && window.StockNotes.renderStockStrip) h += window.StockNotes.renderStockStrip(s);
     if (SD.stockSubtabsHtml) h += SD.stockSubtabsHtml();
     var mounts = [];
     var kxStock = null;
