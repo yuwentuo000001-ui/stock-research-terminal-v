@@ -1,13 +1,16 @@
 /* 总览对比 / 我的持仓 / 个股研究：
- *  - 常规盘：拉取腾讯证券公开行情（qt.gtimg.cn），失败时沿用 data/stocks.json 收盘快照
- *  - 美股盘前 / 盘后：并行批量拉取 CNBC 公开实时报价（quote.cnbc.com，NASDAQ Last Sale / CTA），独立展示不覆盖常规收盘价
- *  - 页面处于前台（!document.hidden）时每 60 秒自动静默刷新一次
+ *  - 美股（常规盘 + 盘前 / 盘后）：优先拉取 CNBC 公开实时报价（quote.cnbc.com，NASDAQ LS / NYSE Arca + CTA，realTime=true），失败时无缝降级腾讯 qt.gtimg.cn
+ *  - A 股（实时）与港股（约延迟 15 分钟）：拉取腾讯证券公开行情（qt.gtimg.cn），失败时沿用 data/stocks.json 收盘快照
+ *  - 智能轮询：页面前台可见且美股（04:00–20:00 ET）或 A 股交易时段开启高频刷新（10 秒）；休市或关闭高频时自动降频至 60 秒，切后台暂停
  */
 (function () {
   "use strict";
   var TIMEOUT_MS = 10000;
-  var REFRESH_MS = 60000; // 停留在看板时每 60 秒自动刷新一次（切后台暂停）
-  var quotes = {};        // ticker -> {price, pct, prevClose, time, currency, key} ；null = 已请求但无有效报价
+  var FAST_REFRESH_MS = 10000; // 交易时段高频刷新间隔：10 秒
+  var SLOW_REFRESH_MS = 60000; // 休市或关闭高频时的刷新间隔：60 秒
+  var LS_FAST = "stockdash.liveFast.v1";
+
+  var quotes = {};        // ticker -> {price, pct, prevClose, change, time, currency, key, source, realTime} | null
   var extended = {};      // usTicker -> {type, label, price, change, pct, time, isoTime, volume, source} | null
   var extLastAt = {};     // usTicker -> timestamp(ms)
   var inflight = null;
@@ -15,10 +18,29 @@
   var queuedTickers = [];
   var lastTickers = [];
   var lastAt = 0;
-  var lastError = "";     // 腾讯整批请求失败原因
+  var lastError = "";     // 整批请求失败原因
   var attempted = false;
-  var autoTimer = null;
+  var pollTimer = null;
   var visBound = false;
+  var fastMode = loadFastPref();
+
+  function loadFastPref() {
+    try {
+      if (typeof localStorage !== "undefined") {
+        var v = localStorage.getItem(LS_FAST);
+        if (v === "0" || v === "false") return false;
+      }
+    } catch (e) {}
+    return true; // 默认开启交易时段 10 秒高频刷新
+  }
+
+  function saveFastPref(on) {
+    try {
+      if (typeof localStorage !== "undefined") {
+        localStorage.setItem(LS_FAST, on ? "1" : "0");
+      }
+    } catch (e) {}
+  }
 
   function num(v) { var n = parseFloat(v); return isFinite(n) ? n : null; }
   function cnbcNum(v) {
@@ -61,12 +83,57 @@
     return s.replace(/^(\d{4})\/(\d{2})\/(\d{2})/, "$1-$2-$3");
   }
 
+  function normCnbcRegTime(isoRaw, tz, timedate) {
+    var iso = String(isoRaw || "").trim();
+    var m = /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2}:\d{2})/.exec(iso);
+    if (m) return m[1] + " " + m[2] + (tz ? " " + String(tz).trim() : "");
+    var mDate = /^(\d{4}-\d{2}-\d{2})/.exec(iso);
+    if (mDate) return mDate[1] + (timedate ? " " + String(timedate).trim() : "");
+    return String(timedate || "").trim();
+  }
+
   function normCnbcExtTime(timedate, isoRaw) {
     var td = String(timedate || "").trim();
     if (td) return td;
     var iso = String(isoRaw || "").trim();
     var m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}:\d{2})/.exec(iso);
     return m ? (m[2] + "-" + m[3] + " " + m[4] + " ET") : "";
+  }
+
+  function zonedMinutes(now, timeZone) {
+    try {
+      var parts = new Intl.DateTimeFormat("en-US", {
+        timeZone: timeZone, weekday: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23"
+      }).formatToParts(now);
+      var wd = "", hh = 0, mm = 0;
+      for (var i = 0; i < parts.length; i++) {
+        if (parts[i].type === "weekday") wd = parts[i].value;
+        else if (parts[i].type === "hour") hh = Number(parts[i].value === "24" ? 0 : parts[i].value);
+        else if (parts[i].type === "minute") mm = Number(parts[i].value);
+      }
+      if (wd === "Sat" || wd === "Sun") return -1;
+      return hh * 60 + mm;
+    } catch (e) {
+      return -1;
+    }
+  }
+
+  /**
+   * 判断当前是否处于需要高频刷新的活跃交易时段：
+   * - 美股（America/New_York，自动夏冬令时）：周一至周五 04:00–20:00（覆盖盘前 + 常规 + 盘后）
+   * - A 股（Asia/Shanghai）：周一至周五 09:30–11:30、13:00–15:00
+   */
+  function isActiveMarketSession(now) {
+    var d = (now && typeof now.getTime === "function" && isFinite(now.getTime())) ? new Date(now.getTime()) : new Date();
+    var usM = zonedMinutes(d, "America/New_York");
+    if (usM >= 240 && usM <= 1200) return true;
+    var cnM = zonedMinutes(d, "Asia/Shanghai");
+    if ((cnM >= 570 && cnM <= 690) || (cnM >= 780 && cnM <= 900)) return true;
+    return false;
+  }
+
+  function currentIntervalMs(now) {
+    return (fastMode && isActiveMarketSession(now)) ? FAST_REFRESH_MS : SLOW_REFRESH_MS;
   }
 
   function parseQuotes(text, keyToTickers) {
@@ -110,7 +177,8 @@
       var time = normQuoteTime(f[30]);
       var quoteObj = {
         key: key, price: price, prevClose: num(f[4]), pct: num(f[32]), change: num(f[31]),
-        time: time, currency: isCn ? "CNY" : (key.indexOf("hk") === 0 ? (f[75] || "HKD") : (key.indexOf("us") === 0 ? (f[35] || "") : ""))
+        time: time, currency: isCn ? "CNY" : (key.indexOf("hk") === 0 ? (f[75] || "HKD") : (key.indexOf("us") === 0 ? (f[35] || "") : "")),
+        source: "tencent", realTime: isCn
       };
       tks.forEach(function (tk) { res[tk] = quoteObj; });
     });
@@ -118,27 +186,60 @@
   }
 
   /**
-   * 解析 CNBC restQuote JSON，提取美股盘前（PRE_MKT）/ 盘后（POST_MKT）实时报价。
-   * 常规盘（curmktstatus === "REG_MKT"）时返回 null，避免展示早盘残留盘前价。
+   * 解析 CNBC restQuote JSON，同时提取美股常规盘实时价（regular）与盘前/盘后实时价（extended）。
+   * 常规盘（curmktstatus === "REG_MKT"）时 extended 返回 null，避免展示早盘残留盘前价。
    */
-  function parseCnbcExtended(json) {
-    var out = {};
+  function parseCnbcQuotes(json) {
+    var regular = {};
+    var extMap = {};
     var root = json && json.FormattedQuoteResult ? json.FormattedQuoteResult.FormattedQuote : null;
     var list = Array.isArray(root) ? root : (root && typeof root === "object" ? [root] : []);
     list.forEach(function (item) {
       if (!item || !item.symbol) return;
       var sym = String(item.symbol).trim().toUpperCase();
       if (!sym) return;
-      if (String(item.code) === "1") { out[sym] = null; return; }
+      if (String(item.code) === "1") {
+        regular[sym] = null;
+        extMap[sym] = null;
+        return;
+      }
       var curStatus = String(item.curmktstatus || "").trim().toUpperCase();
-      if (curStatus === "REG_MKT") { out[sym] = null; return; }
+      var rt = item.realTime === true || String(item.realTime || "").toLowerCase() === "true";
+
+      var regPrice = cnbcNum(item.last);
+      if (regPrice !== null && regPrice > 0) {
+        var prevClose = cnbcNum(item.previous_day_closing);
+        var chg = cnbcNum(item.change);
+        var pct = cnbcNum(item.change_pct);
+        if (prevClose === null && chg !== null && regPrice - chg > 0) prevClose = regPrice - chg;
+        if (pct === null && prevClose && prevClose > 0) pct = ((regPrice - prevClose) / prevClose) * 100;
+        regular[sym] = {
+          key: "us" + sym,
+          price: regPrice,
+          prevClose: prevClose,
+          change: chg,
+          pct: pct,
+          time: normCnbcRegTime(item.last_time, item.timeZone, item.last_timedate),
+          currency: String(item.currencyCode || "USD").toUpperCase(),
+          source: "cnbc",
+          realTime: rt,
+          curStatus: curStatus
+        };
+      } else {
+        regular[sym] = null;
+      }
+
+      if (curStatus === "REG_MKT") {
+        extMap[sym] = null;
+        return;
+      }
       var ext = item.ExtendedMktQuote;
-      if (!ext || typeof ext !== "object") { out[sym] = null; return; }
+      if (!ext || typeof ext !== "object") { extMap[sym] = null; return; }
       var extType = String(ext.type || curStatus || "").trim().toUpperCase();
-      if (extType !== "PRE_MKT" && extType !== "POST_MKT") { out[sym] = null; return; }
+      if (extType !== "PRE_MKT" && extType !== "POST_MKT") { extMap[sym] = null; return; }
       var extPrice = cnbcNum(ext.last);
-      if (extPrice === null || extPrice <= 0) { out[sym] = null; return; }
-      out[sym] = {
+      if (extPrice === null || extPrice <= 0) { extMap[sym] = null; return; }
+      extMap[sym] = {
         type: extType,
         label: extType === "PRE_MKT" ? "盘前" : "盘后",
         price: extPrice,
@@ -150,7 +251,11 @@
         source: "CNBC"
       };
     });
-    return out;
+    return { regular: regular, extended: extMap };
+  }
+
+  function parseCnbcExtended(json) {
+    return parseCnbcQuotes(json).extended;
   }
 
   function fetchWithTimeout(url) {
@@ -179,22 +284,22 @@
     return Promise.race([req, timeout]).then(function (d) { clearTimeout(timer); return d; }, function (e) { clearTimeout(timer); throw e; });
   }
 
-  function fetchCnbcExtended(usTickers) {
+  function fetchCnbcQuotes(usTickers) {
     var syms = [];
     (usTickers || []).forEach(function (t) {
       var u = String(t || "").trim().toUpperCase();
       if (u && isUsTicker(u) && syms.indexOf(u) < 0) syms.push(u);
     });
-    if (!syms.length) return Promise.resolve({});
+    if (!syms.length) return Promise.resolve({ regular: {}, extended: {} });
     var url = "https://quote.cnbc.com/quote-html-webservice/restQuote/symbolType/symbol?symbols=" +
       syms.map(encodeURIComponent).join("|") +
       "&requestMethod=itv&noform=1&partnerId=2&fund=1&exthrs=1&output=json&events=1";
     return fetchJsonWithTimeout(url).then(function (json) {
-      var parsed = parseCnbcExtended(json);
+      var parsed = parseCnbcQuotes(json);
       var now = Date.now();
       syms.forEach(function (sym) {
-        if (Object.prototype.hasOwnProperty.call(parsed, sym)) {
-          extended[sym] = parsed[sym];
+        if (Object.prototype.hasOwnProperty.call(parsed.extended, sym)) {
+          extended[sym] = parsed.extended[sym];
         } else if (extended[sym] === undefined) {
           extended[sym] = null;
         }
@@ -202,8 +307,8 @@
       });
       return parsed;
     }, function () {
-      // CNBC 偶发超时或受限时静默降级，不干扰常规盘报价
-      return {};
+      // CNBC 偶发超时或受限时静默降级，由腾讯常规盘兜底
+      return { regular: {}, extended: {} };
     });
   }
 
@@ -230,19 +335,25 @@
     });
   }
 
-  function startAutoRefresh() {
-    if (autoTimer || typeof setInterval !== "function") return;
+  function scheduleNextPoll() {
+    if (pollTimer) { clearTimeout(pollTimer); pollTimer = null; }
+    if (typeof setTimeout !== "function") return;
     // 仅在真实浏览器文档环境下启用自动轮询，避免 Node 单元测试事件循环挂起
     if (typeof document === "undefined" || typeof document.visibilityState !== "string") return;
-    autoTimer = setInterval(function () {
-      if (document.hidden || inflight || !lastTickers.length) return;
+    if (!lastTickers.length) return;
+    var delay = currentIntervalMs();
+    pollTimer = setTimeout(function () {
+      pollTimer = null;
+      if (document.hidden || !lastTickers.length) { scheduleNextPoll(); return; }
       var SD = window.StockDash;
       var tab = SD && SD.state ? SD.state.tab : "";
-      if (tab !== "overview" && tab !== "stocks" && tab !== "today") return;
-      if (Date.now() - lastAt < REFRESH_MS - 1000) return;
+      if (tab !== "overview" && tab !== "stocks" && tab !== "today") { scheduleNextPoll(); return; }
+      if (inflight) { scheduleNextPoll(); return; }
+      if (Date.now() - lastAt < currentIntervalMs() - 800) { scheduleNextPoll(); return; }
       request(lastTickers.slice());
-    }, REFRESH_MS);
-    if (autoTimer && typeof autoTimer.unref === "function") autoTimer.unref();
+    }, delay);
+    if (pollTimer && typeof pollTimer.unref === "function") pollTimer.unref();
+
     if (!visBound && typeof document.addEventListener === "function") {
       visBound = true;
       document.addEventListener("visibilitychange", function () {
@@ -250,7 +361,8 @@
         var SD = window.StockDash;
         var tab = SD && SD.state ? SD.state.tab : "";
         if (tab !== "overview" && tab !== "stocks" && tab !== "today") return;
-        if (Date.now() - lastAt >= REFRESH_MS) request(lastTickers.slice());
+        if (Date.now() - lastAt >= currentIntervalMs()) request(lastTickers.slice());
+        else scheduleNextPoll();
       });
     }
   }
@@ -267,33 +379,42 @@
     attempted = true;
     lastAt = Date.now();
     rememberTickers(tickers);
-    startAutoRefresh();
-    if (!keys.length) return Promise.resolve();
+    if (!keys.length) { scheduleNextPoll(); return Promise.resolve(); }
 
+    var tencentRes = {};
+    var tencentErr = "";
     var pTencent = fetchWithTimeout("https://qt.gtimg.cn/q=" + keys.join(",")).then(function (t) {
-      var res = parseQuotes(t, keyToTickers);
-      keys.forEach(function (k) {
-        keyToTickers[k].forEach(function (tk) {
-          if (res[tk]) quotes[tk] = res[tk];
-          else if (!quotes[tk]) quotes[tk] = null;
-        });
-      });
-      lastError = "";
+      tencentRes = parseQuotes(t, keyToTickers);
     }, function (e) {
-      lastError = (e && e.message) || "请求失败";
-      // 保留之前已成功获取的实时价，仅对从未拿过报价的标的置 null
-      keys.forEach(function (k) {
-        keyToTickers[k].forEach(function (tk) {
-          if (!quotes[tk]) quotes[tk] = null;
-        });
-      });
+      tencentErr = (e && e.message) || "请求失败";
     });
 
-    var pExt = usTickers.length ? fetchCnbcExtended(usTickers) : Promise.resolve({});
+    var cnbcRes = { regular: {}, extended: {} };
+    var pCnbc = usTickers.length ? fetchCnbcQuotes(usTickers).then(function (r) { cnbcRes = r; }) : Promise.resolve();
 
-    inflight = Promise.all([pTencent, pExt]).then(function () {
+    inflight = Promise.all([pTencent, pCnbc]).then(function () {
+      var anyOk = false;
+      keys.forEach(function (k) {
+        keyToTickers[k].forEach(function (tk) {
+          var cq = cnbcRes.regular[tk];
+          var tq = tencentRes[tk];
+          // 美股优先采用 CNBC realTime=true 实时价；CNBC 未返回或非实时时无缝降级腾讯
+          var chosen = null;
+          if (cq && cq.price > 0 && (cq.realTime || !tq)) chosen = cq;
+          else if (tq) chosen = tq;
+          else if (cq && cq.price > 0) chosen = cq;
+          if (chosen) {
+            quotes[tk] = chosen;
+            anyOk = true;
+          } else if (!quotes[tk]) {
+            quotes[tk] = null;
+          }
+        });
+      });
+      lastError = anyOk ? "" : tencentErr;
       inflight = null;
       rerenderIfOverview();
+      scheduleNextPoll();
       if (queuedTickers.length) {
         var pending = queuedTickers.filter(function (tk) { return quotes[tk] === undefined; });
         queuedTickers = [];
@@ -307,7 +428,6 @@
   function ensure(tickers) {
     tickers = (tickers || []).map(function (t) { return String(t || "").toUpperCase(); }).filter(Boolean);
     rememberTickers(tickers);
-    startAutoRefresh();
     if (inflight) {
       tickers.forEach(function (t) {
         if (quotes[t] === undefined && queuedTickers.indexOf(t) < 0) queuedTickers.push(t);
@@ -315,33 +435,35 @@
       return;
     }
     var missing = tickers.some(function (t) { return quotes[t] === undefined; });
-    if (!attempted || missing || Date.now() - lastAt > REFRESH_MS) request(tickers);
+    if (!attempted || missing || Date.now() - lastAt > currentIntervalMs()) request(tickers);
+    else scheduleNextPoll();
   }
 
-  // 供搜索打开的动态美股单独拉取盘前/盘后实时价（不重复请求腾讯常规盘接口）
+  // 供搜索打开的动态美股单独拉取 CNBC 盘前/盘后实时价（不重复请求腾讯常规盘接口）
   function ensureExtended(tickers, force) {
     var now = Date.now();
+    var ttl = currentIntervalMs();
     var need = [];
     (tickers || []).forEach(function (t) {
       var u = String(t || "").trim().toUpperCase();
       if (!u || !isUsTicker(u)) return;
       rememberTickers([u]);
-      if (force || !extLastAt[u] || (now - extLastAt[u] > REFRESH_MS)) {
+      if (force || !extLastAt[u] || (now - extLastAt[u] > ttl)) {
         if (need.indexOf(u) < 0) need.push(u);
       }
     });
-    startAutoRefresh();
+    scheduleNextPoll();
     if (!need.length) return Promise.resolve({});
     if (extInflight && !force) return extInflight;
-    extInflight = fetchCnbcExtended(need).then(function (res) {
+    extInflight = fetchCnbcQuotes(need).then(function (res) {
       extInflight = null;
       rerenderIfOverview();
-      return res;
+      return res.extended;
     });
     return extInflight;
   }
 
-  // 手动强制刷新实时报价（绕过 60 秒节流；已有在途请求时等待完成后再发起全量强刷）
+  // 手动强制刷新实时报价（绕过节流；已有在途请求时等待完成后再发起全量强刷）
   function refresh(tickers) {
     tickers = (tickers || []).map(function (t) { return String(t || "").toUpperCase(); }).filter(Boolean);
     if (inflight) {
@@ -350,6 +472,17 @@
       });
     }
     return request(tickers);
+  }
+
+  function isFastMode() { return !!fastMode; }
+  function setFastMode(on) {
+    fastMode = !!on;
+    saveFastPref(fastMode);
+    scheduleNextPoll();
+    rerenderIfOverview();
+    if (fastMode && isActiveMarketSession() && !inflight && lastTickers.length && Date.now() - lastAt >= FAST_REFRESH_MS) {
+      request(lastTickers.slice());
+    }
   }
 
   function get(ticker) {
@@ -372,24 +505,28 @@
     return m ? m[1].trim() : "Yahoo Finance";
   }
 
-  function labelFor(ticker) {
+  function labelFor(ticker, quoteObj) {
     var t = String(ticker || "").toUpperCase();
     if (/\.HK$/.test(t)) return "延迟报价（约15分）· 腾讯证券";
     if (/\.(SS|SZ|BJ)$/.test(t)) return "即时报价 · 腾讯证券";
+    var q = quoteObj || quotes[t];
+    if (q && q.source === "cnbc" && q.realTime) return "实时报价 · CNBC";
     return "常规盘报价 · 腾讯证券";
   }
 
-  function shortTagFor(ticker) {
+  function shortTagFor(ticker, quoteObj) {
     var t = String(ticker || "").toUpperCase();
     if (/\.HK$/.test(t)) return "延迟15分";
     if (/\.(SS|SZ|BJ)$/.test(t)) return "实时";
+    var q = quoteObj || quotes[t];
+    if (q && q.source === "cnbc" && q.realTime) return "实时";
     return "常规盘";
   }
 
   // 返回某只股票在总览/持仓中的报价状态说明
   function describe(ticker, snapshotStock) {
     var q = get(ticker);
-    if (q) return { kind: "live", label: labelFor(ticker), shortTag: shortTagFor(ticker), delayed: /\.HK$/i.test(String(ticker || "")), time: q.time };
+    if (q) return { kind: "live", label: labelFor(ticker, q), shortTag: shortTagFor(ticker, q), delayed: /\.HK$/i.test(String(ticker || "")), time: q.time };
     var date = snapshotStock && snapshotStock.lastCloseDate ? snapshotStock.lastCloseDate : "";
     if (isPending(ticker)) return { kind: "pending", label: "收盘快照 · " + snapshotSource(snapshotStock), time: date, pending: true };
     var why = !keyOf(ticker) ? "该市场未接入即时报价" : lastError ? "即时报价获取失败" : "未取得即时报价";
@@ -406,7 +543,8 @@
 
   window.StockLiveQuotes = {
     ensure: ensure, ensureExtended: ensureExtended, refresh: refresh, isLoading: isLoading, lastUpdatedAt: lastUpdatedAt,
+    isFastMode: isFastMode, setFastMode: setFastMode, currentIntervalMs: currentIntervalMs, isActiveMarketSession: isActiveMarketSession,
     get: get, getExtended: getExtended, isPending: isPending, describe: describe, statusOf: statusOf, keyOf: keyOf,
-    labelFor: labelFor, shortTagFor: shortTagFor, _parse: parseQuotes, _parseExtended: parseCnbcExtended
+    labelFor: labelFor, shortTagFor: shortTagFor, _parse: parseQuotes, _parseCnbc: parseCnbcQuotes, _parseExtended: parseCnbcExtended
   };
 })();
