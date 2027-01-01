@@ -1153,7 +1153,7 @@
       window.StockLiveQuotes.ensure(activeRows.map(function (x) { return x.ticker; }).concat(heldTickers));
     }
     var h = '<div class="section-head"><h2 class="stock-title">总览对比 <span class="n">当前自选共 ' + activeRows.length + ' 只 · 各市场最新行情</span></h2>' +
-      '<div class="toolbar spacer"><button type="button" class="btn" data-action="manage-watchlist">⚙ 管理自选</button></div></div>' +
+      '<div class="toolbar spacer">' + (window.StockCompare ? window.StockCompare.renderOverviewBtn() : "") + '<button type="button" class="btn" data-action="manage-watchlist">⚙ 管理自选</button></div></div>' +
       (state.data.stale ? '<div class="stale-banner">数据截至 ' + esc(state.data.dataAsOf || state.data.asOfClose || "—") + '，本次自动更新部分失败（' + esc(state.data.lastError || "") + '），受影响标的当前展示为历史缓存。</div>' : "") +
       '<div id="tv-tape-wrap" class="tv-tape-wrap"><div class="muted small" style="margin-bottom:4px">实时报价 · TradingView</div><div id="tv-tape" class="tradingview-widget-container tv-tape"></div></div>';
     h += '<div id="ov-live-status">' + liveStatusHtml(activeRows) + "</div>";
@@ -1590,7 +1590,7 @@
     var h = '<div class="section-head stock-head"><h2 class="stock-title">' + esc(s.name || s.ticker) + '<span class="t">' + esc(s.ticker) + "</span>" +
       (s.exchange || s.note ? '<span class="n">' + esc([s.exchange, s.note].filter(Boolean).join(" · ")) + "</span>" : "") + "</h2>" +
        '<div class="stock-head-quote" id="stock-head-quote">' + stockHeaderQuote(s) + "</div>" +
-      '<div class="toolbar spacer">' + (window.StockPortfolio ? window.StockPortfolio.renderStockActionBtn(s) : "") + (window.StockNotes ? window.StockNotes.renderStockActionBtn(s) : "") + seg("cols", state.cols, [["1", "单列"], ["2", "双列"]]) + "</div></div>";
+      '<div class="toolbar spacer">' + (window.StockPortfolio ? window.StockPortfolio.renderStockActionBtn(s) : "") + (window.StockNotes ? window.StockNotes.renderStockActionBtn(s) : "") + (window.StockCompare ? window.StockCompare.renderStockActionBtn(s) : "") + seg("cols", state.cols, [["1", "单列"], ["2", "双列"]]) + "</div></div>";
     if (window.StockPortfolio && window.StockPortfolio.renderStockStrip) h += window.StockPortfolio.renderStockStrip(s);
     if (window.StockNotes && window.StockNotes.renderStockStrip) h += window.StockNotes.renderStockStrip(s);
     h += stockSubtabsHtml();

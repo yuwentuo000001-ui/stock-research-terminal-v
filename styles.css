@@ -2420,5 +2420,177 @@ html[data-theme="dark"] .td-tag-warn { color: #fbbf24; }
   .nt-ta { font-size: 16px; }
 }
 
+/* ---------- 多股横向对比（Peer Compare） ---------- */
+.cmp-in-btn {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 600;
+}
+.cmp-dialog {
+  width: min(920px, calc(100vw - 24px));
+  max-height: calc(100vh - 36px);
+  display: flex;
+  flex-direction: column;
+}
+.cmp-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  overflow-y: auto;
+}
+.cmp-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+}
+.cmp-selected {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.cmp-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  font-size: 12.5px;
+}
+.cmp-chip small { color: var(--text-3); }
+.cmp-chip-x {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--text-3);
+  cursor: pointer;
+  font-size: 14px;
+  line-height: 1;
+  padding: 0 2px;
+}
+.cmp-chip-x:hover { color: var(--down); }
+.cmp-sw {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.cmp-add-form {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.cmp-add-input { flex: 1; min-width: 0; }
+.cmp-cands {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.cmp-cand { background: var(--surface); }
+.cmp-chart-box {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.cmp-chart-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.cmp-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+.cmp-leg-item { display: inline-flex; align-items: center; gap: 5px; }
+.cmp-readout {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  min-height: 20px;
+  padding: 4px 8px;
+  border-radius: 7px;
+  background: var(--surface-2);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.cmp-rd-date { font-weight: 700; color: var(--text); }
+.cmp-rd-item { display: inline-flex; align-items: center; gap: 4px; }
+.cmp-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  cursor: crosshair;
+  touch-action: pan-y;
+}
+.cmp-chart-empty { padding: 28px 12px; text-align: center; }
+.cmp-table { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+.cmp-table th, .cmp-table td {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  vertical-align: middle;
+}
+.cmp-table thead th { background: var(--surface-2); font-weight: 650; }
+.cmp-table tbody th { color: var(--text-2); font-weight: 550; white-space: nowrap; }
+.cmp-col-btn {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  font: inherit;
+  color: var(--text);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+.cmp-col-btn:hover span { text-decoration: underline; color: var(--accent); }
+.cmp-best {
+  background: color-mix(in srgb, var(--accent) 9%, transparent);
+  font-weight: 650;
+}
+.cmp-52w { display: flex; flex-direction: column; gap: 4px; min-width: 110px; }
+.cmp-52w-bar {
+  position: relative;
+  height: 5px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+}
+.cmp-52w-bar i {
+  position: absolute;
+  top: 50%;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--accent);
+  transform: translate(-50%, -50%);
+}
+.cmp-note { line-height: 1.5; }
+@media (max-width: 767px) {
+  .cmp-add-input { font-size: 16px; }
+}
+
+
 
 

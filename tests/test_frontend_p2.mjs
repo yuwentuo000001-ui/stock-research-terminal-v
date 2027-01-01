@@ -1457,6 +1457,91 @@ test("notes.js persists research plans, evaluates target/stop alerts with curren
   assert.equal(N.get("NVDA").thesis, "Blackwell 放量带动数据中心增长");
 });
 
+test("compare.js normalizes US/HK/CN tickers, enforces 4-peer cap, parses Tencent PB/yield, and computes normalized return & max drawdown", () => {
+  const src = read("compare.js");
+  const storage = makeStorage();
+  const win = {
+    StockDash: { state: { stocks: [] }, findStock: () => null, baseStockMap: () => ({}), render() {} },
+    localStorage: storage,
+    document: { addEventListener() {}, querySelector() { return null; } },
+    setTimeout,
+    clearTimeout
+  };
+  win.window = win;
+  vm.runInContext(src, vm.createContext(win));
+  const C = win.StockCompare;
+
+  // 1. 代码规范化（美股 / 港股 / A 股）与 4 只上限校验
+  assert.equal(C.normTicker("nvda"), "NVDA");
+  assert.equal(C.normTicker("700.hk"), "0700.HK");
+  assert.equal(C.normTicker("00700"), "0700.HK");
+  assert.equal(C.normTicker("600519"), "600519.SS");
+  assert.equal(C.normTicker("000858"), "000858.SZ");
+
+  assert.equal(C.add("NVDA").ok, true);
+  assert.equal(C.add("INTC").ok, true);
+  assert.equal(C.add("0700.HK").ok, true);
+  assert.equal(C.add("600519").ok, true);
+  assert.equal(C.add("AAPL").ok, false, "should reject 5th peer beyond max 4");
+  assert.equal(C.getList().length, 4);
+  assert.equal(C.remove("INTC"), true);
+  assert.equal(C.getList().length, 3);
+
+  // 2. 腾讯美/港/A PB 与股息率解析一致性校验
+  const usFields = new Array(55).fill("0");
+  usFields[1] = "NVIDIA"; usFields[3] = "140.00"; usFields[32] = "2.50"; usFields[35] = "USD";
+  usFields[39] = "45.2"; usFields[45] = "34000"; usFields[47] = "3.10"; usFields[48] = "150"; usFields[49] = "90"; usFields[51] = "52.4";
+  const hkFields = new Array(62).fill("0");
+  hkFields[1] = "TENCENT"; hkFields[3] = "400.00"; hkFields[32] = "-0.50"; hkFields[39] = "18.5";
+  hkFields[45] = "37000"; hkFields[47] = "1.15"; hkFields[48] = "480"; hkFields[49] = "280"; hkFields[58] = "3.85"; hkFields[75] = "HKD";
+  const cnFields = new Array(55).fill("0");
+  cnFields[1] = "MOUTAI"; cnFields[3] = "1520.00"; cnFields[32] = "0.80"; cnFields[39] = "22.1";
+  cnFields[45] = "19100"; cnFields[46] = "8.35";
+
+  const parsed = C.parseTencentCompare(
+    'v_usNVDA="' + usFields.join("~") + '";' +
+    'v_hk00700="' + hkFields.join("~") + '";' +
+    'v_sh600519="' + cnFields.join("~") + '";'
+  );
+  assert.equal(parsed.usNVDA.pb, 52.4);
+  assert.equal(parsed.hk00700.pb, 3.85);
+  assert.equal(parsed.hk00700.divYield, 1.15);
+  assert.equal(parsed.sh600519.pb, 8.35);
+  assert.equal(parsed.sh600519.hi52, null);
+
+  // 3. 归一化收益与最大回撤计算
+  const norm = C.buildNormalizedSeries([
+    {
+      ticker: "NVDA",
+      name: "英伟达",
+      bars: [
+        { d: "2026-10-01", c: 100, h: 102, l: 98 },
+        { d: "2026-10-02", c: 120, h: 125, l: 115 },
+        { d: "2026-10-03", c: 96,  h: 110, l: 94 }, // 从峰值 120 回撤至 96 = -20%
+        { d: "2026-10-04", c: 130, h: 132, l: 122 } // 累计收益 +30%
+      ]
+    },
+    {
+      ticker: "INTC",
+      name: "英特尔",
+      bars: [
+        { d: "2026-10-01", c: 20, h: 21, l: 19 },
+        { d: "2026-10-02", c: 22, h: 23, l: 20 },
+        { d: "2026-10-03", c: 21, h: 22, l: 20.5 },
+        { d: "2026-10-04", c: 24, h: 25, l: 23 }
+      ]
+    }
+  ], "6M");
+  assert.equal(norm.dates.length, 4);
+  assert.equal(norm.series[0].pts[0].v, 0);
+  assert.ok(Math.abs(norm.series[0].totalReturnPct - 30) < 1e-6);
+  assert.ok(Math.abs(norm.series[0].maxDrawdownPct - (-20)) < 1e-6);
+  assert.equal(norm.series[0].hi52, 132);
+  assert.equal(norm.series[0].lo52, 94);
+  assert.ok(Math.abs(norm.series[1].totalReturnPct - 20) < 1e-6);
+});
+
+
 
 
 
