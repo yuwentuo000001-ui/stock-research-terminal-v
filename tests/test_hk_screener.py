@@ -90,28 +90,34 @@ class TestHkScreenerBuilder(unittest.TestCase):
 
         self.assertEqual(len(res["rows"]), 3)
         self.assertEqual(res["ocf_pos"], 3)
-        self.assertEqual(res["fcf_pos"], 1)
+        self.assertEqual(res["fcf_pos"], 0)
         self.assertEqual(res["fcf_neg"], 1)
+        self.assertEqual(res["capex_partial"], 1)
         self.assertEqual(res["periods"], ["FY2026", "FY2025"])
 
-        # 腾讯取最新 2025-12-31 年报，FCF = OCF - CapEx
+        # 腾讯仅披露无形资产及其他资产、未单列购建固定资产：不计算 FCF 并打标 capexPartial=1
         t = by_sym["0700.HK"]
         self.assertEqual(t["end"], "2025-12-31")
-        self.assertEqual(t["fcf"], 303052000000 - 25393000000)
+        self.assertEqual(t["capex"], 25393000000)
+        self.assertIsNone(t["fcf"])
+        self.assertEqual(t["capexPartial"], 1)
         self.assertAlmostEqual(t["revYoY"], 13.9, places=1)
         self.assertEqual(t["gm"], 56.2)
         self.assertEqual(t["ind"], "软件服务")
 
-        # 汇丰银行毛利率强制置 None
+        # 汇丰银行毛利率强制置 None，无资本开支披露时 capexPartial=0
         h = by_sym["0005.HK"]
         self.assertIsNone(h["gm"])
+        self.assertIsNone(h["fcf"])
+        self.assertEqual(h["capexPartial"], 0)
         self.assertEqual(h["ind"], "银行")
 
-        # 阿里两项 CapEx 累加且 FCF 为负
+        # 阿里单列购建固定资产，两项 CapEx 累加且 FCF 为负
         a = by_sym["9988.HK"]
         self.assertEqual(a["period"], "FY2026")
         self.assertEqual(a["capex"], 126937000000)
         self.assertEqual(a["fcf"], 76213000000 - 126937000000)
+        self.assertEqual(a["capexPartial"], 0)
 
 
 if __name__ == "__main__":

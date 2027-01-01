@@ -810,6 +810,7 @@
           dpsHkd: isNum(r[21]) ? r[21] : null,
           divRate: isNum(r[22]) ? r[22] : null,
           orgType: r[23] || "",
+          capexPartial: !!r[24],
           cur: "CNY",
           sourceType: "港股经审计年报（CNY 折算）"
         };
@@ -3209,7 +3210,7 @@
         ["毛利率(年报)", fmtPct(fin.gm, false)],
         ["净利率(年报)", fmtPct(fin.nm, false)],
         ["ROE(年报)", fmtPct(fin.roe, false)],
-        ["资本开支(CNY)", fmtCny(fin.capex, false)],
+        [fin.capexPartial ? "资本开支(仅无形资产)" : "资本开支(CNY)", fmtCny(fin.capex, false)],
         ["期末现金(CNY)", fmtCny(fin.cash, false)],
         ["总资产(CNY)", fmtCny(fin.assets, false)],
         ["总负债(CNY)", fmtCny(fin.liab, false)],
@@ -3260,7 +3261,7 @@
 
       '<div class="sc-cf-box">' +
         cfBadgeHtml("经营现金流 OCF", fin ? fin.ocf : null, "暂无年报披露", "CNY") +
-        cfBadgeHtml("自由现金流 FCF", fin ? fin.fcf : null, fin && isNum(fin.ocf) ? "暂缺资本开支数据" : "暂无年报披露", "CNY") +
+        cfBadgeHtml("自由现金流 FCF", fin ? fin.fcf : null, fin && fin.capexPartial ? "未单列固定资产开支" : (fin && isNum(fin.ocf) ? "暂缺资本开支数据" : "暂无年报披露"), "CNY") +
       '</div>' +
 
       snapHtml +
@@ -3794,7 +3795,7 @@
     var footnoteHtml = isCn
       ? ('<p class="note sc-footnote">数据来源声明：全 A 股证券名单来自中国证监会指定信息披露平台 <a href="https://www.cninfo.com.cn/" target="_blank" rel="noopener noreferrer">巨潮资讯 ↗</a>（上交所 / 深交所 / 北交所' + (m.universeUpdatedAt ? '，同步于 ' + esc(String(m.universeUpdatedAt).slice(0, 10)) : '') + '）；年报现金流、营收、归母/扣非净利润、资产负债及标准销售毛利率汇编自 <a href="' + esc(safeUrl(m.sourceUrl || "https://data.eastmoney.com/bbsj/")) + '" target="_blank" rel="noopener noreferrer">东方财富数据中心公开财报接口 ↗</a>（' + esc((m.periods || []).join(" / ")) + (m.updatedAt ? '；索引同步于 ' + esc(String(m.updatedAt).replace("T", " ").replace("Z", " UTC")) : '') + '；年报毛利率以营业收入为分母，年报净利率为归母口径）；核心业务与主营构成、最新报告期销售毛利率/销售净利率、分红方案及前五大股东/流通股东持仓占比由浏览器按需直连东方财富数据中心 F10 公开接口获取；6–12 个月前复权日 K 线按需直连腾讯证券公开接口获取。金额口径均为人民币，仅供参考，不构成投资建议。</p>')
       : isHk
-      ? ('<p class="note sc-footnote">数据来源声明：全港股名单来自港交所（HKEX' + (m.universeUpdatedAt ? '，同步于 ' + esc(String(m.universeUpdatedAt).slice(0, 10)) : '') + '）；年报现金流、资本开支、营收、归母净利润、利润率、ROE、资产负债与股息率汇编自 <a href="' + esc(safeUrl(m.sourceUrl || "https://emweb.securities.eastmoney.com/PC_HKF10/FinancialAnalysis/index")) + '" target="_blank" rel="noopener noreferrer">东方财富港股 F10 公开接口 ↗</a>（' + esc((m.periods || []).join(" / ")) + (m.updatedAt ? '；索引同步于 ' + esc(String(m.updatedAt).replace("T", " ").replace("Z", " UTC")) : '') + '；财报金额由东方财富按报告期汇率统一折算为人民币 CNY 便于跨财报币种公司横向比较，每股派息与行情报价为港元 HKD）；核心业务/产品构成、最新报告期利润率、分红记录及前五大主要股东持仓占比（默认按直接持股去重间接控制人重复披露）按需直连东方财富港股 F10 获取；6–12 个月前复权日 K 线按需直连腾讯证券公开接口获取。仅供参考，不构成投资建议。</p>')
+      ? ('<p class="note sc-footnote">数据来源声明：全港股名单来自港交所（HKEX' + (m.universeUpdatedAt ? '，同步于 ' + esc(String(m.universeUpdatedAt).slice(0, 10)) : '') + '）；年报现金流、资本开支、营收、归母净利润、利润率、ROE、资产负债与股息率汇编自 <a href="' + esc(safeUrl(m.sourceUrl || "https://emweb.securities.eastmoney.com/PC_HKF10/FinancialAnalysis/index")) + '" target="_blank" rel="noopener noreferrer">东方财富港股 F10 公开接口 ↗</a>（' + esc((m.periods || []).join(" / ")) + (m.updatedAt ? '；索引同步于 ' + esc(String(m.updatedAt).replace("T", " ").replace("Z", " UTC")) : '') + '；财报金额由东方财富按报告期汇率统一折算为人民币 CNY 便于跨财报币种公司横向比较，每股派息与行情报价为港元 HKD；未单列购建固定资产的港股不计算 FCF，并在展开项标注仅含无形资产开支）；核心业务/产品构成、最新报告期利润率、分红记录及前五大主要股东持仓占比（默认按直接持股去重间接控制人重复披露）按需直连东方财富港股 F10 获取；6–12 个月前复权日 K 线按需直连腾讯证券公开接口获取。仅供参考，不构成投资建议。</p>')
       : ('<p class="note sc-footnote">数据来源声明：全美股证券名单来自 NASDAQ Trader（NASDAQ / NYSE / AMEX' + (m.universeUpdatedAt ? '，同步于 ' + esc(String(m.universeUpdatedAt).slice(0, 10)) : '') + '）；年报现金流、营收、归母净利润、毛利、资产负债与研发费用直接提取自美国证监会 <a href="' + esc(safeUrl(m.sourceUrl || "https://www.sec.gov/edgar/sec-api-documentation")) + '" target="_blank" rel="noopener noreferrer">SEC EDGAR 官方 XBRL 接口 ↗</a>（' + esc((m.periods || []).join(" / ")) + (m.updatedAt ? '；索引同步于 ' + esc(String(m.updatedAt).replace("T", " ").replace("Z", " UTC")) : '') + '；缺毛利/负债字段按同财年营收减成本及资产减权益核验兜底）；SIC 分类与 10-K/20-F 原文按需直连 SEC Submissions 接口；核心业务/产品构成、最新报告期利润率、现金分红与 TTM 股息率、前五大 SEC 13F 机构/DEF 14A 主要股东持仓占比由浏览器按需直连东方财富美股 F10 公开接口获取；6–12 个月前复权日 K 线按需直连腾讯证券公开接口获取。金额口径均为美元，仅供参考，不构成投资建议。</p>');
 
     return '<div class="section-head sc-head">' +

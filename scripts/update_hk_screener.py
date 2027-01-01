@@ -63,7 +63,7 @@ FIELDS = [
     "rev", "revPrev", "revYoY",
     "ni", "gm", "nm", "roe",
     "cash", "assets", "liab", "eq", "dta",
-    "ind", "dpsHkd", "divRate", "orgType",
+    "ind", "dpsHkd", "divRate", "orgType", "capexPartial",
 ]
 
 _REQ_LOCK = threading.Lock()
@@ -229,8 +229,10 @@ def build_hk_rows(hk_items, main_rows, capex_rows, org_rows):
         if ind and code5 not in ind_map:
             ind_map[code5] = ind
 
-    # 2. 按 (code5, report_date) 汇总 CapEx（购建固定资产 + 购建无形资产及其他资产）
-    capex_map = {}
+    # 2. 按 (code5, report_date) 分别汇总「购建固定资产」与「购建无形资产及其他资产」
+    #    仅当存在「购建固定资产」单列披露时才计算完整 FCF；若仅含无形资产开支，置 fcf=None 并标记 capexPartial=1 避免高估 FCF
+    ppe_map = {}
+    intang_map = {}
     for r in capex_rows or []:
         if not isinstance(r, dict):
             continue
@@ -241,8 +243,12 @@ def build_hk_rows(hk_items, main_rows, capex_rows, org_rows):
         amt = num_or_none(r.get("AMOUNT"))
         if not rd or amt is None:
             continue
+        item_name = str(r.get("STD_ITEM_NAME") or "").strip()
         key = (code5, rd)
-        capex_map[key] = capex_map.get(key, 0.0) + abs(amt)
+        if item_name == "购建固定资产":
+            ppe_map[key] = ppe_map.get(key, 0.0) + abs(amt)
+        elif item_name == "购建无形资产及其他资产":
+            intang_map[key] = intang_map.get(key, 0.0) + abs(amt)
 
     # 3. 每只港股按 REPORT_DATE 保留最新完整年报（并保留次新年度作 revPrev 兜底）
     by_code = {}
@@ -264,6 +270,7 @@ def build_hk_rows(hk_items, main_rows, capex_rows, org_rows):
     ocf_neg = 0
     fcf_pos = 0
     fcf_neg = 0
+    capex_partial_cnt = 0
     fy_counts = {}
 
     for sym, code5, ex in hk_items:
@@ -276,8 +283,20 @@ def build_hk_rows(hk_items, main_rows, capex_rows, org_rows):
         prev_row = rd_map[sorted_rds[1]] if len(sorted_rds) >= 2 else None
 
         ocf = num_or_none(row.get("NETCASH_OPERATE"))
-        capex = capex_map.get((code5, rd_use))
-        fcf = (ocf - capex) if (ocf is not None and capex is not None) else None
+        key_rd = (code5, rd_use)
+        if key_rd in ppe_map:
+            capex = ppe_map[key_rd] + intang_map.get(key_rd, 0.0)
+            fcf = (ocf - capex) if ocf is not None else None
+            capex_partial = 0
+        elif key_rd in intang_map:
+            capex = intang_map[key_rd]
+            fcf = None
+            capex_partial = 1
+            capex_partial_cnt += 1
+        else:
+            capex = None
+            fcf = None
+            capex_partial = 0
 
         rev = num_or_none(row.get("OPERATE_INCOME"))
         rev_prev = num_or_none(row.get("OPERATE_INCOME_SQ"))
@@ -349,7 +368,7 @@ def build_hk_rows(hk_items, main_rows, capex_rows, org_rows):
             round_num(rev, 0), round_num(rev_prev, 0), rev_yoy,
             round_num(ni, 0), gm, nm, roe,
             round_num(cash, 0), round_num(assets, 0), round_num(liab, 0), round_num(eq, 0), dta,
-            ind, round_num(dps_hkd, 4) if dps_hkd is not None else None, round2(div_rate), org_type,
+            ind, round_num(dps_hkd, 4) if dps_hkd is not None else None, round2(div_rate), org_type, capex_partial,
         ]
         rows_out.append(rec)
 
@@ -373,6 +392,7 @@ def build_hk_rows(hk_items, main_rows, capex_rows, org_rows):
         "ocf_neg": ocf_neg,
         "fcf_pos": fcf_pos,
         "fcf_neg": fcf_neg,
+        "capex_partial": capex_partial_cnt,
     }
 
 
@@ -456,6 +476,7 @@ def build():
         "ocfNegativeCount": built["ocf_neg"],
         "fcfPositiveCount": built["fcf_pos"],
         "fcfNegativeCount": built["fcf_neg"],
+        "capexPartialCount": built["capex_partial"],
         "periods": built["periods"],
         "fields": FIELDS,
         "rows": rows_out,
@@ -466,7 +487,8 @@ def build():
     log(
         f"Wrote {OUT_PATH}: {len(rows_out)}/{len(hk_items)} HK companies "
         f"(OCF+={built['ocf_pos']}, OCF-={built['ocf_neg']}, "
-        f"FCF+={built['fcf_pos']}, FCF-={built['fcf_neg']}), {size_kb:.1f} KB, errors={FETCH_ERRORS}"
+        f"FCF+={built['fcf_pos']}, FCF-={built['fcf_neg']}, "
+        f"capexPartial={built['capex_partial']}), {size_kb:.1f} KB, errors={FETCH_ERRORS}"
     )
     return 0
 
