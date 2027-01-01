@@ -1,6 +1,6 @@
 {
- "updatedAt": "2026-12-31T20:56:08Z",
- "dataAsOf": "2026-12-31",
+ "updatedAt": "2027-01-01T02:06:14Z",
+ "dataAsOf": "2027-01-01",
  "stale": false,
  "lastError": null,
  "sources": {
@@ -12,12 +12,12 @@
   "usFilings": {
    "name": "SEC EDGAR 公告",
    "url": "https://www.sec.gov/edgar/searchedgar/companysearch",
-   "updatedAt": "2026-12-31T20:55:06Z"
+   "updatedAt": "2027-01-01T02:03:20Z"
   },
   "krNewsroom": {
    "name": "SK hynix Newsroom",
    "url": "https://news.skhynix.com/en/",
-   "updatedAt": "2026-12-31T20:56:08Z"
+   "updatedAt": "2027-01-01T02:06:14Z"
   }
  },
  "note": "按公司分类的财报档案。美股季度与全年核心财务数字直接取自 SEC EDGAR 官方 XBRL（data/sec_xbrl_core.json / data/sec_xbrl_shards/）与 SEC 公告；SK 海力士数字取自公司官方英文新闻中心（news.skhynix.com）。英文原文摘录附官网原件链接。",
