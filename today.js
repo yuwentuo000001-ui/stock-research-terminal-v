@@ -57,7 +57,8 @@
       hidden: {},
       moversFilter: "all",   // all | held | alert
       feedTicker: "ALL",     // ALL 或 ticker
-      hideRead: false
+      hideRead: false,
+      pulseCollapsed: false
     };
   }
 
@@ -83,6 +84,7 @@
       d.feedTicker = raw.feedTicker.trim();
     }
     d.hideRead = !!raw.hideRead;
+    d.pulseCollapsed = !!raw.pulseCollapsed;
     return d;
   }
 
@@ -160,6 +162,256 @@
   var macroState = { loaded: false, loading: false, events: [], error: "" };
   var secState = { loaded: false, loading: false, data: null, error: "" };
   var hostEl = null;
+
+  // ---------------------------------------------------------------- 全球市场风向标条（Market Pulse）
+  var PULSE_TTL_MS = 30000;
+  var PULSE_TIMEOUT_MS = 9000;
+  var PULSE_ITEMS = [
+    { id: ".SPX",     name: "标普 500",   shortName: "标普",   src: "cnbc",    dec: 2, summary: true },
+    { id: ".NDX",     name: "纳指 100",   shortName: "纳100",  src: "cnbc",    dec: 2, summary: true },
+    { id: ".SOX",     name: "费城半导体", shortName: "费半",   src: "cnbc",    dec: 2 },
+    { id: "hkHSI",    name: "恒生指数",   shortName: "恒指",   src: "tencent", dec: 2, delayed: true, summary: true },
+    { id: "hkHSTECH", name: "恒生科技",   shortName: "恒科",   src: "tencent", dec: 2, delayed: true },
+    { id: "sh000300", name: "沪深 300",   shortName: "沪深300", src: "tencent", dec: 2, delayed: false, summary: true },
+    { id: "US10Y",    name: "美债 10Y",   shortName: "10Y",    src: "cnbc",    dec: 2, kind: "yield", summary: true },
+    { id: ".VIX",     name: "VIX 恐慌",   shortName: "VIX",    src: "cnbc",    dec: 2, kind: "vix", summary: true },
+    { id: ".DXY",     name: "美元指数",   shortName: "美元",   src: "cnbc",    dec: 2 },
+    { id: "CNH=",     name: "离岸人民币", shortName: "CNH",    src: "cnbc",    dec: 4 }
+  ];
+  var PULSE_CNBC_SYMS = PULSE_ITEMS.filter(function (x) { return x.src === "cnbc"; }).map(function (x) { return x.id; });
+  var PULSE_TENCENT_KEYS = PULSE_ITEMS.filter(function (x) { return x.src === "tencent"; }).map(function (x) { return x.id; });
+  var pulseState = { items: {}, loading: false, at: 0, error: "" };
+  var pulseReqSeq = 0;
+
+  function parsePulseNum(v) {
+    if (v === null || v === undefined) return null;
+    var s = String(v).trim();
+    if (!s || s === "--" || s === "N/A") return null;
+    if (/^unch$/i.test(s)) return 0;
+    s = s.replace(/[,%\s]/g, "");
+    var n = Number(s);
+    return isFinite(n) ? n : null;
+  }
+
+  function parsePulseCnbc(json) {
+    var out = {};
+    var root = json && json.FormattedQuoteResult ? json.FormattedQuoteResult.FormattedQuote : null;
+    var list = Array.isArray(root) ? root : (root && typeof root === "object" ? [root] : []);
+    list.forEach(function (item) {
+      if (!item || !item.symbol) return;
+      var sym = String(item.symbol).trim().toUpperCase();
+      if (!sym || String(item.code) === "1") return;
+      var price = parsePulseNum(item.last);
+      if (!isNum(price)) return;
+      var prevClose = parsePulseNum(item.previous_day_closing);
+      var change = parsePulseNum(item.change);
+      var pct = parsePulseNum(item.change_pct);
+      if (!isNum(change) && isNum(prevClose)) change = price - prevClose;
+      if (!isNum(pct) && isNum(prevClose) && prevClose > 0 && isNum(change)) pct = (change / prevClose) * 100;
+      var mktStatus = String(item.curmktstatus || "").trim().toUpperCase();
+      out[sym] = {
+        price: price,
+        prevClose: prevClose,
+        change: isNum(change) ? change : 0,
+        pct: isNum(pct) ? pct : 0,
+        time: String(item.last_timedate || "").trim(),
+        mktStatus: mktStatus,
+        realTime: String(item.realTime || "").toLowerCase() === "true",
+        source: "cnbc"
+      };
+    });
+    return out;
+  }
+
+  function parsePulseTencent(text) {
+    var out = {};
+    String(text || "").split(";").forEach(function (line) {
+      var m = /v_([^=]+)="([^"]*)"/.exec(line);
+      if (!m) return;
+      var key = m[1].trim();
+      var f = m[2].split("~");
+      if (f.length < 33 || !f[3]) return;
+      var price = parsePulseNum(f[3]);
+      if (!isNum(price) || price <= 0) return;
+      var prevClose = parsePulseNum(f[4]);
+      var change = parsePulseNum(f[31]);
+      var pct = parsePulseNum(f[32]);
+      if (!isNum(change) && isNum(prevClose) && prevClose > 0) change = price - prevClose;
+      if (!isNum(pct) && isNum(prevClose) && prevClose > 0 && isNum(change)) pct = (change / prevClose) * 100;
+      var rawT = String(f[30] || "").trim();
+      var timeStr = rawT;
+      if (/^\d{14}$/.test(rawT)) {
+        timeStr = rawT.slice(4, 6) + "-" + rawT.slice(6, 8) + " " + rawT.slice(8, 10) + ":" + rawT.slice(10, 12);
+      }
+      out[key] = {
+        price: price,
+        prevClose: prevClose,
+        change: isNum(change) ? change : 0,
+        pct: isNum(pct) ? pct : 0,
+        time: timeStr,
+        mktStatus: "",
+        realTime: key.indexOf("sh") === 0 || key.indexOf("sz") === 0 || key.indexOf("bj") === 0,
+        source: "tencent"
+      };
+    });
+    return out;
+  }
+
+  function pulseFetchWithTimeout(url, parseFn) {
+    var ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+    var timer = null;
+    var timeout = new Promise(function (_, rej) {
+      timer = setTimeout(function () { if (ctrl) ctrl.abort(); rej(new Error("超时")); }, PULSE_TIMEOUT_MS);
+    });
+    var opts = ctrl ? { signal: ctrl.signal, cache: "no-store" } : { cache: "no-store" };
+    var req = fetch(url, opts).then(function (r) {
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      return parseFn(r);
+    });
+    return Promise.race([req, timeout]).then(
+      function (v) { clearTimeout(timer); return v; },
+      function (e) { clearTimeout(timer); throw e; }
+    );
+  }
+
+  function ensureMarketPulse(force) {
+    var now = Date.now();
+    if (!force && pulseState.loading) return;
+    if (!force && pulseState.at && now - pulseState.at < PULSE_TTL_MS && Object.keys(pulseState.items).length) return;
+    var seq = ++pulseReqSeq;
+    pulseState.loading = true;
+    pulseState.error = "";
+    if (force) redrawIfActive();
+
+    var cnbcUrl = "https://quote.cnbc.com/quote-html-webservice/restQuote/symbolType/symbol?symbols=" +
+      encodeURIComponent(PULSE_CNBC_SYMS.join("|")) +
+      "&requestMethod=itv&noform=1&partnerId=2&fund=1&exthrs=1&output=json&events=1";
+    var tencentUrl = "https://qt.gtimg.cn/q=" + PULSE_TENCENT_KEYS.join(",");
+
+    var pCnbc = pulseFetchWithTimeout(cnbcUrl, function (r) { return r.json(); })
+      .then(function (j) { return { ok: true, map: parsePulseCnbc(j) }; })
+      .catch(function (e) { return { ok: false, map: {}, err: e }; });
+
+    var pTencent = pulseFetchWithTimeout(tencentUrl, function (r) { return r.arrayBuffer(); })
+      .then(function (buf) {
+        var text = typeof TextDecoder !== "undefined" ? new TextDecoder("gbk").decode(buf) : "";
+        return { ok: true, map: parsePulseTencent(text) };
+      })
+      .catch(function (e) { return { ok: false, map: {}, err: e }; });
+
+    Promise.all([pCnbc, pTencent]).then(function (results) {
+      if (seq !== pulseReqSeq) return;
+      var next = Object.assign({}, pulseState.items);
+      var anyOk = false;
+      var failedSrcs = [];
+      results.forEach(function (res, idx) {
+        if (res.ok && res.map && Object.keys(res.map).length) {
+          anyOk = true;
+          Object.keys(res.map).forEach(function (k) { next[k] = res.map[k]; });
+        } else {
+          failedSrcs.push(idx === 0 ? "美股/宏源" : "港A指数");
+        }
+      });
+      pulseState.loading = false;
+      if (anyOk) {
+        pulseState.items = next;
+        pulseState.at = Date.now();
+        pulseState.error = failedSrcs.length ? ("部分源暂不可用：" + failedSrcs.join("、")) : "";
+      } else {
+        pulseState.error = "市场风向标加载失败，请稍后重试";
+      }
+      redrawIfActive();
+    });
+  }
+
+  function fmtPulseVal(item, q) {
+    if (!q || !isNum(q.price)) return "—";
+    if (item.kind === "yield") return q.price.toFixed(2) + "%";
+    if (item.dec === 4) return q.price.toFixed(4);
+    return q.price >= 1000
+      ? q.price.toLocaleString("en-US", { minimumFractionDigits: item.dec, maximumFractionDigits: item.dec })
+      : q.price.toFixed(item.dec);
+  }
+
+  function fmtPulseDelta(item, q) {
+    if (!q) return { text: "—", cls: "" };
+    if (item.kind === "yield") {
+      if (!isNum(q.change)) return { text: "—", cls: "" };
+      var bp = q.change * 100;
+      if (Math.abs(bp) < 0.05) return { text: "0.0bp", cls: "" };
+      return {
+        text: (bp > 0 ? "+" : "−") + Math.abs(bp).toFixed(1) + "bp",
+        cls: bp > 0 ? "up" : "down"
+      };
+    }
+    if (!isNum(q.pct)) return { text: "—", cls: "" };
+    if (Math.abs(q.pct) < 0.005) return { text: "0.00%", cls: "" };
+    return {
+      text: (q.pct > 0 ? "+" : "−") + Math.abs(q.pct).toFixed(2) + "%",
+      cls: q.pct > 0 ? "up" : "down"
+    };
+  }
+
+  function pulseBadgeMeta(item, q) {
+    if (!q) return { text: "", cls: "" };
+    if (item.src === "tencent") {
+      return item.delayed ? { text: "延15分", cls: "is-delay" } : { text: "实时", cls: "is-live" };
+    }
+    if (q.mktStatus === "CLOSED") return { text: "休市", cls: "is-closed" };
+    return q.realTime ? { text: "实时", cls: "is-live" } : { text: "延迟", cls: "is-delay" };
+  }
+
+  function renderMarketPulse() {
+    var hasAny = Object.keys(pulseState.items).length > 0;
+    var collapsed = !!prefs.pulseCollapsed;
+    var clock = pulseState.at ? fmtBjClock(pulseState.at) : "";
+    var metaTxt = pulseState.loading && !hasAny
+      ? "正在拉取全球核心指数与债汇…"
+      : (clock ? ("更新 " + clock + " · CNBC实时 / 港股延15分") : "全球核心股指 · 利率 · 波动 · 汇率");
+    if (pulseState.error) metaTxt += " · " + pulseState.error;
+
+    var head = '<div class="td-pulse-head">' +
+      '<div class="td-pulse-title-grp">' +
+        '<span class="td-pulse-title">市场风向标</span>' +
+        '<span class="td-pulse-meta muted">' + esc(metaTxt) + "</span>" +
+      "</div>" +
+      '<div class="td-pulse-acts">' +
+        '<button type="button" class="btn td-mini-btn" data-td-refresh-pulse="1"' + (pulseState.loading ? " disabled" : "") + ">" + (pulseState.loading ? "刷新中…" : "刷新") + "</button>" +
+        '<button type="button" class="btn td-mini-btn" data-td-toggle-pulse="1" aria-expanded="' + (!collapsed) + '">' + (collapsed ? "展开" : "收起") + "</button>" +
+      "</div>" +
+    "</div>";
+
+    var body = "";
+    if (collapsed) {
+      var sumItems = PULSE_ITEMS.filter(function (it) { return it.summary; });
+      body = '<div class="td-pulse-mini">' + sumItems.map(function (it) {
+        var q = pulseState.items[it.id];
+        var d = fmtPulseDelta(it, q);
+        return '<span class="td-pulse-chip">' +
+          '<span class="td-pulse-chip-name">' + esc(it.shortName) + "</span>" +
+          '<b class="td-pulse-chip-val">' + esc(fmtPulseVal(it, q)) + "</b>" +
+          '<span class="td-pulse-chip-chg ' + d.cls + '">' + esc(d.text) + "</span>" +
+        "</span>";
+      }).join("") + "</div>";
+    } else {
+      body = '<div class="td-pulse-grid" role="list" aria-label="全球市场风向标">' + PULSE_ITEMS.map(function (it) {
+        var q = pulseState.items[it.id];
+        var d = fmtPulseDelta(it, q);
+        var b = pulseBadgeMeta(it, q);
+        var tip = it.name + " (" + it.id + ")" + (q && q.time ? " · " + q.time : "");
+        return '<div class="td-pulse-card' + (d.cls ? " is-" + d.cls : "") + '" role="listitem" title="' + esc(tip) + '">' +
+          '<div class="td-pulse-top">' +
+            '<span class="td-pulse-name">' + esc(it.name) + "</span>" +
+            (b.text ? '<span class="td-pulse-tag ' + b.cls + '">' + esc(b.text) + "</span>" : "") +
+          "</div>" +
+          '<div class="td-pulse-val">' + esc(fmtPulseVal(it, q)) + "</div>" +
+          '<div class="td-pulse-chg ' + d.cls + '">' + esc(d.text) + "</div>" +
+        "</div>";
+      }).join("") + "</div>";
+    }
+
+    return '<section class="card td-pulse' + (collapsed ? " is-collapsed" : "") + '" aria-label="全球市场风向标">' + head + body + "</section>";
+  }
 
   function safeUrl(u) {
     if (SD.safeUrl) return SD.safeUrl(u);
@@ -458,6 +710,7 @@
         window.StockLiveQuotes.ensure(tickers);
       }
     }
+    ensureMarketPulse(!!force);
   }
 
   // ---------------------------------------------------------------- 数据聚合计算
@@ -1110,6 +1363,7 @@
 
     return '<div class="td-wrap">' +
       hero +
+      renderMarketPulse() +
       renderSettingsPanel() +
       hiddenNotice +
       staleBanner +
@@ -1225,13 +1479,25 @@
       "[data-td-event],[data-td-stock],[data-td-tab],[data-td-jump],[data-td-retry-macro],[data-td-retry-sec]," +
       "[data-td-toggle-settings],[data-td-reset-prefs],[data-td-move-preset],[data-td-day-preset]," +
       "[data-td-sec-top],[data-td-sec-up],[data-td-sec-down],[data-td-mfilter],[data-td-fticker]," +
-      "[data-td-refresh-quotes],[data-td-read-toggle],[data-td-toggle-hideread],[data-td-clear-read]"
+      "[data-td-refresh-quotes],[data-td-refresh-pulse],[data-td-toggle-pulse]," +
+      "[data-td-read-toggle],[data-td-toggle-hideread],[data-td-clear-read]"
     ) : null;
     if (clearReadArmed && (!t || !t.hasAttribute("data-td-clear-read"))) {
       disarmClearRead();
       if (!t) { redrawIfActive(); return; }
     }
     if (!t) return;
+
+    if (t.hasAttribute("data-td-refresh-pulse")) {
+      ensureMarketPulse(true);
+      return;
+    }
+    if (t.hasAttribute("data-td-toggle-pulse")) {
+      prefs.pulseCollapsed = !prefs.pulseCollapsed;
+      savePrefs();
+      redrawIfActive();
+      return;
+    }
 
     if (t.hasAttribute("data-td-jump")) {
       var secKey = t.getAttribute("data-td-jump");
@@ -1449,6 +1715,10 @@
   window.StockToday = {
     mount: mount,
     getPrefs: function () { return sanitizePrefs(prefs); },
+    parsePulseCnbc: parsePulseCnbc,
+    parsePulseTencent: parsePulseTencent,
+    fmtPulseDelta: fmtPulseDelta,
+    pulseItems: PULSE_ITEMS,
     refresh: function () {
       if (SD.invalidateJsonCache) {
         ["data/sec_filings.json", "data/stocks.json", "data/fomc.json", "data/nfp.json", "data/cpi.json", "data/pce.json"].forEach(function (p) {

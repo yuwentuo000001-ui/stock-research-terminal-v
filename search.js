@@ -1579,12 +1579,15 @@
       var isKr = m.market === "KR" || /\.K[SQ]$/i.test(m.symbol || "");
       var isCn = m.market === "CN" || /\.(SS|SZ|BJ)$/i.test(m.symbol || "");
       var local = null;
+      var kxHost = $("#kx-host");
       // [FIX-H3] 补齐非默认韩股与 A 股的 market/currency 映射
-      window.StockKline.mount($("#kx-host"), {
+      window.StockKline.mount(kxHost, {
         market: m.market === "HK" ? "HK" : isCn ? "CN" : isKr ? "KR" : "US", symbol: m.symbol, ex: m.ex,
         currency: m.market === "HK" ? "HKD" : isCn ? "CNY" : isKr ? "KRW" : "USD", name: s.name, local: local,
+        events: SD.extractEarningsEvents ? SD.extractEarningsEvents(s) : [],
         tvUrl: "https://www.tradingview.com/chart/?symbol=" + encodeURIComponent(s.tvSymbol)
       });
+      if (SD.enrichKlineEvents) SD.enrichKlineEvents(kxHost, s);
     }
     if (mounts.indexOf("dyn-news") >= 0) loadDynNews(s, false);
 

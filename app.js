@@ -1190,6 +1190,100 @@
     return { html: h, hover: null, tv: false, kline: true };
   }
 
+  var earningsArchiveCache = null;
+
+  function parseYmdDay(s) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(s || "").trim());
+    if (!m) return NaN;
+    return Math.floor(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])) / 86400000);
+  }
+
+  function extractEarningsEvents(s, archiveData) {
+    var tk = String((s && (s.ticker || s.symbol)) || "").trim().toUpperCase();
+    var arc = archiveData || earningsArchiveCache;
+    var out = [];
+    // 1. 优先使用 data/earnings_archive.json，按财季 period 去重并优先取实际发布日（8-K / 新闻稿 > 10-Q/10-K）
+    if (arc && Array.isArray(arc.companies) && tk) {
+      var comp = null;
+      for (var i = 0; i < arc.companies.length; i++) {
+        if (String(arc.companies[i].symbol || "").toUpperCase() === tk) { comp = arc.companies[i]; break; }
+      }
+      if (comp && Array.isArray(comp.reports)) {
+        var byPeriod = {};
+        comp.reports.forEach(function (rep) {
+          var fd = String(rep && rep.filingDate || "").trim().slice(0, 10);
+          if (!/^\d{4}-\d{2}-\d{2}$/.test(fd)) return;
+          var per = String(rep.period || fd).trim();
+          var fm = String(rep.form || "").trim();
+          var prio = (fm === "8-K" || /新闻稿/.test(fm)) ? 2 : 1;
+          var cur = byPeriod[per];
+          if (!cur || prio > cur.prio || (prio === cur.prio && fd < cur.ev.date)) {
+            byPeriod[per] = {
+              prio: prio,
+              ev: { date: fd, label: String(rep.period || "").trim(), form: fm, title: String(rep.headlineZh || "").trim() }
+            };
+          }
+        });
+        Object.keys(byPeriod).forEach(function (p) { out.push(byPeriod[p].ev); });
+      }
+    }
+    // 2. 补充 stocks.json 中 secFilings.filings（8-K Item 2.02 业绩公告与 10-Q/10-K/20-F）
+    if (s && s.secFilings && Array.isArray(s.secFilings.filings)) {
+      var secList = [];
+      s.secFilings.filings.forEach(function (row) {
+        if (!Array.isArray(row) || row.length < 2) return;
+        var fm = String(row[0] || "").trim().toUpperCase();
+        var fd = String(row[1] || "").trim().slice(0, 10);
+        var items = String(row[5] || "");
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(fd)) return;
+        var isEarn8k = fm === "8-K" && /(^|,)2\.02(,|$)/.test(items.replace(/\s+/g, ""));
+        var isPeriodic = fm === "10-Q" || fm === "10-K" || fm === "20-F" || fm === "40-F";
+        if (!isEarn8k && !isPeriodic) return;
+        secList.push({
+          date: fd,
+          label: isEarn8k ? "业绩公告" : (fm === "10-K" || fm === "20-F" || fm === "40-F" ? "年报" : "季报"),
+          form: fm,
+          title: "",
+          is8k: isEarn8k
+        });
+      });
+      // 若已有同季 8-K 业绩日或档案日，过滤紧随其后 10 天内的 10-Q/10-K 避免重复打点
+      var anchorDays = out.map(function (e) { return parseYmdDay(e.date); }).concat(
+        secList.filter(function (x) { return x.is8k; }).map(function (x) { return parseYmdDay(x.date); })
+      );
+      secList.forEach(function (item) {
+        var d = parseYmdDay(item.date);
+        var dup = out.some(function (e) { return Math.abs(parseYmdDay(e.date) - d) <= 3; });
+        if (dup) return;
+        if (!item.is8k && anchorDays.some(function (ad) { return d >= ad && d - ad <= 10; })) return;
+        out.push({ date: item.date, label: item.label, form: item.form, title: "" });
+      });
+    }
+    // 3. 若有最新 reportDate 且尚未被覆盖（例如无 SEC 公告的韩股），补充该日期
+    if (s && s.reportDate && /^\d{4}-\d{2}-\d{2}$/.test(String(s.reportDate).trim().slice(0, 10))) {
+      var rd = String(s.reportDate).trim().slice(0, 10);
+      var rdDay = parseYmdDay(rd);
+      if (!out.some(function (e) { return Math.abs(parseYmdDay(e.date) - rdDay) <= 3; })) {
+        out.push({ date: rd, label: String(s.latestQuarter || "最新财报"), form: "", title: "" });
+      }
+    }
+    return out;
+  }
+
+  function enrichKlineEvents(host, s) {
+    if (!host || !s || !window.StockKline || typeof window.StockKline.setEvents !== "function") return;
+    if (earningsArchiveCache) {
+      window.StockKline.setEvents(host, extractEarningsEvents(s, earningsArchiveCache));
+      return;
+    }
+    fetchJson("data/earnings_archive.json").then(function (arc) {
+      if (arc && typeof arc === "object") earningsArchiveCache = arc;
+      if (host.isConnected && window.StockKline && typeof window.StockKline.setEvents === "function") {
+        window.StockKline.setEvents(host, extractEarningsEvents(s, earningsArchiveCache));
+      }
+    }).catch(function () {});
+  }
+
   function klineSourceFor(s) {
     var t = String(s.ticker || "").toUpperCase();
     var kr = /\.K[SQ]$/.test(t);
@@ -1205,6 +1299,7 @@
       currency: s.currency || (cn ? "CNY" : hk ? "HKD" : kr ? "KRW" : "USD"),
       name: s.name || t,
       local: { daily: s.ohlcv || [], weekly: s.weekly || [] },
+      events: extractEarningsEvents(s, earningsArchiveCache),
       tvUrl: "https://www.tradingview.com/chart/?symbol=" + encodeURIComponent(tvSymbolOf(s))
     };
   }
@@ -1615,7 +1710,11 @@
     if (window.StockDashHooks && window.StockDashHooks.afterRender) window.StockDashHooks.afterRender(dynInfo ? dynInfo.s : null, dynInfo ? dynInfo.info : null);
     dynInfo = null;
     if (tvStock) mountAdvancedChart(tvStock);
-    if (kxStock && window.StockKline) window.StockKline.mount($("#kx-host"), klineSourceFor(kxStock));
+    if (kxStock && window.StockKline) {
+      var kxHost = $("#kx-host");
+      window.StockKline.mount(kxHost, klineSourceFor(kxStock));
+      enrichKlineEvents(kxHost, kxStock);
+    }
   }
 
   // ---------------------------------------------------------------- interactions
@@ -2098,7 +2197,9 @@
     staleItems: getStaleItems,
     refreshLiveNow: refreshLiveNow,
     fetchJson: fetchJson,
-    invalidateJsonCache: invalidateJsonCache
+    invalidateJsonCache: invalidateJsonCache,
+    extractEarningsEvents: extractEarningsEvents,
+    enrichKlineEvents: enrichKlineEvents
   };
 
   // ---------------------------------------------------------------- boot

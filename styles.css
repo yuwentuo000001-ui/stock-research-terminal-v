@@ -1945,3 +1945,213 @@ html[data-theme="dark"] .td-tag-warn { color: #fbbf24; }
   }
   .td-cfg-custom input { width: 68px; }
 }
+
+/* ---------- 市场风向标条（Market Pulse） ---------- */
+.td-pulse {
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.td-pulse.is-collapsed { gap: 8px; padding: 10px 14px; }
+.td-pulse-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.td-pulse-title-grp {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.td-pulse-title {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--text);
+  white-space: nowrap;
+}
+.td-pulse-meta { font-size: 11.5px; }
+.td-pulse-acts { display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; }
+.td-pulse-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+}
+.td-pulse-card {
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--surface-2);
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  transition: border-color .15s ease;
+}
+.td-pulse-card.is-up { border-left: 2.5px solid var(--up); }
+.td-pulse-card.is-down { border-left: 2.5px solid var(--down); }
+.td-pulse-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+.td-pulse-name {
+  font-size: 12px;
+  color: var(--text-2);
+  font-weight: 550;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.td-pulse-tag {
+  font-size: 10px;
+  line-height: 15px;
+  padding: 0 5px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  color: var(--text-3);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.td-pulse-tag.is-live {
+  color: var(--up);
+  border-color: color-mix(in srgb, var(--up) 35%, transparent);
+  background: color-mix(in srgb, var(--up) 10%, transparent);
+}
+.td-pulse-tag.is-delay { color: var(--text-3); }
+.td-pulse-val {
+  font-size: 15px;
+  font-weight: 750;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+.td-pulse-chg {
+  font-size: 12px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-3);
+}
+.td-pulse-mini {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.td-pulse-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+.td-pulse-chip-name { color: var(--text-2); }
+.td-pulse-chip-val { color: var(--text); font-weight: 700; }
+.td-pulse-chip-chg { font-weight: 600; color: var(--text-3); }
+@media (max-width: 960px) {
+  .td-pulse-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@media (max-width: 767px) {
+  .td-pulse-grid {
+    display: flex;
+    overflow-x: auto;
+    gap: 8px;
+    padding-bottom: 4px;
+    scroll-snap-type: x proximity;
+    -webkit-overflow-scrolling: touch;
+  }
+  .td-pulse-card {
+    flex: 0 0 132px;
+    scroll-snap-align: start;
+  }
+  .td-pulse-mini {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding-bottom: 2px;
+    -webkit-overflow-scrolling: touch;
+  }
+}
+
+/* ---------- K 线持仓成本线与财报日叠加 ---------- */
+.kx-aux-toggles {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.kx-tog-btn {
+  appearance: none;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-2);
+  font: inherit;
+  font-size: 12px;
+  line-height: 1;
+  padding: 6px 9px;
+  border-radius: 7px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background .15s, border-color .15s, color .15s;
+}
+.kx-tog-btn:hover { border-color: var(--accent); color: var(--text); }
+.kx-tog-btn.is-on {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 600;
+}
+.kx-dot-dash {
+  width: 12px;
+  height: 0;
+  border-top: 2px dashed var(--c2);
+  background: transparent;
+}
+.kx-iv-cost em {
+  font-style: normal;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.kx-r-ev {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  margin-top: 5px;
+}
+.kx-ev-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11.5px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: var(--accent-soft);
+  border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
+  color: var(--text);
+  line-height: 1.4;
+}
+.kx-ev-pill i {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 15px;
+  height: 15px;
+  border-radius: 4px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-style: normal;
+  font-size: 10px;
+  font-weight: 750;
+  flex-shrink: 0;
+}
+.kx-ev-marker.is-active rect {
+  fill: var(--accent);
+}
+.kx-ev-marker.is-active text {
+  fill: var(--on-accent);
+}
+
