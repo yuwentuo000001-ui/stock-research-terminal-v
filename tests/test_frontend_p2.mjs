@@ -1541,6 +1541,97 @@ test("compare.js normalizes US/HK/CN tickers, enforces 4-peer cap, parses Tencen
   assert.ok(Math.abs(norm.series[1].totalReturnPct - 20) < 1e-6);
 });
 
+test("portfolio.js records daily snapshots, protects manual snapshots, builds equity curve with benchmark alpha & max drawdown, and syncs snapshots in v2 pack", () => {
+  const src = read("portfolio.js");
+  const storage = makeStorage();
+  const win = {
+    StockDash: {
+      state: {
+        view: "overview",
+        stocks: [{ ticker: "NVDA", name: "英伟达", currency: "USD", price: 150, dayPct: 1.5 }],
+        data: { fxRates: { USDHKD: 7.8, USDCNY: 7.0, USDKRW: 1350, updatedAt: "2027-01-01T10:00:00+08:00" } }
+      },
+      findStock(tk) { return this.state.stocks.find((x) => x.ticker === tk) || null; },
+      baseStockMap() { return {}; },
+      bjToday() { return "2027-01-04"; },
+      render() {}
+    },
+    localStorage: storage,
+    document: { addEventListener() {}, querySelector() { return null; }, getElementById() { return null; } },
+    TextEncoder,
+    TextDecoder,
+    btoa: (s) => Buffer.from(s, "binary").toString("base64"),
+    atob: (s) => Buffer.from(s, "base64").toString("binary"),
+    Intl
+  };
+  win.window = win;
+  vm.runInContext(src, vm.createContext(win));
+  const P = win.StockPortfolio;
+
+  // 1. 持仓 + 现金渲染总览时自动记录当日快照（100*150 + 5000 = 20,000 USD）
+  assert.equal(P.set("NVDA", { shares: 100, avgCost: 120, currency: "USD" }), true);
+  assert.equal(P.setCashMap({ USD: 5000, HKD: 0, CNY: 0, KRW: 0 }), true);
+  const html1 = P.renderOverviewPanel();
+  assert.ok(html1.includes("组合净值曲线") && html1.includes("已记录 1 天"), "should auto-record today's snapshot on overview render");
+  const snaps1 = P.getSnapshots();
+  assert.equal(snaps1.length, 1);
+  assert.equal(snaps1[0].date, "2027-01-04");
+  assert.equal(snaps1[0].totalAssets, 20000);
+  assert.equal(snaps1[0].usdAssets, 20000);
+
+  // 2. 手动补录历史快照（含跨币种 CNY 快照），再确认当日手动快照不会被自动快照覆盖
+  assert.equal(P.upsertSnapshot({ date: "2026-12-28", baseCur: "USD", totalAssets: 16000, manual: true }), true);
+  assert.equal(P.upsertSnapshot({ date: "2026-12-31", baseCur: "CNY", totalAssets: 168000, manual: true }), true); // 168000/7 = 24000 USD (峰值)
+  assert.equal(P.upsertSnapshot({ date: "2027-01-02", baseCur: "USD", totalAssets: 18000, manual: true }), true); // 回撤 (18000-24000)/24000 = -25%
+  assert.equal(P.upsertSnapshot({ date: "2027-01-04", baseCur: "USD", totalAssets: 20800, manual: true }), true); // 手动覆盖今日
+  // 再次渲染总览，今日手动快照应受保护不被改回 20000
+  const html2 = P.renderOverviewPanel();
+  const todaySnap = P.getSnapshots().find((s) => s.date === "2027-01-04");
+  assert.equal(todaySnap.totalAssets, 20800, "manual snapshot for today must not be overwritten by auto snapshot");
+  assert.equal(todaySnap.manual, true);
+  assert.ok(html2.includes('<svg class="pf-curve-svg"'), "overview should render SVG equity curve when >= 2 snapshots exist");
+
+  // 3. 净值曲线数学验证：USD 统一归一化（不受 CNY 展示切换影响）、最大回撤、7日回溯对齐基准与 Alpha
+  const benchBars = [
+    { date: "2026-12-28", close: 500 },
+    { date: "2026-12-31", close: 525 }, // +5%
+    // 故意空缺 2027-01-02（周六），验证向前回溯到 2026-12-31（2天 <= 7天）
+    { date: "2027-01-04", close: 550 }  // +10%
+  ];
+  const curve = P.buildEquityCurve(P.getSnapshots(), benchBars);
+  assert.equal(curve.useUsd, true);
+  assert.equal(curve.count, 4);
+  assert.equal(curve.points[0].portPct, 0);
+  // 起点 16000 -> 终点 20800 => +30.0%
+  assert.ok(Math.abs(curve.portReturn - 30) < 1e-6, "portfolio return should be +30%");
+  // 基准 500 -> 550 => +10.0%，Alpha = +20.0%
+  assert.ok(Math.abs(curve.benchReturn - 10) < 1e-6, "benchmark return should be +10%");
+  assert.ok(Math.abs(curve.alpha - 20) < 1e-6, "alpha should be +20%");
+  // 2027-01-02 周末应回溯匹配到 2026-12-31 (close=525 => +5%)
+  assert.ok(Math.abs(curve.points[2].benchPct - 5) < 1e-6, "weekend snapshot should snap back to prior trading bar within 7 days");
+  // 最大回撤：24000 -> 18000 => -25%
+  assert.ok(Math.abs(curve.maxDrawdown - (-25)) < 1e-6, "max drawdown should be -25%");
+
+  // 4. 切换基准 & 删除快照 & v2 配置码往返同步快照
+  assert.equal(P.setBenchmark("HSI"), true);
+  assert.equal(P.getMeta().bench, "HSI");
+  assert.equal(P.removeSnapshot("2027-01-02"), true);
+  assert.equal(P.getSnapshots().length, 3);
+
+  const pack = { v: 2, p: P.exportData(), m: P.exportMeta() };
+  assert.equal(pack.m.snaps.length, 3);
+  assert.equal(pack.m.bench, "HSI");
+  // 模拟清空后导入
+  P.removeSnapshot("2026-12-28");
+  P.removeSnapshot("2026-12-31");
+  P.removeSnapshot("2027-01-04");
+  assert.equal(P.getSnapshots().length, 0);
+  const imp = P.importData(pack, "replace");
+  assert.equal(imp.ok, true);
+  assert.equal(P.getSnapshots().length, 3);
+  assert.equal(P.getMeta().bench, "HSI");
+});
+
 
 
 
