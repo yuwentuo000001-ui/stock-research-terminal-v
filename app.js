@@ -902,6 +902,21 @@
       : "高频刷新：关（60秒）";
     return '<button type="button" class="lq-fast-btn' + (on ? " on" : "") + '" data-action="toggle-live-fast" aria-pressed="' + on + '" title="切换美股/A股交易时段 10 秒高频自动刷新（休市或切后台自动降频/暂停）">' + esc(label) + "</button>";
   }
+  function wsToggleBtnHtml() {
+    var LQ = window.StockLiveQuotes;
+    if (!LQ || typeof LQ.getWsState !== "function") return "";
+    var st = LQ.getWsState();
+    var cls = "lq-fast-btn";
+    var label = "逐笔直连（<1秒）：配置 Key";
+    if (st.configured) {
+      if (st.status === "connected") { cls += " on"; label = "逐笔直连：已连接"; }
+      else if (st.status === "connecting") { label = "逐笔直连：连接中…"; }
+      else if (st.status === "error") { cls += " err"; label = "逐笔直连：异常（已降级）"; }
+      else { label = "逐笔直连：待机"; }
+    }
+    var tip = st.error ? ("Finnhub WebSocket 异常：" + st.error) : "配置个人 Finnhub 免费 API Key，开启美股 <1 秒逐笔实时推送（仅存本机浏览器）";
+    return '<button type="button" class="' + cls + '" data-action="open-finnhub-modal" aria-haspopup="dialog" title="' + esc(tip) + '">' + esc(label) + "</button>";
+  }
   function extLineHtml(ext, cur, showVol) {
     if (!ext || !isNum(ext.price)) return "";
     var badgeCls = ext.type === "POST_MKT" ? "lq-ext-badge lq-ext-post" : "lq-ext-badge lq-ext-pre";
@@ -963,12 +978,12 @@
     if (st.pending.length && !st.live.length) txt = "正在获取实时行情，当前先显示收盘快照（Yahoo Finance）…";
     else if (!st.live.length) txt = (st.error ? "行情获取失败（" + esc(st.error) + "）" : "未取得实时报价") + "，当前全部显示收盘快照（Yahoo Finance）。";
     else {
-      txt = "实时行情 " + st.live.length + " 只（美股常规+盘前盘后优先 CNBC 实时源、腾讯兜底；A股腾讯实时；港股约延迟15分钟）";
+      txt = "实时行情 " + st.live.length + " 只（美股优先 Finnhub 逐笔/CNBC 实时源、腾讯兜底；A股腾讯实时；港股约延迟15分钟）";
       if (st.snap.length) txt += "；" + st.snap.length + " 只沿用收盘快照（Yahoo Finance）：" + esc(st.snap.join("、"));
       if (st.pending.length) txt += "；" + st.pending.length + " 只报价获取中";
       txt += "。";
     }
-    return '<div class="lq-status" id="lq-status" role="status"><span>' + txt + "</span>" + fastToggleBtnHtml() + "</div>";
+    return '<div class="lq-status" id="lq-status" role="status"><span>' + txt + "</span>" + fastToggleBtnHtml() + wsToggleBtnHtml() + "</div>";
   }
 
   function sortVal(s, key) {
@@ -1144,7 +1159,7 @@
     if (!unsupported) {
       h += '<div class="controls price-mode">' + seg("priceMode", tv ? "tv" : "kline", [["kline", "交互 K 线"], ["tv", "TradingView"]]) +
         '<span class="muted small">' + (tv ? "TradingView K 线（" + esc(tvSymbolOf(s)) + "），已隐藏图内图例" : "原生交互 K 线：读数栏位于图表上方，不遮挡 K 线；拖动可逐根查看") + "</span>" +
-        '<span data-live-fast-slot="1">' + fastToggleBtnHtml() + "</span></div>";
+        '<span data-live-fast-slot="1">' + fastToggleBtnHtml() + wsToggleBtnHtml() + "</span></div>";
     }
     var sq = resolvedStockQuote(s);
     var extCard = sq.ext && isNum(sq.ext.price)
@@ -1441,7 +1456,7 @@
       }
     }
     var fEl = document.querySelector('[data-live-fast-slot="1"]');
-    if (fEl) fEl.innerHTML = fastToggleBtnHtml();
+    if (fEl) fEl.innerHTML = fastToggleBtnHtml() + wsToggleBtnHtml();
   }
 
   function subModules() {
@@ -1685,6 +1700,7 @@
         }
         return;
       }
+      else if (t.getAttribute("data-action") === "open-finnhub-modal") { openFinnhubModal(); return; }
       else if (t.hasAttribute("data-collapse")) { var m = t.getAttribute("data-collapse"); state.collapsed[m] = !state.collapsed[m]; }
       else if (t.hasAttribute("data-move")) { moveBy(t.getAttribute("data-move"), Number(t.getAttribute("data-dir"))); }
       else if (t.hasAttribute("data-news")) { state.newsFilter = t.getAttribute("data-news"); }
@@ -1917,6 +1933,106 @@
     if (!document.querySelector(".earn-modal:not([hidden])")) document.documentElement.classList.remove("earn-lock");
     if (wlLastFocus && wlLastFocus.focus) try { wlLastFocus.focus({ preventScroll: true }); } catch (e) {}
     wlLastFocus = null;
+  }
+
+  // ---------------------------------------------------------------- Finnhub WebSocket API Key 配置弹窗
+  var fhModalEl = null;
+  var fhLastFocus = null;
+  var fhMsg = { text: "", kind: "" };
+
+  function ensureFinnhubModal() {
+    if (fhModalEl) return fhModalEl;
+    fhModalEl = document.createElement("div");
+    fhModalEl.className = "earn-modal";
+    fhModalEl.id = "fh-modal";
+    fhModalEl.hidden = true;
+    document.body.appendChild(fhModalEl);
+    fhModalEl.addEventListener("click", function (e) {
+      if (e.target.hasAttribute("data-fh-close") || (e.target.closest && e.target.closest("[data-fh-close]"))) {
+        closeFinnhubModal();
+        return;
+      }
+      if (e.target.closest && e.target.closest("[data-fh-save]")) {
+        var inp = $("#fh-key-input", fhModalEl);
+        var val = inp ? String(inp.value || "").trim() : "";
+        if (!val) {
+          fhMsg = { text: "请先粘贴 Finnhub API Key，或点击“清除 Key”断开连接。", kind: "err" };
+          renderFinnhubModal();
+          return;
+        }
+        if (window.StockLiveQuotes && typeof window.StockLiveQuotes.setFinnhubKey === "function") {
+          window.StockLiveQuotes.setFinnhubKey(val);
+        }
+        fhMsg = { text: "已保存至本机浏览器并尝试建立逐笔直连（无需重复填写）。", kind: "ok" };
+        renderFinnhubModal();
+        return;
+      }
+      if (e.target.closest && e.target.closest("[data-fh-clear]")) {
+        if (window.StockLiveQuotes && typeof window.StockLiveQuotes.setFinnhubKey === "function") {
+          window.StockLiveQuotes.setFinnhubKey("");
+        }
+        fhMsg = { text: "已清除本地 Key 并断开逐笔连接（自动保持 CNBC 10 秒实时源）。", kind: "ok" };
+        renderFinnhubModal();
+        return;
+      }
+    });
+    fhModalEl.addEventListener("keydown", function (e) {
+      if (e.key === "Escape") { e.preventDefault(); closeFinnhubModal(); return; }
+      trapModalFocus(fhModalEl, e);
+    });
+    return fhModalEl;
+  }
+
+  function renderFinnhubModal() {
+    var m = ensureFinnhubModal();
+    var LQ = window.StockLiveQuotes;
+    var curKey = LQ && typeof LQ.getFinnhubKey === "function" ? LQ.getFinnhubKey() : "";
+    var st = LQ && typeof LQ.getWsState === "function" ? LQ.getWsState() : { configured: false, status: "off", error: "", subscribed: [] };
+    var statusText = !st.configured ? "未配置（当前使用 CNBC 10 秒实时源）"
+      : st.status === "connected" ? ("已连接（已订阅 " + st.subscribed.length + " 只美股" + (st.subscribed.length ? "：" + st.subscribed.join("、") : "") + "）")
+      : st.status === "connecting" ? "正在连接 wss://ws.finnhub.io…"
+      : st.status === "error" ? ("连接异常：" + (st.error || "已自动降级至 CNBC 实时源"))
+      : "待机（休市或尚未加载美股列表）";
+    m.innerHTML =
+      '<div class="em-backdrop" data-fh-close></div>' +
+      '<div class="em-dialog wl-dialog" role="dialog" aria-modal="true" aria-labelledby="fh-modal-title">' +
+        '<div class="em-head">' +
+          '<h3 id="fh-modal-title">美股逐笔直连（Finnhub WebSocket）</h3>' +
+          '<button type="button" class="em-close" data-fh-close aria-label="关闭">✕</button>' +
+        "</div>" +
+        '<div class="em-body fh-box">' +
+          '<p class="muted small" style="margin:0">当前状态：<strong>' + esc(statusText) + "</strong></p>" +
+          '<div>' +
+            '<label for="fh-key-input" class="small" style="display:block;margin-bottom:6px;font-weight:600">Finnhub API Key（仅存本机浏览器，只需填写一次）</label>' +
+            '<input id="fh-key-input" class="fh-input" type="password" autocomplete="off" spellcheck="false" placeholder="粘贴你的 Finnhub API Key…" value="' + esc(curKey) + '">' +
+          "</div>" +
+          (fhMsg.text ? '<p class="fh-msg ' + esc(fhMsg.kind) + '">' + esc(fhMsg.text) + "</p>" : "") +
+          '<div class="fh-actions">' +
+            '<button type="button" class="btn btn-primary" data-fh-save>保存并连接</button>' +
+            '<button type="button" class="btn" data-fh-clear' + (curKey ? "" : " disabled") + ">清除 Key 并断开</button>" +
+            '<a class="btn" href="https://finnhub.io/register" target="_blank" rel="noopener noreferrer">免费注册获取 Key ↗</a>' +
+          "</div>" +
+          '<p class="note" style="margin:0">隐私与降级说明：Key 仅保存在当前浏览器的 <code>localStorage</code>，不会上传到任何服务器或代码仓库。美股开盘时提供 &lt;1 秒逐笔推送（每 500ms 节流刷新防卡顿）；未配置、休市或断线时自动保持 CNBC 10 秒实时源。Finnhub 免费 Key 同一时间仅允许 1 个标签页连接，切换至后台时会自动释放连接。</p>' +
+        "</div>" +
+      "</div>";
+  }
+
+  function openFinnhubModal() {
+    fhLastFocus = document.activeElement;
+    fhMsg = { text: "", kind: "" };
+    renderFinnhubModal();
+    fhModalEl.hidden = false;
+    document.documentElement.classList.add("earn-lock");
+    var inp = $("#fh-key-input", fhModalEl) || $(".em-close", fhModalEl);
+    if (inp) setTimeout(function () { inp.focus(); }, 20);
+  }
+
+  function closeFinnhubModal() {
+    if (!fhModalEl || fhModalEl.hidden) return;
+    fhModalEl.hidden = true;
+    if (!document.querySelector(".earn-modal:not([hidden])")) document.documentElement.classList.remove("earn-lock");
+    if (fhLastFocus && fhLastFocus.focus) try { fhLastFocus.focus({ preventScroll: true }); } catch (e) {}
+    fhLastFocus = null;
   }
 
   // 供 search.js 及各业务模块复用的公共接口

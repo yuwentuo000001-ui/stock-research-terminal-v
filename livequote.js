@@ -1,17 +1,21 @@
 /* 总览对比 / 我的持仓 / 个股研究：
- *  - 美股（常规盘 + 盘前 / 盘后）：优先拉取 CNBC 公开实时报价（quote.cnbc.com，NASDAQ LS / NYSE Arca + CTA，realTime=true），失败时无缝降级腾讯 qt.gtimg.cn
+ *  - 美股（可选档位 2）：填写个人 Finnhub API Key（仅存本地 localStorage）后直连 wss://ws.finnhub.io 逐笔实时推送（< 1 秒，500ms 渲染节流）
+ *  - 美股（默认档位 1）：并行拉取 CNBC 公开实时报价（quote.cnbc.com，NASDAQ LS / NYSE Arca + CTA，realTime=true），失败时无缝降级腾讯 qt.gtimg.cn
  *  - A 股（实时）与港股（约延迟 15 分钟）：拉取腾讯证券公开行情（qt.gtimg.cn），失败时沿用 data/stocks.json 收盘快照
- *  - 智能轮询：页面前台可见且美股（04:00–20:00 ET）或 A 股交易时段开启高频刷新（10 秒）；休市或关闭高频时自动降频至 60 秒，切后台暂停
+ *  - 智能轮询：页面前台可见且美股（04:00–20:00 ET）或 A 股交易时段开启高频刷新（10 秒）；休市或关闭高频时自动降频至 60 秒，切后台暂停并释放 WebSocket 连接
  */
 (function () {
   "use strict";
   var TIMEOUT_MS = 10000;
   var FAST_REFRESH_MS = 10000; // 交易时段高频刷新间隔：10 秒
   var SLOW_REFRESH_MS = 60000; // 休市或关闭高频时的刷新间隔：60 秒
+  var WS_RENDER_THROTTLE_MS = 500; // 逐笔推送最大渲染频率：每 500ms 局部刷新一次 DOM，防高频卡顿
+  var WS_MAX_SYMBOLS = 25;         // Finnhub 免费版单连接上限保护
   var LS_FAST = "stockdash.liveFast.v1";
+  var LS_FINNHUB = "stockdash.finnhubKey.v1";
 
-  var quotes = {};        // ticker -> {price, pct, prevClose, change, time, currency, key, source, realTime} | null
-  var extended = {};      // usTicker -> {type, label, price, change, pct, time, isoTime, volume, source} | null
+  var quotes = {};        // ticker -> {price, pct, prevClose, change, time, currency, key, source, realTime, tradeTs} | null
+  var extended = {};      // usTicker -> {type, label, price, change, pct, time, isoTime, volume, source, tradeTs} | null
   var extLastAt = {};     // usTicker -> timestamp(ms)
   var inflight = null;
   var extInflight = null;
@@ -23,6 +27,19 @@
   var pollTimer = null;
   var visBound = false;
   var fastMode = loadFastPref();
+
+  // Finnhub WebSocket 状态
+  var finnhubKey = loadFinnhubKey();
+  var ws = null;
+  var wsStatus = finnhubKey ? "paused" : "off"; // off | connecting | connected | paused | error
+  var wsError = "";
+  var wsAuthFailed = false;
+  var wsIntentionalClose = false;
+  var wsSubscribed = {};
+  var wsReconnectTimer = null;
+  var wsBackoffMs = 2000;
+  var wsRenderTimer = null;
+  var wsLastTradeAt = 0;
 
   function loadFastPref() {
     try {
@@ -38,6 +55,24 @@
     try {
       if (typeof localStorage !== "undefined") {
         localStorage.setItem(LS_FAST, on ? "1" : "0");
+      }
+    } catch (e) {}
+  }
+
+  function loadFinnhubKey() {
+    try {
+      if (typeof localStorage !== "undefined") {
+        return String(localStorage.getItem(LS_FINNHUB) || "").trim();
+      }
+    } catch (e) {}
+    return "";
+  }
+
+  function saveFinnhubKey(key) {
+    try {
+      if (typeof localStorage !== "undefined") {
+        if (key) localStorage.setItem(LS_FINNHUB, key);
+        else localStorage.removeItem(LS_FINNHUB);
       }
     } catch (e) {}
   }
@@ -100,22 +135,45 @@
     return m ? (m[2] + "-" + m[3] + " " + m[4] + " ET") : "";
   }
 
-  function zonedMinutes(now, timeZone) {
+  function zonedDetail(now, timeZone) {
     try {
       var parts = new Intl.DateTimeFormat("en-US", {
-        timeZone: timeZone, weekday: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23"
+        timeZone: timeZone, year: "numeric", month: "2-digit", day: "2-digit",
+        weekday: "short", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23"
       }).formatToParts(now);
-      var wd = "", hh = 0, mm = 0;
+      var m = {};
       for (var i = 0; i < parts.length; i++) {
-        if (parts[i].type === "weekday") wd = parts[i].value;
-        else if (parts[i].type === "hour") hh = Number(parts[i].value === "24" ? 0 : parts[i].value);
-        else if (parts[i].type === "minute") mm = Number(parts[i].value);
+        if (parts[i].type !== "literal") m[parts[i].type] = parts[i].value;
       }
-      if (wd === "Sat" || wd === "Sun") return -1;
-      return hh * 60 + mm;
+      var hh = Number(m.hour === "24" ? 0 : m.hour);
+      var mm = Number(m.minute || 0);
+      var ss = Number(m.second || 0);
+      return {
+        dateStr: m.year + "-" + m.month + "-" + m.day,
+        timeStr: (hh < 10 ? "0" : "") + hh + ":" + (mm < 10 ? "0" : "") + mm + ":" + (ss < 10 ? "0" : "") + ss,
+        shortTime: (hh < 10 ? "0" : "") + hh + ":" + (mm < 10 ? "0" : "") + mm,
+        isWeekend: m.weekday === "Sat" || m.weekday === "Sun",
+        minutes: hh * 60 + mm
+      };
     } catch (e) {
-      return -1;
+      return null;
     }
+  }
+
+  function zonedMinutes(now, timeZone) {
+    var z = zonedDetail(now, timeZone);
+    return (!z || z.isWeekend) ? -1 : z.minutes;
+  }
+
+  function usSessionAt(tsMs) {
+    var d = new Date(tsMs);
+    var z = zonedDetail(d, "America/New_York");
+    if (!z || z.isWeekend) return { session: "closed", dateStr: z ? z.dateStr : "", timeStr: z ? z.timeStr : "", shortTime: z ? z.shortTime : "" };
+    var session = "closed";
+    if (z.minutes >= 240 && z.minutes < 570) session = "pre";
+    else if (z.minutes >= 570 && z.minutes <= 960) session = "regular";
+    else if (z.minutes > 960 && z.minutes <= 1200) session = "post";
+    return { session: session, dateStr: z.dateStr, timeStr: z.timeStr, shortTime: z.shortTime };
   }
 
   /**
@@ -299,7 +357,14 @@
       var now = Date.now();
       syms.forEach(function (sym) {
         if (Object.prototype.hasOwnProperty.call(parsed.extended, sym)) {
-          extended[sym] = parsed.extended[sym];
+          var incomingExt = parsed.extended[sym];
+          var curExt = extended[sym];
+          // 若 Finnhub WS 刚刚在 30 秒内推送了更新的盘前/盘后成交，仅补充成交量不倒退价格
+          if (incomingExt && curExt && curExt.source === "Finnhub WS" && curExt.tradeTs && (now - curExt.tradeTs < 30000)) {
+            if (incomingExt.volume) curExt.volume = incomingExt.volume;
+          } else {
+            extended[sym] = incomingExt;
+          }
         } else if (extended[sym] === undefined) {
           extended[sym] = null;
         }
@@ -329,10 +394,229 @@
     }
   }
 
-  function rememberTickers(tickers) {
-    (tickers || []).forEach(function (t) {
-      if (t && lastTickers.indexOf(t) < 0) lastTickers.push(t);
+  function scheduleWsRender() {
+    if (wsRenderTimer) return;
+    wsRenderTimer = setTimeout(function () {
+      wsRenderTimer = null;
+      rerenderIfOverview();
+    }, WS_RENDER_THROTTLE_MS);
+    if (wsRenderTimer && typeof wsRenderTimer.unref === "function") wsRenderTimer.unref();
+  }
+
+  /**
+   * 处理 Finnhub WebSocket 逐笔成交：
+   * - 常规盘（09:30–16:00 ET）：更新主价 quotes[sym]（沿用 CNBC/腾讯的 prevClose 计算日涨跌幅）
+   * - 盘前/盘后（04:00–09:29 / 16:01–20:00 ET）：仅更新 extended[sym]，不覆盖常规收盘价
+   */
+  function handleFinnhubTrades(trades) {
+    if (!Array.isArray(trades) || !trades.length) return false;
+    var latestBySym = {};
+    for (var i = 0; i < trades.length; i++) {
+      var tr = trades[i];
+      if (!tr || !tr.s) continue;
+      var sym = String(tr.s).trim().toUpperCase();
+      var price = num(tr.p);
+      var ts = num(tr.t) || Date.now();
+      if (!sym || price === null || price <= 0) continue;
+      if (!latestBySym[sym] || ts >= latestBySym[sym].t) {
+        latestBySym[sym] = { sym: sym, p: price, t: ts, v: num(tr.v) };
+      }
+    }
+    var updated = false;
+    Object.keys(latestBySym).forEach(function (sym) {
+      var item = latestBySym[sym];
+      var sess = usSessionAt(item.t);
+      var curQ = quotes[sym];
+      if (sess.session === "pre" || sess.session === "post") {
+        var refClose = curQ && isFinite(curQ.price) && curQ.price > 0 ? curQ.price : null;
+        var prevExt = extended[sym];
+        extended[sym] = {
+          type: sess.session === "pre" ? "PRE_MKT" : "POST_MKT",
+          label: sess.session === "pre" ? "盘前" : "盘后",
+          price: item.p,
+          change: refClose !== null ? item.p - refClose : null,
+          pct: refClose !== null ? ((item.p - refClose) / refClose) * 100 : null,
+          time: sess.shortTime ? (sess.shortTime + " ET") : "",
+          isoTime: new Date(item.t).toISOString(),
+          volume: (prevExt && prevExt.volume) ? prevExt.volume : "",
+          source: "Finnhub WS",
+          tradeTs: item.t
+        };
+        updated = true;
+      } else {
+        var prevClose = curQ && isFinite(curQ.prevClose) && curQ.prevClose > 0 ? curQ.prevClose : null;
+        quotes[sym] = {
+          key: "us" + sym,
+          price: item.p,
+          prevClose: prevClose,
+          change: prevClose !== null ? item.p - prevClose : (curQ ? curQ.change : null),
+          pct: prevClose !== null ? ((item.p - prevClose) / prevClose) * 100 : (curQ ? curQ.pct : null),
+          time: sess.dateStr ? (sess.dateStr + " " + sess.timeStr + " ET") : (curQ ? curQ.time : ""),
+          currency: "USD",
+          source: "finnhub_ws",
+          realTime: true,
+          tradeTs: item.t
+        };
+        updated = true;
+      }
+      wsLastTradeAt = Math.max(wsLastTradeAt, item.t);
     });
+    if (updated) scheduleWsRender();
+    return updated;
+  }
+
+  function trackedUsTickers() {
+    var out = [];
+    for (var i = 0; i < lastTickers.length; i++) {
+      var tk = lastTickers[i];
+      if (isUsTicker(tk) && out.indexOf(tk) < 0) {
+        out.push(tk);
+        if (out.length >= WS_MAX_SYMBOLS) break;
+      }
+    }
+    return out;
+  }
+
+  function syncWsSubscriptions() {
+    if (!ws || ws.readyState !== 1) return;
+    var want = trackedUsTickers();
+    var wantMap = {};
+    want.forEach(function (s) { wantMap[s] = true; });
+    Object.keys(wsSubscribed).forEach(function (s) {
+      if (!wantMap[s]) {
+        try { ws.send(JSON.stringify({ type: "unsubscribe", symbol: s })); } catch (e) {}
+        delete wsSubscribed[s];
+      }
+    });
+    want.forEach(function (s) {
+      if (!wsSubscribed[s]) {
+        try {
+          ws.send(JSON.stringify({ type: "subscribe", symbol: s }));
+          wsSubscribed[s] = true;
+        } catch (e) {}
+      }
+    });
+  }
+
+  function disconnectWs(nextStatus) {
+    if (wsReconnectTimer) { clearTimeout(wsReconnectTimer); wsReconnectTimer = null; }
+    wsSubscribed = {};
+    if (ws) {
+      wsIntentionalClose = true;
+      try { ws.close(); } catch (e) {}
+      ws = null;
+    }
+    wsStatus = nextStatus || (finnhubKey ? "paused" : "off");
+  }
+
+  function scheduleWsReconnect() {
+    if (wsReconnectTimer || !finnhubKey || wsAuthFailed) return;
+    if (typeof document !== "undefined" && document.hidden) return;
+    var delay = wsBackoffMs;
+    wsBackoffMs = Math.min(30000, wsBackoffMs * 2);
+    wsReconnectTimer = setTimeout(function () {
+      wsReconnectTimer = null;
+      connectWs();
+    }, delay);
+    if (wsReconnectTimer && typeof wsReconnectTimer.unref === "function") wsReconnectTimer.unref();
+  }
+
+  function connectWs() {
+    if (!finnhubKey) { disconnectWs("off"); return; }
+    if (wsAuthFailed) return;
+    if (typeof document !== "undefined" && document.hidden) { wsStatus = "paused"; return; }
+    var WS = typeof window !== "undefined" ? window.WebSocket : null;
+    if (typeof WS !== "function") return;
+    if (!trackedUsTickers().length) return;
+    if (ws && (ws.readyState === 0 || ws.readyState === 1)) {
+      syncWsSubscriptions();
+      return;
+    }
+    if (wsReconnectTimer) { clearTimeout(wsReconnectTimer); wsReconnectTimer = null; }
+    wsIntentionalClose = false;
+    wsStatus = "connecting";
+    wsError = "";
+    try {
+      var sock = new WS("wss://ws.finnhub.io?token=" + encodeURIComponent(finnhubKey));
+      ws = sock;
+      sock.onopen = function () {
+        if (ws !== sock) return;
+        wsStatus = "connected";
+        wsError = "";
+        wsBackoffMs = 2000;
+        wsSubscribed = {};
+        syncWsSubscriptions();
+        rerenderIfOverview();
+      };
+      sock.onmessage = function (ev) {
+        if (ws !== sock) return;
+        var msg = null;
+        try { msg = JSON.parse(ev && ev.data ? ev.data : ""); } catch (e) { return; }
+        if (!msg || typeof msg !== "object") return;
+        if (msg.type === "error") {
+          var emsg = String(msg.msg || "连接异常");
+          wsError = emsg;
+          wsStatus = "error";
+          if (/invalid|auth|token|key|401|403/i.test(emsg)) {
+            wsAuthFailed = true;
+            disconnectWs("error");
+          }
+          rerenderIfOverview();
+          return;
+        }
+        if (msg.type === "trade" && Array.isArray(msg.data)) {
+          handleFinnhubTrades(msg.data);
+        }
+      };
+      sock.onerror = function () {
+        if (ws !== sock) return;
+        if (!wsError) wsError = "连接失败（已自动降级 CNBC）";
+        wsStatus = "error";
+      };
+      sock.onclose = function (ev) {
+        if (ws !== sock) return;
+        ws = null;
+        wsSubscribed = {};
+        if (wsIntentionalClose) {
+          wsIntentionalClose = false;
+          return;
+        }
+        if (ev && (ev.code === 4001 || ev.code === 4003 || ev.code === 1008)) {
+          wsAuthFailed = true;
+          wsError = "API Key 无效或连接超限（单 Key 仅支持 1 个连接）";
+          wsStatus = "error";
+          rerenderIfOverview();
+          return;
+        }
+        if (typeof document !== "undefined" && document.hidden) {
+          wsStatus = "paused";
+          return;
+        }
+        wsStatus = "error";
+        if (!wsError) wsError = "连接中断，自动重连中";
+        rerenderIfOverview();
+        scheduleWsReconnect();
+      };
+    } catch (e) {
+      ws = null;
+      wsStatus = "error";
+      wsError = (e && e.message) || "无法建立 WebSocket";
+      rerenderIfOverview();
+    }
+  }
+
+  function rememberTickers(tickers) {
+    var added = false;
+    (tickers || []).forEach(function (t) {
+      if (t && lastTickers.indexOf(t) < 0) {
+        lastTickers.push(t);
+        added = true;
+      }
+    });
+    if (added && finnhubKey && !wsAuthFailed) {
+      if (ws && ws.readyState === 1) syncWsSubscriptions();
+      else connectWs();
+    }
   }
 
   function scheduleNextPoll() {
@@ -357,7 +641,12 @@
     if (!visBound && typeof document.addEventListener === "function") {
       visBound = true;
       document.addEventListener("visibilitychange", function () {
-        if (document.hidden || inflight || !lastTickers.length) return;
+        if (document.hidden) {
+          if (finnhubKey && ws) disconnectWs("paused");
+          return;
+        }
+        if (finnhubKey && !wsAuthFailed) connectWs();
+        if (inflight || !lastTickers.length) return;
         var SD = window.StockDash;
         var tab = SD && SD.state ? SD.state.tab : "";
         if (tab !== "overview" && tab !== "stocks" && tab !== "today") return;
@@ -379,6 +668,7 @@
     attempted = true;
     lastAt = Date.now();
     rememberTickers(tickers);
+    if (finnhubKey && usTickers.length && !wsAuthFailed) connectWs();
     if (!keys.length) { scheduleNextPoll(); return Promise.resolve(); }
 
     var tencentRes = {};
@@ -394,15 +684,28 @@
 
     inflight = Promise.all([pTencent, pCnbc]).then(function () {
       var anyOk = false;
+      var now = Date.now();
       keys.forEach(function (k) {
         keyToTickers[k].forEach(function (tk) {
           var cq = cnbcRes.regular[tk];
           var tq = tencentRes[tk];
+          var existing = quotes[tk];
           // 美股优先采用 CNBC realTime=true 实时价；CNBC 未返回或非实时时无缝降级腾讯
           var chosen = null;
           if (cq && cq.price > 0 && (cq.realTime || !tq)) chosen = cq;
           else if (tq) chosen = tq;
           else if (cq && cq.price > 0) chosen = cq;
+
+          // 若 Finnhub WS 刚在 30 秒内推送了更新的逐笔成交，不回退价格，只用 CNBC/腾讯补全 prevClose
+          if (existing && existing.source === "finnhub_ws" && existing.tradeTs && (now - existing.tradeTs < 30000)) {
+            if (chosen && chosen.prevClose && chosen.prevClose > 0 && !existing.prevClose) {
+              existing.prevClose = chosen.prevClose;
+              existing.change = existing.price - chosen.prevClose;
+              existing.pct = ((existing.price - chosen.prevClose) / chosen.prevClose) * 100;
+            }
+            anyOk = true;
+            return;
+          }
           if (chosen) {
             quotes[tk] = chosen;
             anyOk = true;
@@ -485,6 +788,32 @@
     }
   }
 
+  function getFinnhubKey() { return finnhubKey; }
+  function setFinnhubKey(nextKey) {
+    var cleaned = String(nextKey || "").trim();
+    finnhubKey = cleaned;
+    saveFinnhubKey(cleaned);
+    wsAuthFailed = false;
+    wsError = "";
+    wsBackoffMs = 2000;
+    if (!cleaned) {
+      disconnectWs("off");
+    } else {
+      disconnectWs("connecting");
+      connectWs();
+    }
+    rerenderIfOverview();
+  }
+  function getWsState() {
+    return {
+      configured: !!finnhubKey,
+      status: finnhubKey ? wsStatus : "off",
+      error: wsError,
+      subscribed: Object.keys(wsSubscribed),
+      lastTradeAt: wsLastTradeAt
+    };
+  }
+
   function get(ticker) {
     var q = quotes[String(ticker || "").toUpperCase()];
     return q || null;
@@ -510,6 +839,7 @@
     if (/\.HK$/.test(t)) return "延迟报价（约15分）· 腾讯证券";
     if (/\.(SS|SZ|BJ)$/.test(t)) return "即时报价 · 腾讯证券";
     var q = quoteObj || quotes[t];
+    if (q && q.source === "finnhub_ws") return "逐笔实时 · Finnhub";
     if (q && q.source === "cnbc" && q.realTime) return "实时报价 · CNBC";
     return "常规盘报价 · 腾讯证券";
   }
@@ -519,6 +849,7 @@
     if (/\.HK$/.test(t)) return "延迟15分";
     if (/\.(SS|SZ|BJ)$/.test(t)) return "实时";
     var q = quoteObj || quotes[t];
+    if (q && q.source === "finnhub_ws") return "逐笔";
     if (q && q.source === "cnbc" && q.realTime) return "实时";
     return "常规盘";
   }
@@ -544,7 +875,9 @@
   window.StockLiveQuotes = {
     ensure: ensure, ensureExtended: ensureExtended, refresh: refresh, isLoading: isLoading, lastUpdatedAt: lastUpdatedAt,
     isFastMode: isFastMode, setFastMode: setFastMode, currentIntervalMs: currentIntervalMs, isActiveMarketSession: isActiveMarketSession,
+    getFinnhubKey: getFinnhubKey, setFinnhubKey: setFinnhubKey, getWsState: getWsState,
     get: get, getExtended: getExtended, isPending: isPending, describe: describe, statusOf: statusOf, keyOf: keyOf,
-    labelFor: labelFor, shortTagFor: shortTagFor, _parse: parseQuotes, _parseCnbc: parseCnbcQuotes, _parseExtended: parseCnbcExtended
+    labelFor: labelFor, shortTagFor: shortTagFor,
+    _parse: parseQuotes, _parseCnbc: parseCnbcQuotes, _parseExtended: parseCnbcExtended, _handleFinnhubTrades: handleFinnhubTrades
   };
 })();
