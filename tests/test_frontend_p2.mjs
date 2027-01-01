@@ -1071,8 +1071,13 @@ test("livequote.js Finnhub WebSocket persists key, subscribes US tickers only, r
     'v_usNVDA="200~NVIDIA~NVDA.OQ~134.85~136.67~135.45~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~2026-12-31 16:00:00~-1.82~-1.33~136.64~133.91~USD";' +
     'v_hk00700="100~TENCENT~00700~350.60~352.80~350.00~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~2026/12/31 11:59:59~-2.20~-0.62~354.40~346.40~350.60";'
   );
+  let modalStatusRefreshes = 0;
   const win = {
-    StockDash: { state: { tab: "overview" }, refreshOverviewDom() {} },
+    StockDash: {
+      state: { tab: "overview" },
+      refreshOverviewDom() {},
+      refreshFinnhubModalStatus() { modalStatusRefreshes++; }
+    },
     localStorage: storage,
     WebSocket: FakeWebSocket,
     setTimeout,
@@ -1094,12 +1099,14 @@ test("livequote.js Finnhub WebSocket persists key, subscribes US tickers only, r
   assert.equal(sockets.length, 0);
 
   // 保存 Key 后建立连接并仅订阅美股 NVDA
+  const beforeOpen = modalStatusRefreshes;
   LQ.setFinnhubKey("demo_key_123");
   assert.equal(storage.getItem("stockdash.finnhubKey.v1"), "demo_key_123");
   assert.equal(sockets.length, 1);
   assert.ok(sockets[0].url.includes("wss://ws.finnhub.io?token=demo_key_123"));
   sockets[0].triggerOpen();
   assert.equal(LQ.getWsState().status, "connected");
+  assert.ok(modalStatusRefreshes > beforeOpen + 1, "should notify open Finnhub modal on WS state transitions");
   assert.deepEqual(sockets[0].sent, [{ type: "subscribe", symbol: "NVDA" }]);
 
   // 美股常规盘逐笔成交（10:00 AM EST = 15:00 UTC）更新主价并按 prevClose 重算涨跌幅

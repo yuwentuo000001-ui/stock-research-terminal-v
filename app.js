@@ -1983,16 +1983,27 @@
     return fhModalEl;
   }
 
-  function renderFinnhubModal() {
-    var m = ensureFinnhubModal();
+  function finnhubStatusText() {
     var LQ = window.StockLiveQuotes;
-    var curKey = LQ && typeof LQ.getFinnhubKey === "function" ? LQ.getFinnhubKey() : "";
     var st = LQ && typeof LQ.getWsState === "function" ? LQ.getWsState() : { configured: false, status: "off", error: "", subscribed: [] };
-    var statusText = !st.configured ? "未配置（当前使用 CNBC 10 秒实时源）"
+    return !st.configured ? "未配置（当前使用 CNBC 10 秒实时源）"
       : st.status === "connected" ? ("已连接（已订阅 " + st.subscribed.length + " 只美股" + (st.subscribed.length ? "：" + st.subscribed.join("、") : "") + "）")
       : st.status === "connecting" ? "正在连接 wss://ws.finnhub.io…"
       : st.status === "error" ? ("连接异常：" + (st.error || "已自动降级至 CNBC 实时源"))
       : "待机（休市或尚未加载美股列表）";
+  }
+
+  function refreshFinnhubModalStatus() {
+    if (!fhModalEl || fhModalEl.hidden) return;
+    var el = $("#fh-status-text", fhModalEl);
+    if (el) el.textContent = finnhubStatusText();
+  }
+
+  function renderFinnhubModal() {
+    var m = ensureFinnhubModal();
+    var LQ = window.StockLiveQuotes;
+    var curKey = LQ && typeof LQ.getFinnhubKey === "function" ? LQ.getFinnhubKey() : "";
+    var statusText = finnhubStatusText();
     m.innerHTML =
       '<div class="em-backdrop" data-fh-close></div>' +
       '<div class="em-dialog wl-dialog" role="dialog" aria-modal="true" aria-labelledby="fh-modal-title">' +
@@ -2001,7 +2012,7 @@
           '<button type="button" class="em-close" data-fh-close aria-label="关闭">✕</button>' +
         "</div>" +
         '<div class="em-body fh-box">' +
-          '<p class="muted small" style="margin:0">当前状态：<strong>' + esc(statusText) + "</strong></p>" +
+          '<p class="muted small" style="margin:0">当前状态：<strong id="fh-status-text">' + esc(statusText) + "</strong></p>" +
           '<div>' +
             '<label for="fh-key-input" class="small" style="display:block;margin-bottom:6px;font-weight:600">Finnhub API Key（仅存本机浏览器，只需填写一次）</label>' +
             '<input id="fh-key-input" class="fh-input" type="password" autocomplete="off" spellcheck="false" placeholder="粘贴你的 Finnhub API Key…" value="' + esc(curKey) + '">' +
@@ -2041,6 +2052,7 @@
     state: state,
     watchlist: watchlistApi,
     baseStockMap: baseStockMap,
+    refreshFinnhubModalStatus: refreshFinnhubModalStatus,
     MODULES: MODULES,
     MODULE_TITLES: MODULE_TITLES,
     esc: esc,

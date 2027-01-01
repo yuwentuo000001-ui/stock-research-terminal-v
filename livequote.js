@@ -380,6 +380,7 @@
   function rerenderIfOverview() {
     var SD = window.StockDash;
     if (!SD || !SD.state) return;
+    if (typeof SD.refreshFinnhubModalStatus === "function") SD.refreshFinnhubModalStatus();
     if (SD.state.tab === "overview") {
       if (typeof SD.refreshOverviewDom === "function") SD.refreshOverviewDom();
       else if (SD.render) SD.render();
@@ -799,6 +800,9 @@
     if (!cleaned) {
       disconnectWs("off");
     } else {
+      if (!trackedUsTickers().length && window.StockDash && window.StockDash.state && Array.isArray(window.StockDash.state.stocks)) {
+        rememberTickers(window.StockDash.state.stocks.filter(function (s) { return s && !s.preview && s.ticker; }).map(function (s) { return String(s.ticker).toUpperCase(); }));
+      }
       disconnectWs("connecting");
       connectWs();
     }
