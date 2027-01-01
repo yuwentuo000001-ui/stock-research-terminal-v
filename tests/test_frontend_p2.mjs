@@ -1288,6 +1288,105 @@ test("app.js extractEarningsEvents deduplicates 8-K vs 10-Q by quarter and handl
   assert.ok(skhEvs.some((e) => e.date === "2026-10-28"), "SK hynix press release date must be extracted");
 });
 
+test("portfolio.js supports multi-currency summary conversion, cash ratio, weighted-avg trades, realized P&L, and v1/v2 sync", () => {
+  const src = read("portfolio.js");
+  const storage = makeStorage();
+  const win = {
+    StockDash: {
+      state: {
+        stocks: [
+          { ticker: "NVDA", name: "英伟达", currency: "USD", price: 140, dayPct: 2.0 },
+          { ticker: "0700.HK", name: "腾讯控股", currency: "HKD", price: 390, dayPct: -1.0 }
+        ],
+        data: { fxRates: { USDHKD: 7.8, USDCNY: 7.0, USDKRW: 1350, updatedAt: "2027-01-01T10:00:00+08:00" } }
+      },
+      findStock(tk) { return this.state.stocks.find((x) => x.ticker === tk) || null; },
+      baseStockMap() { return {}; },
+      bjToday() { return "2027-01-01"; },
+      render() {}
+    },
+    localStorage: storage,
+    document: { addEventListener() {}, querySelector() { return null; } },
+    TextEncoder,
+    TextDecoder,
+    btoa: (s) => Buffer.from(s, "binary").toString("base64"),
+    atob: (s) => Buffer.from(s, "base64").toString("binary"),
+    Intl
+  };
+  win.window = win;
+  vm.runInContext(src, vm.createContext(win));
+  const P = win.StockPortfolio;
+
+  // 1. 分批买入加权移动平均成本（含手续费）
+  const b1 = P.recordTrade("NVDA", { side: "buy", shares: 100, price: 100, fee: 0, date: "2026-10-01" });
+  assert.equal(b1.ok, true);
+  assert.equal(b1.shares, 100);
+  assert.equal(b1.avgCost, 100);
+
+  const b2 = P.recordTrade("NVDA", { side: "buy", shares: 100, price: 120, fee: 20, date: "2026-11-01" });
+  assert.equal(b2.ok, true);
+  assert.equal(b2.shares, 200);
+  assert.ok(Math.abs(b2.avgCost - 110.1) < 1e-6, "weighted avg cost should include fee: (10000+12020)/200 = 110.1");
+
+  // 2. 超卖应被拒绝
+  const badSell = P.recordTrade("NVDA", { side: "sell", shares: 250, price: 140 });
+  assert.equal(badSell.ok, false);
+
+  // 3. 部分卖出：计算已实现盈亏，均价保持不变
+  const s1 = P.recordTrade("NVDA", { side: "sell", shares: 100, price: 130.1, fee: 10, date: "2026-12-01" });
+  assert.equal(s1.ok, true);
+  assert.equal(s1.closed, false);
+  assert.equal(s1.shares, 100);
+  assert.ok(Math.abs(s1.realized - 1990) < 1e-6, "(130.1 - 110.1)*100 - 10 = 1990");
+  assert.ok(Math.abs(P.get("NVDA").avgCost - 110.1) < 1e-6);
+  assert.equal(P.get("NVDA").trades.length, 3);
+
+  // 4. 多币种持仓 + 现金仓位统一折算（USD / CNY）
+  assert.equal(P.set("0700.HK", { shares: 200, avgCost: 350, currency: "HKD" }), true); // 市值 78,000 HKD = 10,000 USD
+  assert.equal(P.setCashMap({ USD: 6000, CNY: 0, HKD: 0, KRW: 0 }), true);
+
+  const groups = P.computeGroups();
+  const sumUsd = P.computeSummary(groups, "USD");
+  // NVDA 市值 100*140 = 14,000 USD; 0700.HK = 10,000 USD; 股票总计 24,000 USD + 现金 6,000 USD = 30,000 USD
+  assert.ok(Math.abs(sumUsd.totalEquity - 24000) < 1e-4);
+  assert.ok(Math.abs(sumUsd.totalCash - 6000) < 1e-4);
+  assert.ok(Math.abs(sumUsd.totalAssets - 30000) < 1e-4);
+  assert.ok(Math.abs(sumUsd.equityRatio - 80) < 1e-4);
+  assert.ok(Math.abs(sumUsd.cashRatio - 20) < 1e-4);
+  assert.ok(Math.abs(sumUsd.totalRealized - 1990) < 1e-4);
+
+  // 切换汇总折算币种至 CNY（1 USD = 7.0 CNY -> 总资产 210,000 CNY）
+  assert.equal(P.setBaseCurrency("CNY"), true);
+  const sumCny = P.computeSummary(P.computeGroups());
+  assert.equal(sumCny.baseCur, "CNY");
+  assert.ok(Math.abs(sumCny.totalAssets - 210000) < 1e-3);
+
+  // 5. 全部清仓 0700.HK：移除 0 股持仓并将已实现盈亏并入 closedRealized
+  const sClose = P.recordTrade("0700.HK", { side: "sell", shares: 200, price: 389, fee: 0, date: "2027-01-01" });
+  assert.equal(sClose.ok, true);
+  assert.equal(sClose.closed, true);
+  assert.equal(P.get("0700.HK"), null);
+  assert.equal(P.getMeta().closedRealized.HKD, 7800); // 7800 HKD = 1000 USD
+  const sumAfterClose = P.computeSummary(P.computeGroups(), "USD");
+  assert.ok(Math.abs(sumAfterClose.totalRealized - 2990) < 1e-4, "1990 USD + 7800 HKD/7.8 = 2990 USD");
+
+  // 6. v2 导出/导入与 v1 旧格式兼容
+  const v2Pack = { v: 2, p: P.exportData(), m: P.exportMeta() };
+  P.clearAll();
+  P.setCashMap({ USD: 0, HKD: 0, CNY: 0, KRW: 0 });
+  const r2 = P.importData(v2Pack, "replace");
+  assert.equal(r2.ok, true);
+  assert.equal(P.get("NVDA").shares, 100);
+  assert.equal(P.getMeta().cash.USD, 6000);
+  assert.equal(P.getMeta().closedRealized.HKD, 7800);
+
+  // 旧版 v1 配置码仍可正常导入
+  const r1 = P.importData({ v: 1, p: { AAPL: { shares: 10, avgCost: 200, currency: "USD" } } }, "replace");
+  assert.equal(r1.ok, true);
+  assert.equal(P.get("AAPL").shares, 10);
+});
+
+
 
 
 
