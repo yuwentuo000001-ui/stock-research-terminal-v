@@ -2591,6 +2591,163 @@ html[data-theme="dark"] .td-tag-warn { color: #fbbf24; }
   .cmp-add-input { font-size: 16px; }
 }
 
-
-
-
+/* ---------- 个人组合净值曲线 & 基准对比 ---------- */
+.pf-curve-card {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  padding: 13px 15px;
+  margin-bottom: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.pf-curve-card.is-collapsed { gap: 6px; padding: 10px 15px; }
+.pf-curve-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  flex-wrap: wrap;
+}
+.pf-curve-title-grp {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.pf-curve-title { font-size: 14px; font-weight: 700; color: var(--text); }
+.pf-curve-badge {
+  font-size: 11px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+.pf-curve-tools {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.pf-bench-seg button { padding: 4px 8px; font-size: 11.5px; }
+.pf-curve-empty {
+  padding: 10px 12px;
+  border-radius: 9px;
+  background: var(--surface-2);
+  border: 1px dashed var(--border-strong);
+  line-height: 1.55;
+}
+.pf-curve-mini { font-variant-numeric: tabular-nums; line-height: 1.45; }
+.pf-curve-kpis {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(126px, 1fr));
+  gap: 8px 10px;
+  font-variant-numeric: tabular-nums;
+}
+.pf-curve-kpis > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 9px;
+  border-radius: 8px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+}
+.pf-curve-kpis .pf-mv { text-align: left; font-size: 13.5px; }
+.pf-curve-span { font-size: 12px !important; font-weight: 600; color: var(--text-2); }
+.pf-curve-readout {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  font-size: 12px;
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+.pf-cr-date { font-weight: 700; color: var(--text); }
+.pf-snap-tag {
+  font-style: normal;
+  font-size: 10px;
+  padding: 0 4px;
+  border-radius: 4px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 600;
+}
+.pf-curve-svg-wrap {
+  width: 100%;
+  border-radius: 9px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  padding: 6px 4px 2px;
+}
+.pf-curve-svg {
+  display: block;
+  width: 100%;
+  height: 204px;
+  cursor: crosshair;
+  touch-action: pan-y;
+}
+.pf-curve-grid { stroke: var(--border); stroke-width: 1; }
+.pf-curve-zero { stroke: var(--border-strong); stroke-width: 1; stroke-dasharray: 4 3; }
+.pf-curve-ax { fill: var(--text-3); font-size: 10.5px; font-variant-numeric: tabular-nums; }
+.pf-curve-port-line { stroke: var(--accent); stroke-width: 2.2; stroke-linejoin: round; stroke-linecap: round; }
+.pf-curve-bench-line { stroke: var(--c2); stroke-width: 1.8; stroke-dasharray: 5 3; stroke-linejoin: round; stroke-linecap: round; }
+.pf-curve-pt { fill: var(--surface); stroke: var(--accent); stroke-width: 1.6; }
+.pf-curve-xhair { stroke: var(--text-3); stroke-width: 1; stroke-dasharray: 3 3; }
+.pf-curve-dot-p { fill: var(--accent); stroke: var(--surface); stroke-width: 1.6; }
+.pf-curve-dot-b { fill: var(--c2); stroke: var(--surface); stroke-width: 1.4; }
+.pf-curve-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+  flex-wrap: wrap;
+  line-height: 1.45;
+}
+.pf-curve-leg {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.pf-curve-leg span { display: inline-flex; align-items: center; gap: 5px; }
+.pf-leg-port {
+  display: inline-block;
+  width: 14px;
+  height: 2.5px;
+  border-radius: 2px;
+  background: var(--accent);
+}
+.pf-leg-bench {
+  display: inline-block;
+  width: 14px;
+  height: 0;
+  border-top: 2px dashed var(--c2);
+}
+.pf-snap-form-row {
+  grid-template-columns: minmax(120px, 1fr) minmax(84px, 0.6fr) minmax(140px, 1.2fr);
+}
+.pf-snap-list { max-height: 220px; }
+.pf-snap-row { justify-content: space-between; }
+.pf-snap-date { font-weight: 650; color: var(--text); }
+.pf-snap-val { flex: 1; min-width: 0; }
+.pf-snap-badge {
+  font-size: 10.5px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+}
+.pf-snap-badge.is-manual { background: var(--accent-soft); color: var(--accent); border-color: color-mix(in srgb, var(--accent) 30%, transparent); }
+.pf-snap-badge.is-auto { background: var(--surface); color: var(--text-3); }
+@media (max-width: 767px) {
+  .pf-curve-svg { height: 176px; }
+  .pf-snap-form-row { grid-template-columns: 1fr; }
+}

@@ -4,8 +4,18 @@
 
   var STORE_KEY = "stockdash.portfolio.v1";
   var META_KEY = "stockdash.portfolio.meta.v1";
+  var SNAP_KEY = "stockdash.portfolio.snaps.v1";
+  var MAX_SNAPS = 400;
   var CUR_LIST = ["USD", "HKD", "CNY", "KRW"];
   var BASE_CURS = ["USD", "CNY", "HKD"];
+  var BENCH_LIST = [
+    { id: "NONE", label: "不叠加" },
+    { id: "SPY", label: "标普500", url: "https://web.ifzq.gtimg.cn/appstock/app/usfqkline/get?param=usSPY.AM,day,,,320,qfq" },
+    { id: "CSI300", label: "沪深300", url: "https://web.ifzq.gtimg.cn/appstock/app/newfqkline/get?param=sh000300,day,,,320,qfq" },
+    { id: "HSI", label: "恒生指数", url: "https://web.ifzq.gtimg.cn/appstock/app/hkfqkline/get?param=hkHSI,day,,,320,qfq" }
+  ];
+  var BENCH_MAP = {};
+  BENCH_LIST.forEach(function (b) { BENCH_MAP[b.id] = b; });
   var CUR_ORDER = { USD: 0, HKD: 1, KRW: 2, CNY: 3 };
   var CUR_LABEL = { USD: "美元 USD", HKD: "港元 HKD", KRW: "韩元 KRW", CNY: "人民币 CNY" };
   var CUR_SHORT = { USD: "USD", HKD: "HKD", CNY: "CNY", KRW: "KRW" };
@@ -154,13 +164,55 @@
   // ------------------------------------------------------------ storage
   var holdings = {};
   var meta = defaultMeta();
+  var snapshots = []; // sorted ascending by date: [{ date, baseCur, totalAssets, usdAssets, totalEquity, totalCash, totalPnl, manual }]
 
   function defaultMeta() {
     return {
       baseCur: "USD",
+      bench: "SPY",
+      curveCollapsed: false,
       cash: { USD: 0, HKD: 0, CNY: 0, KRW: 0 },
       closedRealized: { USD: 0, HKD: 0, CNY: 0, KRW: 0 }
     };
+  }
+
+  function sanitizeSnapshot(raw) {
+    if (!raw || typeof raw !== "object") return null;
+    var d = String(raw.date || "").trim().slice(0, 10);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return null;
+    var ta = Number(raw.totalAssets);
+    if (!isNum(ta) || ta <= 0 || ta >= 1e15) return null;
+    var bc = String(raw.baseCur || "USD").toUpperCase();
+    if (BASE_CURS.indexOf(bc) < 0) bc = "USD";
+    var usd = raw.usdAssets !== undefined && raw.usdAssets !== null ? Number(raw.usdAssets) : null;
+    if (!isNum(usd) || usd <= 0) {
+      var conv = convertAmount(ta, bc, "USD");
+      usd = isNum(conv) && conv > 0 ? conv : (bc === "USD" ? ta : null);
+    }
+    var eq = raw.totalEquity !== undefined && raw.totalEquity !== null ? Number(raw.totalEquity) : null;
+    var ca = raw.totalCash !== undefined && raw.totalCash !== null ? Number(raw.totalCash) : null;
+    var pnl = raw.totalPnl !== undefined && raw.totalPnl !== null ? Number(raw.totalPnl) : null;
+    var out = {
+      date: d,
+      baseCur: bc,
+      totalAssets: ta
+    };
+    if (isNum(usd) && usd > 0) out.usdAssets = usd;
+    if (isNum(eq) && eq >= 0) out.totalEquity = eq;
+    if (isNum(ca) && ca >= 0) out.totalCash = ca;
+    if (isNum(pnl)) out.totalPnl = pnl;
+    if (raw.manual) out.manual = true;
+    return out;
+  }
+
+  function sanitizeSnapshotsList(list) {
+    if (!Array.isArray(list)) return [];
+    var byDate = {};
+    list.forEach(function (it) {
+      var clean = sanitizeSnapshot(it);
+      if (clean) byDate[clean.date] = clean;
+    });
+    return Object.keys(byDate).sort().slice(-MAX_SNAPS).map(function (k) { return byDate[k]; });
   }
 
   function sanitizeTrade(raw) {
@@ -218,6 +270,9 @@
     if (!raw || typeof raw !== "object") return d;
     var bc = String(raw.baseCur || "").toUpperCase();
     if (BASE_CURS.indexOf(bc) >= 0) d.baseCur = bc;
+    var bn = String(raw.bench || "").toUpperCase();
+    if (BENCH_MAP[bn]) d.bench = bn;
+    d.curveCollapsed = !!raw.curveCollapsed;
     if (raw.cash && typeof raw.cash === "object") {
       CUR_LIST.forEach(function (c) {
         var v = Number(raw.cash[c]);
@@ -236,6 +291,7 @@
   function load() {
     holdings = {};
     meta = defaultMeta();
+    snapshots = [];
     try {
       var raw = JSON.parse(localStorage.getItem(STORE_KEY) || "null");
       if (raw && typeof raw === "object") {
@@ -250,6 +306,10 @@
       var rawM = JSON.parse(localStorage.getItem(META_KEY) || "null");
       if (rawM && typeof rawM === "object") meta = sanitizeMeta(rawM);
     } catch (e) {}
+    try {
+      var rawS = JSON.parse(localStorage.getItem(SNAP_KEY) || "null");
+      if (Array.isArray(rawS)) snapshots = sanitizeSnapshotsList(rawS);
+    } catch (e) {}
   }
 
   // [FIX-H7] 原先 save() 吞掉 localStorage.setItem 异常且无返回值，导致存储禁用/满额时界面误报保存成功
@@ -258,6 +318,9 @@
   }
   function saveMeta() {
     try { localStorage.setItem(META_KEY, JSON.stringify(meta)); return true; } catch (e) { return false; }
+  }
+  function saveSnaps() {
+    try { localStorage.setItem(SNAP_KEY, JSON.stringify(snapshots)); return true; } catch (e) { return false; }
   }
   load();
 
@@ -278,9 +341,66 @@
   function getMeta() {
     return {
       baseCur: meta.baseCur,
+      bench: meta.bench,
+      curveCollapsed: !!meta.curveCollapsed,
       cash: Object.assign({}, meta.cash),
       closedRealized: Object.assign({}, meta.closedRealized)
     };
+  }
+  function getSnapshots() {
+    return snapshots.map(function (s) { return Object.assign({}, s); });
+  }
+  function upsertSnapshot(rawSnap) {
+    var clean = sanitizeSnapshot(rawSnap);
+    if (!clean) return false;
+    var prev = snapshots.slice();
+    var next = snapshots.filter(function (s) { return s.date !== clean.date; });
+    next.push(clean);
+    next.sort(function (a, b) { return a.date.localeCompare(b.date); });
+    if (next.length > MAX_SNAPS) next = next.slice(-MAX_SNAPS);
+    snapshots = next;
+    if (!saveSnaps()) { snapshots = prev; return false; }
+    return true;
+  }
+  function removeSnapshot(dateStr) {
+    var d = String(dateStr || "").trim().slice(0, 10);
+    var prev = snapshots.slice();
+    var next = snapshots.filter(function (s) { return s.date !== d; });
+    if (next.length === prev.length) return false;
+    snapshots = next;
+    if (!saveSnaps()) { snapshots = prev; return false; }
+    return true;
+  }
+  function setBenchmark(benchId) {
+    var b = String(benchId || "NONE").toUpperCase();
+    if (!BENCH_MAP[b]) return false;
+    var prev = meta.bench;
+    meta.bench = b;
+    if (!saveMeta()) { meta.bench = prev; return false; }
+    return true;
+  }
+  function recordAutoSnapshot(sum) {
+    if (!sum || !sum.hasTotal || !isNum(sum.totalAssets) || sum.totalAssets <= 0) return false;
+    var today = todayYmd();
+    var curSnap = null;
+    for (var i = 0; i < snapshots.length; i++) {
+      if (snapshots[i].date === today) { curSnap = snapshots[i]; break; }
+    }
+    if (curSnap && curSnap.manual) return false; // 不覆盖用户手动录入的当日快照
+    var usdVal = convertAmount(sum.totalAssets, sum.baseCur, "USD", sum.fx);
+    var nextObj = {
+      date: today,
+      baseCur: sum.baseCur,
+      totalAssets: Math.round(sum.totalAssets * 100) / 100,
+      usdAssets: isNum(usdVal) && usdVal > 0 ? Math.round(usdVal * 100) / 100 : undefined,
+      totalEquity: isNum(sum.totalEquity) ? Math.round(sum.totalEquity * 100) / 100 : undefined,
+      totalCash: isNum(sum.totalCash) ? Math.round(sum.totalCash * 100) / 100 : undefined,
+      totalPnl: isNum(sum.totalPnl) ? Math.round(sum.totalPnl * 100) / 100 : undefined
+    };
+    if (curSnap && curSnap.baseCur === nextObj.baseCur && Math.abs(curSnap.totalAssets - nextObj.totalAssets) < 0.01) {
+      return false;
+    }
+    return upsertSnapshot(nextObj);
   }
   function setBaseCurrency(cur) {
     var c = String(cur || "").toUpperCase();
@@ -457,14 +577,23 @@
     var m = getMeta();
     var hasCash = CUR_LIST.some(function (c) { return m.cash[c] > 0; });
     var hasClosed = CUR_LIST.some(function (c) { return m.closedRealized[c] !== 0; });
-    if (!hasCash && !hasClosed && m.baseCur === "USD") return null;
+    var hasSnaps = snapshots.length > 0;
+    if (!hasCash && !hasClosed && !hasSnaps && m.baseCur === "USD") return null;
+    if (hasSnaps) m.snaps = getSnapshots();
     return m;
   }
   function importMeta(rawMeta) {
     if (!rawMeta || typeof rawMeta !== "object") return true;
     var prev = getMeta();
+    var prevS = snapshots.slice();
     meta = sanitizeMeta(rawMeta);
-    if (!saveMeta()) { meta = prev; return false; }
+    var hasSnaps = Array.isArray(rawMeta.snaps);
+    if (hasSnaps) snapshots = sanitizeSnapshotsList(rawMeta.snaps);
+    if (!saveMeta() || (hasSnaps && !saveSnaps())) {
+      meta = prev;
+      snapshots = prevS;
+      return false;
+    }
     return true;
   }
   function importData(rawOrObj, mode) {
@@ -485,16 +614,20 @@
       if (tk && clean) { next[tk] = clean; count++; }
     });
     var hasMetaCash = !!(rawM && rawM.cash && CUR_LIST.some(function (c) { return Number(rawM.cash[c]) > 0; }));
-    if (!count && !hasMetaCash && mode !== "replace_empty") {
+    var hasMetaSnaps = !!(rawM && Array.isArray(rawM.snaps) && rawM.snaps.length);
+    if (!count && !hasMetaCash && !hasMetaSnaps && mode !== "replace_empty") {
       return { ok: false, error: "未识别到有效的持仓或现金记录（需包含大于 0 的持股数与成本价）。" };
     }
     var prev = holdings;
     var prevMeta = getMeta();
+    var prevSnaps = snapshots.slice();
     holdings = next;
     if (rawM) meta = sanitizeMeta(rawM);
-    if (!save() || (rawM && !saveMeta())) {
+    if (hasMetaSnaps) snapshots = sanitizeSnapshotsList(rawM.snaps);
+    if (!save() || (rawM && !saveMeta()) || (hasMetaSnaps && !saveSnaps())) {
       holdings = prev;
       meta = prevMeta;
+      snapshots = prevSnaps;
       return { ok: false, error: "保存失败：浏览器本地存储不可用或空间已满（例如无痕模式受限）。" };
     }
     return { ok: true, count: Object.keys(holdings).length };
@@ -807,6 +940,421 @@
     };
   }
 
+  // ------------------------------------------------------------ equity curve & benchmark
+  var BENCH_TTL = 5 * 60 * 1000;
+  var benchCache = {}; // { [benchId]: { ts, bars, loading, error } }
+  var lastRenderedCurve = null;
+
+  function parseTencentBars(json) {
+    if (!json || typeof json !== "object" || !json.data || typeof json.data !== "object") return [];
+    var keys = Object.keys(json.data);
+    for (var i = 0; i < keys.length; i++) {
+      var entry = json.data[keys[i]];
+      if (!entry || typeof entry !== "object") continue;
+      var arr = entry.qfqday || entry.day || entry.hfqday;
+      if (!Array.isArray(arr) || !arr.length) continue;
+      var out = [];
+      for (var j = 0; j < arr.length; j++) {
+        var row = arr[j];
+        if (!Array.isArray(row) || row.length < 3) continue;
+        var d = String(row[0] || "").trim().slice(0, 10);
+        var close = Number(row[2]);
+        if (/^\d{4}-\d{2}-\d{2}$/.test(d) && isNum(close) && close > 0) {
+          out.push({ date: d, close: close });
+        }
+      }
+      if (out.length) {
+        out.sort(function (a, b) { return a.date.localeCompare(b.date); });
+        return out;
+      }
+    }
+    return [];
+  }
+
+  function fetchBenchmarkBars(benchId) {
+    var b = BENCH_MAP[benchId];
+    if (!b || !b.url || typeof fetch !== "function") return;
+    var cur = benchCache[benchId];
+    var now = Date.now();
+    if (cur && cur.loading) return;
+    if (cur && Array.isArray(cur.bars) && cur.bars.length && (now - cur.ts) < BENCH_TTL) return;
+
+    benchCache[benchId] = { ts: now, bars: cur && cur.bars ? cur.bars : [], loading: true, error: "" };
+    var ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+    var timer = ctrl ? setTimeout(function () { try { ctrl.abort(); } catch (e) {} }, 9000) : null;
+
+    fetch(b.url, ctrl ? { signal: ctrl.signal } : undefined)
+      .then(function (r) {
+        if (!r.ok) throw new Error("HTTP " + r.status);
+        return r.json();
+      })
+      .then(function (json) {
+        if (timer) clearTimeout(timer);
+        var bars = parseTencentBars(json);
+        if (!bars.length) throw new Error("空数据");
+        benchCache[benchId] = { ts: Date.now(), bars: bars, loading: false, error: "" };
+        if (window.StockDash && window.StockDash.state && window.StockDash.state.view === "overview" && typeof window.StockDash.render === "function") {
+          window.StockDash.render();
+        }
+      })
+      .catch(function () {
+        if (timer) clearTimeout(timer);
+        var prevBars = benchCache[benchId] && benchCache[benchId].bars ? benchCache[benchId].bars : [];
+        benchCache[benchId] = { ts: Date.now(), bars: prevBars, loading: false, error: "基准行情暂不可用" };
+        if (window.StockDash && window.StockDash.state && window.StockDash.state.view === "overview" && typeof window.StockDash.render === "function") {
+          window.StockDash.render();
+        }
+      });
+  }
+
+  function dateDiffDays(ymdA, ymdB) {
+    var ta = Date.parse(ymdA + "T00:00:00Z");
+    var tb = Date.parse(ymdB + "T00:00:00Z");
+    if (!isNum(ta) || !isNum(tb)) return 9999;
+    return Math.round((ta - tb) / 86400000);
+  }
+
+  function findBenchClose(sortedBars, targetDate) {
+    if (!Array.isArray(sortedBars) || !sortedBars.length) return null;
+    var lo = 0, hi = sortedBars.length - 1, idx = -1;
+    while (lo <= hi) {
+      var mid = (lo + hi) >> 1;
+      if (sortedBars[mid].date <= targetDate) {
+        idx = mid;
+        lo = mid + 1;
+      } else {
+        hi = mid - 1;
+      }
+    }
+    if (idx < 0) return null;
+    var bar = sortedBars[idx];
+    var gap = dateDiffDays(targetDate, bar.date);
+    if (gap < 0 || gap > 7) return null;
+    return isNum(bar.close) && bar.close > 0 ? bar.close : null;
+  }
+
+  function buildEquityCurve(snapList, benchBars) {
+    var clean = sanitizeSnapshotsList(snapList || []);
+    if (!clean.length) {
+      return { points: [], useUsd: false, count: 0, startDate: "", endDate: "", portReturn: null, benchReturn: null, alpha: null, maxDrawdown: null, hasBench: false };
+    }
+    var useUsd = clean.every(function (s) { return isNum(s.usdAssets) && s.usdAssets > 0; });
+    var sortedBench = Array.isArray(benchBars) && benchBars.length
+      ? benchBars.filter(function (b) { return b && /^\d{4}-\d{2}-\d{2}$/.test(String(b.date || "")) && isNum(Number(b.close)) && Number(b.close) > 0; })
+          .map(function (b) { return { date: String(b.date).slice(0, 10), close: Number(b.close) }; })
+          .sort(function (a, b) { return a.date.localeCompare(b.date); })
+      : [];
+
+    var baseVal = useUsd ? clean[0].usdAssets : clean[0].totalAssets;
+    var baseBench = sortedBench.length ? findBenchClose(sortedBench, clean[0].date) : null;
+    var peak = baseVal;
+    var maxDd = 0;
+    var hasBench = false;
+
+    var points = clean.map(function (s) {
+      var val = useUsd ? s.usdAssets : s.totalAssets;
+      var portPct = baseVal > 0 ? ((val / baseVal) - 1) * 100 : 0;
+      if (val > peak) peak = val;
+      var dd = peak > 0 ? ((val - peak) / peak) * 100 : 0;
+      if (dd < maxDd) maxDd = dd;
+      var bc = isNum(baseBench) ? findBenchClose(sortedBench, s.date) : null;
+      var bPct = isNum(baseBench) && isNum(bc) ? ((bc / baseBench) - 1) * 100 : null;
+      if (isNum(bPct)) hasBench = true;
+      return {
+        date: s.date,
+        baseCur: s.baseCur,
+        totalAssets: s.totalAssets,
+        usdAssets: s.usdAssets,
+        val: val,
+        portPct: portPct,
+        benchPct: bPct,
+        benchClose: bc,
+        manual: !!s.manual
+      };
+    });
+
+    var last = points[points.length - 1];
+    var portRet = points.length >= 2 ? last.portPct : 0;
+    var benchRet = points.length >= 2 && isNum(last.benchPct) ? last.benchPct : null;
+    var alpha = isNum(portRet) && isNum(benchRet) ? (portRet - benchRet) : null;
+
+    return {
+      points: points,
+      useUsd: useUsd,
+      count: points.length,
+      startDate: points[0].date,
+      endDate: last.date,
+      portReturn: points.length >= 2 ? portRet : null,
+      benchReturn: benchRet,
+      alpha: alpha,
+      maxDrawdown: points.length >= 2 ? maxDd : null,
+      hasBench: hasBench && points.length >= 2
+    };
+  }
+
+  function formatCurveReadout(pt, benchLabel, baseCur, fx) {
+    if (!pt) return "";
+    var dispVal = pt.totalAssets;
+    var dispCur = pt.baseCur;
+    if (baseCur && baseCur !== pt.baseCur) {
+      var cv = isNum(pt.usdAssets) ? convertAmount(pt.usdAssets, "USD", baseCur, fx) : convertAmount(pt.totalAssets, pt.baseCur, baseCur, fx);
+      if (isNum(cv)) { dispVal = cv; dispCur = baseCur; }
+    }
+    var h = '<span class="pf-cr-date">' + esc(pt.date) + (pt.manual ? ' <em class="pf-snap-tag">手动</em>' : "") + "</span>" +
+      '<span>总资产 <b>' + esc(fmtMoney(dispVal, dispCur)) + "</b></span>" +
+      '<span>组合 <b class="' + pctClass(pt.portPct) + '">' + esc(fmtPct(pt.portPct)) + "</b></span>";
+    if (benchLabel && isNum(pt.benchPct)) {
+      var a = pt.portPct - pt.benchPct;
+      h += '<span>' + esc(benchLabel) + ' <b class="' + pctClass(pt.benchPct) + '">' + esc(fmtPct(pt.benchPct)) + "</b></span>" +
+        '<span>超额 <b class="' + pctClass(a) + '">' + esc(fmtPct(a)) + "</b></span>";
+    }
+    return h;
+  }
+
+  function renderEquityCurveCard(sum) {
+    if (!sum || (!sum.hasTotal && !snapshots.length)) {
+      lastRenderedCurve = null;
+      return "";
+    }
+    var benchId = BENCH_MAP[meta.bench] ? meta.bench : "NONE";
+    var benchInfo = BENCH_MAP[benchId];
+    var bState = benchId !== "NONE" ? (benchCache[benchId] || null) : null;
+    var benchBars = bState && Array.isArray(bState.bars) ? bState.bars : [];
+    var curve = buildEquityCurve(snapshots, benchId !== "NONE" ? benchBars : []);
+
+    var benchSeg = '<div class="seg pf-bench-seg" role="group" aria-label="基准指数对比">' + BENCH_LIST.map(function (b) {
+      return '<button type="button" data-pf-bench="' + b.id + '" aria-pressed="' + (b.id === benchId) + '">' + esc(b.label) + "</button>";
+    }).join("") + "</div>";
+
+    var headHtml = '<div class="pf-curve-head">' +
+      '<div class="pf-curve-title-grp">' +
+        '<span class="pf-curve-title">组合净值曲线</span>' +
+        '<span class="pf-curve-badge">' + (curve.count ? ("已记录 " + curve.count + " 天") : "待记录") + "</span>" +
+        '<button type="button" class="btn pf-btn-sm" data-pf-toggle-curve="1" aria-expanded="' + (!meta.curveCollapsed) + '">' +
+          (meta.curveCollapsed ? "展开" : "收起") +
+        "</button>" +
+      "</div>" +
+      '<div class="pf-curve-tools">' +
+        benchSeg +
+        '<button type="button" class="btn pf-btn-sm" data-pf-snaps="1">补录 / 管理快照</button>' +
+      "</div>" +
+    "</div>";
+
+    if (meta.curveCollapsed) {
+      lastRenderedCurve = null;
+      var mini = curve.count >= 2
+        ? ('<div class="pf-curve-mini muted small">区间 ' + esc(curve.startDate) + " ~ " + esc(curve.endDate) +
+           ' · 组合 <b class="' + pctClass(curve.portReturn) + '">' + esc(fmtPct(curve.portReturn)) + "</b>" +
+           (isNum(curve.alpha) ? (' · 超额 ' + esc(benchInfo.label) + ' <b class="' + pctClass(curve.alpha) + '">' + esc(fmtPct(curve.alpha)) + "</b>") : "") +
+           ' · 最大回撤 <b class="' + (curve.maxDrawdown < 0 ? "down" : "") + '">' + esc(fmtPct(curve.maxDrawdown)) + "</b></div>")
+        : '<div class="pf-curve-mini muted small">当前记录 ' + curve.count + " 天快照，满 2 天即可绘制净值曲线。</div>";
+      return '<div class="pf-curve-card is-collapsed" id="pf-curve-card">' + headHtml + mini + "</div>";
+    }
+
+    if (curve.count < 2) {
+      lastRenderedCurve = null;
+      var curSnap = curve.points[0] || null;
+      var tip = curSnap
+        ? ("已自动保存 " + esc(curSnap.date) + " 快照（" + esc(fmtMoney(curSnap.totalAssets, curSnap.baseCur)) + "）。后续每日打开总览将自动追加净值点，满 2 天后自动绘制曲线并叠加基准对比；也可以现在点击「补录 / 管理快照」补充历史日期资产立即查看。")
+        : "录入持仓或现金并获得行情后，将自动记录每日总资产快照；也可点击「补录 / 管理快照」手动录入历史资产净值。";
+      return '<div class="pf-curve-card" id="pf-curve-card">' +
+        headHtml +
+        '<div class="pf-curve-empty muted small">' + tip + "</div>" +
+      "</div>";
+    }
+
+    // SVG dimensions
+    var W = 720, H = 216, PL = 54, PR = 16, PT = 16, PB = 26;
+    var plotW = W - PL - PR;
+    var plotH = H - PT - PB;
+    var pts = curve.points;
+    var minY = 0, maxY = 0;
+    pts.forEach(function (p) {
+      if (p.portPct < minY) minY = p.portPct;
+      if (p.portPct > maxY) maxY = p.portPct;
+      if (isNum(p.benchPct)) {
+        if (p.benchPct < minY) minY = p.benchPct;
+        if (p.benchPct > maxY) maxY = p.benchPct;
+      }
+    });
+    var spanY = maxY - minY;
+    var padY = spanY < 1 ? 1.5 : spanY * 0.14;
+    var yLo = minY - padY;
+    var yHi = maxY + padY;
+    var yRange = (yHi - yLo) || 1;
+
+    function xOf(i) { return PL + (pts.length > 1 ? (i / (pts.length - 1)) * plotW : plotW / 2); }
+    function yOf(v) { return PT + ((yHi - v) / yRange) * plotH; }
+
+    var coords = pts.map(function (p, i) {
+      return {
+        x: xOf(i),
+        py: yOf(p.portPct),
+        by: isNum(p.benchPct) ? yOf(p.benchPct) : null
+      };
+    });
+
+    var portPath = coords.map(function (c, i) {
+      return (i === 0 ? "M" : "L") + c.x.toFixed(1) + "," + c.py.toFixed(1);
+    }).join(" ");
+    var yZero = yOf(0);
+    var areaPath = portPath +
+      " L" + coords[coords.length - 1].x.toFixed(1) + "," + (PT + plotH).toFixed(1) +
+      " L" + coords[0].x.toFixed(1) + "," + (PT + plotH).toFixed(1) + " Z";
+
+    var benchPath = "";
+    var benchSegOpen = false;
+    coords.forEach(function (c) {
+      if (isNum(c.by)) {
+        benchPath += (benchSegOpen ? " L" : "M") + c.x.toFixed(1) + "," + c.by.toFixed(1);
+        benchSegOpen = true;
+      } else {
+        benchSegOpen = false;
+      }
+    });
+
+    // Y gridlines (4 ticks)
+    var gridHtml = "";
+    for (var g = 0; g <= 3; g++) {
+      var gv = yHi - (g / 3) * yRange;
+      var gy = yOf(gv);
+      gridHtml += '<line x1="' + PL + '" y1="' + gy.toFixed(1) + '" x2="' + (W - PR) + '" y2="' + gy.toFixed(1) + '" class="pf-curve-grid"/>' +
+        '<text x="' + (PL - 6) + '" y="' + (gy + 3.5).toFixed(1) + '" text-anchor="end" class="pf-curve-ax">' +
+          esc((gv > 0 ? "+" : gv < 0 ? "−" : "") + Math.abs(gv).toFixed(1) + "%") +
+        "</text>";
+    }
+    if (yZero >= PT && yZero <= PT + plotH) {
+      gridHtml += '<line x1="' + PL + '" y1="' + yZero.toFixed(1) + '" x2="' + (W - PR) + '" y2="' + yZero.toFixed(1) + '" class="pf-curve-zero"/>';
+    }
+
+    // X labels (start, mid if >= 3, end)
+    var xLabels = '<text x="' + PL + '" y="' + (H - 6) + '" text-anchor="start" class="pf-curve-ax">' + esc(pts[0].date) + "</text>";
+    if (pts.length >= 3) {
+      var midIdx = Math.floor((pts.length - 1) / 2);
+      xLabels += '<text x="' + coords[midIdx].x.toFixed(1) + '" y="' + (H - 6) + '" text-anchor="middle" class="pf-curve-ax">' + esc(pts[midIdx].date) + "</text>";
+    }
+    xLabels += '<text x="' + (W - PR) + '" y="' + (H - 6) + '" text-anchor="end" class="pf-curve-ax">' + esc(pts[pts.length - 1].date) + "</text>";
+
+    var dotsHtml = pts.length <= 24 ? coords.map(function (c) {
+      return '<circle cx="' + c.x.toFixed(1) + '" cy="' + c.py.toFixed(1) + '" r="2.6" class="pf-curve-pt"/>';
+    }).join("") : "";
+
+    var benchKpiVal = "—";
+    var benchKpiCls = "";
+    if (benchId !== "NONE") {
+      if (isNum(curve.benchReturn)) {
+        benchKpiVal = fmtPct(curve.benchReturn);
+        benchKpiCls = pctClass(curve.benchReturn);
+      } else if (bState && bState.loading) {
+        benchKpiVal = "加载中…";
+      } else if (bState && bState.error) {
+        benchKpiVal = "暂不可用";
+      } else {
+        benchKpiVal = "无对齐交易日";
+      }
+    }
+
+    var kpisHtml = '<div class="pf-curve-kpis">' +
+      '<div><span class="pf-mk">区间组合收益</span><b class="pf-mv ' + pctClass(curve.portReturn) + '">' + esc(fmtPct(curve.portReturn)) + "</b></div>" +
+      (benchId !== "NONE"
+        ? '<div><span class="pf-mk">' + esc(benchInfo.label) + '同期</span><b class="pf-mv ' + benchKpiCls + '">' + esc(benchKpiVal) + "</b></div>" +
+          '<div><span class="pf-mk">超额 Alpha</span><b class="pf-mv ' + pctClass(curve.alpha) + '">' + (isNum(curve.alpha) ? esc(fmtPct(curve.alpha)) : "—") + "</b></div>"
+        : "") +
+      '<div><span class="pf-mk">区间最大回撤</span><b class="pf-mv ' + (isNum(curve.maxDrawdown) && curve.maxDrawdown < 0 ? "down" : "") + '">' + esc(fmtPct(curve.maxDrawdown)) + "</b></div>" +
+      '<div><span class="pf-mk">统计区间</span><b class="pf-mv pf-curve-span">' + esc(curve.startDate) + " ~ " + esc(curve.endDate) + "</b></div>" +
+    "</div>";
+
+    var benchLabel = benchId !== "NONE" ? benchInfo.label : "";
+    lastRenderedCurve = {
+      curve: curve,
+      coords: coords,
+      W: W,
+      PL: PL,
+      PR: PR,
+      PT: PT,
+      PB: PB,
+      H: H,
+      benchLabel: benchLabel,
+      baseCur: sum.baseCur,
+      fx: sum.fx
+    };
+
+    var readoutHtml = '<div class="pf-curve-readout" id="pf-curve-readout">' +
+      formatCurveReadout(pts[pts.length - 1], benchLabel, sum.baseCur, sum.fx) +
+    "</div>";
+
+    var svgHtml = '<div class="pf-curve-svg-wrap">' +
+      '<svg class="pf-curve-svg" viewBox="0 0 ' + W + " " + H + '" preserveAspectRatio="none" role="img" aria-label="个人组合净值曲线">' +
+        '<defs><linearGradient id="pf-curve-grad" x1="0" y1="0" x2="0" y2="1">' +
+          '<stop offset="0%" stop-color="var(--accent)" stop-opacity="0.22"/>' +
+          '<stop offset="100%" stop-color="var(--accent)" stop-opacity="0.01"/>' +
+        "</linearGradient></defs>" +
+        gridHtml +
+        '<path d="' + areaPath + '" fill="url(#pf-curve-grad)"/>' +
+        (benchPath ? '<path d="' + benchPath + '" fill="none" class="pf-curve-bench-line"/>' : "") +
+        '<path d="' + portPath + '" fill="none" class="pf-curve-port-line"/>' +
+        dotsHtml +
+        xLabels +
+        '<line class="pf-curve-xhair" x1="0" y1="' + PT + '" x2="0" y2="' + (PT + plotH) + '" visibility="hidden"/>' +
+        '<circle class="pf-curve-dot-p" cx="0" cy="0" r="4" visibility="hidden"/>' +
+        '<circle class="pf-curve-dot-b" cx="0" cy="0" r="3.5" visibility="hidden"/>' +
+      "</svg>" +
+    "</div>";
+
+    var legendHtml = '<div class="pf-curve-foot muted small">' +
+      '<span class="pf-curve-leg"><span><i class="pf-leg-port"></i>组合净值（' + (curve.useUsd ? "美元折算口径归一化" : "原币种口径归一化") + "）</span>" +
+      (benchPath ? '<span><i class="pf-leg-bench"></i>' + esc(benchInfo.label) + "（同起点归一化）</span>" : "") +
+      "</span>" +
+      "<span>每日访问总览自动记录当日资产，手动补录日期不会被覆盖。</span>" +
+    "</div>";
+
+    return '<div class="pf-curve-card" id="pf-curve-card">' +
+      headHtml + kpisHtml + readoutHtml + svgHtml + legendHtml +
+    "</div>";
+  }
+
+  function updateCurveHover(svgEl, clientX) {
+    if (!svgEl || !lastRenderedCurve || !lastRenderedCurve.coords || !lastRenderedCurve.coords.length) return;
+    var rect = svgEl.getBoundingClientRect();
+    if (!rect || rect.width <= 0) return;
+    var relX = ((clientX - rect.left) / rect.width) * lastRenderedCurve.W;
+    var coords = lastRenderedCurve.coords;
+    var bestIdx = 0, bestDist = Infinity;
+    for (var i = 0; i < coords.length; i++) {
+      var d = Math.abs(coords[i].x - relX);
+      if (d < bestDist) { bestDist = d; bestIdx = i; }
+    }
+    var c = coords[bestIdx];
+    var pt = lastRenderedCurve.curve.points[bestIdx];
+    var xh = svgEl.querySelector(".pf-curve-xhair");
+    var dp = svgEl.querySelector(".pf-curve-dot-p");
+    var db = svgEl.querySelector(".pf-curve-dot-b");
+    if (xh) { xh.setAttribute("x1", c.x.toFixed(1)); xh.setAttribute("x2", c.x.toFixed(1)); xh.setAttribute("visibility", "visible"); }
+    if (dp) { dp.setAttribute("cx", c.x.toFixed(1)); dp.setAttribute("cy", c.py.toFixed(1)); dp.setAttribute("visibility", "visible"); }
+    if (db) {
+      if (isNum(c.by)) {
+        db.setAttribute("cx", c.x.toFixed(1)); db.setAttribute("cy", c.by.toFixed(1)); db.setAttribute("visibility", "visible");
+      } else {
+        db.setAttribute("visibility", "hidden");
+      }
+    }
+    var ro = document.getElementById("pf-curve-readout");
+    if (ro) ro.innerHTML = formatCurveReadout(pt, lastRenderedCurve.benchLabel, lastRenderedCurve.baseCur, lastRenderedCurve.fx);
+  }
+
+  function resetCurveHover(svgEl) {
+    if (!svgEl || !lastRenderedCurve || !lastRenderedCurve.curve.points.length) return;
+    var xh = svgEl.querySelector(".pf-curve-xhair");
+    var dp = svgEl.querySelector(".pf-curve-dot-p");
+    var db = svgEl.querySelector(".pf-curve-dot-b");
+    if (xh) xh.setAttribute("visibility", "hidden");
+    if (dp) dp.setAttribute("visibility", "hidden");
+    if (db) db.setAttribute("visibility", "hidden");
+    var ro = document.getElementById("pf-curve-readout");
+    var pts = lastRenderedCurve.curve.points;
+    if (ro) ro.innerHTML = formatCurveReadout(pts[pts.length - 1], lastRenderedCurve.benchLabel, lastRenderedCurve.baseCur, lastRenderedCurve.fx);
+  }
+
   // ------------------------------------------------------------ rendering: overview panel
   function pfQuoteHtml(q) {
     if (!q) return "";
@@ -926,7 +1474,7 @@
       '<div class="pf-head">' +
         '<div class="pf-title-wrap">' +
           '<h3 class="pf-title">我的持仓' + (count ? ' <span class="pf-count">' + count + ' 只</span>' : "") + "</h3>" +
-          '<span class="muted small">仅保存在本地设备 · 支持多币种参考折算、现金水位与分批交易流水</span>' +
+          '<span class="muted small">仅保存在本地设备 · 支持多币种参考折算、净值曲线、现金水位与分批交易流水</span>' +
         "</div>" +
         '<div class="pf-actions">' +
           '<button type="button" class="btn btn-primary" data-pf-add="">+ 录入持仓</button>' +
@@ -936,16 +1484,24 @@
         "</div>" +
       "</div>";
 
-    if (!count && !hasCashOrRealized) {
+    if (!count && !hasCashOrRealized && !snapshots.length) {
       h += '<div class="pf-empty">点击「+ 录入持仓」快捷填写持股与均价，或使用「记一笔交易」分批记账、「现金仓位」录入多币种现金，所有数据仅保存在本地设备。</div></section>';
       return h;
     }
 
+    // 每日资产自动快照（仅在有效总资产 > 0 且未手动锁定当日快照时写入）
+    if (sum.hasTotal) recordAutoSnapshot(sum);
+    if (!meta.curveCollapsed && snapshots.length >= 2 && meta.bench && meta.bench !== "NONE") {
+      fetchBenchmarkBars(meta.bench);
+    }
+
     // 统一折算总览卡（总资产、股票/现金仓位水位、币种敞口、已实现盈亏）
     h += renderAggregateCard(sum);
+    // 组合净值曲线 & 基准对比卡
+    h += renderEquityCurveCard(sum);
 
     if (!count) {
-      h += '<div class="pf-empty" style="margin-top:10px">当前仅录入了现金仓位/历史已实现盈亏，尚未持有股票。点击「+ 录入持仓」或「记一笔交易」添加股票持仓。</div></section>';
+      h += '<div class="pf-empty" style="margin-top:10px">当前仅录入了现金仓位/历史快照，尚未持有股票。点击「+ 录入持仓」或「记一笔交易」添加股票持仓。</div></section>';
       return h;
     }
 
@@ -1098,7 +1654,7 @@
 
   // ------------------------------------------------------------ modals
   var modalEl = null;
-  var modalMode = "edit"; // "edit" | "sync" | "cash" | "trade"
+  var modalMode = "edit"; // "edit" | "sync" | "cash" | "trade" | "snaps"
   var modalTicker = "";
   var modalTradeSide = "buy"; // "buy" | "sell"
   var modalMsg = { text: "", kind: "" };
@@ -1149,6 +1705,42 @@
         }
         return;
       }
+      var snapDelBtn = e.target.closest("[data-pf-snap-del]");
+      if (snapDelBtn) {
+        var delDate = snapDelBtn.getAttribute("data-pf-snap-del");
+        if (delDate && removeSnapshot(delDate)) {
+          modalMsg = { text: "已删除 " + delDate + " 的净值快照。", kind: "ok" };
+          if (window.StockDash && window.StockDash.render) window.StockDash.render();
+          renderModal();
+        }
+        return;
+      }
+      if (e.target.closest("[data-pf-snap-now]")) {
+        var groupsNow = computeGroups();
+        var sumNow = computeSummary(groupsNow);
+        if (!sumNow.hasTotal || !isNum(sumNow.totalAssets) || sumNow.totalAssets <= 0) {
+          modalMsg = { text: "当前尚无有效组合总资产，请先录入持仓或现金。", kind: "err" };
+          renderModal();
+          return;
+        }
+        var usdNow = convertAmount(sumNow.totalAssets, sumNow.baseCur, "USD", sumNow.fx);
+        var okNow = upsertSnapshot({
+          date: todayYmd(),
+          baseCur: sumNow.baseCur,
+          totalAssets: Math.round(sumNow.totalAssets * 100) / 100,
+          usdAssets: isNum(usdNow) && usdNow > 0 ? Math.round(usdNow * 100) / 100 : undefined,
+          totalEquity: isNum(sumNow.totalEquity) ? Math.round(sumNow.totalEquity * 100) / 100 : undefined,
+          totalCash: isNum(sumNow.totalCash) ? Math.round(sumNow.totalCash * 100) / 100 : undefined,
+          totalPnl: isNum(sumNow.totalPnl) ? Math.round(sumNow.totalPnl * 100) / 100 : undefined,
+          manual: false
+        });
+        modalMsg = okNow
+          ? { text: "已更新今日快照（" + todayYmd() + " · " + fmtMoney(sumNow.totalAssets, sumNow.baseCur) + "）。", kind: "ok" }
+          : { text: "保存失败：浏览器本地存储不可用或空间已满。", kind: "err" };
+        if (okNow && window.StockDash && window.StockDash.render) window.StockDash.render();
+        renderModal();
+        return;
+      }
       if (e.target.closest("[data-pf-clear-one]")) {
         var sel = modalEl.querySelector("#pf-sel-ticker");
         var tk = normTicker(sel ? sel.value : modalTicker);
@@ -1169,7 +1761,7 @@
         if (out) { out.value = code; out.hidden = false; }
         if (navigator.clipboard && navigator.clipboard.writeText) {
           navigator.clipboard.writeText(code).then(function () {
-            modalMsg = { text: "已复制持仓配置码（" + Object.keys(holdings).length + " 只持仓，含现金与交易记录）。", kind: "ok" };
+            modalMsg = { text: "已复制持仓配置码（" + Object.keys(holdings).length + " 只持仓，含现金、交易记录与净值快照）。", kind: "ok" };
             renderModal(code);
           }, function () {
             modalMsg = { text: "已生成持仓配置码，请手动复制下方内容。", kind: "ok" };
@@ -1260,6 +1852,28 @@
         }
         closeModal();
         if (window.StockDash && window.StockDash.render) window.StockDash.render();
+      } else if (e.target && e.target.id === "pf-snap-form") {
+        e.preventDefault();
+        var sDate = String((modalEl.querySelector("#pf-snap-date") || {}).value || "").trim();
+        var sCur = String((modalEl.querySelector("#pf-snap-cur") || {}).value || meta.baseCur).toUpperCase();
+        var sTotal = Number((modalEl.querySelector("#pf-snap-total") || {}).value);
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(sDate)) { setModalMsg("请选择有效日期（YYYY-MM-DD）。", "err"); return; }
+        if (!isNum(sTotal) || sTotal <= 0 || sTotal >= 1e15) { setModalMsg("总资产必须大于 0。", "err"); return; }
+        if (BASE_CURS.indexOf(sCur) < 0) sCur = "USD";
+        var sUsd = convertAmount(sTotal, sCur, "USD");
+        if (!upsertSnapshot({
+          date: sDate,
+          baseCur: sCur,
+          totalAssets: Math.round(sTotal * 100) / 100,
+          usdAssets: isNum(sUsd) && sUsd > 0 ? Math.round(sUsd * 100) / 100 : undefined,
+          manual: true
+        })) {
+          setModalMsg("保存失败：浏览器本地存储不可用或空间已满。", "err");
+          return;
+        }
+        modalMsg = { text: "已保存快照：" + sDate + " · " + fmtMoney(sTotal, sCur) + "（手动记录）。", kind: "ok" };
+        if (window.StockDash && window.StockDash.render) window.StockDash.render();
+        renderModal();
       } else if (e.target && e.target.id === "pf-trade-form") {
         e.preventDefault();
         var ttk = normTicker((modalEl.querySelector("#pf-sel-ticker") || {}).value || modalTicker);
@@ -1401,7 +2015,7 @@
       m.innerHTML = '<div class="em-backdrop" data-pf-close="1"></div>' +
         '<div class="em-dialog wl-dialog pf-dialog" role="dialog" aria-modal="true" aria-label="持仓导入 / 导出">' +
           '<div class="em-head">' +
-            '<div><h3>持仓导入 / 导出</h3><div class="muted small">跨设备同步或本地备份（共 ' + count + " 只持仓，同步现金仓位与交易记录）</div></div>" +
+            '<div><h3>持仓导入 / 导出</h3><div class="muted small">跨设备同步或本地备份（共 ' + count + " 只持仓、" + snapshots.length + " 天净值快照，同步现金仓位与交易记录）</div></div>" +
             '<button type="button" class="em-close" data-pf-close="1" aria-label="关闭">✕</button>' +
           "</div>" +
           '<div class="em-body wl-body">' +
@@ -1440,6 +2054,50 @@
                 '<button type="button" class="btn" data-pf-close="1">取消</button>' +
                 '<button type="submit" class="btn btn-primary">保存现金</button>' +
               "</div>" +
+            "</div>" +
+          "</form>" +
+        "</div>";
+      return;
+    }
+
+    if (modalMode === "snaps") {
+      var curOpts = BASE_CURS.map(function (c) {
+        return '<option value="' + c + '"' + (c === meta.baseCur ? " selected" : "") + ">" + c + "</option>";
+      }).join("");
+      var listRev = snapshots.slice().reverse();
+      var snapRows = listRev.length ? listRev.map(function (s) {
+        var usdNote = (s.baseCur !== "USD" && isNum(s.usdAssets)) ? (' <span class="muted small">(≈ ' + esc(fmtMoney(s.usdAssets, "USD")) + ")</span>") : "";
+        return '<div class="pf-ledger-row pf-snap-row">' +
+          '<span class="pf-snap-date">' + esc(s.date) + "</span>" +
+          '<span class="pf-snap-val"><b>' + esc(fmtMoney(s.totalAssets, s.baseCur)) + "</b>" + usdNote + "</span>" +
+          '<span class="pf-snap-badge ' + (s.manual ? "is-manual" : "is-auto") + '">' + (s.manual ? "手动" : "自动") + "</span>" +
+          '<button type="button" class="btn pf-btn-sm pf-btn-del pf-snap-del" data-pf-snap-del="' + esc(s.date) + '">删除</button>' +
+        "</div>";
+      }).join("") : '<div class="muted small" style="padding:8px 0">暂无快照记录，可在上方手动补录历史日期的总资产。</div>';
+
+      m.innerHTML = '<div class="em-backdrop" data-pf-close="1"></div>' +
+        '<div class="em-dialog wl-dialog pf-dialog" role="dialog" aria-modal="true" aria-label="净值快照管理">' +
+          '<div class="em-head">' +
+            '<div><h3>净值快照管理</h3><div class="muted small">已保存 ' + snapshots.length + " / " + MAX_SNAPS + " 天 · 可补录历史日期总资产或修正某日数据</div></div>" +
+            '<button type="button" class="em-close" data-pf-close="1" aria-label="关闭">✕</button>' +
+          "</div>" +
+          '<form id="pf-snap-form" class="em-body pf-form">' +
+            msgHtml +
+            '<div class="pf-field-row pf-snap-form-row">' +
+              '<label class="pf-field"><span>日期</span><input id="pf-snap-date" class="pf-input" type="date" max="' + esc(todayYmd()) + '" value="' + esc(todayYmd()) + '" required></label>' +
+              '<label class="pf-field"><span>币种</span><select id="pf-snap-cur" class="pf-input">' + curOpts + "</select></label>" +
+              '<label class="pf-field"><span>当日总资产（股票 + 现金）</span><input id="pf-snap-total" class="pf-input" type="number" step="any" min="0" required placeholder="例如 100000"></label>' +
+            "</div>" +
+            '<div class="pf-form-foot">' +
+              '<button type="button" class="btn" data-pf-snap-now="1">立即更新今日快照</button>' +
+              '<div class="pf-form-right">' +
+                '<button type="button" class="btn" data-pf-close="1">关闭</button>' +
+                '<button type="submit" class="btn btn-primary">保存 / 补录</button>' +
+              "</div>" +
+            "</div>" +
+            '<div class="pf-ledger">' +
+              '<div class="pf-ledger-head"><span>历史快照列表（按日期倒序）</span><span class="muted small">手动快照不会被自动覆盖</span></div>' +
+              '<div class="pf-ledger-list pf-snap-list">' + snapRows + "</div>" +
             "</div>" +
           "</form>" +
         "</div>";
@@ -1582,6 +2240,12 @@
     modalMsg = { text: "", kind: "" };
     openModalWithFocus(".em-close");
   }
+  function openSnapsModal() {
+    pfLastFocus = document.activeElement;
+    modalMode = "snaps";
+    modalMsg = { text: "", kind: "" };
+    openModalWithFocus("#pf-snap-total");
+  }
 
   function closeModal() {
     if (!modalEl || modalEl.hidden) return;
@@ -1600,6 +2264,33 @@
       if (bc && setBaseCurrency(bc)) {
         if (window.StockDash && window.StockDash.render) window.StockDash.render();
       }
+      return;
+    }
+    var benchBtn = e.target.closest("[data-pf-bench]");
+    if (benchBtn) {
+      e.stopPropagation();
+      var bid = benchBtn.getAttribute("data-pf-bench");
+      if (bid && setBenchmark(bid)) {
+        if (bid !== "NONE") fetchBenchmarkBars(bid);
+        if (window.StockDash && window.StockDash.render) window.StockDash.render();
+      }
+      return;
+    }
+    var togCurveBtn = e.target.closest("[data-pf-toggle-curve]");
+    if (togCurveBtn) {
+      e.stopPropagation();
+      meta.curveCollapsed = !meta.curveCollapsed;
+      saveMeta();
+      if (!meta.curveCollapsed && meta.bench && meta.bench !== "NONE" && snapshots.length >= 2) {
+        fetchBenchmarkBars(meta.bench);
+      }
+      if (window.StockDash && window.StockDash.render) window.StockDash.render();
+      return;
+    }
+    var snapsBtn = e.target.closest("[data-pf-snaps]");
+    if (snapsBtn) {
+      e.stopPropagation();
+      openSnapsModal();
       return;
     }
     var cashBtn = e.target.closest("[data-pf-cash]");
@@ -1661,6 +2352,32 @@
     }
   });
 
+  // 净值曲线十字准星交互（委托至 document，重渲染后无需重复绑定）
+  var activeCurveSvg = null;
+  document.addEventListener("mousemove", function (e) {
+    var svg = e.target && e.target.closest ? e.target.closest(".pf-curve-svg") : null;
+    if (svg) {
+      activeCurveSvg = svg;
+      updateCurveHover(svg, e.clientX);
+    } else if (activeCurveSvg) {
+      resetCurveHover(activeCurveSvg);
+      activeCurveSvg = null;
+    }
+  });
+  document.addEventListener("touchmove", function (e) {
+    var svg = e.target && e.target.closest ? e.target.closest(".pf-curve-svg") : null;
+    if (svg && e.touches && e.touches[0]) {
+      activeCurveSvg = svg;
+      updateCurveHover(svg, e.touches[0].clientX);
+    }
+  }, { passive: true });
+  document.addEventListener("touchend", function () {
+    if (activeCurveSvg) {
+      resetCurveHover(activeCurveSvg);
+      activeCurveSvg = null;
+    }
+  });
+
   // 已持有、但不在当前自选股且不属于本地默认追踪股票的代码（需要单独拉取实时行情）
   function heldNeedingQuotes() {
     var SD = window.StockDash;
@@ -1687,6 +2404,11 @@
     getMeta: getMeta,
     setBaseCurrency: setBaseCurrency,
     setCashMap: setCashMap,
+    getSnapshots: getSnapshots,
+    upsertSnapshot: upsertSnapshot,
+    removeSnapshot: removeSnapshot,
+    setBenchmark: setBenchmark,
+    buildEquityCurve: buildEquityCurve,
     recordTrade: recordTrade,
     getFxRates: getFxRates,
     convertAmount: convertAmount,
@@ -1702,6 +2424,7 @@
     openEditModal: openEditModal,
     openTradeModal: openTradeModal,
     openCashModal: openCashModal,
-    openSyncModal: openSyncModal
+    openSyncModal: openSyncModal,
+    openSnapsModal: openSnapsModal
   };
 })();
