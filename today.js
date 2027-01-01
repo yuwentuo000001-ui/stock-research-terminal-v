@@ -787,6 +787,16 @@
         tags.push({ text: m.price <= s.lo52 ? "创52周新低" : "逼近52周低点", cls: "td-tag-info" });
         score += 30;
       }
+      if (isNum(m.price) && window.StockNotes && typeof window.StockNotes.evaluateAlert === "function") {
+        var noteAlert = window.StockNotes.evaluateAlert(tk, m.price, m.currency || s.currency);
+        if (noteAlert && noteAlert.hitStop) {
+          tags.unshift({ text: "触及止损位", cls: "td-tag-down" });
+          score += 80;
+        } else if (noteAlert && noteAlert.hitTarget) {
+          tags.unshift({ text: "已达目标价", cls: "td-tag-up" });
+          score += 70;
+        }
+      }
       if (isHeld) {
         tags.unshift({ text: "持仓", cls: "td-tag-held" });
         score += 5;
@@ -1125,7 +1135,7 @@
     var clockTxt = lastTs ? "最近刷新 " + fmtBjClock(lastTs) : "";
 
     var head = '<div class="td-sec-head"><div><h3>自选与持仓今日异动</h3>' +
-      '<span class="muted small">单日波动 ≥' + esc(prefs.movePct) + '% 或逼近 52 周高/低点触发预警' + (clockTxt ? " · " + esc(clockTxt) : "") + '</span></div>' +
+      '<span class="muted small">单日波动 ≥' + esc(prefs.movePct) + '%、逼近 52 周极值或触及目标/止损价触发预警' + (clockTxt ? " · " + esc(clockTxt) : "") + '</span></div>' +
       '<div class="td-head-btns">' +
         '<button type="button" class="btn td-more-btn" data-td-refresh-quotes="1"' + (loading ? " disabled" : "") + '>' + (loading ? "刷新中…" : "↻ 刷新行情") + '</button>' +
         '<button type="button" class="btn td-more-btn" data-td-tab="overview">全部对比 →</button>' +

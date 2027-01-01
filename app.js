@@ -511,6 +511,10 @@
         var pm = typeof window.StockPortfolio.exportMeta === "function" ? window.StockPortfolio.exportMeta() : null;
         if (pm) payload.pm = pm;
       }
+      if (window.StockNotes && typeof window.StockNotes.exportData === "function") {
+        var n = window.StockNotes.exportData();
+        if (n && Object.keys(n).length) payload.n = n;
+      }
       return wlEncode(payload);
     },
     importCode: function (raw) {
@@ -560,6 +564,9 @@
       }
       if (obj.pm && typeof obj.pm === "object" && window.StockPortfolio && typeof window.StockPortfolio.importMeta === "function") {
         window.StockPortfolio.importMeta(obj.pm);
+      }
+      if (obj.n && typeof obj.n === "object" && window.StockNotes && typeof window.StockNotes.importData === "function") {
+        window.StockNotes.importData(obj.n, "replace_empty");
       }
       if (state.view !== "TODAY" && state.view !== "ALL" && state.view !== "MACRO" && wl.order.indexOf(state.view) < 0) {
         state.view = wl.order[0] || "ALL";
@@ -1583,8 +1590,9 @@
     var h = '<div class="section-head stock-head"><h2 class="stock-title">' + esc(s.name || s.ticker) + '<span class="t">' + esc(s.ticker) + "</span>" +
       (s.exchange || s.note ? '<span class="n">' + esc([s.exchange, s.note].filter(Boolean).join(" · ")) + "</span>" : "") + "</h2>" +
        '<div class="stock-head-quote" id="stock-head-quote">' + stockHeaderQuote(s) + "</div>" +
-      '<div class="toolbar spacer">' + (window.StockPortfolio ? window.StockPortfolio.renderStockActionBtn(s) : "") + seg("cols", state.cols, [["1", "单列"], ["2", "双列"]]) + "</div></div>";
+      '<div class="toolbar spacer">' + (window.StockPortfolio ? window.StockPortfolio.renderStockActionBtn(s) : "") + (window.StockNotes ? window.StockNotes.renderStockActionBtn(s) : "") + seg("cols", state.cols, [["1", "单列"], ["2", "双列"]]) + "</div></div>";
     if (window.StockPortfolio && window.StockPortfolio.renderStockStrip) h += window.StockPortfolio.renderStockStrip(s);
+    if (window.StockNotes && window.StockNotes.renderStockStrip) h += window.StockNotes.renderStockStrip(s);
     h += stockSubtabsHtml();
     if (s.pending) h += '<div class="card"><p class="muted" style="margin:0">该股票已加入 data/config.json，但尚未抓取到数据。等待下一次自动更新，或在 GitHub Actions 中手动运行一次刷新。</p></div>';
     var hoverInfo = null;

@@ -2323,4 +2323,102 @@ html[data-theme="dark"] .td-tag-warn { color: #fbbf24; }
   .pf-strip-acts { margin-left: 0; }
 }
 
+/* ---------- 个股研究笔记 & 交易计划 ---------- */
+.nt-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 9px 12px;
+  margin-bottom: 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  font-size: 13px;
+}
+.nt-strip-tag {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  border: 1px solid var(--border-strong);
+  color: var(--text-2);
+  white-space: nowrap;
+}
+.nt-strip-items {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  flex: 1;
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+}
+.nt-strip-items em { font-style: normal; font-weight: 650; }
+.nt-strip-edit { margin-left: auto; }
+.nt-stance {
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 1px 8px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+.nt-st-bull { background: color-mix(in srgb, var(--up) 15%, transparent); color: var(--up); }
+.nt-st-hold { background: var(--accent-soft); color: var(--accent); }
+.nt-st-watch { background: color-mix(in srgb, var(--c2) 16%, transparent); color: var(--c2); }
+.nt-st-avoid { background: color-mix(in srgb, var(--down) 15%, transparent); color: var(--down); }
+.nt-hit-up {
+  padding: 0 5px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--up) 16%, transparent);
+  color: var(--up);
+  font-size: 11.5px;
+}
+.nt-hit-down {
+  padding: 0 5px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--down) 16%, transparent);
+  color: var(--down);
+  font-size: 11.5px;
+}
+.nt-thesis-snip {
+  color: var(--text-2);
+  font-size: 12.5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 420px;
+  white-space: nowrap;
+}
+.nt-ta {
+  resize: vertical;
+  min-height: 54px;
+  line-height: 1.5;
+  font-family: inherit;
+}
+.nt-stance-seg { flex-wrap: wrap; }
+.kx-dot-dash-up {
+  width: 12px;
+  height: 0;
+  border-top: 2px dashed var(--up);
+  background: transparent;
+}
+.kx-dot-dash-down {
+  width: 12px;
+  height: 0;
+  border-top: 2px dashed var(--down);
+  background: transparent;
+}
+.kx-iv-plan em {
+  font-style: normal;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 767px) {
+  .nt-strip-edit { margin-left: 0; }
+  .nt-thesis-snip { max-width: 100%; white-space: normal; }
+  .nt-ta { font-size: 16px; }
+}
+
+
 
