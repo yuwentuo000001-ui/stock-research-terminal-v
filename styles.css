@@ -1226,6 +1226,7 @@ html[data-theme="dark"] .mc-earn-disclaimer { background: rgba(251, 191, 36, 0.1
   padding: 6px 10px; border-radius: 8px; border: 1px solid var(--border);
   background: var(--surface-2, var(--bg)); color: var(--text); font: inherit; font-size: 13px;
 }
+.sc-ind-select { max-width: 220px; }
 
 .sc-res-wrap { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); }
 .sc-res-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
@@ -1240,7 +1241,12 @@ html[data-theme="dark"] .mc-earn-disclaimer { background: rgba(251, 191, 36, 0.1
 .sc-res-row:last-child { border-bottom: 0; }
 .sc-res-main { display: flex; align-items: center; gap: 6px; min-width: 0; flex: 1 1 200px; }
 .sc-res-name { color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.sc-res-nums { display: flex; flex-wrap: wrap; gap: 10px; font-size: 12.5px; font-weight: 600; }
+.sc-res-nums { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: 12.5px; font-weight: 600; }
+.sc-res-tag {
+  font-size: 11.5px; font-weight: 500; color: var(--text-2);
+  background: var(--surface-2, var(--bg)); border: 1px solid var(--border);
+  border-radius: 6px; padding: 1px 6px; white-space: nowrap;
+}
 .sc-res-act { flex-shrink: 0; }
 .sc-res-more { margin-top: 10px; text-align: center; }
 .sc-add-btn { font-size: 12px; padding: 4px 10px; white-space: nowrap; }

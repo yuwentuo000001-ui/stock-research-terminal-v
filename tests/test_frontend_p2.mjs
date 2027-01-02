@@ -3396,4 +3396,178 @@ test("compare.js Direction 6: calendar-aligned YTD & holiday carry-forward, annV
   assert.ok(md.includes("# 多股横向对比（区间：今年）") && md.includes("## 日收益相关性矩阵") && md.includes("MSFT"));
 });
 
+test("screener.js Direction 7: fixes fetchUsExt sort params, batch-add rank order, CN bank GM guard, mini K-line MA20 bounds, wires industry/quality filters & sorts, and reuses StockKline.load with lean sessionStorage", async () => {
+  const src = read("screener.js");
+  const appListeners = new Map();
+  const appEl = makeEl("div");
+  appEl.addEventListener = (ev, fn) => {
+    if (!appListeners.has(ev)) appListeners.set(ev, []);
+    appListeners.get(ev).push(fn);
+  };
+  const doc = {
+    documentElement: makeEl("html"),
+    body: makeEl("body"),
+    activeElement: null,
+    createElement: (tag) => makeEl(tag),
+    addEventListener() {},
+    querySelector() { return null; },
+    querySelectorAll() { return []; },
+  };
+
+  let usMainUrl = "";
+  let stockKlineLoadCalls = 0;
+
+  const universePayload = {
+    rows: [
+      ["AAA", "甲公司", "AAA Corp", "NASDAQ", "US"],
+      ["BBB", "乙公司", "BBB Corp", "NASDAQ", "US"],
+      ["CCC", "丙公司", "CCC Corp", "NYSE", "US"],
+      ["600036.SS", "招商银行", "CMB", "SSE", "CN"],
+      ["600519.SS", "贵州茅台", "Moutai", "SSE", "CN"],
+      ["0700.HK", "腾讯控股", "Tencent", "HKEX", "HK"],
+      ["0005.HK", "汇丰控股", "HSBC", "HKEX", "HK"],
+    ],
+  };
+  const usPayload = {
+    updatedAt: "2027-01-02T00:00:00Z",
+    universeUsCount: 3,
+    coveredCount: 3,
+    rows: [
+      // OCF 排序：AAA(300) > BBB(200) > CCC(100)
+      ["AAA", "0000000001", "NASDAQ", "FY2026", "2026-12-31", 300e9, 10e9, 290e9, 500e9, 400e9, 25, 100e9, 300e9, 60, 20, 50e9, 600e9, 180e9, 420e9, 30, 20e9, "", "US", "2026-12-31"],
+      ["BBB", "0000000002", "NASDAQ", "FY2026", "2026-12-31", 200e9, 10e9, 190e9, 400e9, 380e9, 5.3, 40e9, 100e9, 25, 10, 20e9, 500e9, 350e9, 150e9, 70, 5e9, "", "US", "2026-12-31"],
+      ["CCC", "0000000003", "NYSE", "FY2026", "2026-12-31", 100e9, 5e9, 95e9, 300e9, 290e9, 3.4, 60e9, 150e9, 50, 20, 40e9, 400e9, 160e9, 240e9, 40, 10e9, "", "US", "2026-12-31"],
+    ],
+  };
+  const cnPayload = {
+    updatedAt: "2027-01-02T00:00:00Z",
+    universeCnCount: 2,
+    coveredCount: 2,
+    rows: [
+      ["600036.SS", "600036", "SSE", "FY2025", "2025-12-31", 200e9, 5e9, 195e9, 330e9, 325e9, 1.5, 148e9, 147e9, 150e9, 45.0, 44.8, 500e9, 11000e9, 9900e9, 1100e9, 90.0, "银行", "2026-03-30", "2025-12-31"],
+      ["600519.SS", "600519", "SSE", "FY2025", "2025-12-31", 60e9, 3e9, 57e9, 170e9, 160e9, 6.2, 82e9, 82e9, 155e9, 91.2, 48.2, 50e9, 300e9, 50e9, 250e9, 16.7, "白酒Ⅱ", "2026-04-17", "2025-12-31"],
+    ],
+  };
+  const hkPayload = {
+    updatedAt: "2027-01-02T00:00:00Z",
+    universeHkCount: 2,
+    coveredCount: 2,
+    rows: [
+      ["0700.HK", "00700", "HKEX", "FY2025", "2025-12-31", 300e9, 25e9, null, 750e9, 660e9, 13.6, 224e9, 56.2, 30.6, 21.1, 141e9, 2000e9, 800e9, 1200e9, 40.0, "软件服务", 5.3, 1.51, "一般企业", 1],
+      ["0005.HK", "00005", "HKEX", "FY2025", "2025-12-31", 200e9, 30e9, 170e9, 450e9, 445e9, 1.1, 148e9, null, 35.9, 11.0, 300e9, 22000e9, 20500e9, 1500e9, 93.2, "银行", 5.8, 4.8, "银行", 0],
+    ],
+  };
+
+  const sharedBars = [];
+  for (let i = 0; i < 160; i++) {
+    const dt = new Date(Date.UTC(2026, 0, 1) + i * 86400000).toISOString().slice(0, 10);
+    // 构造前 20 根极高（300）随后骤降至 100，用于验证 MA20 不超出 SVG 价格区
+    const px = i < 30 ? 300 : 100 + (i % 5);
+    sharedBars.push({ d: dt, o: px, h: px + 2, l: px - 2, c: px, v: 10000 });
+  }
+
+  const mockFetch = (url) => {
+    const u = String(url);
+    if (u.includes("RPT_USF10_DATA_MAININDICATOR")) usMainUrl = u;
+    if (u.includes("universe")) return Promise.resolve({ ok: true, json: () => Promise.resolve(universePayload) });
+    if (u.includes("us_screener")) return Promise.resolve({ ok: true, json: () => Promise.resolve(usPayload) });
+    if (u.includes("cn_screener")) return Promise.resolve({ ok: true, json: () => Promise.resolve(cnPayload) });
+    if (u.includes("hk_screener")) return Promise.resolve({ ok: true, json: () => Promise.resolve(hkPayload) });
+    return Promise.resolve({ ok: true, json: () => Promise.resolve({ success: true, result: { data: [] } }) });
+  };
+
+  const storage = makeStorage();
+  storage.setItem("stockdash.screener.market.v1", "US");
+  storage.setItem("stockdash.screener.cards.v1", JSON.stringify([]));
+  const ss = makeStorage();
+  const win = {
+    document: doc,
+    localStorage: storage,
+    sessionStorage: ss,
+    setTimeout,
+    clearTimeout,
+    StockKline: {
+      load: () => {
+        stockKlineLoadCalls++;
+        return Promise.resolve({ bars: sharedBars, source: "tencent" });
+      },
+    },
+    StockDashHooks: {},
+    StockDash: {
+      state: { tab: "screener", config: { watchlist: [] } },
+      safeUrl: (u) => (/^https?:\/\//i.test(u || "") ? u : "#"),
+      fetchJson: (url) => mockFetch(url).then((r) => r.json()),
+    },
+    fetch: mockFetch,
+  };
+  win.window = win;
+  vm.runInContext(src, vm.createContext(win));
+  const S = win.StockScreener;
+
+  win.StockDashHooks.renderScreener(appEl);
+  await new Promise((r) => setTimeout(r, 40));
+
+  // 1. 批量添加前 6 保持排序顺位（AAA 排第 1，不再被 unshift 倒序成 CCC 在前）
+  (appListeners.get("click") || []).forEach((fn) => fn({
+    stopPropagation() {},
+    target: { closest: (sel) => (sel === "[data-sc-batch]" ? { getAttribute: () => "6" } : null) },
+  }));
+  await new Promise((r) => setTimeout(r, 50));
+  assert.deepEqual(JSON.parse(storage.getItem("stockdash.screener.cards.v1")), ["AAA", "BBB", "CCC"], "batch add must preserve ranked order (AAA first)");
+
+  // 2. fetchUsExt 必须携带 REPORT_DATE 倒序参数，且复用了 StockKline.load，且 sessionStorage 瘦身不落盘 kline 数组
+  assert.ok(usMainUrl.includes("sortColumns=REPORT_DATE") && usMainUrl.includes("sortTypes=-1"), "fetchUsExt RPT_USF10_DATA_MAININDICATOR must sort by REPORT_DATE desc");
+  assert.ok(stockKlineLoadCalls >= 3, "screener should delegate K-line fetch to StockKline.load when available");
+  const savedUsExt = JSON.parse(ss.getItem("stockdash.screener.us.ext.v1") || "{}");
+  assert.deepEqual(savedUsExt.AAA.kline, [], "sessionStorage ext cache must strip heavy kline array");
+  assert.equal(savedUsExt.AAA.klineStatus, "idle");
+  assert.ok(savedUsExt.AAA.lastClose > 0, "sessionStorage ext cache must preserve lastClose");
+
+  // 3. 迷你 K 线 MA20 纵向坐标严格落在价格区 [padT=8, padT+priceH=96] 内，不越界不压成交量区
+  const miniHtml = S.renderMiniKline({ status: "ok", klineStatus: "ok", kline: sharedBars }, "6M", "AAA", "USD");
+  const polyMatch = /points="([^"]+)"/.exec(miniHtml);
+  assert.ok(polyMatch, "mini K-line should draw MA20 polyline");
+  polyMatch[1].split(" ").forEach((pt) => {
+    const y = Number(pt.split(",")[1]);
+    assert.ok(y >= 8 && y <= 96, "MA20 Y coordinate (" + y + ") must stay inside price pane [8, 96]");
+  });
+
+  // 4. 美股质量筛选（毛利率 >= 35% 过滤掉 BBB 的 25%，负债率 <= 50% 过滤掉 BBB 的 70%）
+  (appListeners.get("click") || []).forEach((fn) => fn({
+    stopPropagation() {},
+    target: { closest: (sel) => (sel === "[data-sc-qual]" ? { getAttribute: () => "gm_35" } : null) },
+  }));
+  assert.deepEqual(Array.from(S.filteredRows(), (r) => r.sym), ["AAA", "CCC"]);
+
+  // 5. 切到 A 股验证银行毛利率保护（分析文案与卡片渲染均不输出银行毛利率）与行业筛选
+  (appListeners.get("click") || []).forEach((fn) => fn({
+    stopPropagation() {},
+    target: { closest: (sel) => (sel === "[data-sc-market]" ? { getAttribute: () => "CN" } : null) },
+  }));
+  await new Promise((r) => setTimeout(r, 40));
+  const bankAna = S.analyzeCnCompany({ ind: "银行", gm: 45, nm: 44.8, ni: 148e9, ocf: 200e9, fcf: 195e9, dta: 90 });
+  assert.ok(!bankAna.strengths.some((t) => t.includes("毛利率")), "CN bank analysis must guard against gross margin");
+  (appListeners.get("change") || []).forEach((fn) => fn({
+    target: { closest: (sel) => (sel === "[data-sc-ind]" ? { value: "白酒Ⅱ" } : null) },
+  }));
+  assert.deepEqual(Array.from(S.filteredRows(), (r) => r.sym), ["600519.SS"], "CN industry filter should match 白酒Ⅱ");
+
+  // 6. 切到港股验证 ROE / 股息率排序与筛选
+  (appListeners.get("click") || []).forEach((fn) => fn({
+    stopPropagation() {},
+    target: { closest: (sel) => (sel === "[data-sc-market]" ? { getAttribute: () => "HK" } : null) },
+  }));
+  await new Promise((r) => setTimeout(r, 40));
+  (appListeners.get("change") || []).forEach((fn) => fn({
+    target: { closest: (sel) => (sel === "[data-sc-sort]" ? { value: "div_desc" } : null) },
+  }));
+  assert.deepEqual(Array.from(S.filteredRows(), (r) => r.sym), ["0005.HK", "0700.HK"], "HK div_desc sort should place higher dividend yield first");
+  (appListeners.get("click") || []).forEach((fn) => fn({
+    stopPropagation() {},
+    target: { closest: (sel) => (sel === "[data-sc-qual]" ? { getAttribute: () => "roe_15" } : null) },
+  }));
+  assert.deepEqual(Array.from(S.filteredRows(), (r) => r.sym), ["0700.HK"], "HK roe_15 filter should keep ROE >= 15% only");
+});
+
+
 
