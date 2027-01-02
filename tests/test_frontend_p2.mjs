@@ -2214,6 +2214,149 @@ test("portfolio.js records cash dividends (active, closed carry-over, v2 sync) a
   assert.equal(P.getMeta().closedDividends.USD, 75);
 });
 
+test("sec.js separates Form 4 & SC 13D/13G into own array, preserves Form 4 XSL URL, invalidates stale cache, and renders insider/ownership tabs & summary", async () => {
+  const src = read("sec.js");
+  const sStore = makeStorage();
+  // 模拟旧版无 own 字段的 sessionStorage 缓存，验证会自动失效并重新请求
+  sStore.setItem("sec.sub.0001045810", JSON.stringify({ name: "OLD CACHE", rows: [], at: Date.now() }));
+
+  const clickListeners = [];
+  const secBox = {
+    isConnected: true,
+    innerHTML: "",
+    getAttribute(k) { return k === "data-sec-ticker" ? "NVDA" : null; },
+    closest(sel) { return sel === ".sec-module" ? this : null; }
+  };
+
+  const mockSubmissions = {
+    name: "NVIDIA CORP",
+    filings: {
+      recent: {
+        form: ["10-Q", "4", "4/A", "4", "3", "SC 13D", "SCHEDULE 13G/A", "8-K"],
+        filingDate: ["2026-12-20", "2026-12-28", "2026-11-15", "2026-06-01", "2026-12-10", "2026-12-05", "2026-11-14", "2026-11-20"],
+        reportDate: ["2026-10-26", "2026-12-26", "2026-11-13", "2026-05-30", "2026-12-08", "", "", "2026-11-20"],
+        accessionNumber: [
+          "0001045810-26-000101", "0001045810-26-000102", "0001045810-26-000103", "0001045810-26-000050",
+          "0001045810-26-000104", "0001193125-26-000201", "0001193125-26-000190", "0001045810-26-000099"
+        ],
+        primaryDocument: [
+          "xsl/nvda-10q.htm", "xslF345X05/wk-form4.xml", "xslF345X05/wk-form4a.xml", "wk-form4-old.xml",
+          "xslF345X02/form3.xml", "d13d.htm", "d13ga.htm", "nvda-8k.htm"
+        ],
+        items: ["", "", "", "", "", "", "", "2.02,9.01"],
+        primaryDocDescription: ["10-Q", "FORM 4", "FORM 4/A", "FORM 4", "FORM 3", "SC 13D", "SCHEDULE 13G/A", "8-K"]
+      }
+    }
+  };
+
+  let fetchedLiveSec = 0;
+  const win = {
+    StockDash: {
+      esc: (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"),
+      safeUrl: (u) => String(u || "#"),
+      state: { data: { stocks: [{ ticker: "NVDA", secFilings: { cik: "0001045810" } }] } },
+      fetchJson(url) {
+        if (url.includes("sec_xbrl_core.json")) {
+          return Promise.resolve({ updatedAt: "2027-01-01", coreTickers: ["NVDA"], tickers: { NVDA: "0001045810" }, ciks: {} });
+        }
+        if (url.includes("sec_filings.json")) {
+          return Promise.resolve({ updatedAt: "2027-01-01", ciks: {} });
+        }
+        return Promise.resolve({});
+      }
+    },
+    StockDashHooks: {},
+    sessionStorage: sStore,
+    document: {
+      querySelectorAll(sel) { return sel === ".sec-module[data-sec-ticker]" ? [secBox] : []; },
+      addEventListener(ev, fn) { if (ev === "click") clickListeners.push(fn); }
+    },
+    fetch(url) {
+      if (url.includes("data.sec.gov/submissions/CIK0001045810.json")) {
+        fetchedLiveSec++;
+        return Promise.resolve({ ok: true, json: () => Promise.resolve(mockSubmissions) });
+      }
+      return Promise.resolve({ ok: false, status: 404, json: () => Promise.resolve({}) });
+    },
+    setTimeout,
+    clearTimeout,
+    AbortController
+  };
+  win.window = win;
+  vm.runInContext(src, vm.createContext(win));
+
+  const S = win.StockSecXbrl;
+  // 1. compactSub 分离 rows (KEY_FORMS) 与 own (Form 4/3/5 + 13D/13G)
+  const comp = S.compactSub(mockSubmissions);
+  assert.equal(comp.rows.length, 2, "rows must only contain KEY_FORMS (10-Q, 8-K)");
+  assert.equal(comp.own.length, 6, "own must collect 4/4A/3 + SC 13D / SCHEDULE 13G/A");
+
+  // 2. docUrl：Form 4 保留 xslF345X05 渲染路径，10-Q 剥离前缀
+  assert.equal(
+    S.docUrl("0001045810", comp.own[0]),
+    "https://www.sec.gov/Archives/edgar/data/1045810/000104581026000102/xslF345X05/wk-form4.xml"
+  );
+  assert.equal(
+    S.docUrl("0001045810", comp.rows[0]),
+    "https://www.sec.gov/Archives/edgar/data/1045810/000104581026000101/nvda-10q.htm"
+  );
+
+  // 3. summarizeOwnership：90 天窗口（2027-01-02 为基准 -> 含 2026-12-28 与 2026-11-15，不含 2026-06-01 与 Form 3）
+  const sum = S.summarizeOwnership(comp.own, Date.parse("2027-01-02T00:00:00Z"));
+  assert.equal(sum.form4_90d, 2);
+  assert.equal(sum.insiderTotal, 4);
+  assert.equal(sum.instTotal, 2);
+  assert.equal(sum.latestForm4Date, "2026-12-28");
+  assert.equal(sum.latestInstDate, "2026-12-05");
+  assert.equal(sum.latestInstForm, "SC 13D");
+
+  // 4. 端到端渲染 + 过期缓存失效 + 切换 insider / ownership 标签页
+  win.StockDashHooks.afterRender({}, {});
+  await new Promise((r) => setTimeout(r, 40));
+
+  assert.equal(fetchedLiveSec, 1, "stale cache without .own must be invalidated and refetched live");
+  assert.ok(secBox.innerHTML.includes("内部人 Form 4") && secBox.innerHTML.includes("大股东 13D/13G"), "filter bar should show Form 4 and 13D/13G tabs");
+  assert.ok(secBox.innerHTML.includes("sec-own-summary") && secBox.innerHTML.includes("SC 13D"), "ownership summary bar should render Form 4 & 13D/13G highlights");
+  // 默认 all 视图不应混入 Form 4
+  assert.ok(!secBox.innerHTML.includes("sec-f-form4"), "default all filings tab must stay focused on KEY_FORMS");
+
+  // 点击切换到「内部人 Form 4」
+  clickListeners.forEach((fn) => fn({
+    target: {
+      closest(sel) {
+        if (sel === "[data-sec-filter],[data-sec-refresh]") {
+          return {
+            hasAttribute: (k) => k === "data-sec-filter",
+            getAttribute: (k) => (k === "data-sec-filter" ? "insider" : null),
+            closest: (s) => (s === ".sec-module" ? secBox : null)
+          };
+        }
+        return null;
+      }
+    }
+  }));
+  assert.ok(secBox.innerHTML.includes("sec-f-form4") && secBox.innerHTML.includes("xslF345X05/wk-form4.xml"), "insider tab should render Form 4 items with XSL formatted URL");
+  assert.ok(!secBox.innerHTML.includes("sec-f-13d"), "insider tab should not include 13D filings");
+
+  // 点击切换到「大股东 13D/13G」
+  clickListeners.forEach((fn) => fn({
+    target: {
+      closest(sel) {
+        if (sel === "[data-sec-filter],[data-sec-refresh]") {
+          return {
+            hasAttribute: (k) => k === "data-sec-filter",
+            getAttribute: (k) => (k === "data-sec-filter" ? "ownership" : null),
+            closest: (s) => (s === ".sec-module" ? secBox : null)
+          };
+        }
+        return null;
+      }
+    }
+  }));
+  assert.ok(secBox.innerHTML.includes("sec-f-13d") && secBox.innerHTML.includes("sec-f-13g"), "ownership tab should render SC 13D and SCHEDULE 13G/A with distinct badges");
+});
+
+
 
 
 
