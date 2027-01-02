@@ -156,6 +156,20 @@ h1 { font-size: 18px; margin: 0; font-weight: 650; letter-spacing: 0.2px; }
 .stat .l { font-size: 12px; color: var(--text-3); }
 .stat .v { font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .stat .d { font-size: 12px; color: var(--text-3); }
+.val-range-card { margin: 0 0 12px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-2); }
+.val-range-head { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; margin-bottom: 8px; font-size: 12px; }
+.val-range-title { font-weight: 650; color: var(--text); }
+.val-range-meta { color: var(--text-2); font-variant-numeric: tabular-nums; }
+.val-range-meta b { color: var(--text); }
+.val-pill { margin-left: auto; font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 999px; border: 1px solid var(--border-strong); font-variant-numeric: tabular-nums; }
+.val-pill.up { color: var(--up); border-color: var(--up); background: color-mix(in srgb, var(--up) 10%, transparent); }
+.val-pill.down { color: var(--down); border-color: var(--down); background: color-mix(in srgb, var(--down) 10%, transparent); }
+.val-range-track { position: relative; height: 8px; border-radius: 999px; background: var(--border); margin: 4px 0 8px; }
+.val-range-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--accent-soft), var(--accent)); }
+.val-range-dot { position: absolute; top: 50%; width: 12px; height: 12px; border-radius: 50%; background: var(--accent); border: 2px solid var(--surface); box-shadow: 0 0 0 1.5px var(--accent); transform: translate(-50%, -50%); }
+.val-range-target { position: absolute; top: 50%; width: 3px; height: 14px; border-radius: 2px; background: var(--up); transform: translate(-50%, -50%); }
+.val-range-ends { display: flex; justify-content: space-between; gap: 8px; font-size: 11px; color: var(--text-2); font-variant-numeric: tabular-nums; flex-wrap: wrap; }
+.val-range-ends em { font-style: normal; }
 
 .controls { display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: center; }
 .chart { width: 100%; display: block; touch-action: pan-y; }
