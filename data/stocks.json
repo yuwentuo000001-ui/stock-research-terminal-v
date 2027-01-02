@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2027-01-02T10:10:11+08:00",
+  "updatedAt": "2027-01-02T20:32:31+08:00",
   "asOfClose": "2026-12-31",
   "fxRates": {
-    "USDKRW": 1333.61,
+    "USDKRW": 1326.8,
     "note": "美元兑韩元 / 港元 / 人民币（Yahoo Finance KRW=X / HKD=X / CNY=X），用于市值统一折算为美元排序",
     "USDHKD": 7.8431,
-    "USDCNY": 6.6543,
-    "updatedAt": "2027-01-02T10:10:11+08:00"
+    "USDCNY": 6.665,
+    "updatedAt": "2027-01-02T20:32:31+08:00"
   },
   "stocks": [
     {
@@ -306,12 +306,56 @@
         "target": "231.90 美元",
         "consensus": "买入（59 位分析师）",
         "nextEarnings": "2027-02-24（预计）",
-        "asOf": "Yahoo Finance 自动更新于 2027-01-02 10:10 UTC+8",
+        "asOf": "Yahoo Finance 自动更新于 2027-01-02 20:32 UTC+8",
         "fcfStale": true,
         "fcfAsOf": "2026-07-31",
         "nextEarningsSource": "Yahoo Finance"
       },
       "news": [
+        {
+          "date": "2027-01-02",
+          "cat": "市场",
+          "title": "2 Reasons to Buy Nvidia Stock in the New Year and 1 Reason to Sell",
+          "summary": "This AI giant looks inexpensive, but investors should know about one risk.",
+          "source": "Motley Fool",
+          "url": "https://www.fool.com/investing/2027/01/02/2-reasons-to-buy-nvidia-stock-in-the-new-year-and-1-reason-to-sell/",
+          "auto": true,
+          "titleZh": "新年买入 Nvidia 股票的 2 个理由和卖出 Nvidia 股票的 1 个理由",
+          "summaryZh": "这家人工智能巨头看起来很便宜，但投资者应该了解一个风险。",
+          "translationMeta": {
+            "srcHash": "1112984d7f24",
+            "verified": true,
+            "crossChecked": true,
+            "engines": [
+              "google",
+              "mymemory"
+            ],
+            "updatedAt": "2027-01-02T12:32:38Z",
+            "failCount": 0
+          }
+        },
+        {
+          "date": "2027-01-02",
+          "cat": "市场",
+          "title": "Nvidia Stock Investors Just Got Great News From Wall Street (Hint: Analysts Expect the Stock to Soar)",
+          "summary": "AI infrastructure spending forecasts have climbed throughout the year, positioning Nvidia to beat estimates in 2027.",
+          "source": "Motley Fool",
+          "url": "https://www.fool.com/investing/2027/01/02/nvidia-stock-investors-got-great-news-wall-street/",
+          "auto": true,
+          "titleZh": "英伟达股票投资者刚刚从华尔街得到好消息（提示：分析师预计该股将飙升）",
+          "summaryZh": "AI 基础设施支出预测全年不断攀升，使 Nvidia 在 2027 年的业绩超出预期。",
+          "translationMeta": {
+            "srcHash": "010092d7b331",
+            "verified": true,
+            "crossChecked": true,
+            "engines": [
+              "google",
+              "mymemory"
+            ],
+            "updatedAt": "2027-01-02T12:32:44Z",
+            "failCount": 0
+          }
+        },
         {
           "date": "2027-01-02",
           "cat": "市场",
@@ -321,11 +365,18 @@
           "url": "https://finance.yahoo.com/technology/articles/nvidia-stock-california-tech-shares-001231102.html",
           "auto": true,
           "translationMeta": {
-            "lastError": "google:err:HTTPError; mymemory:err:HTTPError | summary:google:rate_limited_skip; mymemory:rate_limited_skip",
             "srcHash": "b721ca53658c",
-            "verified": false,
-            "updatedAt": "2027-01-02T02:10:12Z"
-          }
+            "verified": true,
+            "updatedAt": "2027-01-02T12:32:51Z",
+            "crossChecked": true,
+            "engines": [
+              "google",
+              "mymemory"
+            ],
+            "failCount": 0
+          },
+          "titleZh": "税收斗争后 NVIDIA 股票和加州科技股 ముగ",
+          "summaryZh": "加州选民刚刚在一场高风险的税收斗争中划清了界限，这对于屏幕上一些最受关注的科技股来说很重要。"
         },
         {
           "date": "2027-01-01",
@@ -336,11 +387,18 @@
           "url": "https://www.fool.com/investing/2027/01/01/prediction-nvidia-will-cut-forward-guidance-within-the-first-few-months-of-2027/",
           "auto": true,
           "translationMeta": {
-            "lastError": "google:rate_limited_skip; mymemory:rate_limited_skip | summary:google:rate_limited_skip; mymemory:rate_limited_skip",
             "srcHash": "2a36b5c34e58",
-            "verified": false,
-            "updatedAt": "2027-01-02T02:10:12Z"
-          }
+            "verified": true,
+            "updatedAt": "2027-01-02T12:32:58Z",
+            "crossChecked": true,
+            "engines": [
+              "google",
+              "mymemory"
+            ],
+            "failCount": 0
+          },
+          "titleZh": "预测：Nvidia 将在 2027 年前几个月内削减指导",
+          "summaryZh": "尽管黄仁勋惨败以及对 Nvidia 是否违反出口管制的担忧，Nvidia 实际上在 11 月就提高了前瞻性指引。"
         },
         {
           "date": "2027-01-01",
@@ -351,11 +409,18 @@
           "url": "https://www.tikr.com/blog/warning-for-nvidia-investors-not-a-single-analyst-has-cut-its-2028-revenue-forecast-per-cameron-dawson?ref=yahoofinance&tlnk=yf-270101-5h2mh6hg",
           "auto": true,
           "translationMeta": {
-            "lastError": "google:rate_limited_skip; mymemory:rate_limited_skip | summary:google:rate_limited_skip; mymemory:rate_limited_skip",
             "srcHash": "ee383d45d93b",
-            "verified": false,
-            "updatedAt": "2027-01-02T02:10:12Z"
-          }
+            "verified": true,
+            "updatedAt": "2027-01-02T12:33:12Z",
+            "crossChecked": false,
+            "engines": [
+              "google",
+              "mymemory"
+            ],
+            "failCount": 0
+          },
+          "titleZh": "对 Nvidia 投资者的警告：卡梅伦·道森 (Cameron Dawson) 表示，“没有一位分析师”下调了 2028 年收入预测",
+          "summaryZh": "主要要点：Nvidia (NVDA) 收于 134 美元。 12月31日85。"
         },
         {
           "date": "2027-01-01",
@@ -399,50 +464,6 @@
               "mymemory"
             ],
             "updatedAt": "2027-01-01T21:22:04Z",
-            "failCount": 0
-          }
-        },
-        {
-          "date": "2027-01-01",
-          "cat": "财报",
-          "title": "Opinion: Broadcom, Micron and Nvidia “Should Do Very Well Next Year,” per Bryn Talkington. The Market’s Earnings Growth Lives There",
-          "summary": "Key TakeawaysBryn Talkington says Broadcom, Micron and Nvidia should do very well in 2027 because that’s where the market’s earnings growth is.",
-          "source": "TIKR",
-          "url": "https://www.tikr.com/blog/opinion-broadcom-micron-and-nvidia-should-do-very-well-next-year-per-bryn-talkington-the-markets-earnings-growth-lives-there?ref=yahoofinance&tlnk=yf-270101-64jr3rxq",
-          "auto": true,
-          "titleZh": "观点：根据 Bryn Talkington 的说法，博通、美光和英伟达“明年应该表现得很好”。市场的盈利增长就在那里",
-          "summaryZh": "要点：Bryn Talkington 表示，博通、美光和英伟达在 2027 年应该会表现出色，因为这就是市场盈利增长的所在。",
-          "translationMeta": {
-            "srcHash": "ad5f9af08c31",
-            "verified": true,
-            "crossChecked": true,
-            "engines": [
-              "google",
-              "mymemory"
-            ],
-            "updatedAt": "2027-01-01T21:22:12Z",
-            "failCount": 0
-          }
-        },
-        {
-          "date": "2027-01-01",
-          "cat": "市场",
-          "title": "SpaceX Is Reportedly Nvidia's Biggest Customer. Is That Good News or Bad News for SpaceX Stock?",
-          "summary": "Space Exploration Technologies is getting the chips it needs at a critical time in its AI data center infrastructure expansion.",
-          "source": "Motley Fool",
-          "url": "https://www.fool.com/investing/2026/12/31/spacex-is-reportedly-nvidias-biggest-customer-is-that-good-news-or-bad-news-for-spacex-stock/",
-          "auto": true,
-          "titleZh": "据报道，SpaceX 是 Nvidia 的最大客户。这对 SpaceX 股票来说是好消息还是坏消息？",
-          "summaryZh": "Space Exploration Technologies 正在其人工智能数据中心基础设施扩张的关键时刻获得所需的芯片。",
-          "translationMeta": {
-            "srcHash": "a308463180a9",
-            "verified": true,
-            "crossChecked": true,
-            "engines": [
-              "google",
-              "mymemory"
-            ],
-            "updatedAt": "2027-01-01T02:03:45Z",
             "failCount": 0
           }
         },
@@ -893,25 +914,25 @@
           "type": "行情与日K线",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/NVDA",
-          "updatedAt": "2027-01-02T10:10:11+08:00"
+          "updatedAt": "2027-01-02T20:32:31+08:00"
         },
         {
           "type": "估值与一致预期",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/NVDA",
-          "updatedAt": "2027-01-02T10:10:11+08:00"
+          "updatedAt": "2027-01-02T20:32:31+08:00"
         },
         {
           "type": "财报与财季截止日",
           "name": "SEC EDGAR XBRL / Yahoo Finance",
           "url": "https://www.sec.gov/edgar/browse/?CIK=0001045810",
-          "updatedAt": "2027-01-02T10:10:11+08:00"
+          "updatedAt": "2027-01-02T20:32:31+08:00"
         },
         {
           "type": "资讯",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/NVDA",
-          "updatedAt": "2027-01-02T10:10:11+08:00"
+          "updatedAt": "2027-01-02T20:32:31+08:00"
         }
       ],
       "stale": false,
@@ -1214,7 +1235,7 @@
         "target": "87.22 美元",
         "consensus": "买入（41 位分析师）",
         "nextEarnings": "2027-01-28（预计）",
-        "asOf": "Yahoo Finance 自动更新于 2027-01-02 10:10 UTC+8",
+        "asOf": "Yahoo Finance 自动更新于 2027-01-02 20:32 UTC+8",
         "fcfStale": false,
         "fcfAsOf": "2026-09-30",
         "nextEarningsSource": "Yahoo Finance"
@@ -1821,25 +1842,25 @@
           "type": "行情与日K线",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/INTC",
-          "updatedAt": "2027-01-02T10:10:11+08:00"
+          "updatedAt": "2027-01-02T20:32:31+08:00"
         },
         {
           "type": "估值与一致预期",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/INTC",
-          "updatedAt": "2027-01-02T10:10:11+08:00"
+          "updatedAt": "2027-01-02T20:32:31+08:00"
         },
         {
           "type": "财报与财季截止日",
           "name": "SEC EDGAR XBRL / Yahoo Finance",
           "url": "https://www.sec.gov/edgar/browse/?CIK=0000050863",
-          "updatedAt": "2027-01-02T10:10:11+08:00"
+          "updatedAt": "2027-01-02T20:32:31+08:00"
         },
         {
           "type": "资讯",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/INTC",
-          "updatedAt": "2027-01-02T10:10:11+08:00"
+          "updatedAt": "2027-01-02T20:32:31+08:00"
         }
       ],
       "stale": false,
@@ -2142,7 +2163,7 @@
         "target": "204.25 美元",
         "consensus": "强烈买入（41 位分析师）",
         "nextEarnings": "2027-03-11（预计）",
-        "asOf": "Yahoo Finance 自动更新于 2027-01-02 10:10 UTC+8",
+        "asOf": "Yahoo Finance 自动更新于 2027-01-02 20:32 UTC+8",
         "fcfStale": true,
         "fcfAsOf": "2026-08-31",
         "nextEarningsSource": "Yahoo Finance"
@@ -2764,25 +2785,25 @@
           "type": "行情与日K线",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/ORCL",
-          "updatedAt": "2027-01-02T10:10:11+08:00"
+          "updatedAt": "2027-01-02T20:32:31+08:00"
         },
         {
           "type": "估值与一致预期",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/ORCL",
-          "updatedAt": "2027-01-02T10:10:11+08:00"
+          "updatedAt": "2027-01-02T20:32:31+08:00"
         },
         {
           "type": "财报与财季截止日",
           "name": "SEC EDGAR XBRL / Yahoo Finance",
           "url": "https://www.sec.gov/edgar/browse/?CIK=0001341439",
-          "updatedAt": "2027-01-02T10:10:11+08:00"
+          "updatedAt": "2027-01-02T20:32:31+08:00"
         },
         {
           "type": "资讯",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/ORCL",
-          "updatedAt": "2027-01-02T10:10:11+08:00"
+          "updatedAt": "2027-01-02T20:32:31+08:00"
         }
       ],
       "stale": false,
@@ -2803,7 +2824,7 @@
       "lo52": 647000.0,
       "lo52Date": "2026-01-02",
       "marketCap": "792.61 万亿韩元",
-      "marketCapUsdB": 594.34,
+      "marketCapUsdB": 597.39,
       "lastCloseDate": "2026-12-30",
       "weekly": [
         {
@@ -3085,7 +3106,7 @@
         "target": "267.9 万韩元",
         "consensus": "强烈买入（39 位分析师）",
         "nextEarnings": "2027-01-27（预计）",
-        "asOf": "Yahoo Finance 自动更新于 2027-01-02 10:10 UTC+8",
+        "asOf": "Yahoo Finance 自动更新于 2027-01-02 20:32 UTC+8",
         "fcfStale": false,
         "fcfAsOf": "2026-09-30",
         "nextEarningsSource": "Yahoo Finance"
@@ -3100,11 +3121,18 @@
           "url": "https://finance.yahoo.com/markets/stocks/articles/sk-hynix-kose-a000660-stock-231329923.html",
           "auto": true,
           "translationMeta": {
-            "lastError": "google:rate_limited_skip; mymemory:rate_limited_skip | summary:google:rate_limited_skip; mymemory:rate_limited_skip",
             "srcHash": "0227b997db8c",
-            "verified": false,
-            "updatedAt": "2027-01-02T02:10:13Z"
-          }
+            "verified": true,
+            "updatedAt": "2027-01-02T12:32:46Z",
+            "crossChecked": true,
+            "engines": [
+              "google",
+              "mymemory"
+            ],
+            "failCount": 0
+          },
+          "titleZh": "SK hynix (KOSE:A000660) 股票公允价值因分析师观点分歧而小幅下调",
+          "summaryZh": "在至少一位看跌分析师将价格目标从 270 万韩元下调至 160 万韩元后，SK 海力士重新成为焦点，同时最近模型中的公允价值估计也被调低。"
         },
         {
           "date": "2027-01-01",
@@ -3585,25 +3613,25 @@
           "type": "行情与日K线",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/000660.KS",
-          "updatedAt": "2027-01-02T10:10:11+08:00"
+          "updatedAt": "2027-01-02T20:32:31+08:00"
         },
         {
           "type": "估值与一致预期",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/000660.KS",
-          "updatedAt": "2027-01-02T10:10:11+08:00"
+          "updatedAt": "2027-01-02T20:32:31+08:00"
         },
         {
           "type": "季度财报",
           "name": "SK hynix Newsroom",
           "url": "https://news.skhynix.com/en/",
-          "updatedAt": "2027-01-02T10:10:11+08:00"
+          "updatedAt": "2027-01-02T20:32:31+08:00"
         },
         {
           "type": "资讯",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/000660.KS",
-          "updatedAt": "2027-01-02T10:10:11+08:00"
+          "updatedAt": "2027-01-02T20:32:31+08:00"
         }
       ],
       "stale": false,
@@ -3896,8 +3924,8 @@
         }
       ],
       "valuation": {
-        "peTtm": 428.56,
-        "peFwd": 180.53,
+        "peTtm": 433.32,
+        "peFwd": 180.13,
         "ocfTtm": "187 亿美元",
         "fcfTtm": "33 亿美元",
         "cash": "454 亿美元",
@@ -3906,12 +3934,56 @@
         "target": "407.37 美元",
         "consensus": "买入（43 位分析师）",
         "nextEarnings": "2027-01-27（预计）",
-        "asOf": "Yahoo Finance 自动更新于 2027-01-02 10:10 UTC+8",
+        "asOf": "Yahoo Finance 自动更新于 2027-01-02 20:32 UTC+8",
         "fcfStale": false,
         "fcfAsOf": "2026-09-30",
         "nextEarningsSource": "Yahoo Finance"
       },
       "news": [
+        {
+          "date": "2027-01-02",
+          "cat": "业务",
+          "title": "Musk needs new plan for Tesla after SpaceX mega-deal collapses",
+          "summary": "Never one to miss out on a PR opportunity, Elon Musk did not hold back as he unveiled Tesla’s new sports car in October.",
+          "source": "The Telegraph",
+          "url": "https://www.telegraph.co.uk/business/2027/01/02/musk-needs-plan-tesla-after-spacex-mega-deal-collapses/",
+          "auto": true,
+          "titleZh": "SpaceX 大型交易失败后，马斯克需要为特斯拉制定新计划",
+          "summaryZh": "埃隆·马斯克 (Elon Musk) 从来都不会错过公关机会，他在 10 月份推出了特斯拉的新款跑车时也毫不犹豫。",
+          "translationMeta": {
+            "srcHash": "fbb392384ee5",
+            "verified": true,
+            "crossChecked": true,
+            "engines": [
+              "google",
+              "mymemory"
+            ],
+            "updatedAt": "2027-01-02T12:32:49Z",
+            "failCount": 0
+          }
+        },
+        {
+          "date": "2027-01-02",
+          "cat": "市场",
+          "title": "Gary Black Compares Tesla Bulls To Titanic Captain, Says Robotaxi Success Isn't Enough To Save TSLA Stock — 'Never Saw The Giant Iceberg'",
+          "summary": "Black argued that Tesla's ability to achieve unsupervised autonomy was never the only question investors needed answered, pointing to growing competition and the company's valuation.",
+          "source": "Stocktwits",
+          "url": "https://stocktwits.com/news-articles/markets/equity/gary-black-tesla-bulls-titanic-captain-robotaxi-not-enough-save-tsla-stock/cAuXvAyRaW0",
+          "auto": true,
+          "titleZh": "加里·布莱克将特斯拉公牛与泰坦尼克号船长进行比较，称机器人出租车的成功不足以拯救特斯拉股票——“从未见过巨大的冰山”",
+          "summaryZh": "布莱克认为，特斯拉实现无人监督自主的能力从来都不是投资者需要回答的唯一问题，他指出，竞争日益激烈，公司估值也不断提高。",
+          "translationMeta": {
+            "srcHash": "9f08a188a51a",
+            "verified": true,
+            "crossChecked": true,
+            "engines": [
+              "google",
+              "mymemory"
+            ],
+            "updatedAt": "2027-01-02T12:32:56Z",
+            "failCount": 0
+          }
+        },
         {
           "date": "2027-01-01",
           "cat": "业务",
@@ -4034,57 +4106,12 @@
           "auto": true,
           "summaryZh": "Investing.com——周四，特斯拉为其最新的人形机器人提供了展示其步法的机会。当擎天柱伸手去抓某物却没有抓到时，就可以更好地了解擎天柱如何谋生。",
           "translationMeta": {
-            "lastError": "google:rate_limited_skip; mymemory:rate_limited_skip | summary:google:rate_limited_skip; mymemory:rate_limited_skip",
+            "lastError": "google:missing_or_scale_mismatch:3(3); mymemory:missing_or_scale_mismatch:3(3)",
             "srcHash": "9adf3da6d2a3",
             "verified": false,
-            "failCount": 2,
-            "updatedAt": "2027-01-02T02:10:13Z"
+            "failCount": 3,
+            "updatedAt": "2027-01-02T12:33:05Z"
           }
-        },
-        {
-          "date": "2026-12-31",
-          "cat": "业务",
-          "title": "Tesla debuts Optimus V3 in action",
-          "summary": "Tesla on Thursday showed its third-generation Optimus humanoid robot in action for the first time, nine months after the company had planned to unveil it.",
-          "source": "Yahoo Finance",
-          "url": "https://finance.yahoo.com/technology/article/tesla-debuts-optimus-v3-in-action-190518232.html",
-          "auto": true,
-          "sourceZh": "雅虎财经",
-          "translationMeta": {
-            "srcHash": "d3f7680c177d",
-            "verified": true,
-            "updatedAt": "2027-01-01T02:05:10Z",
-            "crossChecked": true,
-            "engines": [
-              "google",
-              "mymemory"
-            ],
-            "failCount": 0
-          },
-          "titleZh": "特斯拉首次亮相 Optimus V3",
-          "summaryZh": "特斯拉周四首次展示了第三代擎天柱人形机器人，距该公司原计划推出该机器人九个月。"
-        },
-        {
-          "date": "2026-12-31",
-          "cat": "财报",
-          "title": "Tesla’s Robotaxi Fleet Passes 20 Million Autonomous Miles. So When Do the Miles Show Up in Revenue?",
-          "summary": "Key TakeawaysTesla (TSLA) says its Robotaxi fleet has exceeded 20 million estimated autonomous miles, but the company still doesn’t disclose Robotaxi revenue separately.",
-          "source": "TIKR",
-          "url": "https://www.tikr.com/blog/teslas-robotaxi-fleet-passes-20-million-autonomous-miles-so-when-do-the-miles-show-up-in-revenue?ref=yahoofinance&tlnk=yf-261231-jhx96934",
-          "auto": true,
-          "translationMeta": {
-            "srcHash": "9a58511c4df3",
-            "verified": true,
-            "updatedAt": "2027-01-01T02:05:19Z",
-            "crossChecked": true,
-            "engines": [
-              "google",
-              "mymemory"
-            ],
-            "failCount": 0
-          },
-          "titleZh": "特斯拉的 Robotaxi 车队自动驾驶里程已超过 2000 万英里。那么里程什么时候出现在收入中呢？",
-          "summaryZh": "要点：特斯拉 (TSLA) 表示，其 Robotaxi 车队预计自动行驶里程已超过 2000 万英里，但该公司仍未单独披露 Robotaxi 收入。"
         },
         {
           "date": "2026-12-18",
@@ -4526,25 +4553,25 @@
           "type": "行情与日K线",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/TSLA",
-          "updatedAt": "2027-01-02T10:10:11+08:00"
+          "updatedAt": "2027-01-02T20:32:31+08:00"
         },
         {
           "type": "估值与一致预期",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/TSLA",
-          "updatedAt": "2027-01-02T10:10:11+08:00"
+          "updatedAt": "2027-01-02T20:32:31+08:00"
         },
         {
           "type": "财报与财季截止日",
           "name": "SEC EDGAR XBRL / Yahoo Finance",
           "url": "https://www.sec.gov/edgar/browse/?CIK=0001318605",
-          "updatedAt": "2027-01-02T10:10:11+08:00"
+          "updatedAt": "2027-01-02T20:32:31+08:00"
         },
         {
           "type": "资讯",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/TSLA",
-          "updatedAt": "2027-01-02T10:10:11+08:00"
+          "updatedAt": "2027-01-02T20:32:31+08:00"
         }
       ],
       "stale": false,
@@ -4738,8 +4765,8 @@
         }
       ],
       "valuation": {
-        "peTtm": 662.35,
-        "peFwd": 45.77,
+        "peTtm": 634.75,
+        "peFwd": 55.55,
         "ocfTtm": "158 亿美元",
         "fcfTtm": "−402 亿美元",
         "fcfStale": false,
@@ -4751,9 +4778,119 @@
         "consensus": "买入（40 位分析师）",
         "nextEarnings": "2027-02-09（预计）",
         "nextEarningsSource": "Yahoo Finance",
-        "asOf": "Yahoo Finance 自动更新于 2027-01-02 10:10 UTC+8"
+        "asOf": "Yahoo Finance 自动更新于 2027-01-02 20:32 UTC+8"
       },
       "news": [
+        {
+          "date": "2027-01-02",
+          "cat": "业务",
+          "title": "Musk needs new plan for Tesla after SpaceX mega-deal collapses",
+          "summary": "Never one to miss out on a PR opportunity, Elon Musk did not hold back as he unveiled Tesla’s new sports car in October.",
+          "source": "The Telegraph",
+          "url": "https://www.telegraph.co.uk/business/2027/01/02/musk-needs-plan-tesla-after-spacex-mega-deal-collapses/",
+          "auto": true,
+          "titleZh": "SpaceX 大型交易失败后，马斯克需要为特斯拉制定新计划",
+          "summaryZh": "埃隆·马斯克 (Elon Musk) 从来都不会错过公关机会，他在 10 月份推出了特斯拉的新款跑车时也毫不犹豫。",
+          "translationMeta": {
+            "srcHash": "fbb392384ee5",
+            "verified": true,
+            "crossChecked": true,
+            "engines": [
+              "google",
+              "mymemory"
+            ],
+            "updatedAt": "2027-01-02T12:33:02Z",
+            "failCount": 0
+          }
+        },
+        {
+          "date": "2027-01-02",
+          "cat": "市场",
+          "title": "Wall Street Thinks SpaceX Is a Buy at $150. Here's Why I'm Not So Sure.",
+          "summary": "Wall Street loves SpaceX at $150. Here's why caution may be the smarter play.",
+          "source": "Motley Fool",
+          "url": "https://www.fool.com/investing/2027/01/02/wall-street-thinks-spacex-is-a-buy-at-150-heres-why-im-not-so-sure/",
+          "auto": true,
+          "titleZh": "华尔街认为 SpaceX 的买入价为 150 美元。这就是为什么我不太确定。",
+          "summaryZh": "华尔街青睐 150 美元的 SpaceX。这就是为什么谨慎可能是更明智的做法。",
+          "translationMeta": {
+            "srcHash": "c667e12b31f7",
+            "verified": true,
+            "crossChecked": true,
+            "engines": [
+              "google",
+              "mymemory"
+            ],
+            "updatedAt": "2027-01-02T12:33:10Z",
+            "failCount": 0
+          }
+        },
+        {
+          "date": "2027-01-02",
+          "cat": "业务",
+          "title": "Anthropic vs. SpaceX: Which 2026 IPO Is the Best Pick for 2027?",
+          "summary": "Anthropic and SpaceX each have big years ahead for them.",
+          "source": "Motley Fool",
+          "url": "https://www.fool.com/investing/2027/01/02/anthropic-vs-spacex-which-2026-ipo-is-the-best-pick-for-2027/",
+          "auto": true,
+          "titleZh": "Anthropic vs. SpaceX：哪一个 2026 年 IPO 是 2027 年的最佳选择？",
+          "summaryZh": "Anthropic 和 SpaceX 都将迎来美好的未来。",
+          "translationMeta": {
+            "srcHash": "c58835a4ba03",
+            "verified": true,
+            "crossChecked": true,
+            "engines": [
+              "google",
+              "mymemory"
+            ],
+            "updatedAt": "2027-01-02T12:33:15Z",
+            "failCount": 0
+          }
+        },
+        {
+          "date": "2027-01-02",
+          "cat": "业务",
+          "title": "Elon Musk Says Starship Will Enable ‘Radical Breakthroughs’ in Space Exploration, Calls Rivals’ Goals ‘Simply Too Low’",
+          "summary": "Quick Read Elon Musk says SpaceX’s Starship could transform space exploration by enabling larger, more powerful scientific instruments in orbit and beyond, where they would face fewer atmospheric and environmental limitations than…",
+          "source": "Benzinga",
+          "url": "https://finance.yahoo.com/technology/articles/elon-musk-says-starship-enable-033006813.html",
+          "auto": true,
+          "titleZh": "埃隆·马斯克表示，星际飞船将在太空探索领域实现“彻底突破”，并称竞争对手的目标“太低”",
+          "summaryZh": "埃隆·马斯克表示，SpaceX 的星际飞船可以通过在轨道内外启用更大、更强大的科学仪器来改变太空探索，在这些仪器中，它们面临的大气和环境限制比……更少。",
+          "translationMeta": {
+            "srcHash": "5d4a17a7a549",
+            "verified": true,
+            "crossChecked": true,
+            "engines": [
+              "google",
+              "mymemory"
+            ],
+            "updatedAt": "2027-01-02T12:33:19Z",
+            "failCount": 0
+          }
+        },
+        {
+          "date": "2027-01-02",
+          "cat": "业务",
+          "title": "SpaceX Is ‘All In’ on Orbital AI Data Centers, but Former Executive Questions Elon Musk’s Vision: ‘It’s Hard to Make Them Cost-Competitive’",
+          "summary": "Quick Read SpaceX is pursuing Elon Musk’s vision of building AI data centers in orbit, using solar power and satellite networks to expand computing capacity beyond Earth.",
+          "source": "Benzinga",
+          "url": "https://finance.yahoo.com/technology/ai/articles/spacex-orbital-ai-data-centers-023004615.html",
+          "auto": true,
+          "titleZh": "SpaceX“全力投入”轨道人工智能数据中心，但前高管质疑埃隆·马斯克的愿景：“很难让它们具有成本竞争力”",
+          "summaryZh": "SpaceX 正在追求埃隆·马斯克的愿景，即在轨道上建立人工智能数据中心，利用太阳能和卫星网络将计算能力扩展到地球以外。",
+          "translationMeta": {
+            "srcHash": "e4d1b39eb16c",
+            "verified": true,
+            "crossChecked": true,
+            "engines": [
+              "google",
+              "mymemory"
+            ],
+            "updatedAt": "2027-01-02T12:33:23Z",
+            "failCount": 0
+          }
+        },
         {
           "date": "2027-01-01",
           "cat": "业务",
@@ -4763,11 +4900,18 @@
           "url": "https://finance.yahoo.com/technology/ai/articles/hochul-gives-openai-google-musk-223700172.html",
           "auto": true,
           "translationMeta": {
-            "lastError": "google:rate_limited_skip; mymemory:rate_limited_skip | summary:google:rate_limited_skip; mymemory:rate_limited_skip",
             "srcHash": "2fc40bee2eb1",
-            "verified": false,
-            "updatedAt": "2027-01-02T02:10:13Z"
-          }
+            "verified": true,
+            "updatedAt": "2027-01-02T12:33:26Z",
+            "crossChecked": true,
+            "engines": [
+              "google",
+              "mymemory"
+            ],
+            "failCount": 0
+          },
+          "titleZh": "Hochul 给 OpenAI、谷歌和马斯克的 SpaceX 72 小时的时间来报告人工智能灾难，但大多数法律的触发因素都要求首先造成损害",
+          "summaryZh": "Anthropic、谷歌、Meta、微软、OpenAI 和 SpaceX 都在纽约新的人工智能注册中心上。他们的个人事件报告不会公开。"
         },
         {
           "date": "2027-01-01",
@@ -4900,116 +5044,6 @@
             "updatedAt": "2027-01-01T02:04:50Z",
             "failCount": 0
           }
-        },
-        {
-          "date": "2027-01-01",
-          "cat": "业务",
-          "title": "Elon Musk’s Starlink Is Getting Too Big for Europe’s Telecom Giants, Warns Ericsson CEO — Says SpaceX’s Service Is Going to Have ‘Enormous Scale’",
-          "summary": "Quick Read Ericsson CEO Per Narvinger warned that Europe’s fragmented telecom industry may struggle to compete with Elon Musk’s Starlink as SpaceX expands its satellite internet business.",
-          "source": "Benzinga",
-          "url": "https://finance.yahoo.com/technology/articles/elon-musk-starlink-getting-too-003004334.html",
-          "auto": true,
-          "titleZh": "埃隆·马斯克 (Elon Musk) 的星链对于欧洲电信巨头来说太大了，爱立信首席执行官警告称 SpaceX 的服务将具有“巨大的规模”",
-          "summaryZh": "爱立信首席执行官 Per Narvinger 警告称，随着 SpaceX 扩大卫星互联网业务，欧洲分散的电信行业可能难以与埃隆·马斯克 (Elon Musk) 的 Starlink 竞争。",
-          "translationMeta": {
-            "srcHash": "bd8e3ffb3507",
-            "verified": true,
-            "crossChecked": true,
-            "engines": [
-              "google",
-              "mymemory"
-            ],
-            "updatedAt": "2027-01-01T02:04:59Z",
-            "failCount": 0
-          }
-        },
-        {
-          "date": "2027-01-01",
-          "cat": "市场",
-          "title": "SpaceX Is Reportedly Nvidia's Biggest Customer. Is That Good News or Bad News for SpaceX Stock?",
-          "summary": "Space Exploration Technologies is getting the chips it needs at a critical time in its AI data center infrastructure expansion.",
-          "source": "Motley Fool",
-          "url": "https://www.fool.com/investing/2026/12/31/spacex-is-reportedly-nvidias-biggest-customer-is-that-good-news-or-bad-news-for-spacex-stock/",
-          "auto": true,
-          "titleZh": "据报道，SpaceX 是 Nvidia 的最大客户。这对 SpaceX 股票来说是好消息还是坏消息？",
-          "summaryZh": "Space Exploration Technologies 正在其人工智能数据中心基础设施扩张的关键时刻获得所需的芯片。",
-          "translationMeta": {
-            "srcHash": "a308463180a9",
-            "verified": true,
-            "crossChecked": true,
-            "engines": [
-              "google",
-              "mymemory"
-            ],
-            "updatedAt": "2027-01-01T02:05:07Z",
-            "failCount": 0
-          }
-        },
-        {
-          "date": "2026-12-31",
-          "cat": "业务",
-          "title": "Shots Fired: “There Is No Satellite Competitor,” Says Verizon’s CEO. Is He Underestimating Starlink?",
-          "summary": "Key TakeawaysVerizon Communications (VZ) closed at $51. 16 on December 31.",
-          "source": "TIKR",
-          "url": "https://www.tikr.com/blog/shots-fired-there-is-no-satellite-competitor-says-verizons-ceo-is-he-underestimating-starlink?ref=yahoofinance&tlnk=yf-261231-jxg7qvxq",
-          "auto": true,
-          "titleZh": "枪击事件：“没有卫星竞争对手，”Verizon 首席执行官说道。难道他低估了星链？",
-          "summaryZh": "主要要点：Verizon Communications (VZ) 收盘价为 51 美元。 12 月 31 日 16 日。",
-          "translationMeta": {
-            "srcHash": "7fb356e72fea",
-            "verified": true,
-            "crossChecked": false,
-            "engines": [
-              "google",
-              "mymemory"
-            ],
-            "updatedAt": "2027-01-01T02:05:16Z",
-            "failCount": 0
-          }
-        },
-        {
-          "date": "2026-12-31",
-          "cat": "业务",
-          "title": "Your S&P 500 Index Fund Doesn't Own SpaceX or Anthropic. Here's My Estimate of the Cost So Far on Every $10,000.",
-          "summary": "Investors in Vanguard's popular index fund have missed out on surprisingly little so far.",
-          "source": "Motley Fool",
-          "url": "https://www.fool.com/investing/2026/12/31/your-s-and-p-500-index-fund-doesn-t-own-spacex-or-anthropic-here-s-my-estimate-of-the-cost-so-far-on-every-usd10-000/",
-          "auto": true,
-          "titleZh": "您的 S&P 500 指数基金不拥有 SpaceX 或 Anthropic。这是我迄今为止对每 10,000 美元成本的估计。",
-          "summaryZh": "迄今为止，先锋广受欢迎的指数基金的投资者几乎没有错过什么。",
-          "translationMeta": {
-            "srcHash": "5d62509b3265",
-            "verified": true,
-            "crossChecked": true,
-            "engines": [
-              "google",
-              "mymemory"
-            ],
-            "updatedAt": "2027-01-01T02:05:23Z",
-            "failCount": 0
-          }
-        },
-        {
-          "date": "2026-12-31",
-          "cat": "市场",
-          "title": "RKLB, LUNR: Cathie Wood Loads Up on One Space Stock, Trims the Other",
-          "summary": "On Wednesday, Cathie Wood’s ARK Invest bought 81,680 shares of Rocket Lab (RKLB), according to its daily trade disclosures. At the same time, ARK sold 516,418 shares of Intuitive Machines (LUNR).",
-          "source": "TipRanks",
-          "url": "https://finance.yahoo.com/markets/stocks/articles/rklb-lunr-cathie-wood-loads-215101813.html",
-          "auto": true,
-          "titleZh": "RKLB、LUNR：Cathie Wood 装载了一个空间库存，修剪了另一个",
-          "summaryZh": "根据每日交易披露，周三，Cathie Wood 的 ARK Invest 购买了 Rocket Lab (RKLB) 81,680 股股票。与此同时，ARK 出售了 516,418 股 Intuitive Machines (LUNR) 股票。",
-          "translationMeta": {
-            "srcHash": "6fa801e567ed",
-            "verified": true,
-            "crossChecked": true,
-            "engines": [
-              "google",
-              "mymemory"
-            ],
-            "updatedAt": "2027-01-01T02:05:31Z",
-            "failCount": 0
-          }
         }
       ],
       "source": "行情、估值与资讯：Yahoo Finance；财报：SEC EDGAR XBRL / Yahoo Finance",
@@ -5018,25 +5052,25 @@
           "type": "行情与日K线",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/SPCX",
-          "updatedAt": "2027-01-02T10:10:11+08:00"
+          "updatedAt": "2027-01-02T20:32:31+08:00"
         },
         {
           "type": "估值与一致预期",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/SPCX",
-          "updatedAt": "2027-01-02T10:10:11+08:00"
+          "updatedAt": "2027-01-02T20:32:31+08:00"
         },
         {
           "type": "财报与财季截止日",
           "name": "SEC EDGAR XBRL / Yahoo Finance",
           "url": "https://www.sec.gov/edgar/browse/?CIK=0001181412",
-          "updatedAt": "2027-01-02T10:10:11+08:00"
+          "updatedAt": "2027-01-02T20:32:31+08:00"
         },
         {
           "type": "资讯",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/SPCX",
-          "updatedAt": "2027-01-02T10:10:11+08:00"
+          "updatedAt": "2027-01-02T20:32:31+08:00"
         }
       ],
       "stale": false,
@@ -5309,7 +5343,7 @@
     "quotes": {
       "name": "Yahoo Finance",
       "url": "https://finance.yahoo.com/",
-      "updatedAt": "2027-01-02T10:10:11+08:00"
+      "updatedAt": "2027-01-02T20:32:31+08:00"
     },
     "usFinancials": {
       "name": "SEC EDGAR XBRL",
@@ -5319,12 +5353,12 @@
     "krFinancials": {
       "name": "SK hynix Newsroom",
       "url": "https://news.skhynix.com/en/",
-      "updatedAt": "2027-01-02T10:10:11+08:00"
+      "updatedAt": "2027-01-02T20:32:31+08:00"
     },
     "news": {
       "name": "Yahoo Finance",
       "url": "https://finance.yahoo.com/",
-      "updatedAt": "2027-01-02T10:10:11+08:00"
+      "updatedAt": "2027-01-02T20:32:31+08:00"
     }
   }
 }
