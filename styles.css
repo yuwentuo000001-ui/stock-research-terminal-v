@@ -2751,3 +2751,116 @@ html[data-theme="dark"] .td-tag-warn { color: #fbbf24; }
   .pf-curve-svg { height: 176px; }
   .pf-snap-form-row { grid-template-columns: 1fr; }
 }
+
+/* ==================== A股 / 港股搜索标的原生多期财报 ==================== */
+.df-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 8px 0 10px;
+}
+.df-chart-wrap {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 10px 10px 6px;
+  margin-bottom: 10px;
+}
+.df-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  font-size: 12px;
+  color: var(--text-2);
+  margin-bottom: 4px;
+}
+.df-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.df-legend i {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 2px;
+}
+.df-svg {
+  display: block;
+  width: 100%;
+  height: 196px;
+}
+.df-zero {
+  stroke: var(--border-strong);
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+}
+.df-svg-val {
+  font-size: 9.5px;
+  fill: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+.df-svg-x {
+  font-size: 10px;
+  fill: var(--text-3);
+}
+.df-table-wrap {
+  margin: 8px 0 6px;
+}
+.df-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+.df-table th,
+.df-table td {
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--border);
+  text-align: right;
+}
+.df-table th:first-child,
+.df-table td:first-child {
+  text-align: left;
+  font-weight: 600;
+  color: var(--text);
+}
+.df-table th {
+  color: var(--text-3);
+  font-weight: 500;
+  font-size: 11.5px;
+}
+.df-table .num {
+  font-variant-numeric: tabular-nums;
+}
+.df-yoy {
+  font-size: 11px;
+  margin-left: 3px;
+}
+.df-pos { color: var(--pos); }
+.df-neg { color: var(--neg); }
+.df-err {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  color: var(--text-2);
+  font-size: 12.5px;
+  margin: 6px 0;
+}
+.df-retry-btn {
+  padding: 4px 10px;
+  font-size: 12px;
+}
+@media (max-width: 767px) {
+  .df-svg { height: 172px; }
+  .df-bar { gap: 6px; }
+}
+
