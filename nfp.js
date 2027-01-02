@@ -288,6 +288,11 @@
     }
     return String(iso);
   }
+  var chartMode = "initial";
+  function chartHtml() {
+    var MC = window.StockMacroCharts;
+    return MC && typeof MC.renderNfpChartCard === "function" ? '<div class="mch-slot">' + MC.renderNfpChartCard(data.releases, chartMode) + "</div>" : "";
+  }
   function paint(box) {
     var staleHtml = data.stale ? '<div class="stale-banner">数据截至 ' + esc(data.dataAsOf || (data.updatedAt || "").slice(0, 10) || "—") + '，本次自动更新失败，当前展示为历史缓存' + (data.lastError ? "（" + esc(data.lastError) + "）" : "") + "。</div>" : "";
     var iaNote = "";
@@ -296,7 +301,7 @@
         (data.scheduleArchiveUrl ? '（<a href="' + esc(safeUrl(data.scheduleArchiveUrl)) + '" target="_blank" rel="noopener noreferrer">Internet Archive 日程快照 ↗</a>）' : "") +
         '；“BLS 最新修正”数值直连 <a href="' + esc(safeUrl(data.apiUrl || "https://api.bls.gov/publicAPI/v1/timeseries/data/")) + '" target="_blank" rel="noopener noreferrer">BLS 官方公共数据 API ↗</a> 获取。</div>';
     }
-    box.innerHTML = staleHtml + summaryHtml() + timelineHtml() + filtersHtml() + '<div class="fomc-cards nfp-cards">' + cardsHtml() + "</div>" + iaNote +
+    box.innerHTML = staleHtml + summaryHtml() + chartHtml() + timelineHtml() + filtersHtml() + '<div class="fomc-cards nfp-cards">' + cardsHtml() + "</div>" + iaNote +
       '<p class="note fomc-foot">数据来源：<a href="' + esc(safeUrl(SCHED_URL)) + '" target="_blank" rel="noopener noreferrer">美国劳工统计局（BLS）官方发布日程 ↗</a> · <a href="' + esc(safeUrl(ARCH_URL)) + '" target="_blank" rel="noopener noreferrer">Employment Situation 新闻稿存档 ↗</a> · BLS Public Data API（修订值）。' + (data.updatedAt ? "同步于 " + esc(fmtBjTime(data.updatedAt)) + "。" : "") + "</p>";
   }
   function repaintCards(box) {
@@ -447,8 +452,18 @@
   }
 
   document.addEventListener("click", function (e) {
-    var t = e.target.closest && e.target.closest("[data-nfp-filter],[data-nfp-card],[data-nfp-node],[data-nfp-close],[data-nfp-tab],[data-nfp-copy],[data-nfp-collapse]");
+    var t = e.target.closest && e.target.closest("[data-nfp-filter],[data-nfp-card],[data-nfp-node],[data-nfp-close],[data-nfp-tab],[data-nfp-copy],[data-nfp-collapse],[data-mch-nfp-mode]");
     if (!t) return;
+    if (t.hasAttribute("data-mch-nfp-mode")) {
+      var nextM = t.getAttribute("data-mch-nfp-mode");
+      if (nextM === "initial" || nextM === "revised") {
+        chartMode = nextM;
+        var slot = t.closest("[data-nfp]");
+        var ch = slot && slot.querySelector(".mch-slot");
+        if (ch && data) ch.outerHTML = chartHtml();
+      }
+      return;
+    }
     if (t.hasAttribute("data-nfp-close")) { closeModal(); return; }
     if (t.hasAttribute("data-nfp-tab")) { if (modalState) { modalState.tab = t.getAttribute("data-nfp-tab"); renderModal(); } return; }
     if (t.hasAttribute("data-nfp-copy")) { if (modalState) { var mm = byId(modalState.id); if (mm) copyText(englishText(mm), modal.querySelector(".em-copy-status")); } return; }

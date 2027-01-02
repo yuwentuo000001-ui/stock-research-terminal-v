@@ -323,13 +323,18 @@
     if (f.checked) return f.mismatches && f.mismatches.length ? "FRED（PCEPI / PCEPILFE）交叉核对发现差异：" + esc(f.mismatches.join("；")) + "。" : "已与 FRED 转载的 BEA 序列 PCEPI / PCEPILFE 逐月交叉核对，结果一致。";
     return "本次同步未能取得 FRED CSV（FRED 对自动访问偶发拒绝），未做 FRED 交叉核对；指数水平直接取自 BEA 官方 Table 2.8.4。";
   }
+  var chartMode = "yoy";
+  function chartHtml() {
+    var MC = window.StockMacroCharts;
+    return MC && typeof MC.renderPceChartCard === "function" ? '<div class="mch-slot">' + MC.renderPceChartCard(data.releases, chartMode) + "</div>" : "";
+  }
   function paint(box) {
     var staleHtml = data.stale ? '<div class="stale-banner">数据截至 ' + esc(data.dataAsOf || (data.updatedAt || "").slice(0, 10) || "—") + '，本次自动更新失败，当前展示为历史缓存' + (data.lastError ? "（" + esc(data.lastError) + "）" : "") + "。</div>" : "";
     var iaNote = "";
     if (data.usedInternetArchive) {
       iaNote = '<div class="ia-disclosure">来源通道说明：因 bea.gov 网页端对自动抓取返回 403，本模块部分 BEA 页面通过 <b>Internet Archive 保存的 BEA 官方页面快照</b>解析' + schedIaLinks() + "。</div>";
     }
-    box.innerHTML = staleHtml + summaryHtml() + timelineHtml() + filtersHtml() + '<div class="fomc-cards pce-cards">' + cardsHtml() + "</div>" + iaNote +
+    box.innerHTML = staleHtml + summaryHtml() + chartHtml() + timelineHtml() + filtersHtml() + '<div class="fomc-cards pce-cards">' + cardsHtml() + "</div>" + iaNote +
       '<p class="note fomc-foot">数据来源：美国经济分析局 BEA ' + schedFootLinks() + '（Personal Income and Outlays）及各期 BEA 官方新闻稿；' +
       'PCE 与核心 PCE 价格指数水平来自 <a href="' + esc(NIPA_XLSX_URL) + '" target="_blank" rel="noopener noreferrer">BEA NIPA 月度表 Table 2.8.4 ↗</a>（DPCERG / DPCCRG，2017=100，季调）' +
       (data.nipaMeta && data.nipaMeta.published ? "，该表数据发布于 " + esc(data.nipaMeta.published) : "") + "；" +
@@ -508,8 +513,18 @@
   }
 
   document.addEventListener("click", function (e) {
-    var t = e.target.closest && e.target.closest("[data-pce-filter],[data-pce-card],[data-pce-node],[data-pce-close],[data-pce-tab],[data-pce-copy],[data-pce-collapse]");
+    var t = e.target.closest && e.target.closest("[data-pce-filter],[data-pce-card],[data-pce-node],[data-pce-close],[data-pce-tab],[data-pce-copy],[data-pce-collapse],[data-mch-pce-mode]");
     if (!t) return;
+    if (t.hasAttribute("data-mch-pce-mode")) {
+      var nextM = t.getAttribute("data-mch-pce-mode");
+      if (nextM === "yoy" || nextM === "mom") {
+        chartMode = nextM;
+        var slot = t.closest("[data-pce]");
+        var ch = slot && slot.querySelector(".mch-slot");
+        if (ch && data) ch.outerHTML = chartHtml();
+      }
+      return;
+    }
     if (t.hasAttribute("data-pce-close")) { closeModal(); return; }
     if (t.hasAttribute("data-pce-tab")) { if (modalState) { modalState.tab = t.getAttribute("data-pce-tab"); renderModal(); } return; }
     if (t.hasAttribute("data-pce-copy")) { if (modalState) { var mm = byId(modalState.id); if (mm) copyText(englishText(mm), modal.querySelector(".em-copy-status")); } return; }

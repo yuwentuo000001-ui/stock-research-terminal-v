@@ -1,5 +1,5 @@
 /* 股票投研看板 Service Worker — Network-First 离线壳 */
-const ASSET_VER = "202701020400";
+const ASSET_VER = "202701020430";
 const CACHE_NAME = "stockdash-shell-v" + ASSET_VER;
 const SHELL_URLS = [
   "./",
@@ -21,6 +21,7 @@ const SHELL_URLS = [
   "./search.js?v=" + ASSET_VER,
   "./sec.js?v=" + ASSET_VER,
   "./earnings.js?v=" + ASSET_VER,
+  "./macro-charts.js?v=" + ASSET_VER,
   "./fomc.js?v=" + ASSET_VER,
   "./nfp.js?v=" + ASSET_VER,
   "./cpi.js?v=" + ASSET_VER,
