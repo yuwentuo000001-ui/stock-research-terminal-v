@@ -2214,6 +2214,10 @@ html[data-theme="dark"] .td-tag-warn { color: #fbbf24; }
   background: color-mix(in srgb, var(--c5) 10%, transparent);
   border: 1px solid color-mix(in srgb, var(--c5) 36%, transparent);
 }
+.kx-tr-pill.is-div {
+  background: color-mix(in srgb, var(--c4) 11%, transparent);
+  border: 1px solid color-mix(in srgb, var(--c4) 36%, transparent);
+}
 .kx-tr-pill i {
   display: inline-flex;
   align-items: center;
@@ -2234,9 +2238,30 @@ html[data-theme="dark"] .td-tag-warn { color: #fbbf24; }
   background: var(--c5);
   color: #fff;
 }
+.kx-tr-pill.is-div i {
+  background: var(--c4);
+  color: #fff;
+}
 .kx-tr-marker.is-active rect {
   stroke: var(--text);
   stroke-width: 1.4;
+}
+.kx-unpin-btn {
+  appearance: none;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--accent);
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 1px 8px;
+  cursor: pointer;
+  line-height: 1.4;
+  margin-left: 2px;
+}
+.kx-unpin-btn:hover {
+  background: var(--accent-soft);
+  border-color: var(--accent);
 }
 
 /* ---------- 持仓组合升级（多币种总览、仓位水位、交易流水） ---------- */
@@ -2680,9 +2705,88 @@ html[data-theme="dark"] .td-tag-warn { color: #fbbf24; }
   background: var(--accent);
   transform: translate(-50%, -50%);
 }
+.cmp-head-act {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+.cmp-export-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.cmp-presets {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.cmp-preset-btn {
+  background: var(--surface);
+}
+.cmp-corr-wrap {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.cmp-corr-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 13px;
+}
+.cmp-corr-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+.cmp-corr-table th, .cmp-corr-table td {
+  padding: 7px 10px;
+  border-bottom: 1px solid var(--border);
+  text-align: center;
+}
+.cmp-corr-table thead th {
+  background: var(--surface-2);
+  font-weight: 650;
+}
+.cmp-corr-table tbody th {
+  text-align: left;
+  color: var(--text-2);
+  font-weight: 550;
+  white-space: nowrap;
+}
+.cmp-corr-cell {
+  font-weight: 600;
+}
+.cmp-corr-cell.is-diag {
+  color: var(--text-3);
+  background: var(--surface-2);
+  font-weight: 500;
+}
+.cmp-corr-cell.is-low {
+  background: color-mix(in srgb, var(--c4) 14%, transparent);
+  color: var(--c4);
+}
+.cmp-corr-cell.is-mid {
+  background: color-mix(in srgb, var(--c2) 10%, transparent);
+  color: var(--text);
+}
+.cmp-corr-cell.is-high {
+  background: color-mix(in srgb, var(--c5) 14%, transparent);
+  color: var(--c5);
+}
 .cmp-note { line-height: 1.5; }
 @media (max-width: 767px) {
   .cmp-add-input { font-size: 16px; }
+  .cmp-export-bar { display: none; }
 }
 
 /* ---------- 个人组合净值曲线 & 基准对比 ---------- */

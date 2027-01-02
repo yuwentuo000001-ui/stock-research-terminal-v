@@ -3103,3 +3103,297 @@ test("portfolio.js Direction 5: US F10 diagnostics, sortable table, curve range 
   assert.ok(Math.abs(P.getMeta().closedRealized.USD - (prevClosedReal - sellArchived.realized)) < 0.02);
 });
 
+test("kline.js Direction 6: period-aware ranges, zero-fetch in-memory reslice, VOL MA5/MA20 & vol ratio, dividend D marker & fee, badge anti-overlap, keyboard pin/unpin, and KR RS guard", async () => {
+  const src = read("kline.js");
+  const storage = makeStorage();
+  let fetchCount = 0;
+  let spyFetched = false;
+
+  // 构造 80 根美股日线（足够触发 MA20 / VOL MA20 与 1M/3M 内存切换）
+  const bars = [];
+  const startMs = Date.UTC(2026, 6, 1);
+  for (let i = 0; i < 80; i++) {
+    const dt = new Date(startMs + i * 86400000);
+    const d = dt.toISOString().slice(0, 10);
+    const base = 100 + i * 0.5;
+    bars.push([d, (base - 0.8).toFixed(2), base.toFixed(2), (base + 1.5).toFixed(2), (base - 1.5).toFixed(2), String(1000 + (i % 7) * 200)]);
+  }
+  const latestDate = bars[bars.length - 1][0];
+  const divDate = bars[bars.length - 3][0];
+
+  const docListeners = {};
+  const makeEl = () => ({
+    innerHTML: "",
+    textContent: "",
+    style: {},
+    attrs: {},
+    classList: { _s: new Set(), add(c) { this._s.add(c); }, remove(c) { this._s.delete(c); }, toggle(c, v) { if (v) this._s.add(c); else this._s.delete(c); }, contains(c) { return this._s.has(c); } },
+    setAttribute(k, v) { this.attrs[k] = String(v); },
+    getAttribute(k) { return this.attrs[k] ?? null; },
+    hasAttribute(k) { return k in this.attrs; },
+    addEventListener() {},
+    removeEventListener() {},
+    querySelector() { return null; },
+    querySelectorAll() { return []; },
+    getBoundingClientRect() { return { left: 0, width: 600, top: 0, height: 300 }; }
+  });
+
+  const win = {
+    localStorage: storage,
+    document: {
+      documentElement: { getAttribute: () => "light" },
+      activeElement: null,
+      addEventListener(ev, fn) { (docListeners[ev] = docListeners[ev] || []).push(fn); },
+      removeEventListener(ev, fn) {
+        if (!docListeners[ev]) return;
+        docListeners[ev] = docListeners[ev].filter((f) => f !== fn);
+      },
+      querySelector() { return null; }
+    },
+    getComputedStyle: () => ({ getPropertyValue: () => "#2563eb" }),
+    fetch(url) {
+      fetchCount++;
+      if (String(url).includes("SPY")) spyFetched = true;
+      return Promise.resolve({
+        ok: true,
+        json: () => Promise.resolve({ data: { "usNVDA.OQ": { qfqday: bars } } })
+      });
+    },
+    StockPortfolio: {
+      get: (tk) => tk === "NVDA" ? {
+        shares: 100,
+        avgCost: 138,
+        currency: "USD",
+        trades: [
+          { side: "dividend", date: divDate, shares: 0, price: 0, amount: 25, fee: 0, note: "季度现金分红" },
+          { side: "buy", date: latestDate, shares: 10, price: 139, fee: 1.5, note: "加仓" }
+        ]
+      } : null
+    },
+    StockNotes: {
+      get: () => ({ targetPrice: 140, stopPrice: 137 })
+    },
+    setTimeout,
+    clearTimeout,
+    requestAnimationFrame: (fn) => fn(),
+    cancelAnimationFrame: () => {}
+  };
+  win.window = win;
+  vm.runInContext(src, vm.createContext(win));
+  const K = win.StockKline;
+
+  // 1. 周期感知区间表 & 参考线标签防重叠算法
+  assert.deepEqual(Array.from(K.rangeOptsFor("day"), (x) => x[0]), ["1M", "3M", "6M", "1Y", "ALL"]);
+  assert.deepEqual(Array.from(K.rangeOptsFor("week"), (x) => x[0]), ["3M", "6M", "1Y", "3Y", "ALL"]);
+  assert.deepEqual(Array.from(K.rangeOptsFor("month"), (x) => x[0]), ["1Y", "3Y", "ALL"]);
+
+  const resolvedYs = K.resolveRefBadgeYs([
+    { key: "target", py: 100 },
+    { key: "cost", py: 101 },
+    { key: "stop", py: 102 }
+  ], 10, 220, 16);
+  assert.ok(resolvedYs.cost - resolvedYs.target >= 18, "badges must be separated by at least badgeH + 2");
+  assert.ok(resolvedYs.stop - resolvedYs.cost >= 18, "third badge must also be separated");
+
+  // 2. 挂载美股 K 线，验证 VOL MA5/MA20、分红 D 标点、手续费提示、内存零请求切区间
+  const readoutEl = makeEl();
+  const readoutListeners = [];
+  readoutEl.addEventListener = (_ev, fn) => readoutListeners.push(fn);
+  const indStripEl = makeEl();
+  const subReadoutEl = makeEl();
+  const svgListeners = {};
+  const svgEl = makeEl();
+  svgEl.addEventListener = (ev, fn) => { (svgListeners[ev] = svgListeners[ev] || []).push(fn); };
+  svgEl.querySelector = (sel) => (sel === ".kx-sub-readout" ? subReadoutEl : null);
+  const plotEl = makeEl();
+  plotEl.clientWidth = 600;
+  plotEl.querySelector = (sel) => (sel === "svg" ? svgEl : null);
+  const footEl = makeEl();
+  const auxEl = makeEl();
+  const toolsListeners = [];
+  const toolsEl = makeEl();
+  toolsEl.addEventListener = (_ev, fn) => toolsListeners.push(fn);
+  const rangeSegEl = makeEl();
+  const host = makeEl();
+  host.isConnected = true;
+  host.clientWidth = 600;
+  host.querySelector = (sel) => {
+    if (sel === "#kx-readout") return readoutEl;
+    if (sel === "#kx-ind-strip") return indStripEl;
+    if (sel === "#kx-plot") return plotEl;
+    if (sel === "#kx-foot") return footEl;
+    if (sel === "#kx-aux-toggles") return auxEl;
+    if (sel === ".kx-tools") return toolsEl;
+    if (sel === "[data-kx-range-seg]") return rangeSegEl;
+    return null;
+  };
+  host.querySelectorAll = () => [];
+
+  K.mount(host, { market: "US", symbol: "NVDA", ex: "NASDAQ", currency: "USD", name: "英伟达", usDirectSuffix: "NVDA.OQ" });
+  await new Promise((r) => setTimeout(r, 40));
+
+  assert.equal(fetchCount, 1, "initial mount should fetch OHLCV once");
+  assert.ok(plotEl.innerHTML.includes("kx-vol-ma5") && plotEl.innerHTML.includes("kx-vol-ma20"), "VOL pane should draw MA5 and MA20 lines");
+  assert.ok(subReadoutEl.textContent.includes("MA5") && subReadoutEl.textContent.includes("量比"), "VOL readout should include MA5 and volume ratio");
+  assert.ok(plotEl.innerHTML.includes("kx-tr-marker is-div") && plotEl.innerHTML.includes(">D<"), "dividend trade should draw D marker");
+  assert.ok(readoutEl.innerHTML.includes("(费 $1.50)") && readoutEl.innerHTML.includes("<i>幅</i>"), "readout should show trade fee and bar amplitude");
+  assert.ok(readoutEl.innerHTML.includes("区间涨跌"), "default latest readout should show view window summary");
+
+  // 内存零请求切区间（6M -> 1M）
+  toolsListeners.forEach((fn) => fn({
+    target: {
+      closest: () => ({
+        hasAttribute: (k) => k === "data-kx-range",
+        getAttribute: (k) => (k === "data-kx-range" ? "1M" : null)
+      })
+    }
+  }));
+  assert.equal(fetchCount, 1, "switching range should slice in-memory without re-fetching");
+
+  // refreshOverlays 不应触发重新拉取
+  assert.equal(K.refreshOverlays(host), true);
+  assert.equal(fetchCount, 1, "refreshOverlays must redraw without re-fetching");
+
+  // 键盘左移自动锁定并显示返回最新按钮，Esc 解锁
+  (docListeners.keydown || []).forEach((fn) => fn({ key: "ArrowLeft", preventDefault() {} }));
+  assert.ok(readoutEl.innerHTML.includes("已锁定") && readoutEl.innerHTML.includes('data-kx-unpin="1"'), "ArrowLeft should pin readout and show unpin button");
+  (docListeners.keydown || []).forEach((fn) => fn({ key: "Escape", preventDefault() {} }));
+  assert.ok(!readoutEl.innerHTML.includes("已锁定") && readoutEl.innerHTML.includes("最新"), "Escape should unpin back to latest bar");
+
+  // 卸载应移除 document keydown 监听器
+  K.unmount(host);
+  assert.equal((docListeners.keydown || []).length, 0, "unmount must remove document keydown listener");
+
+  // 3. 韩股 RS 强弱副图优雅降级（不请求 SPY）
+  toolsListeners.length = 0;
+  const krBars = bars.slice(0, 30).map((r) => ({ d: r[0], o: Number(r[1]), c: Number(r[2]), h: Number(r[3]), l: Number(r[4]), v: Number(r[5]) }));
+  K.mount(host, { market: "KR", symbol: "000660.KS", ex: "KRX", currency: "KRW", name: "SK 海力士", local: { daily: krBars } });
+  await new Promise((r) => setTimeout(r, 30));
+  toolsListeners.forEach((fn) => fn({
+    target: {
+      closest: () => ({
+        hasAttribute: (k) => k === "data-kx-sub",
+        getAttribute: (k) => (k === "data-kx-sub" ? "RS" : null)
+      })
+    }
+  }));
+  await new Promise((r) => setTimeout(r, 30));
+  assert.equal(spyFetched, false, "KR market RS mode must not fetch SPY benchmark");
+  assert.ok(plotEl.innerHTML.includes("暂不支持韩股基准指数对比") && subReadoutEl.textContent.includes("暂不支持韩股基准指数"), "KR RS mode should show unsupported notice");
+  K.unmount(host);
+});
+
+test("compare.js Direction 6: calendar-aligned YTD & holiday carry-forward, annVol/Calmar, screener divYield & peFwd, correlation matrix, presets, and CSV/Markdown export", () => {
+  const src = read("compare.js");
+  const storage = makeStorage();
+  const ss = makeStorage();
+  ss.setItem("stockdash.screener.us.ext.v1", JSON.stringify({ MSFT: { status: "ok", divRate: 0.78 } }));
+  ss.setItem("stockdash.screener.cn.ext.v1", JSON.stringify({ "600519.SS": { status: "ok", ttmDivPerShare: 50, ttmHasBonusShare: false } }));
+
+  const win = {
+    StockDash: {
+      state: {
+        stocks: [
+          { ticker: "NVDA", name: "英伟达", currency: "USD", price: 140, dayPct: 1.5, valuation: { peTtm: 45, peFwd: 30, pb: 48 } },
+          { ticker: "MSFT", name: "微软", currency: "USD", price: 420, dayPct: 0.5, valuation: { peTtm: 34, peFwd: 29, pb: 12 } },
+          { ticker: "600519.SS", name: "贵州茅台", currency: "CNY", price: 1500, dayPct: 0.2, valuation: { peTtm: 22, pb: 8.2 } }
+        ]
+      },
+      findStock(tk) { return this.state.stocks.find((x) => x.ticker === tk) || null; },
+      baseStockMap() { return {}; },
+      render() {}
+    },
+    StockPortfolio: {
+      getAll: () => ({
+        MSFT: { ticker: "MSFT", shares: 50, avgCost: 300 },
+        NVDA: { ticker: "NVDA", shares: 100, avgCost: 100 },
+        "600519.SS": { ticker: "600519.SS", shares: 5, avgCost: 1400 }
+      })
+    },
+    localStorage: storage,
+    sessionStorage: ss,
+    document: { addEventListener() {}, querySelector() { return null; } },
+    setTimeout,
+    clearTimeout
+  };
+  win.window = win;
+  vm.runInContext(src, vm.createContext(win));
+  const C = win.StockCompare;
+
+  // 1. 跨市场自然日历窗口对齐 + YTD + 休市沿用 + 波动率/收益回撤比
+  const usBars = [
+    { d: "2025-12-30", c: 90 },
+    { d: "2026-01-02", c: 100 },
+    { d: "2026-01-05", c: 105 },
+    { d: "2026-01-06", c: 110 },
+    { d: "2026-01-07", c: 104 },
+    { d: "2026-01-08", c: 112 },
+    { d: "2026-01-09", c: 118 },
+    { d: "2026-01-12", c: 120 }
+  ];
+  // 模拟 A 股在 2026-01-06 休市，且在 2025-12-30 有跨年旧数据（YTD 应过滤 2025 数据）
+  const cnBars = [
+    { d: "2025-12-30", c: 1400 },
+    { d: "2026-01-02", c: 1500 },
+    { d: "2026-01-05", c: 1470 },
+    { d: "2026-01-07", c: 1530 },
+    { d: "2026-01-08", c: 1490 },
+    { d: "2026-01-09", c: 1460 },
+    { d: "2026-01-12", c: 1440 }
+  ];
+  const ytd = C.buildNormalizedSeries([
+    { ticker: "NVDA", name: "英伟达", currency: "USD", bars: usBars },
+    { ticker: "600519.SS", name: "贵州茅台", currency: "CNY", bars: cnBars }
+  ], "YTD");
+
+  assert.equal(ytd.cutoffDate, "2026-01-01");
+  assert.equal(ytd.dates[0], "2026-01-02", "YTD must exclude 2025 bars for both markets");
+  assert.equal(ytd.series[1].byDate["2026-01-06"], undefined, "CN stock should have no exact bar on holiday");
+  assert.equal(ytd.series[1].carryByDate["2026-01-06"].carried, true, "CN stock should carry forward on holiday");
+  assert.equal(ytd.series[1].carryByDate["2026-01-06"].c, 1470);
+  assert.ok(ytd.series[0].annVolPct > 0, "annVolPct should be computed for >= 5 daily returns");
+  assert.ok(ytd.series[0].calmarRatio > 0, "calmarRatio should be positive when return > 0 and drawdown < -0.1%");
+
+  // 2. 相关性矩阵验证（同向 = +1，反向 = -1，样本不足 = null）
+  const corrInputs = C.buildNormalizedSeries([
+    { ticker: "A", name: "A", bars: [
+      { d: "2026-05-01", c: 100 }, { d: "2026-05-02", c: 102 }, { d: "2026-05-03", c: 101 },
+      { d: "2026-05-04", c: 104 }, { d: "2026-05-05", c: 103 }, { d: "2026-05-06", c: 106 }
+    ] },
+    { ticker: "B", name: "B", bars: [
+      { d: "2026-05-01", c: 50 }, { d: "2026-05-02", c: 51 }, { d: "2026-05-03", c: 50.5 },
+      { d: "2026-05-04", c: 52 }, { d: "2026-05-05", c: 51.5 }, { d: "2026-05-06", c: 53 }
+    ] },
+    { ticker: "C", name: "C", bars: [
+      { d: "2026-05-01", c: 100 }, { d: "2026-05-02", c: 98 }, { d: "2026-05-03", c: 98.960784 },
+      { d: "2026-05-04", c: 96.021355 }, { d: "2026-05-05", c: 96.944637 }, { d: "2026-05-06", c: 94.120958 }
+    ] }
+  ], "1M");
+  const corr = C.computeCorrelationMatrix(corrInputs.series);
+  assert.equal(corr.matrix[0][0].r, 1);
+  assert.ok(corr.matrix[0][1].r > 0.999, "proportional series should have correlation ~ +1");
+  assert.ok(corr.matrix[0][2].r < -0.99, "opposite series should have correlation ~ -1");
+
+  // 3. buildPeerProfile 补齐 peFwd、PB 与美/A 股筛选器股息率缓存
+  const pMsft = C.buildPeerProfile("MSFT", ytd.series[0]);
+  const pCn = C.buildPeerProfile("600519.SS", ytd.series[1]);
+  assert.equal(pMsft.peFwd, 29);
+  assert.equal(pMsft.pb, 12);
+  assert.equal(pMsft.divYield, 0.78);
+  assert.ok(Math.abs(pCn.divYield - 3.33) < 0.02, "CN screener TTM dividend per share should compute ~3.33% yield");
+
+  // 4. 一键预设与 CSV / Markdown 导出
+  const prAi = C.applyPreset("ai");
+  assert.equal(prAi.ok, true);
+  assert.deepEqual(Array.from(C.getList()), ["NVDA", "AMD", "AVGO", "TSM"]);
+  const prPort = C.applyPreset("port");
+  assert.equal(prPort.ok, true);
+  assert.deepEqual(Array.from(C.getList()), ["MSFT", "NVDA", "600519.SS"], "port preset should rank holdings by cost value");
+
+  const csv = C.exportCsv([pMsft, pCn], corr, "YTD");
+  assert.ok(csv.includes("预期市盈率 PE (Fwd)") && csv.includes("年化波动率") && csv.includes("收益回撤比") && csv.includes("日收益相关性"));
+  const md = C.exportMarkdown([pMsft, pCn], corr, "YTD");
+  assert.ok(md.includes("# 多股横向对比（区间：今年）") && md.includes("## 日收益相关性矩阵") && md.includes("MSFT"));
+});
+
+
