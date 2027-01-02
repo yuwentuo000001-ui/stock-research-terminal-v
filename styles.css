@@ -2785,7 +2785,9 @@ html[data-theme="dark"] .td-tag-warn { color: #fbbf24; }
 .pf-curve-svg {
   display: block;
   width: 100%;
-  height: 204px;
+  height: auto;
+  aspect-ratio: 720 / 216;
+  max-height: 240px;
   cursor: crosshair;
   touch-action: pan-y;
 }
@@ -2842,7 +2844,6 @@ html[data-theme="dark"] .td-tag-warn { color: #fbbf24; }
 .pf-snap-badge.is-manual { background: var(--accent-soft); color: var(--accent); border-color: color-mix(in srgb, var(--accent) 30%, transparent); }
 .pf-snap-badge.is-auto { background: var(--surface); color: var(--text-3); }
 @media (max-width: 767px) {
-  .pf-curve-svg { height: 176px; }
   .pf-snap-form-row { grid-template-columns: 1fr; }
 }
 
@@ -3742,4 +3743,59 @@ html[data-theme="dark"] .fomc-diff-del { background: rgba(248, 113, 113, 0.18); 
   .bk-stats-grid { grid-template-columns: 1fr; }
   .mc-search-inp { max-width: none; min-width: 160px; }
 }
+
+/* ---------- 持仓表头排序、流水审计弹窗与现金联动 ---------- */
+.pf-th-sort { white-space: nowrap; }
+.pf-sort-btn {
+  appearance: none;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+.pf-sort-btn:hover,
+.pf-sort-btn.is-active { color: var(--accent); }
+.pf-custom-tk {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-top: -4px;
+}
+.pf-custom-tk .pf-input { flex: 1; min-width: 0; }
+.pf-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  color: var(--text-2);
+  cursor: pointer;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+}
+.pf-check input { width: 15px; height: 15px; accent-color: var(--accent); flex: 0 0 auto; }
+.pf-sync-imp-row { align-items: flex-start; }
+.pf-sync-imp-btns { display: flex; flex-direction: column; gap: 6px; flex: 0 0 auto; }
+.pf-ledger-dialog { max-width: 780px; }
+.pf-ledger-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.pf-ledger-sel { flex: 1 1 180px; min-width: 150px; }
+.pf-ledger-full-list { max-height: 360px; overflow-y: auto; }
+.pf-ledger-full-row { gap: 8px; align-items: center; }
+.pf-ledger-desc { flex: 1 1 180px; min-width: 0; color: var(--text-2); }
+@media (max-width: 640px) {
+  .pf-sync-imp-btns { flex-direction: row; width: 100%; }
+  .pf-ledger-full-row { flex-wrap: wrap; }
+}
+
 

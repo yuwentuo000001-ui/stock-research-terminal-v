@@ -10,16 +10,28 @@
   var BASE_CURS = ["USD", "CNY", "HKD"];
   var BENCH_LIST = [
     { id: "NONE", label: "不叠加" },
-    { id: "SPY", label: "标普500", url: "https://web.ifzq.gtimg.cn/appstock/app/usfqkline/get?param=usSPY.AM,day,,,320,qfq" },
-    { id: "CSI300", label: "沪深300", url: "https://web.ifzq.gtimg.cn/appstock/app/newfqkline/get?param=sh000300,day,,,320,qfq" },
-    { id: "HSI", label: "恒生指数", url: "https://web.ifzq.gtimg.cn/appstock/app/hkfqkline/get?param=hkHSI,day,,,320,qfq" }
+    { id: "SPY", label: "标普500", url: "https://web.ifzq.gtimg.cn/appstock/app/usfqkline/get?param=usSPY.AM,day,,,520,qfq" },
+    { id: "CSI300", label: "沪深300", url: "https://web.ifzq.gtimg.cn/appstock/app/newfqkline/get?param=sh000300,day,,,520,qfq" },
+    { id: "HSI", label: "恒生指数", url: "https://web.ifzq.gtimg.cn/appstock/app/hkfqkline/get?param=hkHSI,day,,,520,qfq" }
   ];
   var BENCH_MAP = {};
   BENCH_LIST.forEach(function (b) { BENCH_MAP[b.id] = b; });
+  var CURVE_RANGES = [
+    { id: "1M", label: "1月", days: 31 },
+    { id: "3M", label: "3月", days: 92 },
+    { id: "YTD", label: "今年", ytd: true },
+    { id: "1Y", label: "1年", days: 366 },
+    { id: "ALL", label: "全部" }
+  ];
+  var CURVE_RANGE_MAP = {};
+  CURVE_RANGES.forEach(function (r) { CURVE_RANGE_MAP[r.id] = r; });
+  var SORT_KEYS = { name: 1, mktVal: 1, dayPnl: 1, pnl: 1, pnlPct: 1, totalReturn: 1, weight: 1 };
   var CUR_ORDER = { USD: 0, HKD: 1, KRW: 2, CNY: 3 };
   var CUR_LABEL = { USD: "美元 USD", HKD: "港元 HKD", KRW: "韩元 KRW", CNY: "人民币 CNY" };
   var CUR_SHORT = { USD: "USD", HKD: "HKD", CNY: "CNY", KRW: "KRW" };
   var MAX_TRADES_PER_STOCK = 100;
+  var MAX_CLOSED_TRADES = 200;
+  var SS_US_DIAG_KEY = "stockdash.portfolio.usdiag.v1";
 
   function esc(s) {
     return String(s === null || s === undefined ? "" : s)
@@ -36,6 +48,21 @@
       return digits + ".HK";
     }
     return s;
+  }
+  function normInputTicker(raw) {
+    var s = String(raw || "").trim().toUpperCase();
+    if (!s) return "";
+    if (/^\d{6}$/.test(s)) {
+      if (/^6/.test(s)) return s + ".SS";
+      if (/^[489]/.test(s)) return s + ".BJ";
+      return s + ".SZ";
+    }
+    if (/^\d{3,5}$/.test(s)) {
+      var d = s.replace(/^0+/, "") || "0";
+      while (d.length < 4) d = "0" + d;
+      return d + ".HK";
+    }
+    return normTicker(s);
   }
   function inferCurrency(ticker, cur) {
     if (cur) return String(cur).toUpperCase();
@@ -170,11 +197,15 @@
     return {
       baseCur: "USD",
       bench: "SPY",
+      curveRange: "ALL",
       curveCollapsed: false,
       diagCollapsed: false,
+      sortKey: "mktVal",
+      sortDir: -1,
       cash: { USD: 0, HKD: 0, CNY: 0, KRW: 0 },
       closedRealized: { USD: 0, HKD: 0, CNY: 0, KRW: 0 },
-      closedDividends: { USD: 0, HKD: 0, CNY: 0, KRW: 0 }
+      closedDividends: { USD: 0, HKD: 0, CNY: 0, KRW: 0 },
+      closedTrades: []
     };
   }
 
@@ -253,6 +284,18 @@
     return out;
   }
 
+  function sanitizeClosedTrade(raw) {
+    if (!raw || typeof raw !== "object") return null;
+    var tk = normTicker(raw.ticker);
+    if (!tk) return null;
+    var base = sanitizeTrade(raw);
+    if (!base) return null;
+    base.ticker = tk;
+    base.name = typeof raw.name === "string" && raw.name.trim() ? raw.name.trim().slice(0, 40) : tk;
+    base.currency = inferCurrency(tk, raw.currency);
+    return base;
+  }
+
   function sanitizeEntry(raw, fallbackTicker) {
     if (!raw || typeof raw !== "object") return null;
     var shares = Number(raw.shares);
@@ -288,8 +331,12 @@
     if (BASE_CURS.indexOf(bc) >= 0) d.baseCur = bc;
     var bn = String(raw.bench || "").toUpperCase();
     if (BENCH_MAP[bn]) d.bench = bn;
+    var cr = String(raw.curveRange || "").toUpperCase();
+    if (CURVE_RANGE_MAP[cr]) d.curveRange = cr;
     d.curveCollapsed = !!raw.curveCollapsed;
     d.diagCollapsed = !!raw.diagCollapsed;
+    if (typeof raw.sortKey === "string" && SORT_KEYS[raw.sortKey]) d.sortKey = raw.sortKey;
+    if (raw.sortDir === 1 || raw.sortDir === -1) d.sortDir = raw.sortDir;
     if (raw.cash && typeof raw.cash === "object") {
       CUR_LIST.forEach(function (c) {
         var v = Number(raw.cash[c]);
@@ -307,6 +354,14 @@
         var v = Number(raw.closedDividends[c]);
         if (isNum(v) && v >= 0 && v < 1e15) d.closedDividends[c] = v;
       });
+    }
+    if (Array.isArray(raw.closedTrades) && raw.closedTrades.length) {
+      var ctList = [];
+      raw.closedTrades.forEach(function (item) {
+        var ct = sanitizeClosedTrade(item);
+        if (ct) ctList.push(ct);
+      });
+      if (ctList.length) d.closedTrades = ctList.slice(-MAX_CLOSED_TRADES);
     }
     return d;
   }
@@ -365,11 +420,15 @@
     return {
       baseCur: meta.baseCur,
       bench: meta.bench,
+      curveRange: meta.curveRange || "ALL",
       curveCollapsed: !!meta.curveCollapsed,
       diagCollapsed: !!meta.diagCollapsed,
+      sortKey: meta.sortKey || "mktVal",
+      sortDir: meta.sortDir === 1 ? 1 : -1,
       cash: Object.assign({}, meta.cash),
       closedRealized: Object.assign({}, meta.closedRealized),
-      closedDividends: Object.assign({}, meta.closedDividends)
+      closedDividends: Object.assign({}, meta.closedDividends),
+      closedTrades: Array.isArray(meta.closedTrades) ? meta.closedTrades.map(function (t) { return Object.assign({}, t); }) : []
     };
   }
   function getSnapshots() {
@@ -402,6 +461,27 @@
     var prev = meta.bench;
     meta.bench = b;
     if (!saveMeta()) { meta.bench = prev; return false; }
+    return true;
+  }
+  function setCurveRange(rangeId) {
+    var r = String(rangeId || "ALL").toUpperCase();
+    if (!CURVE_RANGE_MAP[r]) return false;
+    var prev = meta.curveRange;
+    meta.curveRange = r;
+    if (!saveMeta()) { meta.curveRange = prev; return false; }
+    return true;
+  }
+  function setSort(key) {
+    if (!SORT_KEYS[key]) return false;
+    var prevKey = meta.sortKey;
+    var prevDir = meta.sortDir;
+    if (meta.sortKey === key) {
+      meta.sortDir = meta.sortDir === 1 ? -1 : 1;
+    } else {
+      meta.sortKey = key;
+      meta.sortDir = key === "name" ? 1 : -1;
+    }
+    if (!saveMeta()) { meta.sortKey = prevKey; meta.sortDir = prevDir; return false; }
     return true;
   }
   function recordAutoSnapshot(sum) {
@@ -488,11 +568,30 @@
     return true;
   }
 
+  function archiveClosedTrade(trObj, tk, name, cur) {
+    if (!Array.isArray(meta.closedTrades)) meta.closedTrades = [];
+    var ct = sanitizeClosedTrade(Object.assign({}, trObj, { ticker: tk, name: name, currency: cur }));
+    if (!ct) return;
+    meta.closedTrades.push(ct);
+    if (meta.closedTrades.length > MAX_CLOSED_TRADES) {
+      meta.closedTrades = meta.closedTrades.slice(-MAX_CLOSED_TRADES);
+    }
+  }
+
+  function applyCashDelta(cur, delta) {
+    if (!cur || !isNum(delta) || CUR_LIST.indexOf(cur) < 0) return null;
+    var base = isNum(meta.cash[cur]) ? meta.cash[cur] : 0;
+    var next = Math.max(0, Math.round((base + delta) * 100) / 100);
+    meta.cash[cur] = next;
+    return next;
+  }
+
   /**
    * 录入一笔分批买入 / 卖出 / 现金分红（加权移动平均成本法）：
    * - 买入：新均价 = (原持仓总成本 + 买入成交额 + 手续费) / 新持股数
-   * - 卖出：本次已实现盈亏 = (卖出价 - 原均价) * 卖出股数 - 手续费；若全部清仓，将累计已实现盈亏与累计分红转入 meta 并移除 0 股持仓
-   * - 现金分红：不改变持股数与均价，将税后现金分红累计到该股 dividendTotal（未持仓时并入 meta.closedDividends[cur]）
+   * - 卖出：本次已实现盈亏 = (卖出价 - 原均价) * 卖出股数 - 手续费；若全部清仓，将累计已实现盈亏、累计分红与交易流水归档至 meta 并移除 0 股持仓
+   * - 现金分红：不改变持股数与均价，将税后现金分红累计到该股 dividendTotal（未持仓时并入 meta.closedDividends[cur] 并归档流水）
+   * - 可选 linkCash: true 时，同步增减对应币种现金余额（买入扣减、卖出与分红增加）
    */
   function recordTrade(ticker, tradeRaw) {
     var tk = normTicker(ticker);
@@ -505,6 +604,7 @@
       };
     }
 
+    var linkCash = !!(tradeRaw && tradeRaw.linkCash);
     var prevH = holdings[tk] ? cloneEntry(holdings[tk]) : null;
     var prevMeta = getMeta();
     var info = resolveStockInfo(tk);
@@ -530,19 +630,25 @@
         }, tk);
         if (!dEntry) return { ok: false, error: "分红数据无效。" };
         holdings[tk] = dEntry;
-        if (!save()) {
+        var dCashBal = linkCash ? applyCashDelta(cur, tr.amount) : null;
+        if (!save() || (linkCash && !saveMeta())) {
           holdings[tk] = prevH;
+          meta = prevMeta;
+          save();
+          if (linkCash) saveMeta();
           return { ok: false, error: "保存失败：浏览器本地存储不可用或空间已满。" };
         }
-        return { ok: true, closed: false, shares: dEntry.shares, avgCost: dEntry.avgCost, dividendTotal: nextDivTotal, trade: tr };
+        return { ok: true, closed: false, shares: dEntry.shares, avgCost: dEntry.avgCost, dividendTotal: nextDivTotal, trade: tr, cashBalance: dCashBal };
       }
       if (!isNum(meta.closedDividends[cur])) meta.closedDividends[cur] = 0;
       meta.closedDividends[cur] += tr.amount;
+      archiveClosedTrade(tr, tk, name, cur);
+      var cdCashBal = linkCash ? applyCashDelta(cur, tr.amount) : null;
       if (!saveMeta()) {
         meta = prevMeta;
         return { ok: false, error: "保存失败：浏览器本地存储不可用或空间已满。" };
       }
-      return { ok: true, closed: false, shares: 0, avgCost: 0, dividendTotal: meta.closedDividends[cur], trade: tr };
+      return { ok: true, closed: false, shares: 0, avgCost: 0, dividendTotal: meta.closedDividends[cur], trade: tr, cashBalance: cdCashBal };
     }
 
     if (tr.side === "buy") {
@@ -570,11 +676,15 @@
       var clean = sanitizeEntry(entry, tk);
       if (!clean) return { ok: false, error: "交易数据无效。" };
       holdings[tk] = clean;
-      if (!save()) {
+      var bCashBal = linkCash ? applyCashDelta(cur, -addCost) : null;
+      if (!save() || (linkCash && !saveMeta())) {
         if (prevH) holdings[tk] = prevH; else delete holdings[tk];
+        meta = prevMeta;
+        save();
+        if (linkCash) saveMeta();
         return { ok: false, error: "保存失败：浏览器本地存储不可用或空间已满。" };
       }
-      return { ok: true, closed: false, shares: clean.shares, avgCost: clean.avgCost, realized: 0, trade: tr };
+      return { ok: true, closed: false, shares: clean.shares, avgCost: clean.avgCost, realized: 0, trade: tr, cashBalance: bCashBal };
     }
 
     // 卖出
@@ -589,9 +699,10 @@
     var remShares = prevH.shares - tr.shares;
     var totalRealizedForPos = (isNum(prevH.realizedPnl) ? prevH.realizedPnl : 0) + realized;
     var prevDivTotal = isNum(prevH.dividendTotal) ? prevH.dividendTotal : 0;
+    var sellProceeds = Math.max(0, tr.shares * tr.price - tr.fee);
 
     if (remShares <= 1e-9) {
-      // 全部清仓：累计已实现盈亏与累计分红并入 meta
+      // 全部清仓：累计已实现盈亏、累计分红与全量流水并入 meta
       delete holdings[tk];
       if (!isNum(meta.closedRealized[cur])) meta.closedRealized[cur] = 0;
       meta.closedRealized[cur] += totalRealizedForPos;
@@ -599,6 +710,10 @@
         if (!isNum(meta.closedDividends[cur])) meta.closedDividends[cur] = 0;
         meta.closedDividends[cur] += prevDivTotal;
       }
+      var allClosed = (Array.isArray(prevH.trades) ? prevH.trades.slice() : []);
+      allClosed.push(tr);
+      allClosed.forEach(function (item) { archiveClosedTrade(item, tk, name, cur); });
+      var csCashBal = linkCash ? applyCashDelta(cur, sellProceeds) : null;
       if (!save() || !saveMeta()) {
         holdings[tk] = prevH;
         meta = prevMeta;
@@ -606,7 +721,7 @@
         saveMeta();
         return { ok: false, error: "保存失败：浏览器本地存储不可用或空间已满。" };
       }
-      return { ok: true, closed: true, shares: 0, avgCost: prevH.avgCost, realized: realized, totalRealized: totalRealizedForPos, trade: tr };
+      return { ok: true, closed: true, shares: 0, avgCost: prevH.avgCost, realized: realized, totalRealized: totalRealizedForPos, trade: tr, cashBalance: csCashBal };
     }
 
     var sTrades = Array.isArray(prevH.trades) ? prevH.trades.slice() : [];
@@ -624,11 +739,236 @@
     }, tk);
     if (!sEntry) return { ok: false, error: "交易数据无效。" };
     holdings[tk] = sEntry;
-    if (!save()) {
+    var psCashBal = linkCash ? applyCashDelta(cur, sellProceeds) : null;
+    if (!save() || (linkCash && !saveMeta())) {
       holdings[tk] = prevH;
+      meta = prevMeta;
+      save();
+      if (linkCash) saveMeta();
       return { ok: false, error: "保存失败：浏览器本地存储不可用或空间已满。" };
     }
-    return { ok: true, closed: false, shares: sEntry.shares, avgCost: sEntry.avgCost, realized: realized, totalRealized: totalRealizedForPos, trade: tr };
+    return { ok: true, closed: false, shares: sEntry.shares, avgCost: sEntry.avgCost, realized: realized, totalRealized: totalRealizedForPos, trade: tr, cashBalance: psCashBal };
+  }
+
+  function replayTrades(tradesList) {
+    var shares = 0, avgCost = 0, realizedPnl = 0, dividendTotal = 0;
+    var out = [];
+    for (var i = 0; i < tradesList.length; i++) {
+      var tr = Object.assign({}, tradesList[i]);
+      if (tr.side === "dividend") {
+        dividendTotal += tr.amount;
+        out.push(tr);
+      } else if (tr.side === "buy") {
+        var newSh = shares + tr.shares;
+        var newCost = shares * avgCost + tr.shares * tr.price + (tr.fee || 0);
+        if (!isNum(newSh) || newSh <= 0) return { ok: false, error: "重算持股数量无效。" };
+        avgCost = newCost / newSh;
+        shares = newSh;
+        out.push(tr);
+      } else if (tr.side === "sell") {
+        if (tr.shares > shares + 1e-6) {
+          return { ok: false, error: "撤回该买入将导致后续卖出股数不足，请先撤回对应卖出记录。" };
+        }
+        var r = (tr.price - avgCost) * tr.shares - (tr.fee || 0);
+        tr.realized = r;
+        realizedPnl += r;
+        shares = Math.max(0, shares - tr.shares);
+        if (shares <= 1e-9) { shares = 0; avgCost = 0; }
+        out.push(tr);
+      }
+    }
+    return { ok: true, shares: shares, avgCost: avgCost, realizedPnl: realizedPnl, dividendTotal: dividendTotal, trades: out };
+  }
+
+  /**
+   * 撤回/删除单笔交易或分红流水：
+   * - 已清仓/未持仓归档流水（source === "closed"）：从 meta.closedTrades 移除，并回冲对应 closedRealized / closedDividends
+   * - 在持流水（source === "active"）：
+   *   1) 分红：直接扣减该股 dividendTotal 并移除流水
+   *   2) 买卖：若完整流水可重放匹配当前持股与均价，则移除后按加权平均重算；若含手动底仓，则仅允许精确撤回最后一笔买卖
+   */
+  function deleteTrade(ticker, tradeId, sourceOpt) {
+    var tk = normTicker(ticker);
+    var id = String(tradeId || "").trim();
+    if (!tk || !id) return { ok: false, error: "流水参数无效。" };
+
+    var prevMeta = getMeta();
+    if (sourceOpt === "closed" || !holdings[tk]) {
+      var list = Array.isArray(meta.closedTrades) ? meta.closedTrades : [];
+      var cIdx = -1;
+      for (var ci = 0; ci < list.length; ci++) {
+        if (list[ci].ticker === tk && list[ci].id === id) { cIdx = ci; break; }
+      }
+      if (cIdx < 0) return { ok: false, error: "未找到对应归档流水。" };
+      var removed = list[cIdx];
+      var cCur = removed.currency || inferCurrency(tk);
+      meta.closedTrades = list.slice(0, cIdx).concat(list.slice(cIdx + 1));
+      if (removed.side === "dividend" && isNum(removed.amount)) {
+        meta.closedDividends[cCur] = Math.max(0, Math.round(((meta.closedDividends[cCur] || 0) - removed.amount) * 100) / 100);
+      } else if (removed.side === "sell" && isNum(removed.realized)) {
+        meta.closedRealized[cCur] = Math.round(((meta.closedRealized[cCur] || 0) - removed.realized) * 100) / 100;
+      }
+      if (!saveMeta()) {
+        meta = prevMeta;
+        return { ok: false, error: "保存失败：浏览器本地存储不可用或空间已满。" };
+      }
+      return { ok: true, source: "closed", removed: removed };
+    }
+
+    var prevH = cloneEntry(holdings[tk]);
+    var trades = Array.isArray(prevH.trades) ? prevH.trades.slice() : [];
+    var idx = -1;
+    for (var i = 0; i < trades.length; i++) {
+      if (trades[i].id === id) { idx = i; break; }
+    }
+    if (idx < 0) return { ok: false, error: "未找到对应持仓流水。" };
+    var target = trades[idx];
+    var rest = trades.slice(0, idx).concat(trades.slice(idx + 1));
+
+    if (target.side === "dividend") {
+      var nextDiv = Math.max(0, (isNum(prevH.dividendTotal) ? prevH.dividendTotal : 0) - target.amount);
+      var dNext = sanitizeEntry(Object.assign({}, prevH, { dividendTotal: nextDiv, trades: rest }), tk);
+      if (!dNext) return { ok: false, error: "更新分红失败。" };
+      holdings[tk] = dNext;
+      if (!save()) { holdings[tk] = prevH; return { ok: false, error: "保存失败：浏览器本地存储不可用或空间已满。" }; }
+      return { ok: true, source: "active", removed: target, shares: dNext.shares, avgCost: dNext.avgCost };
+    }
+
+    // 尝试基于全量流水重放验证是否与当前持股/均价一致
+    var fullReplay = replayTrades(trades);
+    var matchesFull = fullReplay.ok &&
+      Math.abs(fullReplay.shares - prevH.shares) < 1e-4 &&
+      (fullReplay.shares <= 1e-9 || Math.abs(fullReplay.avgCost - prevH.avgCost) < 1e-3);
+
+    if (matchesFull) {
+      var nextReplay = replayTrades(rest);
+      if (!nextReplay.ok) return { ok: false, error: nextReplay.error };
+      if (nextReplay.shares <= 1e-9) {
+        delete holdings[tk];
+        if (!save()) { holdings[tk] = prevH; return { ok: false, error: "保存失败：浏览器本地存储不可用或空间已满。" }; }
+        return { ok: true, source: "active", removed: target, removedHolding: true, shares: 0, avgCost: 0 };
+      }
+      var rNext = sanitizeEntry({
+        shares: nextReplay.shares,
+        avgCost: nextReplay.avgCost,
+        currency: prevH.currency,
+        name: prevH.name,
+        market: prevH.market,
+        note: prevH.note || "",
+        realizedPnl: nextReplay.realizedPnl,
+        dividendTotal: nextReplay.dividendTotal,
+        trades: nextReplay.trades
+      }, tk);
+      if (!rNext) return { ok: false, error: "重算持仓数据无效。" };
+      holdings[tk] = rNext;
+      if (!save()) { holdings[tk] = prevH; return { ok: false, error: "保存失败：浏览器本地存储不可用或空间已满。" }; }
+      return { ok: true, source: "active", removed: target, shares: rNext.shares, avgCost: rNext.avgCost };
+    }
+
+    // 含手动底仓：仅允许逆向撤回最后一笔买卖流水
+    var lastBsIdx = -1;
+    for (var j = trades.length - 1; j >= 0; j--) {
+      if (trades[j].side === "buy" || trades[j].side === "sell") { lastBsIdx = j; break; }
+    }
+    if (idx !== lastBsIdx) {
+      return { ok: false, error: "该持仓含手动编辑底仓，仅支持撤回最近一笔买卖流水。" };
+    }
+    var invShares, invAvg, invRealized = isNum(prevH.realizedPnl) ? prevH.realizedPnl : 0;
+    if (target.side === "buy") {
+      invShares = prevH.shares - target.shares;
+      if (invShares <= 1e-9) {
+        delete holdings[tk];
+        if (!save()) { holdings[tk] = prevH; return { ok: false, error: "保存失败：浏览器本地存储不可用或空间已满。" }; }
+        return { ok: true, source: "active", removed: target, removedHolding: true, shares: 0, avgCost: 0 };
+      }
+      var prevCostTotal = prevH.shares * prevH.avgCost - (target.shares * target.price + (target.fee || 0));
+      if (!(prevCostTotal > 0)) return { ok: false, error: "撤回后成本为非正值，无法自动回冲，请使用「编辑」直接修正。" };
+      invAvg = prevCostTotal / invShares;
+    } else {
+      invShares = prevH.shares + target.shares;
+      invAvg = prevH.avgCost;
+      if (isNum(target.realized)) invRealized -= target.realized;
+    }
+    var hNext = sanitizeEntry(Object.assign({}, prevH, {
+      shares: invShares,
+      avgCost: invAvg,
+      realizedPnl: invRealized,
+      trades: rest
+    }), tk);
+    if (!hNext) return { ok: false, error: "回冲后持仓数据无效。" };
+    holdings[tk] = hNext;
+    if (!save()) { holdings[tk] = prevH; return { ok: false, error: "保存失败：浏览器本地存储不可用或空间已满。" }; }
+    return { ok: true, source: "active", removed: target, shares: hNext.shares, avgCost: hNext.avgCost };
+  }
+
+  function getAllTrades(opts) {
+    var filterTk = opts && opts.ticker ? normTicker(opts.ticker) : "";
+    var filterSide = opts && opts.side ? String(opts.side) : "all";
+    var rows = [];
+    var seq = 0;
+    Object.keys(holdings).forEach(function (tk) {
+      if (filterTk && tk !== filterTk) return;
+      var h = holdings[tk];
+      if (!Array.isArray(h.trades)) return;
+      var cur = h.currency || inferCurrency(tk);
+      var nm = h.name || tk;
+      h.trades.forEach(function (tr) {
+        if (filterSide !== "all" && tr.side !== filterSide) return;
+        rows.push(Object.assign({}, tr, {
+          source: "active",
+          ticker: tk,
+          name: nm,
+          currency: cur,
+          _seq: ++seq
+        }));
+      });
+    });
+    if (Array.isArray(meta.closedTrades)) {
+      meta.closedTrades.forEach(function (tr) {
+        if (filterTk && tr.ticker !== filterTk) return;
+        if (filterSide !== "all" && tr.side !== filterSide) return;
+        rows.push(Object.assign({}, tr, {
+          source: "closed",
+          _seq: ++seq
+        }));
+      });
+    }
+    rows.sort(function (a, b) {
+      var cmp = String(b.date || "").localeCompare(String(a.date || ""));
+      return cmp !== 0 ? cmp : (b._seq - a._seq);
+    });
+    return rows.map(function (r) { delete r._seq; return r; });
+  }
+
+  function csvCell(v) {
+    var s = String(v === null || v === undefined ? "" : v);
+    if (/[",\r\n]/.test(s)) return '"' + s.replace(/"/g, '""') + '"';
+    return s;
+  }
+
+  function exportTradesCsv(opts) {
+    var rows = getAllTrades(opts);
+    var header = ["日期", "持仓状态", "股票代码", "股票名称", "类型", "币种", "股数", "单价", "手续费", "金额", "已实现盈亏", "备注"];
+    var lines = [header.map(csvCell).join(",")];
+    rows.forEach(function (r) {
+      var sideLabel = r.side === "buy" ? "买入" : r.side === "sell" ? "卖出" : "现金分红";
+      var amt = r.side === "dividend" ? r.amount : (isNum(r.shares) && isNum(r.price) ? Math.round(r.shares * r.price * 100) / 100 : "");
+      lines.push([
+        r.date || "",
+        r.source === "closed" ? "已归档" : "持仓中",
+        r.ticker || "",
+        r.name || "",
+        sideLabel,
+        r.currency || "",
+        r.side === "dividend" ? "" : r.shares,
+        r.side === "dividend" ? "" : r.price,
+        r.side === "dividend" ? "" : (r.fee || 0),
+        amt,
+        isNum(r.realized) ? Math.round(r.realized * 100) / 100 : "",
+        r.note || ""
+      ].map(csvCell).join(","));
+    });
+    return "\uFEFF" + lines.join("\r\n");
   }
 
   function exportData() {
@@ -651,8 +991,9 @@
     var hasCash = CUR_LIST.some(function (c) { return m.cash[c] > 0; });
     var hasClosed = CUR_LIST.some(function (c) { return m.closedRealized[c] !== 0; });
     var hasClosedDiv = CUR_LIST.some(function (c) { return m.closedDividends[c] > 0; });
+    var hasClosedTrades = Array.isArray(m.closedTrades) && m.closedTrades.length > 0;
     var hasSnaps = snapshots.length > 0;
-    if (!hasCash && !hasClosed && !hasClosedDiv && !hasSnaps && m.baseCur === "USD") return null;
+    if (!hasCash && !hasClosed && !hasClosedDiv && !hasClosedTrades && !hasSnaps && m.baseCur === "USD") return null;
     if (hasSnaps) m.snaps = getSnapshots();
     return m;
   }
@@ -670,6 +1011,28 @@
     }
     return true;
   }
+  function mergeMetaWith(baseMeta, incMeta) {
+    var cleanInc = sanitizeMeta(incMeta);
+    var merged = sanitizeMeta(baseMeta);
+    if (incMeta && typeof incMeta.baseCur === "string") merged.baseCur = cleanInc.baseCur;
+    if (incMeta && typeof incMeta.bench === "string") merged.bench = cleanInc.bench;
+    if (incMeta && typeof incMeta.curveRange === "string") merged.curveRange = cleanInc.curveRange;
+    CUR_LIST.forEach(function (c) {
+      if (cleanInc.cash[c] > 0) merged.cash[c] = cleanInc.cash[c];
+      if (cleanInc.closedRealized[c] !== 0) merged.closedRealized[c] = cleanInc.closedRealized[c];
+      if (cleanInc.closedDividends[c] > 0) merged.closedDividends[c] = cleanInc.closedDividends[c];
+    });
+    var seen = {};
+    var combined = [];
+    (merged.closedTrades || []).concat(cleanInc.closedTrades || []).forEach(function (t) {
+      var k = (t.ticker || "") + "|" + (t.id || "") + "|" + (t.date || "");
+      if (seen[k]) return;
+      seen[k] = true;
+      combined.push(t);
+    });
+    merged.closedTrades = combined.slice(-MAX_CLOSED_TRADES);
+    return merged;
+  }
   function importData(rawOrObj, mode) {
     var obj = rawOrObj;
     if (typeof rawOrObj === "string") {
@@ -679,7 +1042,8 @@
     // 支持纯持仓包 { v:1, p:{...} }、扩展包 { v:2, p:{...}, m:{...} }、联合自选包 { v:2, p:{...}, pm:{...} } 或直接 { NVDA: { shares, avgCost } }
     var map = (obj.p && typeof obj.p === "object") ? obj.p : (obj.portfolio && typeof obj.portfolio === "object") ? obj.portfolio : obj;
     var rawM = (obj.m && typeof obj.m === "object") ? obj.m : (obj.pm && typeof obj.pm === "object") ? obj.pm : null;
-    var next = mode === "merge" ? getAll() : {};
+    var isMerge = mode === "merge";
+    var next = isMerge ? getAll() : {};
     var count = 0;
     Object.keys(map).forEach(function (k) {
       if (k === "v" || k === "o" || k === "c" || k === "m" || k === "pm") return;
@@ -690,15 +1054,16 @@
     var hasMetaCash = !!(rawM && rawM.cash && CUR_LIST.some(function (c) { return Number(rawM.cash[c]) > 0; }));
     var hasMetaSnaps = !!(rawM && Array.isArray(rawM.snaps) && rawM.snaps.length);
     var hasMetaDiv = !!(rawM && rawM.closedDividends && CUR_LIST.some(function (c) { return Number(rawM.closedDividends[c]) > 0; }));
-    if (!count && !hasMetaCash && !hasMetaSnaps && !hasMetaDiv && mode !== "replace_empty") {
+    var hasMetaClosedTrades = !!(rawM && Array.isArray(rawM.closedTrades) && rawM.closedTrades.length);
+    if (!count && !hasMetaCash && !hasMetaSnaps && !hasMetaDiv && !hasMetaClosedTrades && mode !== "replace_empty") {
       return { ok: false, error: "未识别到有效的持仓或现金记录（需包含大于 0 的持股数与成本价）。" };
     }
     var prev = holdings;
     var prevMeta = getMeta();
     var prevSnaps = snapshots.slice();
     holdings = next;
-    if (rawM) meta = sanitizeMeta(rawM);
-    if (hasMetaSnaps) snapshots = sanitizeSnapshotsList(rawM.snaps);
+    if (rawM) meta = isMerge ? mergeMetaWith(prevMeta, rawM) : sanitizeMeta(rawM);
+    if (hasMetaSnaps) snapshots = sanitizeSnapshotsList(isMerge ? prevSnaps.concat(rawM.snaps) : rawM.snaps);
     if (!save() || (rawM && !saveMeta()) || (hasMetaSnaps && !saveSnaps())) {
       holdings = prev;
       meta = prevMeta;
@@ -816,6 +1181,12 @@
       var prev = info.price / (1 + info.dayPct / 100);
       dayPnl = (info.price - prev) * h.shares;
     }
+    var realizedPnl = isNum(h.realizedPnl) ? h.realizedPnl : 0;
+    var dividendTotal = isNum(h.dividendTotal) && h.dividendTotal > 0 ? h.dividendTotal : 0;
+    var totalReturn = isNum(pnl)
+      ? (pnl + realizedPnl + dividendTotal)
+      : ((realizedPnl !== 0 || dividendTotal > 0) ? (realizedPnl + dividendTotal) : null);
+    var totalReturnPct = isNum(totalReturn) && costVal > 0 ? (totalReturn / costVal) * 100 : null;
     return {
       ticker: info.ticker,
       name: info.name,
@@ -824,8 +1195,8 @@
       shares: h.shares,
       avgCost: h.avgCost,
       note: h.note || "",
-      realizedPnl: isNum(h.realizedPnl) ? h.realizedPnl : 0,
-      dividendTotal: isNum(h.dividendTotal) && h.dividendTotal > 0 ? h.dividendTotal : 0,
+      realizedPnl: realizedPnl,
+      dividendTotal: dividendTotal,
       tradeCount: Array.isArray(h.trades) ? h.trades.length : 0,
       price: hasPrice ? info.price : null,
       dayPct: info.dayPct,
@@ -836,10 +1207,22 @@
       mktVal: mktVal,
       pnl: pnl,
       pnlPct: pnlPct,
+      totalReturn: totalReturn,
+      totalReturnPct: totalReturnPct,
       dayPnl: dayPnl,
       weight: null,
       totalWeight: null
     };
+  }
+
+  function posSortVal(it, key) {
+    if (key === "name") return String(it.name || it.ticker || "");
+    if (key === "dayPnl") return isNum(it.dayPnl) ? it.dayPnl : null;
+    if (key === "pnl") return isNum(it.pnl) ? it.pnl : null;
+    if (key === "pnlPct") return isNum(it.pnlPct) ? it.pnlPct : null;
+    if (key === "totalReturn") return isNum(it.totalReturn) ? it.totalReturn : null;
+    if (key === "weight") return isNum(it.weight) ? it.weight : null;
+    return isNum(it.mktVal) ? it.mktVal : it.costVal;
   }
 
   function computeGroups() {
@@ -884,21 +1267,30 @@
       }
     });
 
+    var sortKey = SORT_KEYS[meta.sortKey] ? meta.sortKey : "mktVal";
+    var sortDir = meta.sortDir === 1 ? 1 : -1;
+
     var groups = Object.keys(byCur).sort(function (a, b) {
       var oa = a in CUR_ORDER ? CUR_ORDER[a] : 99;
       var ob = b in CUR_ORDER ? CUR_ORDER[b] : 99;
       return oa !== ob ? oa - ob : a.localeCompare(b);
     }).map(function (c) {
       var g = byCur[c];
-      g.items.sort(function (a, b) {
-        var va = isNum(a.mktVal) ? a.mktVal : a.costVal;
-        var vb = isNum(b.mktVal) ? b.mktVal : b.costVal;
-        return vb - va;
-      });
       // 仓位占比只在已获行情的持仓之间按市值计算（合计 100%）；暂缺行情的持仓显示 —
       g.items.forEach(function (it) {
         if (g.totalMkt > 0 && isNum(it.mktVal)) it.weight = (it.mktVal / g.totalMkt) * 100;
         else it.weight = null;
+      });
+      g.items.sort(function (a, b) {
+        var va = posSortVal(a, sortKey);
+        var vb = posSortVal(b, sortKey);
+        if (va === null || va === undefined) return 1;
+        if (vb === null || vb === undefined) return -1;
+        if (typeof va === "string") return va.localeCompare(vb, "zh-Hans") * sortDir;
+        if (va !== vb) return (va - vb) * sortDir;
+        var fa = isNum(a.mktVal) ? a.mktVal : a.costVal;
+        var fb = isNum(b.mktVal) ? b.mktVal : b.costVal;
+        return fb - fa;
       });
       // 浮盈亏只比较「已获行情持仓的市值」与「这些持仓的成本」，绝不把缺行情持仓当作 0 市值
       g.totalPnl = g.hasAnyPrice ? (g.totalMkt - g.pricedCost) : null;
@@ -1041,16 +1433,96 @@
   var IND_COLORS = ["var(--c1)", "var(--c2)", "var(--c3)", "var(--c4)", "var(--c5)", "var(--c6)"];
   var diagRef = {
     hk: null, hkLoading: false,
-    cn: null, cnLoading: false
+    cn: null, cnLoading: false,
+    us: {}, usLoading: {}
   };
+  var US_DIAG_TTL = 30 * 60 * 1000;
+
+  function readSsJson(key) {
+    try {
+      var ss = window.sessionStorage;
+      if (!ss) return null;
+      var raw = ss.getItem(key);
+      return raw ? JSON.parse(raw) : null;
+    } catch (e) { return null; }
+  }
+
+  function writeSsJson(key, val) {
+    try {
+      var ss = window.sessionStorage;
+      if (ss) ss.setItem(key, JSON.stringify(val));
+    } catch (e) {}
+  }
+
+  function loadUsDiagCache() {
+    var obj = readSsJson(SS_US_DIAG_KEY);
+    if (!obj || typeof obj !== "object") return;
+    var now = Date.now();
+    Object.keys(obj).forEach(function (tk) {
+      var it = obj[tk];
+      if (it && typeof it === "object" && isNum(it.ts) && (now - it.ts) < US_DIAG_TTL) {
+        if (!diagRef.us[tk]) diagRef.us[tk] = it;
+      }
+    });
+  }
+  loadUsDiagCache();
+
+  function fetchEmUsDiag(ticker) {
+    var tk = normTicker(ticker);
+    if (!tk || typeof fetch !== "function") return;
+    if (diagRef.usLoading[tk]) return;
+    var cached = diagRef.us[tk];
+    if (cached && isNum(cached.ts) && (Date.now() - cached.ts) < US_DIAG_TTL) return;
+    diagRef.usLoading[tk] = true;
+    var emCode = tk.replace(/-/g, ".");
+    var base = "https://datacenter.eastmoney.com/securities/api/data/v1/get?pageNumber=1&pageSize=1&source=SECURITIES&client=PC";
+    var filt = encodeURIComponent('(SECURITY_CODE="' + emCode + '")');
+    var uOrg = base + "&reportName=RPT_USF10_INFO_ORGPROFILE&columns=SECURITY_CODE,BELONG_INDUSTRY&filter=" + filt;
+    var uMain = base + "&reportName=RPT_USF10_DATA_MAININDICATOR&columns=SECURITY_CODE,REPORT_DATE,DIVIDEND_RATE&sortColumns=REPORT_DATE&sortTypes=-1&filter=" + filt;
+
+    function getOne(url) {
+      var ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+      var timer = ctrl ? setTimeout(function () { try { ctrl.abort(); } catch (e) {} }, 8000) : null;
+      return fetch(url, ctrl ? { signal: ctrl.signal } : undefined)
+        .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+        .then(function (j) {
+          if (timer) clearTimeout(timer);
+          return j && j.result && Array.isArray(j.result.data) && j.result.data[0] ? j.result.data[0] : null;
+        })
+        .catch(function () {
+          if (timer) clearTimeout(timer);
+          return null;
+        });
+    }
+
+    Promise.all([getOne(uOrg), getOne(uMain)]).then(function (res) {
+      var org = res[0], main = res[1];
+      var ind = org && typeof org.BELONG_INDUSTRY === "string" ? org.BELONG_INDUSTRY.trim() : "";
+      var drRaw = main && main.DIVIDEND_RATE !== undefined && main.DIVIDEND_RATE !== null ? Number(main.DIVIDEND_RATE) : null;
+      var divRate = isNum(drRaw) && drRaw > 0 && drRaw < 50 ? Math.round(drRaw * 100) / 100 : null;
+      diagRef.us[tk] = { ind: ind, divRate: divRate, ts: Date.now() };
+      diagRef.usLoading[tk] = false;
+      if (ind || isNum(divRate)) {
+        var persist = readSsJson(SS_US_DIAG_KEY) || {};
+        persist[tk] = diagRef.us[tk];
+        writeSsJson(SS_US_DIAG_KEY, persist);
+        if (window.StockDash && window.StockDash.state && (window.StockDash.state.view === "overview" || window.StockDash.state.tab === "overview") && typeof window.StockDash.render === "function") {
+          window.StockDash.render();
+        }
+      }
+    }).catch(function () {
+      diagRef.usLoading[tk] = false;
+    });
+  }
 
   function ensureDiagRef(groups) {
     if (typeof fetch !== "function") return;
-    var needHk = false, needCn = false;
+    var needHk = false, needCn = false, usTickers = [];
     (groups || []).forEach(function (g) {
       g.items.forEach(function (it) {
         if (it.market === "HK") needHk = true;
         else if (it.market === "CN") needCn = true;
+        else if (it.market === "US" && usTickers.indexOf(it.ticker) < 0) usTickers.push(it.ticker);
       });
     });
     function fetchFile(url, key, loadingKey, parseRow) {
@@ -1091,6 +1563,18 @@
         return { sym: normTicker(r[0]), ind: ind, divRate: null };
       });
     }
+    if (usTickers.length) {
+      var scUs = readSsJson("stockdash.screener.us.ext.v1");
+      var fetched = 0;
+      usTickers.forEach(function (tk) {
+        if (fetched >= 15) return;
+        var scHit = scUs && scUs[tk];
+        if (scHit && scHit.status === "ok" && (scHit.industry || isNum(scHit.divRate))) return;
+        if (diagRef.us[tk] && isNum(diagRef.us[tk].ts) && (Date.now() - diagRef.us[tk].ts) < US_DIAG_TTL) return;
+        fetched++;
+        fetchEmUsDiag(tk);
+      });
+    }
   }
 
   function lookupDiagMeta(it) {
@@ -1106,9 +1590,34 @@
       }
     } else if (it.market === "CN" && diagRef.cn) {
       ref = diagRef.cn[tk] || diagRef.cn[tk.replace(/\.SH$/, ".SS")] || diagRef.cn[tk.replace(/\.SS$/, ".SH")] || null;
+    } else if (it.market === "US") {
+      ref = diagRef.us[tk] || null;
     }
     var ind = (ref && typeof ref.ind === "string") ? ref.ind.trim() : "";
     var divRate = (ref && isNum(ref.divRate) && ref.divRate > 0) ? ref.divRate : null;
+    // 复用筛选器 sessionStorage 缓存（美股行业/股息、A 股近 12 月每股派息、港股 F10）
+    if (it.market === "US" && (!ind || !isNum(divRate))) {
+      var scUs = readSsJson("stockdash.screener.us.ext.v1");
+      var uHit = scUs && scUs[tk];
+      if (uHit && uHit.status === "ok") {
+        if (!ind && typeof uHit.industry === "string" && uHit.industry.trim()) ind = uHit.industry.trim();
+        if (!isNum(divRate) && isNum(uHit.divRate) && uHit.divRate > 0 && uHit.divRate < 50) divRate = uHit.divRate;
+      }
+    } else if (it.market === "CN" && !isNum(divRate) && isNum(it.price) && it.price > 0) {
+      var scCn = readSsJson("stockdash.screener.cn.ext.v1");
+      var cHit = scCn && (scCn[tk] || scCn[tk.replace(/\.SH$/, ".SS")] || scCn[tk.replace(/\.SS$/, ".SH")]);
+      if (cHit && cHit.status === "ok" && isNum(cHit.ttmDivPerShare) && cHit.ttmDivPerShare > 0 && !cHit.ttmHasBonusShare) {
+        var calcYield = (cHit.ttmDivPerShare / it.price) * 100;
+        if (isNum(calcYield) && calcYield > 0 && calcYield < 50) divRate = Math.round(calcYield * 100) / 100;
+      }
+    } else if (it.market === "HK" && (!ind || !isNum(divRate))) {
+      var scHk = readSsJson("stockdash.screener.hk.ext.v1");
+      var hHit = scHk && scHk[tk];
+      if (hHit && hHit.status === "ok") {
+        if (!ind && typeof hHit.industry === "string" && hHit.industry.trim()) ind = hHit.industry.trim();
+        if (!isNum(divRate) && isNum(hHit.divRate) && hHit.divRate > 0 && hHit.divRate < 50) divRate = hHit.divRate;
+      }
+    }
     if (!ind && window.StockDash && window.StockDash.findStock) {
       var st = window.StockDash.findStock(tk);
       if (st && st.sector) ind = String(st.sector).trim();
@@ -1314,6 +1823,9 @@
     ) : "";
 
     // 3. 集中度与股息 KPI
+    var yieldDetail = [];
+    if (isNum(diag.weightedYield)) yieldDetail.push("覆盖加权 " + diag.weightedYield.toFixed(2) + "%");
+    if (isNum(diag.portfolioYield)) yieldDetail.push("全组合 " + diag.portfolioYield.toFixed(2) + "%");
     var kpis = '<div class="pf-diag-kpis">' +
       '<div><span class="pf-mk">最大单股仓位</span><b class="pf-mv">' +
         (diag.top1 ? (esc(diag.top1.name) + " " + diag.top1.assetPct.toFixed(1) + "%") : "—") +
@@ -1330,7 +1842,7 @@
       (isNum(diag.estAnnualDiv)
         ? ('<div><span class="pf-mk">年度预期股息（已覆 ' + diag.yieldCoveredCount + "/" + diag.equityCount + ' 只）</span><b class="pf-mv">' +
             esc(fmtMoney(diag.estAnnualDiv, cur)) +
-            (isNum(diag.weightedYield) ? (' <span class="muted small">(加权 ' + diag.weightedYield.toFixed(2) + '%)</span>') : "") +
+            (yieldDetail.length ? (' <span class="muted small">(' + esc(yieldDetail.join(" · ")) + ')</span>') : "") +
           "</b></div>")
         : "") +
     "</div>";
@@ -1341,7 +1853,7 @@
       }).join("") + "</div>"
     ) : (diag.equityCount >= 2 ? '<div class="pf-diag-ok muted small">持仓分散度正常：未触发单股超 25% 或前三超 65% 的集中度提醒。</div>' : "");
 
-    var foot = '<div class="pf-agg-foot muted small">结构分布按当前参考汇率折算；行业与预期股息率仅采信本地已验证数据（港股 F10 / A 股筛选索引），未覆盖标的不作估算；实收现金分红按你记录的税后到账流水累计。</div>';
+    var foot = '<div class="pf-agg-foot muted small">结构分布按当前参考汇率折算；行业与预期股息率采信港/A 股筛选索引、美股 F10 及筛选器缓存，未覆盖标的不作估算；实收现金分红按你记录的税后到账流水累计。</div>';
 
     return '<div class="pf-diag-card" id="pf-diag-card">' +
       head +
@@ -1405,7 +1917,7 @@
         var bars = parseTencentBars(json);
         if (!bars.length) throw new Error("空数据");
         benchCache[benchId] = { ts: Date.now(), bars: bars, loading: false, error: "" };
-        if (window.StockDash && window.StockDash.state && window.StockDash.state.view === "overview" && typeof window.StockDash.render === "function") {
+        if (window.StockDash && window.StockDash.state && (window.StockDash.state.view === "overview" || window.StockDash.state.tab === "overview") && typeof window.StockDash.render === "function") {
           window.StockDash.render();
         }
       })
@@ -1413,7 +1925,7 @@
         if (timer) clearTimeout(timer);
         var prevBars = benchCache[benchId] && benchCache[benchId].bars ? benchCache[benchId].bars : [];
         benchCache[benchId] = { ts: Date.now(), bars: prevBars, loading: false, error: "基准行情暂不可用" };
-        if (window.StockDash && window.StockDash.state && window.StockDash.state.view === "overview" && typeof window.StockDash.render === "function") {
+        if (window.StockDash && window.StockDash.state && (window.StockDash.state.view === "overview" || window.StockDash.state.tab === "overview") && typeof window.StockDash.render === "function") {
           window.StockDash.render();
         }
       });
@@ -1424,6 +1936,22 @@
     var tb = Date.parse(ymdB + "T00:00:00Z");
     if (!isNum(ta) || !isNum(tb)) return 9999;
     return Math.round((ta - tb) / 86400000);
+  }
+
+  function shiftYmd(ymd, deltaDays) {
+    var t = Date.parse(ymd + "T00:00:00Z");
+    if (!isNum(t)) return "";
+    return new Date(t + deltaDays * 86400000).toISOString().slice(0, 10);
+  }
+
+  function filterSnapshotsByRange(cleanList, rangeId) {
+    var r = String(rangeId || "ALL").toUpperCase();
+    var cfg = CURVE_RANGE_MAP[r];
+    if (!cfg || r === "ALL" || !cleanList.length) return cleanList;
+    var anchor = cleanList[cleanList.length - 1].date;
+    var cutoff = cfg.ytd ? (anchor.slice(0, 4) + "-01-01") : shiftYmd(anchor, -cfg.days);
+    if (!cutoff) return cleanList;
+    return cleanList.filter(function (s) { return s.date >= cutoff; });
   }
 
   function findBenchClose(sortedBars, targetDate) {
@@ -1445,10 +1973,12 @@
     return isNum(bar.close) && bar.close > 0 ? bar.close : null;
   }
 
-  function buildEquityCurve(snapList, benchBars) {
-    var clean = sanitizeSnapshotsList(snapList || []);
+  function buildEquityCurve(snapList, benchBars, rangeIdOpt) {
+    var cleanAll = sanitizeSnapshotsList(snapList || []);
+    var rangeId = CURVE_RANGE_MAP[String(rangeIdOpt || "ALL").toUpperCase()] ? String(rangeIdOpt || "ALL").toUpperCase() : "ALL";
+    var clean = filterSnapshotsByRange(cleanAll, rangeId);
     if (!clean.length) {
-      return { points: [], useUsd: false, count: 0, startDate: "", endDate: "", portReturn: null, benchReturn: null, alpha: null, maxDrawdown: null, hasBench: false };
+      return { points: [], useUsd: false, count: 0, totalSnapshots: cleanAll.length, range: rangeId, startDate: "", endDate: "", benchAlignedFrom: "", portReturn: null, benchReturn: null, alpha: null, maxDrawdown: null, hasBench: false };
     }
     var useUsd = clean.every(function (s) { return isNum(s.usdAssets) && s.usdAssets > 0; });
     var sortedBench = Array.isArray(benchBars) && benchBars.length
@@ -1458,18 +1988,30 @@
       : [];
 
     var baseVal = useUsd ? clean[0].usdAssets : clean[0].totalAssets;
-    var baseBench = sortedBench.length ? findBenchClose(sortedBench, clean[0].date) : null;
+    var benchStartIdx = -1;
+    var baseBench = null;
+    if (sortedBench.length) {
+      for (var bi = 0; bi < clean.length; bi++) {
+        var candidate = findBenchClose(sortedBench, clean[bi].date);
+        if (isNum(candidate)) {
+          benchStartIdx = bi;
+          baseBench = candidate;
+          break;
+        }
+      }
+    }
+    var benchAlignedFrom = benchStartIdx >= 0 ? clean[benchStartIdx].date : "";
     var peak = baseVal;
     var maxDd = 0;
     var hasBench = false;
 
-    var points = clean.map(function (s) {
+    var points = clean.map(function (s, idx) {
       var val = useUsd ? s.usdAssets : s.totalAssets;
       var portPct = baseVal > 0 ? ((val / baseVal) - 1) * 100 : 0;
       if (val > peak) peak = val;
       var dd = peak > 0 ? ((val - peak) / peak) * 100 : 0;
       if (dd < maxDd) maxDd = dd;
-      var bc = isNum(baseBench) ? findBenchClose(sortedBench, s.date) : null;
+      var bc = (isNum(baseBench) && idx >= benchStartIdx) ? findBenchClose(sortedBench, s.date) : null;
       var bPct = isNum(baseBench) && isNum(bc) ? ((bc / baseBench) - 1) * 100 : null;
       if (isNum(bPct)) hasBench = true;
       return {
@@ -1477,6 +2019,9 @@
         baseCur: s.baseCur,
         totalAssets: s.totalAssets,
         usdAssets: s.usdAssets,
+        totalEquity: isNum(s.totalEquity) ? s.totalEquity : null,
+        totalCash: isNum(s.totalCash) ? s.totalCash : null,
+        totalPnl: isNum(s.totalPnl) ? s.totalPnl : null,
         val: val,
         portPct: portPct,
         benchPct: bPct,
@@ -1488,14 +2033,25 @@
     var last = points[points.length - 1];
     var portRet = points.length >= 2 ? last.portPct : 0;
     var benchRet = points.length >= 2 && isNum(last.benchPct) ? last.benchPct : null;
-    var alpha = isNum(portRet) && isNum(benchRet) ? (portRet - benchRet) : null;
+    var alpha = null;
+    if (points.length >= 2 && isNum(benchRet)) {
+      if (benchStartIdx === 0) {
+        alpha = portRet - benchRet;
+      } else if (benchStartIdx > 0 && points[benchStartIdx].val > 0) {
+        var portOverBench = ((last.val / points[benchStartIdx].val) - 1) * 100;
+        alpha = portOverBench - benchRet;
+      }
+    }
 
     return {
       points: points,
       useUsd: useUsd,
       count: points.length,
+      totalSnapshots: cleanAll.length,
+      range: rangeId,
       startDate: points[0].date,
       endDate: last.date,
+      benchAlignedFrom: benchAlignedFrom,
       portReturn: points.length >= 2 ? portRet : null,
       benchReturn: benchRet,
       alpha: alpha,
@@ -1508,13 +2064,17 @@
     if (!pt) return "";
     var dispVal = pt.totalAssets;
     var dispCur = pt.baseCur;
+    var scale = 1;
     if (baseCur && baseCur !== pt.baseCur) {
       var cv = isNum(pt.usdAssets) ? convertAmount(pt.usdAssets, "USD", baseCur, fx) : convertAmount(pt.totalAssets, pt.baseCur, baseCur, fx);
-      if (isNum(cv)) { dispVal = cv; dispCur = baseCur; }
+      if (isNum(cv) && pt.totalAssets > 0) { scale = cv / pt.totalAssets; dispVal = cv; dispCur = baseCur; }
     }
     var h = '<span class="pf-cr-date">' + esc(pt.date) + (pt.manual ? ' <em class="pf-snap-tag">手动</em>' : "") + "</span>" +
       '<span>总资产 <b>' + esc(fmtMoney(dispVal, dispCur)) + "</b></span>" +
       '<span>组合 <b class="' + pctClass(pt.portPct) + '">' + esc(fmtPct(pt.portPct)) + "</b></span>";
+    if (isNum(pt.totalEquity) && isNum(pt.totalCash)) {
+      h += '<span class="muted">股票 <b>' + esc(fmtMoney(pt.totalEquity * scale, dispCur)) + '</b> · 现金 <b>' + esc(fmtMoney(pt.totalCash * scale, dispCur)) + "</b></span>";
+    }
     if (benchLabel && isNum(pt.benchPct)) {
       var a = pt.portPct - pt.benchPct;
       h += '<span>' + esc(benchLabel) + ' <b class="' + pctClass(pt.benchPct) + '">' + esc(fmtPct(pt.benchPct)) + "</b></span>" +
@@ -1530,23 +2090,30 @@
     }
     var benchId = BENCH_MAP[meta.bench] ? meta.bench : "NONE";
     var benchInfo = BENCH_MAP[benchId];
+    var rangeId = CURVE_RANGE_MAP[meta.curveRange] ? meta.curveRange : "ALL";
     var bState = benchId !== "NONE" ? (benchCache[benchId] || null) : null;
     var benchBars = bState && Array.isArray(bState.bars) ? bState.bars : [];
-    var curve = buildEquityCurve(snapshots, benchId !== "NONE" ? benchBars : []);
+    var curve = buildEquityCurve(snapshots, benchId !== "NONE" ? benchBars : [], rangeId);
+
+    var rangeSeg = '<div class="seg pf-bench-seg" role="group" aria-label="净值区间">' + CURVE_RANGES.map(function (r) {
+      return '<button type="button" data-pf-curve-range="' + r.id + '" aria-pressed="' + (r.id === rangeId) + '">' + esc(r.label) + "</button>";
+    }).join("") + "</div>";
 
     var benchSeg = '<div class="seg pf-bench-seg" role="group" aria-label="基准指数对比">' + BENCH_LIST.map(function (b) {
       return '<button type="button" data-pf-bench="' + b.id + '" aria-pressed="' + (b.id === benchId) + '">' + esc(b.label) + "</button>";
     }).join("") + "</div>";
 
+    var badgeCount = snapshots.length;
     var headHtml = '<div class="pf-curve-head">' +
       '<div class="pf-curve-title-grp">' +
         '<span class="pf-curve-title">组合净值曲线</span>' +
-        '<span class="pf-curve-badge">' + (curve.count ? ("已记录 " + curve.count + " 天") : "待记录") + "</span>" +
+        '<span class="pf-curve-badge">' + (badgeCount ? ("已记录 " + badgeCount + " 天") : "待记录") + "</span>" +
         '<button type="button" class="btn pf-btn-sm" data-pf-toggle-curve="1" aria-expanded="' + (!meta.curveCollapsed) + '">' +
           (meta.curveCollapsed ? "展开" : "收起") +
         "</button>" +
       "</div>" +
       '<div class="pf-curve-tools">' +
+        rangeSeg +
         benchSeg +
         '<button type="button" class="btn pf-btn-sm" data-pf-snaps="1">补录 / 管理快照</button>' +
       "</div>" +
@@ -1559,14 +2126,16 @@
            ' · 组合 <b class="' + pctClass(curve.portReturn) + '">' + esc(fmtPct(curve.portReturn)) + "</b>" +
            (isNum(curve.alpha) ? (' · 超额 ' + esc(benchInfo.label) + ' <b class="' + pctClass(curve.alpha) + '">' + esc(fmtPct(curve.alpha)) + "</b>") : "") +
            ' · 最大回撤 <b class="' + (curve.maxDrawdown < 0 ? "down" : "") + '">' + esc(fmtPct(curve.maxDrawdown)) + "</b></div>")
-        : '<div class="pf-curve-mini muted small">当前记录 ' + curve.count + " 天快照，满 2 天即可绘制净值曲线。</div>";
+        : '<div class="pf-curve-mini muted small">当前记录 ' + badgeCount + " 天快照，满 2 天即可绘制净值曲线。</div>";
       return '<div class="pf-curve-card is-collapsed" id="pf-curve-card">' + headHtml + mini + "</div>";
     }
 
     if (curve.count < 2) {
       lastRenderedCurve = null;
-      var curSnap = curve.points[0] || null;
-      var tip = curSnap
+      var curSnap = curve.points[0] || snapshots[snapshots.length - 1] || null;
+      var tip = (snapshots.length >= 2 && rangeId !== "ALL")
+        ? ("当前筛选区间（" + esc(CURVE_RANGE_MAP[rangeId].label) + "）内仅包含 " + curve.count + " 天快照，暂不足 2 点绘图；可切换到「全部」查看全部 " + snapshots.length + " 天历史曲线。")
+        : curSnap
         ? ("已自动保存 " + esc(curSnap.date) + " 快照（" + esc(fmtMoney(curSnap.totalAssets, curSnap.baseCur)) + "）。后续每日打开总览将自动追加净值点，满 2 天后自动绘制曲线并叠加基准对比；也可以现在点击「补录 / 管理快照」补充历史日期资产立即查看。")
         : "录入持仓或现金并获得行情后，将自动记录每日总资产快照；也可点击「补录 / 管理快照」手动录入历史资产净值。";
       return '<div class="pf-curve-card" id="pf-curve-card">' +
@@ -1595,7 +2164,15 @@
     var yHi = maxY + padY;
     var yRange = (yHi - yLo) || 1;
 
-    function xOf(i) { return PL + (pts.length > 1 ? (i / (pts.length - 1)) * plotW : plotW / 2); }
+    var tsArr = pts.map(function (p) { return Date.parse(p.date + "T00:00:00Z"); });
+    var tMin = tsArr[0];
+    var tMax = tsArr[tsArr.length - 1];
+    var useTimeAxis = isNum(tMin) && isNum(tMax) && tMax > tMin;
+    function xOf(i) {
+      if (pts.length <= 1) return PL + plotW / 2;
+      if (useTimeAxis && isNum(tsArr[i])) return PL + ((tsArr[i] - tMin) / (tMax - tMin)) * plotW;
+      return PL + (i / (pts.length - 1)) * plotW;
+    }
     function yOf(v) { return PT + ((yHi - v) / yRange) * plotH; }
 
     var coords = pts.map(function (p, i) {
@@ -1639,11 +2216,18 @@
       gridHtml += '<line x1="' + PL + '" y1="' + yZero.toFixed(1) + '" x2="' + (W - PR) + '" y2="' + yZero.toFixed(1) + '" class="pf-curve-zero"/>';
     }
 
-    // X labels (start, mid if >= 3, end)
+    // X labels (start, mid if >= 3 and spatially distinct, end)
     var xLabels = '<text x="' + PL + '" y="' + (H - 6) + '" text-anchor="start" class="pf-curve-ax">' + esc(pts[0].date) + "</text>";
     if (pts.length >= 3) {
-      var midIdx = Math.floor((pts.length - 1) / 2);
-      xLabels += '<text x="' + coords[midIdx].x.toFixed(1) + '" y="' + (H - 6) + '" text-anchor="middle" class="pf-curve-ax">' + esc(pts[midIdx].date) + "</text>";
+      var midX = PL + plotW / 2;
+      var midIdx = 1, bestMid = Infinity;
+      for (var mi = 1; mi < pts.length - 1; mi++) {
+        var dm = Math.abs(coords[mi].x - midX);
+        if (dm < bestMid) { bestMid = dm; midIdx = mi; }
+      }
+      if (coords[midIdx].x > PL + 75 && coords[midIdx].x < W - PR - 75) {
+        xLabels += '<text x="' + coords[midIdx].x.toFixed(1) + '" y="' + (H - 6) + '" text-anchor="middle" class="pf-curve-ax">' + esc(pts[midIdx].date) + "</text>";
+      }
     }
     xLabels += '<text x="' + (W - PR) + '" y="' + (H - 6) + '" text-anchor="end" class="pf-curve-ax">' + esc(pts[pts.length - 1].date) + "</text>";
 
@@ -1696,7 +2280,7 @@
     "</div>";
 
     var svgHtml = '<div class="pf-curve-svg-wrap">' +
-      '<svg class="pf-curve-svg" viewBox="0 0 ' + W + " " + H + '" preserveAspectRatio="none" role="img" aria-label="个人组合净值曲线">' +
+      '<svg class="pf-curve-svg" viewBox="0 0 ' + W + " " + H + '" preserveAspectRatio="xMidYMid meet" role="img" aria-label="个人组合净值曲线">' +
         '<defs><linearGradient id="pf-curve-grad" x1="0" y1="0" x2="0" y2="1">' +
           '<stop offset="0%" stop-color="var(--accent)" stop-opacity="0.22"/>' +
           '<stop offset="100%" stop-color="var(--accent)" stop-opacity="0.01"/>' +
@@ -1713,11 +2297,14 @@
       "</svg>" +
     "</div>";
 
+    var benchAlignNote = (benchPath && curve.benchAlignedFrom && curve.benchAlignedFrom !== curve.startDate)
+      ? ("自 " + esc(curve.benchAlignedFrom) + " 对齐")
+      : "同起点归一化";
     var legendHtml = '<div class="pf-curve-foot muted small">' +
       '<span class="pf-curve-leg"><span><i class="pf-leg-port"></i>组合净值（' + (curve.useUsd ? "美元折算口径归一化" : "原币种口径归一化") + "）</span>" +
-      (benchPath ? '<span><i class="pf-leg-bench"></i>' + esc(benchInfo.label) + "（同起点归一化）</span>" : "") +
+      (benchPath ? '<span><i class="pf-leg-bench"></i>' + esc(benchInfo.label) + "（" + benchAlignNote + "）</span>" : "") +
       "</span>" +
-      "<span>每日访问总览自动记录当日资产，手动补录日期不会被覆盖。</span>" +
+      "<span>每日行情就绪后自动记录当日资产，手动补录日期不会被覆盖。</span>" +
     "</div>";
 
     return '<div class="pf-curve-card" id="pf-curve-card">' +
@@ -1878,11 +2465,20 @@
     "</div>";
   }
 
+  function sortThHtml(key, label) {
+    var active = (meta.sortKey || "mktVal") === key;
+    var dir = meta.sortDir === 1 ? 1 : -1;
+    var arrow = active ? (dir === 1 ? " ▲" : " ▼") : "";
+    var aria = active ? (dir === 1 ? "ascending" : "descending") : "none";
+    return '<th class="pf-th-sort" aria-sort="' + aria + '"><button type="button" class="pf-sort-btn' + (active ? " is-active" : "") + '" data-pf-sort="' + esc(key) + '">' + esc(label) + arrow + "</button></th>";
+  }
+
   function renderOverviewPanel() {
     var groups = computeGroups();
     var sum = computeSummary(groups);
     var count = Object.keys(holdings).length;
-    var hasCashOrRealized = sum.hasAnyCash || sum.hasAnyRealized || sum.hasAnyDividend;
+    var allTradesCount = getAllTrades().length;
+    var hasCashOrRealized = sum.hasAnyCash || sum.hasAnyRealized || sum.hasAnyDividend || allTradesCount > 0;
     var h = '<section class="card pf-panel" id="pf-panel">' +
       '<div class="pf-head">' +
         '<div class="pf-title-wrap">' +
@@ -1892,6 +2488,7 @@
         '<div class="pf-actions">' +
           '<button type="button" class="btn btn-primary" data-pf-add="">+ 录入持仓</button>' +
           '<button type="button" class="btn" data-pf-trade="">记一笔交易</button>' +
+          '<button type="button" class="btn" data-pf-ledger="1">交易流水' + (allTradesCount ? " (" + allTradesCount + ")" : "") + "</button>" +
           '<button type="button" class="btn" data-pf-cash="1">现金仓位</button>' +
           '<button type="button" class="btn" data-pf-sync="">导入 / 导出</button>' +
         "</div>" +
@@ -1902,8 +2499,11 @@
       return h;
     }
 
-    // 每日资产自动快照（仅在有效总资产 > 0 且未手动锁定当日快照时写入）
-    if (sum.hasTotal) recordAutoSnapshot(sum);
+    // 每日资产自动快照：仅在全部持仓均已获得有效行情（无加载中或缺失价格）且总资产 > 0 时写入，防止偏低落盘
+    var quotesReady = groups.every(function (g) {
+      return g.hasAllPrices && g.items.every(function (it) { return !it.loading; });
+    });
+    if (sum.hasTotal && quotesReady) recordAutoSnapshot(sum);
     if (!meta.curveCollapsed && snapshots.length >= 2 && meta.bench && meta.bench !== "NONE") {
       fetchBenchmarkBars(meta.bench);
     }
@@ -1961,9 +2561,17 @@
       if (groups.length > 1) {
         h += '<div class="pf-group-label">' + esc(g.label) + " 明细</div>";
       }
-      // Desktop table
+      // Desktop table (sortable headers + dayPnl + dividend + totalReturn)
       h += '<div class="table-wrap pf-table-wrap"><table class="pf-table"><thead><tr>' +
-        "<th>股票</th><th>持股数</th><th>成本价</th><th>最新价</th><th>持仓市值</th><th>累计浮盈亏</th><th>" + (useTotalW ? "总资产占比" : "仓位占比") + "</th><th>操作</th>" +
+        sortThHtml("name", "股票") +
+        "<th>持股 / 成本</th>" +
+        "<th>最新价</th>" +
+        sortThHtml("mktVal", "持仓市值") +
+        sortThHtml("dayPnl", "当日盈亏") +
+        sortThHtml("pnl", "累计浮盈亏") +
+        sortThHtml("totalReturn", "综合回报") +
+        sortThHtml("weight", useTotalW ? "总资产占比" : "仓位占比") +
+        "<th>操作</th>" +
         "</tr></thead><tbody>";
       g.items.forEach(function (it) {
         var dispW = useTotalW && isNum(it.totalWeight) ? it.totalWeight : it.weight;
@@ -1976,15 +2584,29 @@
           ' <span class="muted small">' + esc(it.ticker) + "</span>" +
           (it.tradeCount ? ' <span class="pf-tr-cnt" title="已记录 ' + it.tradeCount + ' 笔分批交易">' + it.tradeCount + "笔</span>" : "") +
           (it.note ? '<div class="muted small pf-note-line">' + esc(it.note) + "</div>" : "");
-        var pnlCell = (isNum(it.pnl) ? esc(fmtSignedMoney(it.pnl, cur)) + '<div class="small">' + esc(fmtPct(it.pnlPct)) + "</div>" : "—") +
-          (it.realizedPnl !== 0 ? '<div class="pf-realized-sub muted small">已实现 <span class="' + pctClass(it.realizedPnl) + '">' + esc(fmtSignedMoney(it.realizedPnl, cur)) + "</span></div>" : "");
+        var posCostCell = '<div>' + esc(fmtShares(it.shares)) + ' 股</div><div class="muted small">' + esc(fmtUnitPrice(it.avgCost, cur)) + "</div>";
+        var dayCell = isNum(it.dayPnl)
+          ? (esc(fmtSignedMoney(it.dayPnl, cur)) + (isNum(it.dayPct) ? '<div class="small">' + esc(fmtPct(it.dayPct)) + "</div>" : ""))
+          : (isNum(it.dayPct) ? '<span class="small">' + esc(fmtPct(it.dayPct)) + "</span>" : "—");
+        var pnlCell = isNum(it.pnl)
+          ? (esc(fmtSignedMoney(it.pnl, cur)) + '<div class="small">' + esc(fmtPct(it.pnlPct)) + "</div>")
+          : "—";
+        var extraParts = [];
+        if (it.realizedPnl !== 0) extraParts.push('已实现 <span class="' + pctClass(it.realizedPnl) + '">' + esc(fmtSignedMoney(it.realizedPnl, cur)) + "</span>");
+        if (it.dividendTotal > 0) extraParts.push('分红 <span class="up">+' + esc(fmtMoney(it.dividendTotal, cur)) + "</span>");
+        var totRetCell = isNum(it.totalReturn)
+          ? ('<span class="' + pctClass(it.totalReturn) + '">' + esc(fmtSignedMoney(it.totalReturn, cur)) + '</span>' +
+             (isNum(it.totalReturnPct) ? '<div class="small ' + pctClass(it.totalReturnPct) + '">' + esc(fmtPct(it.totalReturnPct)) + "</div>" : "") +
+             (extraParts.length ? '<div class="pf-realized-sub muted small">' + extraParts.join(" · ") + "</div>" : ""))
+          : "—";
         h += "<tr>" +
           "<td>" + nameCell + "</td>" +
-          "<td>" + esc(fmtShares(it.shares)) + "</td>" +
-          "<td>" + esc(fmtUnitPrice(it.avgCost, cur)) + "</td>" +
+          "<td>" + posCostCell + "</td>" +
           "<td>" + (it.loading && !isNum(it.price) ? '<span class="muted">加载中…</span>' : esc(fmtUnitPrice(it.price, cur))) + pfQuoteHtml(it.quote) + "</td>" +
           "<td>" + esc(fmtMoney(it.mktVal, cur)) + "</td>" +
+          '<td class="' + pctClass(isNum(it.dayPnl) ? it.dayPnl : it.dayPct) + '">' + dayCell + "</td>" +
           '<td class="' + pctClass(it.pnl) + '">' + pnlCell + "</td>" +
+          "<td>" + totRetCell + "</td>" +
           '<td><div class="pf-weight"' + wTitle + "><span>" + wPct + '</span><div class="pf-bar"><i style="width:' + wBar + '%"></i></div></div></td>' +
           '<td><div class="pf-ops">' +
             '<button type="button" class="btn pf-btn-sm" data-pf-trade="' + esc(it.ticker) + '">交易</button>' +
@@ -2000,6 +2622,12 @@
         var dispW = useTotalW && isNum(it.totalWeight) ? it.totalWeight : it.weight;
         var wPct = isNum(dispW) ? dispW.toFixed(1) + "%" : "—";
         var wBar = isNum(dispW) ? Math.max(2, Math.min(100, dispW)).toFixed(1) : "0";
+        var cardExtras = [];
+        if (it.realizedPnl !== 0) cardExtras.push('已实现 <b class="' + pctClass(it.realizedPnl) + '">' + esc(fmtSignedMoney(it.realizedPnl, cur)) + "</b>");
+        if (it.dividendTotal > 0) cardExtras.push('累计分红 <b class="up">+' + esc(fmtMoney(it.dividendTotal, cur)) + "</b>");
+        if ((it.realizedPnl !== 0 || it.dividendTotal > 0) && isNum(it.totalReturn)) {
+          cardExtras.push('综合回报 <b class="' + pctClass(it.totalReturn) + '">' + esc(fmtSignedMoney(it.totalReturn, cur)) + "</b>");
+        }
         h += '<div class="pf-card" data-pf-item="' + esc(it.ticker) + '">' +
           '<div class="pf-card-top">' +
             '<div class="pf-card-name">' +
@@ -2018,8 +2646,12 @@
             '<div><span>成本</span><b>' + esc(fmtUnitPrice(it.avgCost, cur)) + "</b></div>" +
             '<div class="pf-latest"><div class="pf-latest-line"><span>最新</span><b>' + (it.loading && !isNum(it.price) ? "加载中…" : esc(fmtUnitPrice(it.price, cur))) + "</b></div>" + pfQuoteHtml(it.quote) + "</div>" +
             '<div><span>市值</span><b>' + esc(fmtMoney(it.mktVal, cur)) + "</b></div>" +
+            '<div><span>当日盈亏</span><b class="' + pctClass(isNum(it.dayPnl) ? it.dayPnl : it.dayPct) + '">' +
+              (isNum(it.dayPnl) ? esc(fmtSignedMoney(it.dayPnl, cur)) + (isNum(it.dayPct) ? " (" + esc(fmtPct(it.dayPct)) + ")" : "") : (isNum(it.dayPct) ? esc(fmtPct(it.dayPct)) : "—")) +
+            "</b></div>" +
+            (it.dividendTotal > 0 ? '<div><span>累计分红</span><b class="up">+' + esc(fmtMoney(it.dividendTotal, cur)) + "</b></div>" : "") +
           "</div>" +
-          (it.realizedPnl !== 0 ? '<div class="pf-realized-sub muted small">累计已实现盈亏：<b class="' + pctClass(it.realizedPnl) + '">' + esc(fmtSignedMoney(it.realizedPnl, cur)) + "</b></div>" : "") +
+          (cardExtras.length ? '<div class="pf-realized-sub muted small">' + cardExtras.join(" · ") + "</div>" : "") +
           '<div class="pf-card-foot">' +
             '<div class="pf-weight"><span>' + (useTotalW ? "总占比 " : "占比 ") + wPct + '</span><div class="pf-bar"><i style="width:' + wBar + '%"></i></div></div>' +
             '<div class="pf-ops">' +
@@ -2074,9 +2706,11 @@
 
   // ------------------------------------------------------------ modals
   var modalEl = null;
-  var modalMode = "edit"; // "edit" | "sync" | "cash" | "trade" | "snaps"
+  var modalMode = "edit"; // "edit" | "sync" | "cash" | "trade" | "snaps" | "ledger"
   var modalTicker = "";
   var modalTradeSide = "buy"; // "buy" | "sell" | "dividend"
+  var modalLedgerSide = "all"; // "all" | "buy" | "sell" | "dividend"
+  var modalLedgerTicker = "";
   var modalMsg = { text: "", kind: "" };
 
   function candidateStocks(preselect) {
@@ -2103,6 +2737,22 @@
     return list;
   }
 
+  function downloadCsvFile(csvText, filename) {
+    try {
+      if (typeof Blob === "undefined" || typeof URL === "undefined" || !URL.createObjectURL) return false;
+      var blob = new Blob([csvText], { type: "text/csv;charset=utf-8;" });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(function () { try { URL.revokeObjectURL(url); } catch (e) {} }, 1000);
+      return true;
+    } catch (e) { return false; }
+  }
+
   function ensureModal() {
     if (modalEl) return modalEl;
     modalEl = document.createElement("div");
@@ -2123,6 +2773,64 @@
           modalMsg = { text: "", kind: "" };
           renderModal();
         }
+        return;
+      }
+      var ledgerSideBtn = e.target.closest("[data-pf-ledger-side]");
+      if (ledgerSideBtn) {
+        var ls = ledgerSideBtn.getAttribute("data-pf-ledger-side");
+        if (ls === "all" || ls === "buy" || ls === "sell" || ls === "dividend") {
+          modalLedgerSide = ls;
+          renderModal();
+        }
+        return;
+      }
+      if (e.target.closest("[data-pf-open-ledger]")) {
+        modalMode = "ledger";
+        modalLedgerTicker = modalTicker || "";
+        modalLedgerSide = "all";
+        modalMsg = { text: "", kind: "" };
+        renderModal();
+        return;
+      }
+      if (e.target.closest("[data-pf-export-csv]")) {
+        var csv = exportTradesCsv({ ticker: modalLedgerTicker, side: modalLedgerSide });
+        var fname = "portfolio-trades-" + todayYmd() + ".csv";
+        if (downloadCsvFile(csv, fname)) {
+          setModalMsg("已导出流水 CSV（" + fname + "）。", "ok");
+        } else {
+          setModalMsg("当前环境不支持文件下载。", "err");
+        }
+        return;
+      }
+      var delTrBtn = e.target.closest("[data-pf-del-trade]");
+      if (delTrBtn) {
+        var dTk = delTrBtn.getAttribute("data-pf-del-tk") || modalTicker;
+        var dId = delTrBtn.getAttribute("data-pf-del-trade");
+        var dSrc = delTrBtn.getAttribute("data-pf-del-src") || "active";
+        if (!window.confirm("确定撤回/删除这笔流水记录吗？持仓均价与累计盈亏将按剩余流水自动回冲。")) return;
+        var dRes = deleteTrade(dTk, dId, dSrc);
+        if (dRes.ok) {
+          modalMsg = { text: "已撤回该笔流水并同步更新持仓统计。", kind: "ok" };
+          if (window.StockDash && window.StockDash.render) window.StockDash.render();
+          renderModal();
+        } else {
+          setModalMsg(dRes.error || "撤回流水失败。", "err");
+        }
+        return;
+      }
+      if (e.target.closest("[data-pf-use-custom]")) {
+        var cInp = modalEl.querySelector("#pf-custom-ticker");
+        var cTk = normInputTicker(cInp ? cInp.value : "");
+        if (!cTk) {
+          setModalMsg("请输入有效的股票代码（如 AAPL、0700.HK、600519）。", "err");
+          return;
+        }
+        modalTicker = cTk;
+        if (modalMode === "trade" && modalTradeSide === "sell" && !holdings[modalTicker]) {
+          modalTradeSide = "buy";
+        }
+        modalMsg = { text: "已切换到代码 " + cTk + "。", kind: "ok" };
+        renderModal();
         return;
       }
       var snapDelBtn = e.target.closest("[data-pf-snap-del]");
@@ -2193,17 +2901,23 @@
         }
         return;
       }
-      if (e.target.closest("[data-pf-import-apply]")) {
+      var impReplace = e.target.closest("[data-pf-import-apply]");
+      var impMerge = e.target.closest("[data-pf-import-merge]");
+      if (impReplace || impMerge) {
         var inp = modalEl.querySelector("#pf-import-in");
         if (!inp || !String(inp.value || "").trim()) {
           modalMsg = { text: "请先粘贴持仓配置码。", kind: "err" };
           renderModal();
           return;
         }
-        if (!window.confirm("确定导入配置码并覆盖当前全部持仓吗？")) return;
-        var res = importData(inp ? inp.value : "", "replace");
+        var impMode = impMerge ? "merge" : "replace";
+        var promptTxt = impMerge
+          ? "确定合并导入配置码吗？现有持仓将被保留，同代码条目按导入内容更新，快照与归档流水自动去重合并。"
+          : "确定导入配置码并覆盖当前全部持仓吗？";
+        if (!window.confirm(promptTxt)) return;
+        var res = importData(inp ? inp.value : "", impMode);
         if (res.ok) {
-          modalMsg = { text: "导入成功，当前共 " + res.count + " 只持仓。", kind: "ok" };
+          modalMsg = { text: (impMerge ? "合并导入成功" : "覆盖导入成功") + "，当前共 " + res.count + " 只持仓。", kind: "ok" };
           if (window.StockDash && window.StockDash.render) window.StockDash.render();
           renderModal();
         } else {
@@ -2222,6 +2936,11 @@
           modalTradeSide = "buy";
         }
         renderModal();
+      } else if (e.target && e.target.id === "pf-ledger-ticker") {
+        modalLedgerTicker = normTicker(e.target.value);
+        renderModal();
+      } else if (e.target && e.target.id === "pf-tr-link-cash") {
+        updateTradePreview();
       }
     });
 
@@ -2299,10 +3018,12 @@
         var ttk = normTicker((modalEl.querySelector("#pf-sel-ticker") || {}).value || modalTicker);
         var tDate = String((modalEl.querySelector("#pf-tr-date") || {}).value || "").trim();
         var tNote = String((modalEl.querySelector("#pf-tr-note") || {}).value || "").trim();
+        var linkCashEl = modalEl.querySelector("#pf-tr-link-cash");
+        var linkCash = !!(linkCashEl && linkCashEl.checked);
         var trPayload;
         if (modalTradeSide === "dividend") {
           var tDivAmt = Number((modalEl.querySelector("#pf-tr-div-amount") || {}).value);
-          trPayload = { side: "dividend", amount: tDivAmt, date: tDate, note: tNote };
+          trPayload = { side: "dividend", amount: tDivAmt, date: tDate, note: tNote, linkCash: linkCash };
         } else {
           var tShares = Number((modalEl.querySelector("#pf-tr-shares") || {}).value);
           var tPrice = Number((modalEl.querySelector("#pf-tr-price") || {}).value);
@@ -2313,7 +3034,8 @@
             price: tPrice,
             fee: isNum(tFee) && tFee >= 0 ? tFee : 0,
             date: tDate,
-            note: tNote
+            note: tNote,
+            linkCash: linkCash
           };
         }
         var trRes = recordTrade(ttk, trPayload);
@@ -2322,13 +3044,14 @@
           return;
         }
         var cur = resolveStockInfo(ttk).currency;
-        var okText = modalTradeSide === "dividend"
+        var cashTail = linkCash && isNum(trRes.cashBalance) ? ("；" + cur + " 现金余额更新为 " + fmtMoney(trRes.cashBalance, cur)) : "";
+        var okText = (modalTradeSide === "dividend"
           ? ("已记入现金分红 " + fmtMoney(trRes.trade.amount, cur) + "，累计实收分红 " + fmtMoney(trRes.dividendTotal, cur))
           : modalTradeSide === "buy"
           ? ("已记入买入：当前持股 " + fmtShares(trRes.shares) + " 股，新均价 " + fmtUnitPrice(trRes.avgCost, cur))
           : (trRes.closed
-              ? ("已全部清仓 " + ttk + "，本次已实现盈亏 " + fmtSignedMoney(trRes.realized, cur))
-              : ("已记入卖出：剩余 " + fmtShares(trRes.shares) + " 股，本次已实现盈亏 " + fmtSignedMoney(trRes.realized, cur)));
+              ? ("已全部清仓 " + ttk + "，本次已实现盈亏 " + fmtSignedMoney(trRes.realized, cur) + "（流水已归档）")
+              : ("已记入卖出：剩余 " + fmtShares(trRes.shares) + " 股，本次已实现盈亏 " + fmtSignedMoney(trRes.realized, cur)))) + cashTail;
         if (window.StockDash && window.StockDash.render) window.StockDash.render();
         if (trRes.closed) {
           closeModal();
@@ -2393,6 +3116,9 @@
     var existing = holdings[tk] || null;
     var info = resolveStockInfo(tk);
     var cur = (existing && existing.currency) || info.currency;
+    var linkCashEl = modalEl.querySelector("#pf-tr-link-cash");
+    var linkCash = !!(linkCashEl && linkCashEl.checked);
+    var curCash = isNum(meta.cash[cur]) ? meta.cash[cur] : 0;
 
     if (modalTradeSide === "dividend") {
       var divAmt = Number((modalEl.querySelector("#pf-tr-div-amount") || {}).value);
@@ -2402,7 +3128,8 @@
       }
       var curDiv = existing && isNum(existing.dividendTotal) ? existing.dividendTotal : 0;
       pv.innerHTML = '<span>本次实收分红 <b class="up">' + esc(fmtMoney(divAmt, cur)) + "</b></span>" +
-        (existing ? (' · <span>记入后该股累计分红 <b>' + esc(fmtMoney(curDiv + divAmt, cur)) + "</b></span>") : ' · <span class="muted">将计入组合累计现金分红</span>');
+        (existing ? (' · <span>记入后该股累计分红 <b>' + esc(fmtMoney(curDiv + divAmt, cur)) + "</b></span>") : ' · <span class="muted">将计入组合累计现金分红并归档流水</span>') +
+        (linkCash ? (' · <span>' + esc(cur) + ' 现金 → <b>' + esc(fmtMoney(curCash + divAmt, cur)) + "</b></span>") : "");
       return;
     }
 
@@ -2422,10 +3149,12 @@
       var oldSh = existing ? existing.shares : 0;
       var oldCost = existing ? existing.shares * existing.avgCost : 0;
       var newSh = oldSh + shares;
-      var newAvg = (oldCost + shares * price + fee) / newSh;
-      pv.innerHTML = '<span>成交额 <b>' + esc(fmtMoney(shares * price + fee, cur)) + "</b></span>" +
+      var buySpend = shares * price + fee;
+      var newAvg = (oldCost + buySpend) / newSh;
+      pv.innerHTML = '<span>成交额 <b>' + esc(fmtMoney(buySpend, cur)) + "</b></span>" +
         ' · <span>交易后持股 <b>' + esc(fmtShares(newSh)) + " 股</b></span>" +
-        ' · <span>新均价 <b>' + esc(fmtUnitPrice(newAvg, cur)) + "</b></span>";
+        ' · <span>新均价 <b>' + esc(fmtUnitPrice(newAvg, cur)) + "</b></span>" +
+        (linkCash ? (' · <span>' + esc(cur) + ' 现金 → <b>' + esc(fmtMoney(Math.max(0, curCash - buySpend), cur)) + "</b></span>") : "");
       return;
     }
 
@@ -2441,9 +3170,18 @@
     var costPart = existing.avgCost * shares;
     var rPct = costPart > 0 ? (realized / costPart) * 100 : null;
     var rem = Math.max(0, existing.shares - shares);
+    var sellGet = Math.max(0, shares * price - fee);
     pv.innerHTML = '<span>本次已实现盈亏 <b class="' + pctClass(realized) + '">' + esc(fmtSignedMoney(realized, cur)) +
       (isNum(rPct) ? " (" + esc(fmtPct(rPct)) + ")" : "") + "</b></span>" +
-      ' · <span>' + (rem <= 1e-9 ? "<b>将全部清仓</b>（已实现盈亏保留在组合总览）" : ("剩余持股 <b>" + esc(fmtShares(rem)) + " 股</b>")) + "</span>";
+      ' · <span>' + (rem <= 1e-9 ? "<b>将全部清仓</b>（已实现盈亏与流水自动归档）" : ("剩余持股 <b>" + esc(fmtShares(rem)) + " 股</b>")) + "</span>" +
+      (linkCash ? (' · <span>' + esc(cur) + ' 现金 → <b>' + esc(fmtMoney(curCash + sellGet, cur)) + "</b></span>") : "");
+  }
+
+  function renderCustomTickerBar() {
+    return '<div class="pf-custom-tk">' +
+      '<input id="pf-custom-ticker" class="pf-input" type="text" placeholder="或直接输入任意代码（如 AAPL / 0700.HK / 600519）">' +
+      '<button type="button" class="btn pf-btn-sm" data-pf-use-custom="1">切换代码</button>' +
+    "</div>";
   }
 
   function renderModal(exportedCode) {
@@ -2457,7 +3195,7 @@
       m.innerHTML = '<div class="em-backdrop" data-pf-close="1"></div>' +
         '<div class="em-dialog wl-dialog pf-dialog" role="dialog" aria-modal="true" aria-label="持仓导入 / 导出">' +
           '<div class="em-head">' +
-            '<div><h3>持仓导入 / 导出</h3><div class="muted small">跨设备同步或本地备份（共 ' + count + " 只持仓、" + snapshots.length + " 天净值快照，同步现金仓位与交易记录）</div></div>" +
+            '<div><h3>持仓导入 / 导出</h3><div class="muted small">跨设备同步或本地备份（共 ' + count + " 只持仓、" + snapshots.length + " 天净值快照，同步现金仓位、交易流水与归档）</div></div>" +
             '<button type="button" class="em-close" data-pf-close="1" aria-label="关闭">✕</button>' +
           "</div>" +
           '<div class="em-body wl-body">' +
@@ -2465,11 +3203,74 @@
             '<div class="wl-sync">' +
               '<div class="wl-sync-row"><button type="button" class="btn" data-pf-copy-code="1">导出并复制持仓码</button></div>' +
               '<textarea id="pf-export-out" class="wl-code-out" rows="3" readonly' + (exportedCode ? "" : " hidden") + ">" + esc(exportedCode || "") + "</textarea>" +
-              '<div class="wl-sync-row" style="margin-top:10px">' +
+              '<div class="wl-sync-row pf-sync-imp-row" style="margin-top:10px">' +
                 '<textarea id="pf-import-in" class="wl-import-ta" rows="3" placeholder="在此粘贴持仓配置码（或自选+持仓配置码）…"></textarea>' +
-                '<button type="button" class="btn" data-pf-import-apply="1">应用导入</button>' +
+                '<div class="pf-sync-imp-btns">' +
+                  '<button type="button" class="btn btn-primary" data-pf-import-apply="1">覆盖导入</button>' +
+                  '<button type="button" class="btn" data-pf-import-merge="1">合并导入</button>' +
+                "</div>" +
               "</div>" +
             "</div>" +
+          "</div>" +
+        "</div>";
+      return;
+    }
+
+    if (modalMode === "ledger") {
+      var allRows = getAllTrades();
+      var tickerOptsMap = {};
+      allRows.forEach(function (r) {
+        if (!tickerOptsMap[r.ticker]) tickerOptsMap[r.ticker] = r.name || r.ticker;
+      });
+      var filtered = getAllTrades({ ticker: modalLedgerTicker, side: modalLedgerSide });
+      var tickerOpts = '<option value="">全部标的（' + Object.keys(tickerOptsMap).length + ' 只）</option>' +
+        Object.keys(tickerOptsMap).sort().map(function (tk) {
+          return '<option value="' + esc(tk) + '"' + (tk === modalLedgerTicker ? " selected" : "") + ">" + esc(tickerOptsMap[tk]) + " · " + esc(tk) + "</option>";
+        }).join("");
+      var sideSeg = '<div class="seg pf-bench-seg" role="group" aria-label="按类型筛选">' +
+        [["all", "全部"], ["buy", "买入"], ["sell", "卖出"], ["dividend", "分红"]].map(function (o) {
+          return '<button type="button" data-pf-ledger-side="' + o[0] + '" aria-pressed="' + (modalLedgerSide === o[0]) + '">' + o[1] + "</button>";
+        }).join("") + "</div>";
+      var rowsHtml = filtered.length ? filtered.map(function (tr) {
+        var cur = tr.currency || "USD";
+        var srcBadge = tr.source === "closed" ? '<span class="pf-snap-badge is-auto">已归档</span>' : "";
+        var delBtn = '<button type="button" class="btn pf-btn-sm pf-btn-del" data-pf-del-trade="' + esc(tr.id) + '" data-pf-del-tk="' + esc(tr.ticker) + '" data-pf-del-src="' + esc(tr.source) + '">撤回</button>';
+        if (tr.side === "dividend") {
+          return '<div class="pf-ledger-row pf-ledger-full-row">' +
+            '<span class="pf-tr-side is-div">息</span>' +
+            '<span class="muted">' + esc(tr.date) + "</span>" +
+            '<b>' + esc(tr.ticker) + "</b>" +
+            srcBadge +
+            '<span class="pf-ledger-desc">现金分红' + (tr.note ? " · " + esc(tr.note) : "") + "</span>" +
+            '<span class="pf-tr-real up">+' + esc(fmtMoney(tr.amount, cur)) + "</span>" +
+            delBtn +
+          "</div>";
+        }
+        return '<div class="pf-ledger-row pf-ledger-full-row">' +
+          '<span class="pf-tr-side ' + (tr.side === "buy" ? "is-buy" : "is-sell") + '">' + (tr.side === "buy" ? "买" : "卖") + "</span>" +
+          '<span class="muted">' + esc(tr.date) + "</span>" +
+          '<b>' + esc(tr.ticker) + "</b>" +
+          srcBadge +
+          '<span class="pf-ledger-desc">' + esc(fmtShares(tr.shares)) + " 股 × " + esc(fmtUnitPrice(tr.price, cur)) + (tr.fee > 0 ? " (费 " + esc(fmtMoney(tr.fee, cur)) + ")" : "") + (tr.note ? " · " + esc(tr.note) : "") + "</span>" +
+          (isNum(tr.realized) ? '<span class="pf-tr-real ' + pctClass(tr.realized) + '">' + esc(fmtSignedMoney(tr.realized, cur)) + "</span>" : '<span class="pf-tr-real muted">' + esc(fmtMoney(tr.shares * tr.price, cur)) + "</span>") +
+          delBtn +
+        "</div>";
+      }).join("") : '<div class="muted small" style="padding:12px 0">当前筛选条件下暂无交易或分红流水。</div>';
+
+      m.innerHTML = '<div class="em-backdrop" data-pf-close="1"></div>' +
+        '<div class="em-dialog wl-dialog pf-dialog pf-ledger-dialog" role="dialog" aria-modal="true" aria-label="全部交易与分红流水">' +
+          '<div class="em-head">' +
+            '<div><h3>全部交易与分红流水</h3><div class="muted small">共 ' + allRows.length + " 笔（含已清仓归档流水） · 支持按标的/类型筛选、撤回回冲与 CSV 导出</div></div>" +
+            '<button type="button" class="em-close" data-pf-close="1" aria-label="关闭">✕</button>' +
+          "</div>" +
+          '<div class="em-body pf-form">' +
+            msgHtml +
+            '<div class="pf-ledger-bar">' +
+              '<select id="pf-ledger-ticker" class="pf-input pf-ledger-sel">' + tickerOpts + "</select>" +
+              sideSeg +
+              '<button type="button" class="btn pf-btn-sm" data-pf-export-csv="1"' + (filtered.length ? "" : " disabled") + ">导出 CSV</button>" +
+            "</div>" +
+            '<div class="pf-ledger-list pf-ledger-full-list">' + rowsHtml + "</div>" +
           "</div>" +
         "</div>";
       return;
@@ -2509,9 +3310,12 @@
       var listRev = snapshots.slice().reverse();
       var snapRows = listRev.length ? listRev.map(function (s) {
         var usdNote = (s.baseCur !== "USD" && isNum(s.usdAssets)) ? (' <span class="muted small">(≈ ' + esc(fmtMoney(s.usdAssets, "USD")) + ")</span>") : "";
+        var splitNote = (isNum(s.totalEquity) && isNum(s.totalCash))
+          ? ('<div class="muted small">股票 ' + esc(fmtMoney(s.totalEquity, s.baseCur)) + " · 现金 " + esc(fmtMoney(s.totalCash, s.baseCur)) + (isNum(s.totalPnl) ? (" · 浮盈 " + esc(fmtSignedMoney(s.totalPnl, s.baseCur))) : "") + "</div>")
+          : "";
         return '<div class="pf-ledger-row pf-snap-row">' +
           '<span class="pf-snap-date">' + esc(s.date) + "</span>" +
-          '<span class="pf-snap-val"><b>' + esc(fmtMoney(s.totalAssets, s.baseCur)) + "</b>" + usdNote + "</span>" +
+          '<span class="pf-snap-val"><b>' + esc(fmtMoney(s.totalAssets, s.baseCur)) + "</b>" + usdNote + splitNote + "</span>" +
           '<span class="pf-snap-badge ' + (s.manual ? "is-manual" : "is-auto") + '">' + (s.manual ? "手动" : "自动") + "</span>" +
           '<button type="button" class="btn pf-btn-sm pf-btn-del pf-snap-del" data-pf-snap-del="' + esc(s.date) + '">删除</button>' +
         "</div>";
@@ -2574,23 +3378,26 @@
       }
       var ledgerHtml = trades.length ? (
         '<div class="pf-ledger">' +
-          '<div class="pf-ledger-head"><span>近期交易/分红流水（共 ' + trades.length + " 笔）</span>" +
+          '<div class="pf-ledger-head"><span>近期交易/分红流水（共 ' + trades.length + ' 笔） <button type="button" class="pf-inline-link" data-pf-open-ledger="1">查看全部流水 →</button></span>' +
             (ledgerSummary.length ? ('<span class="pf-ledger-sums">' + ledgerSummary.join(" · ") + "</span>") : "") +
           "</div>" +
           '<div class="pf-ledger-list">' + trades.slice(0, 10).map(function (tr) {
+            var undoBtn = '<button type="button" class="btn pf-btn-sm pf-btn-del" data-pf-del-trade="' + esc(tr.id) + '" data-pf-del-tk="' + esc(modalTicker) + '" data-pf-del-src="active">撤回</button>';
             if (tr.side === "dividend") {
               return '<div class="pf-ledger-row">' +
                 '<span class="pf-tr-side is-div">息</span>' +
                 '<span class="muted">' + esc(tr.date) + "</span>" +
                 '<span>现金分红' + (tr.note ? " · " + esc(tr.note) : "") + "</span>" +
                 '<span class="pf-tr-real up">+' + esc(fmtMoney(tr.amount, cur)) + "</span>" +
+                undoBtn +
               "</div>";
             }
             return '<div class="pf-ledger-row">' +
               '<span class="pf-tr-side ' + (tr.side === "buy" ? "is-buy" : "is-sell") + '">' + (tr.side === "buy" ? "买" : "卖") + "</span>" +
               '<span class="muted">' + esc(tr.date) + "</span>" +
               "<span>" + esc(fmtShares(tr.shares)) + " 股 × " + esc(fmtUnitPrice(tr.price, cur)) + (tr.fee > 0 ? " (费 " + esc(fmtMoney(tr.fee, cur)) + ")" : "") + "</span>" +
-              (isNum(tr.realized) ? '<span class="pf-tr-real ' + pctClass(tr.realized) + '">' + esc(fmtSignedMoney(tr.realized, cur)) + "</span>" : "") +
+              (isNum(tr.realized) ? '<span class="pf-tr-real ' + pctClass(tr.realized) + '">' + esc(fmtSignedMoney(tr.realized, cur)) + "</span>" : '<span class="pf-tr-real"></span>') +
+              undoBtn +
             "</div>";
           }).join("") + "</div>" +
         "</div>"
@@ -2616,6 +3423,8 @@
           '<label class="pf-field"><span>交易备注（可选）</span><input id="pf-tr-note" class="pf-input" type="text" maxlength="60" placeholder="例如：财报前减仓 / 回踩均线加仓"></label>'
         );
 
+      var curCashVal = isNum(meta.cash[cur]) ? meta.cash[cur] : 0;
+      var cashLinkHtml = '<label class="pf-check"><input id="pf-tr-link-cash" type="checkbox"> <span>同步变动 ' + esc(cur) + ' 现金余额（当前 ' + esc(fmtMoney(curCashVal, cur)) + '，' + (modalTradeSide === "buy" ? "买入自动扣减" : "卖出/分红自动增加") + "）</span></label>";
       var submitTxt = isDivMode ? "确认记入分红" : (modalTradeSide === "buy" ? "确认买入" : "确认卖出");
 
       m.innerHTML = '<div class="em-backdrop" data-pf-close="1"></div>' +
@@ -2627,6 +3436,7 @@
           '<form id="pf-trade-form" class="em-body pf-form">' +
             msgHtml +
             '<label class="pf-field"><span>选择股票</span><select id="pf-sel-ticker" class="pf-input">' + optsHtml + "</select></label>" +
+            renderCustomTickerBar() +
             '<div class="pf-side-row">' +
               '<div class="seg" role="group" aria-label="交易方向">' +
                 '<button type="button" data-pf-trade-side="buy" aria-pressed="' + (modalTradeSide === "buy") + '">买入 / 加仓</button>' +
@@ -2636,6 +3446,7 @@
               '<span class="muted small">' + (isDivMode ? "税后实收到账（不改动持股与均价）" : "加权移动平均成本法") + "</span>" +
             "</div>" +
             fieldsHtml +
+            cashLinkHtml +
             '<div id="pf-tr-preview" class="pf-preview"></div>' +
             '<div class="pf-form-foot">' +
               '<span></span>' +
@@ -2660,6 +3471,7 @@
         '<form id="pf-form" class="em-body pf-form">' +
           msgHtml +
           '<label class="pf-field"><span>选择股票</span><select id="pf-sel-ticker" class="pf-input">' + optsHtml + "</select></label>" +
+          renderCustomTickerBar() +
           '<div class="pf-field-row">' +
             '<label class="pf-field"><span>持股数量（股）</span><input id="pf-in-shares" class="pf-input" type="number" step="any" min="0" required placeholder="例如 100" value="' + (existing ? esc(existing.shares) : "") + '"></label>' +
             '<label class="pf-field"><span>平均成本价（' + esc(curPrefix(cur)) + " " + esc(cur) + '）</span><input id="pf-in-cost" class="pf-input" type="number" step="any" min="0" required placeholder="例如 120" value="' + (existing ? esc(existing.avgCost) : "") + '"></label>' +
@@ -2719,6 +3531,14 @@
     modalMsg = { text: "", kind: "" };
     openModalWithFocus("#pf-snap-total");
   }
+  function openLedgerModal(ticker) {
+    pfLastFocus = document.activeElement;
+    modalMode = "ledger";
+    modalLedgerTicker = normTicker(ticker || "");
+    modalLedgerSide = "all";
+    modalMsg = { text: "", kind: "" };
+    openModalWithFocus(".em-close");
+  }
 
   function closeModal() {
     if (!modalEl || modalEl.hidden) return;
@@ -2735,6 +3555,24 @@
       e.stopPropagation();
       var bc = baseBtn.getAttribute("data-pf-base-cur");
       if (bc && setBaseCurrency(bc)) {
+        if (window.StockDash && window.StockDash.render) window.StockDash.render();
+      }
+      return;
+    }
+    var rangeBtn = e.target.closest("[data-pf-curve-range]");
+    if (rangeBtn) {
+      e.stopPropagation();
+      var rid = rangeBtn.getAttribute("data-pf-curve-range");
+      if (rid && setCurveRange(rid)) {
+        if (window.StockDash && window.StockDash.render) window.StockDash.render();
+      }
+      return;
+    }
+    var sortBtn = e.target.closest("[data-pf-sort]");
+    if (sortBtn) {
+      e.stopPropagation();
+      var sk = sortBtn.getAttribute("data-pf-sort");
+      if (sk && setSort(sk)) {
         if (window.StockDash && window.StockDash.render) window.StockDash.render();
       }
       return;
@@ -2774,6 +3612,13 @@
       e.stopPropagation();
       var divTk = divOpenBtn.getAttribute("data-pf-div-open");
       openTradeModal(divTk && divTk !== "1" ? divTk : "", "dividend");
+      return;
+    }
+    var ledgerBtn = e.target.closest("[data-pf-ledger]");
+    if (ledgerBtn) {
+      e.stopPropagation();
+      var ltk = ledgerBtn.getAttribute("data-pf-ledger");
+      openLedgerModal(ltk && ltk !== "1" ? ltk : "");
       return;
     }
     var snapsBtn = e.target.closest("[data-pf-snaps]");
@@ -2841,9 +3686,10 @@
     }
   });
 
-  // 净值曲线十字准星交互（委托至 document，重渲染后无需重复绑定）
+  // 净值曲线十字准星交互（委托至 document，非曲线活跃期零 DOM 查询）
   var activeCurveSvg = null;
   document.addEventListener("mousemove", function (e) {
+    if (!lastRenderedCurve && !activeCurveSvg) return;
     var svg = e.target && e.target.closest ? e.target.closest(".pf-curve-svg") : null;
     if (svg) {
       activeCurveSvg = svg;
@@ -2854,6 +3700,7 @@
     }
   });
   document.addEventListener("touchmove", function (e) {
+    if (!lastRenderedCurve && !activeCurveSvg) return;
     var svg = e.target && e.target.closest ? e.target.closest(".pf-curve-svg") : null;
     if (svg && e.touches && e.touches[0]) {
       activeCurveSvg = svg;
@@ -2885,6 +3732,7 @@
 
   window.StockPortfolio = {
     heldNeedingQuotes: heldNeedingQuotes,
+    normInputTicker: normInputTicker,
     getAll: getAll,
     get: get,
     set: set,
@@ -2897,8 +3745,13 @@
     upsertSnapshot: upsertSnapshot,
     removeSnapshot: removeSnapshot,
     setBenchmark: setBenchmark,
+    setCurveRange: setCurveRange,
+    setSort: setSort,
     buildEquityCurve: buildEquityCurve,
     recordTrade: recordTrade,
+    deleteTrade: deleteTrade,
+    getAllTrades: getAllTrades,
+    exportTradesCsv: exportTradesCsv,
     getFxRates: getFxRates,
     convertAmount: convertAmount,
     exportData: exportData,
@@ -2915,6 +3768,7 @@
     openTradeModal: openTradeModal,
     openCashModal: openCashModal,
     openSyncModal: openSyncModal,
-    openSnapsModal: openSnapsModal
+    openSnapsModal: openSnapsModal,
+    openLedgerModal: openLedgerModal
   };
 })();
