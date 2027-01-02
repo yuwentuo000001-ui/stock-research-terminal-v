@@ -1,6 +1,7 @@
-/* 股票投研看板 Service Worker — Network-First 离线壳 */
-const ASSET_VER = "202701021330";
+/* 股票投研看板 Service Worker — 分层缓存（版本化静态资源 Cache-First + 数据/导航超时 Network-First） */
+const ASSET_VER = "202701021430";
 const CACHE_NAME = "stockdash-shell-v" + ASSET_VER;
+const NET_TIMEOUT_MS = 6000;
 const SHELL_URLS = [
   "./",
   "./index.html",
@@ -56,6 +57,26 @@ function canonicalCacheKey(req, url) {
   return req;
 }
 
+function isImmutableAsset(url) {
+  if (url.searchParams.has("v") && /\.(js|css)$/i.test(url.pathname)) return true;
+  if (/\/icons\/[^/]+\.png$/i.test(url.pathname) || /\/manifest\.webmanifest$/i.test(url.pathname)) return true;
+  return false;
+}
+
+function fetchWithTimeout(req, timeoutMs) {
+  var timer = null;
+  var timeoutP = new Promise(function (_, rej) {
+    timer = setTimeout(function () { rej(new Error("sw_timeout")); }, timeoutMs);
+  });
+  return Promise.race([fetch(req), timeoutP]).then(function (res) {
+    if (timer) clearTimeout(timer);
+    return res;
+  }, function (err) {
+    if (timer) clearTimeout(timer);
+    throw err;
+  });
+}
+
 self.addEventListener("install", function (event) {
   event.waitUntil(
     caches.open(CACHE_NAME).then(function (cache) {
@@ -96,8 +117,30 @@ self.addEventListener("fetch", function (event) {
 
   var cacheKey = canonicalCacheKey(req, url);
 
+  // 版本化静态资源（?v=... JS/CSS、图标、manifest）：Cache-First，零网络阻塞
+  if (isImmutableAsset(url)) {
+    event.respondWith(
+      caches.match(cacheKey).then(function (cached) {
+        if (cached) return cached;
+        return fetch(req).then(function (res) {
+          if (res && res.ok && res.type === "basic") {
+            var copy = res.clone();
+            caches.open(CACHE_NAME).then(function (cache) {
+              cache.put(cacheKey, copy).catch(function () {});
+            });
+          }
+          return res;
+        }).catch(function () {
+          return new Response("Offline", { status: 503, statusText: "Offline" });
+        });
+      })
+    );
+    return;
+  }
+
+  // 数据 JSON 与 HTML 导航：Network-First（带超时自动回退缓存，弱网不卡死）
   event.respondWith(
-    fetch(req).then(function (res) {
+    fetchWithTimeout(req, NET_TIMEOUT_MS).then(function (res) {
       if (res && res.ok && res.type === "basic") {
         var copy = res.clone();
         caches.open(CACHE_NAME).then(function (cache) {

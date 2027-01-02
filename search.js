@@ -2373,6 +2373,7 @@
       if (kPromises.length) {
         Promise.all(kPromises).then(function () {
           if (state.tab === "overview" && typeof SD.refreshOverviewDom === "function") SD.refreshOverviewDom(true);
+          else if (state.tab === "today" && window.StockToday && typeof window.StockToday.patchLiveDom === "function") window.StockToday.patchLiveDom();
           else if (state.view === "ALL" || state.tab === "overview" || state.tab === "today") SD.render();
           else if (state.tab === "stocks") paintActiveDynStockDom();
         });
@@ -2386,6 +2387,7 @@
         needKeys.forEach(function (k) { delete ovLoading["q|" + k]; });
         paintChips();
         if (state.tab === "overview" && typeof SD.refreshOverviewDom === "function") SD.refreshOverviewDom(false);
+        else if (state.tab === "today" && window.StockToday && typeof window.StockToday.patchLiveDom === "function") window.StockToday.patchLiveDom();
         else if (state.view === "ALL" || state.tab === "overview" || state.tab === "today") SD.render();
         else if (state.tab === "stocks") paintActiveDynStockDom();
         fetchMissingKlines();

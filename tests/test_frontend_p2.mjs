@@ -4231,6 +4231,152 @@ test("earnings.js Direction 3: builds native CN/HK multi-period earnings cards w
   assert.ok(!cnBankReps[0].detailZh.financialTable.some((r) => r.label.includes("毛利率")), "CN bank detail table must guard against gross margin");
 });
 
+test("app.js + today.js + sw.js P0 fixes: calendar-aligned compareChartSvg, financeChartSvg gap skip, valuation live guard/sync, today patchLiveDom, and sw.js Cache-First for ?v=", async () => {
+  // 1. app.js: compareChartSvg 按真实日期对齐 + financeChartSvg 缺失 margin 不画 0% + computeValuationInsights 拦截 5x 异常实时价 + refreshStockQuoteDom 同步估值卡
+  const appSrc = read("app.js");
+  const valBodyEl = { innerHTML: "" };
+  const stubEl = () => ({
+    innerHTML: "", hidden: false, style: {}, dataset: {}, value: "", textContent: "",
+    classList: { add() {}, remove() {}, toggle() {}, contains() { return false; } },
+    addEventListener() {}, setAttribute() {}, removeAttribute() {}, getAttribute() { return null; },
+    querySelector() { return null; }, querySelectorAll() { return []; }, appendChild() {}, focus() {}
+  });
+  let mockLiveQuote = { price: 9999.0, pct: 500, prevClose: 150, time: "2027-01-02 15:00:00", currency: "USD", source: "cnbc", realTime: true };
+  const nvdaStock = {
+    ticker: "NVDA", name: "英伟达", currency: "USD", price: 150.0, lo52: 100, hi52: 200,
+    marketCap: "3.00 万亿美元",
+    valuation: { peTtm: 20, peFwd: 10, fcfTtm: "1,500 亿美元", target: "180.00 美元" }
+  };
+  const win = {
+    document: {
+      readyState: "loading",
+      documentElement: stubEl(),
+      body: stubEl(),
+      getElementById: () => stubEl(),
+      querySelector: (sel) => (sel === '[data-module="valuation"] .card-body' ? valBodyEl : stubEl()),
+      querySelectorAll: () => [],
+      createElement: () => stubEl(),
+      addEventListener() {},
+      dispatchEvent() {}
+    },
+    localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+    sessionStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+    location: { origin: "https://example.com", hash: "", href: "https://example.com/", protocol: "https:", hostname: "example.com" },
+    navigator: {},
+    matchMedia: () => ({ matches: false, addEventListener() {} }),
+    addEventListener() {},
+    scrollTo() {},
+    setTimeout: () => 1,
+    clearTimeout() {},
+    getComputedStyle: () => ({ getPropertyValue: () => "#333" }),
+    URL,
+    CustomEvent: function (t, o) { this.type = t; this.detail = o && o.detail; },
+    StockLiveQuotes: {
+      get: (tk) => (tk === "NVDA" ? mockLiveQuote : null),
+      getExtended: () => null,
+      describe: () => ({ kind: "live" })
+    }
+  };
+  win.window = win;
+  win.self = win;
+  const ctx = vm.createContext({ ...win, console, Date, Math, JSON, Object, Array, Number, String, Promise, RegExp, Error, isFinite, parseFloat, parseInt, encodeURIComponent, decodeURIComponent });
+  vm.runInContext(appSrc, ctx);
+  const SD = win.StockDash;
+
+  // compareChartSvg: SPCX 从年中开始，起点 X 坐标必须落在图表后半段（> 350），而不是左边界 L=52
+  const cmpSvg = SD.compareChartSvg([
+    { name: "NVDA", pts: [{ d: "2026-01-01", v: 0 }, { d: "2026-12-31", v: 20 }] },
+    { name: "SPCX", pts: [{ d: "2026-07-02", v: 0 }, { d: "2026-12-31", v: 10 }] }
+  ]);
+  const paths = [...cmpSvg.matchAll(/<path d="M([0-9.]+) /g)].map((m) => Number(m[1]));
+  assert.equal(paths.length, 2);
+  assert.equal(paths[0], 52, "full-year series starts at left margin L=52");
+  assert.ok(paths[1] > 350 && paths[1] < 450, "mid-year SPCX start X (" + paths[1] + ") must align to mid-year on calendar axis");
+
+  // financeChartSvg: 缺失 margin 的季度不画 0% 假圆点，只渲染有真实 margin 的 2 个圆点
+  const finSvg = SD.financeChartSvg({
+    quarters: [
+      { label: "Q1", revenue: 10, margin: 50 },
+      { label: "Q2", revenue: 12, margin: null },
+      { label: "Q3", revenue: 15, margin: 55 }
+    ]
+  }, "rev");
+  const dots = finSvg.match(/<circle /g) || [];
+  assert.equal(dots.length, 2, "missing margin quarter must not draw synthetic 0% dot");
+
+  // computeValuationInsights: 传入 5x 异常实时价 (9999 vs 150) 必须被 validateLiveQuote 拦截，回退快照价 150
+  const insBad = SD.computeValuationInsights(nvdaStock);
+  assert.equal(insBad.curPrice, 150.0, "abnormal 5x live price must be rejected by validateLiveQuote via two-arg withLiveQuote");
+
+  // 正常实时价 (160) 生效且 refreshStockQuoteDom 同步局部刷新估值卡
+  mockLiveQuote = { price: 160.0, pct: 6.67, prevClose: 150, time: "2027-01-02 15:05:00", currency: "USD", source: "cnbc", realTime: true };
+  SD.state.tab = "stocks";
+  SD.state.view = "NVDA";
+  SD.state.stocks = [nvdaStock];
+  SD.refreshStockQuoteDom();
+  assert.match(valBodyEl.innerHTML, /当前分位 <b>60%<\/b>/, "refreshStockQuoteDom should patch valuation card with live price 160 (60% of 100-200)");
+
+  // 2. today.js + livequote.js: tab === "today" 走 patchLiveDom()，不触发 SD.render()
+  let todayRenderCalls = 0;
+  let todayPatched = 0;
+  const lqCtx = vm.createContext({
+    window: {},
+    self: {},
+    document: { hidden: false },
+    localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+    StockDash: { state: { tab: "today" }, render() { todayRenderCalls++; } },
+    StockToday: { patchLiveDom() { todayPatched++; return true; } },
+    TextDecoder,
+    AbortController,
+    setTimeout,
+    clearTimeout,
+    console, Date, Math, JSON, Object, Array, Number, String, Promise, RegExp, Error, isFinite, parseFloat, parseInt, encodeURIComponent,
+    fetch: async () => ({
+      ok: true, status: 200,
+      arrayBuffer: async () => new TextEncoder().encode('v_hk00700="100~腾讯~00700~420.00~415.00~416.00~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~2027-01-02 16:00:00~5.00~1.20~0~0~0";').buffer
+    })
+  });
+  lqCtx.window = lqCtx;
+  lqCtx.self = lqCtx;
+  vm.runInContext(read("livequote.js"), lqCtx);
+  await lqCtx.StockLiveQuotes.refresh(["0700.HK"]);
+  assert.equal(todayPatched, 1, "livequote.js must call StockToday.patchLiveDom() on today tab");
+  assert.equal(todayRenderCalls, 0, "livequote.js must NOT call full SD.render() on today tab");
+
+  // 3. sw.js: 版本化 ?v= 静态资源命中缓存时走 Cache-First（零网络请求）
+  let swFetchHandler = null;
+  let swNetCalls = 0;
+  const cachedAsset = { ok: true, status: 200, type: "basic", body: "cached-js" };
+  const swCtx = vm.createContext({
+    self: {},
+    location: { origin: "https://example.com" },
+    URL,
+    Response: function (b, init) { this.body = b; this.status = init && init.status; },
+    setTimeout,
+    clearTimeout,
+    Promise,
+    caches: {
+      match: async (k) => (String(k && k.url ? k.url : k).includes("app.js?v=") ? cachedAsset : null),
+      open: async () => ({ put: async () => {}, addAll: async () => {}, add: async () => {} }),
+      keys: async () => [],
+      delete: async () => true
+    },
+    fetch: async () => { swNetCalls++; return { ok: true, status: 200, type: "basic", clone: () => ({}) }; },
+    addEventListener(ev, fn) { if (ev === "fetch") swFetchHandler = fn; }
+  });
+  swCtx.self = swCtx;
+  vm.runInContext(read("sw.js"), swCtx);
+  let responded = null;
+  swFetchHandler({
+    request: { method: "GET", url: "https://example.com/app.js?v=202701021430", mode: "no-cors" },
+    respondWith(p) { responded = p; }
+  });
+  const swRes = await responded;
+  assert.equal(swRes, cachedAsset, "versioned ?v= JS asset should be served directly from Cache-First");
+  assert.equal(swNetCalls, 0, "Cache-First hit must not trigger a network request");
+});
+
+
 
 
 
