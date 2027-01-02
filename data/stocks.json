@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2027-01-02T05:21:29+08:00",
+  "updatedAt": "2027-01-02T10:10:11+08:00",
   "asOfClose": "2026-12-31",
   "fxRates": {
-    "USDKRW": 1326.8,
+    "USDKRW": 1333.61,
     "note": "美元兑韩元 / 港元 / 人民币（Yahoo Finance KRW=X / HKD=X / CNY=X），用于市值统一折算为美元排序",
     "USDHKD": 7.8431,
     "USDCNY": 6.6543,
-    "updatedAt": "2027-01-02T05:21:29+08:00"
+    "updatedAt": "2027-01-02T10:10:11+08:00"
   },
   "stocks": [
     {
@@ -306,12 +306,57 @@
         "target": "231.90 美元",
         "consensus": "买入（59 位分析师）",
         "nextEarnings": "2027-02-24（预计）",
-        "asOf": "Yahoo Finance 自动更新于 2027-01-02 05:21 UTC+8",
+        "asOf": "Yahoo Finance 自动更新于 2027-01-02 10:10 UTC+8",
         "fcfStale": true,
         "fcfAsOf": "2026-07-31",
         "nextEarningsSource": "Yahoo Finance"
       },
       "news": [
+        {
+          "date": "2027-01-02",
+          "cat": "市场",
+          "title": "NVIDIA Stock And California Tech Shares After The Tax Fight ముగ",
+          "summary": "California voters just drew a line under a high-stakes tax fight, and that matters for some of the most closely watched technology stocks on your screen.",
+          "source": "Simply Wall St.",
+          "url": "https://finance.yahoo.com/technology/articles/nvidia-stock-california-tech-shares-001231102.html",
+          "auto": true,
+          "translationMeta": {
+            "lastError": "google:err:HTTPError; mymemory:err:HTTPError | summary:google:rate_limited_skip; mymemory:rate_limited_skip",
+            "srcHash": "b721ca53658c",
+            "verified": false,
+            "updatedAt": "2027-01-02T02:10:12Z"
+          }
+        },
+        {
+          "date": "2027-01-01",
+          "cat": "财报",
+          "title": "Prediction: Nvidia Will Cut Forward Guidance Within the First Few Months of 2027",
+          "summary": "Despite the Jensen Huang debacle and concerns over whether Nvidia violated export controls, Nvidia actually raised its forward guidance in November.",
+          "source": "Motley Fool",
+          "url": "https://www.fool.com/investing/2027/01/01/prediction-nvidia-will-cut-forward-guidance-within-the-first-few-months-of-2027/",
+          "auto": true,
+          "translationMeta": {
+            "lastError": "google:rate_limited_skip; mymemory:rate_limited_skip | summary:google:rate_limited_skip; mymemory:rate_limited_skip",
+            "srcHash": "2a36b5c34e58",
+            "verified": false,
+            "updatedAt": "2027-01-02T02:10:12Z"
+          }
+        },
+        {
+          "date": "2027-01-01",
+          "cat": "财报",
+          "title": "Warning for Nvidia Investors: “Not a Single Analyst” Has Cut Its 2028 Revenue Forecast, per Cameron Dawson",
+          "summary": "Key TakeawaysNvidia (NVDA) closed at $134. 85 on December 31.",
+          "source": "TIKR",
+          "url": "https://www.tikr.com/blog/warning-for-nvidia-investors-not-a-single-analyst-has-cut-its-2028-revenue-forecast-per-cameron-dawson?ref=yahoofinance&tlnk=yf-270101-5h2mh6hg",
+          "auto": true,
+          "translationMeta": {
+            "lastError": "google:rate_limited_skip; mymemory:rate_limited_skip | summary:google:rate_limited_skip; mymemory:rate_limited_skip",
+            "srcHash": "ee383d45d93b",
+            "verified": false,
+            "updatedAt": "2027-01-02T02:10:12Z"
+          }
+        },
         {
           "date": "2027-01-01",
           "cat": "业务",
@@ -400,73 +445,6 @@
             "updatedAt": "2027-01-01T02:03:45Z",
             "failCount": 0
           }
-        },
-        {
-          "date": "2026-12-31",
-          "cat": "市场",
-          "title": "Prediction: Nvidia Stock Will Trade at This Price by the End of 2027",
-          "summary": "Nvidia could spring a big surprise in the New Year.",
-          "source": "Motley Fool",
-          "url": "https://www.fool.com/investing/2026/12/31/prediction-nvidia-stock-will-trade-at-this-price-by-the-end-of-2027/",
-          "auto": true,
-          "titleZh": "预测：到 2027 年底，Nvidia 股票将按此价格交易",
-          "summaryZh": "英伟达可能会在新年带来巨大惊喜。",
-          "translationMeta": {
-            "srcHash": "23f987140304",
-            "verified": true,
-            "crossChecked": true,
-            "engines": [
-              "google",
-              "mymemory"
-            ],
-            "updatedAt": "2027-01-01T02:03:52Z",
-            "failCount": 0
-          }
-        },
-        {
-          "date": "2026-12-31",
-          "cat": "市场",
-          "title": "Stock Market Today, Dec. 31: Nvidia Ends 2026 Down Amid AI Chip Probe Fallout",
-          "summary": "Today, Dec. 31, 2026, Nvidia shares slid as investors weighed semiconductor chip export-compliance scrutiny.",
-          "source": "Motley Fool",
-          "url": "https://www.fool.com/coverage/stock-market-today/2026/12/31/stock-market-today-dec-31-nvidia-ends-2026-down-amid-ai-chip-probe-fallout/",
-          "auto": true,
-          "titleZh": "12 月 31 日今日股市：因 AI 芯片调查的影响，英伟达 2026 年股价下跌",
-          "summaryZh": "今天，即 2026 年 12 月 31 日，由于投资者权衡半导体芯片出口合规审查，英伟达股价下跌。",
-          "translationMeta": {
-            "srcHash": "e452d58c0ce8",
-            "verified": true,
-            "crossChecked": true,
-            "engines": [
-              "google",
-              "mymemory"
-            ],
-            "updatedAt": "2027-01-01T02:04:00Z",
-            "failCount": 0
-          }
-        },
-        {
-          "date": "2026-12-31",
-          "cat": "市场",
-          "title": "Nvidia lost the stock market crown. History says that usually ends in a rebound: Chart of the Day",
-          "summary": "Nvidia got knocked off the top of the stock market in 2026. Here's what happened to other top stocks that took similar dives in previous years.",
-          "source": "Yahoo Finance",
-          "url": "https://finance.yahoo.com/markets/article/nvidia-lost-the-stock-market-crown-history-says-that-usually-ends-in-a-rebound-chart-of-the-day-110000278.html",
-          "auto": true,
-          "sourceZh": "雅虎财经",
-          "translationMeta": {
-            "srcHash": "4069d2233b1f",
-            "verified": true,
-            "updatedAt": "2027-01-01T02:04:05Z",
-            "crossChecked": true,
-            "engines": [
-              "google",
-              "mymemory"
-            ],
-            "failCount": 0
-          },
-          "titleZh": "英伟达失去了股市桂冠。历史表明，通常会以反弹结束：每日图表",
-          "summaryZh": "英伟达 (Nvidia) 在 2026 年跌落股市榜首。以下是前几年经历过类似跳水的其他顶级股票的情况。"
         },
         {
           "date": "2026-12-18",
@@ -915,25 +893,25 @@
           "type": "行情与日K线",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/NVDA",
-          "updatedAt": "2027-01-02T05:21:29+08:00"
+          "updatedAt": "2027-01-02T10:10:11+08:00"
         },
         {
           "type": "估值与一致预期",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/NVDA",
-          "updatedAt": "2027-01-02T05:21:29+08:00"
+          "updatedAt": "2027-01-02T10:10:11+08:00"
         },
         {
           "type": "财报与财季截止日",
           "name": "SEC EDGAR XBRL / Yahoo Finance",
           "url": "https://www.sec.gov/edgar/browse/?CIK=0001045810",
-          "updatedAt": "2027-01-02T05:21:29+08:00"
+          "updatedAt": "2027-01-02T10:10:11+08:00"
         },
         {
           "type": "资讯",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/NVDA",
-          "updatedAt": "2027-01-02T05:21:29+08:00"
+          "updatedAt": "2027-01-02T10:10:11+08:00"
         }
       ],
       "stale": false,
@@ -1236,7 +1214,7 @@
         "target": "87.22 美元",
         "consensus": "买入（41 位分析师）",
         "nextEarnings": "2027-01-28（预计）",
-        "asOf": "Yahoo Finance 自动更新于 2027-01-02 05:21 UTC+8",
+        "asOf": "Yahoo Finance 自动更新于 2027-01-02 10:10 UTC+8",
         "fcfStale": false,
         "fcfAsOf": "2026-09-30",
         "nextEarningsSource": "Yahoo Finance"
@@ -1843,25 +1821,25 @@
           "type": "行情与日K线",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/INTC",
-          "updatedAt": "2027-01-02T05:21:29+08:00"
+          "updatedAt": "2027-01-02T10:10:11+08:00"
         },
         {
           "type": "估值与一致预期",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/INTC",
-          "updatedAt": "2027-01-02T05:21:29+08:00"
+          "updatedAt": "2027-01-02T10:10:11+08:00"
         },
         {
           "type": "财报与财季截止日",
           "name": "SEC EDGAR XBRL / Yahoo Finance",
           "url": "https://www.sec.gov/edgar/browse/?CIK=0000050863",
-          "updatedAt": "2027-01-02T05:21:29+08:00"
+          "updatedAt": "2027-01-02T10:10:11+08:00"
         },
         {
           "type": "资讯",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/INTC",
-          "updatedAt": "2027-01-02T05:21:29+08:00"
+          "updatedAt": "2027-01-02T10:10:11+08:00"
         }
       ],
       "stale": false,
@@ -2164,7 +2142,7 @@
         "target": "204.25 美元",
         "consensus": "强烈买入（41 位分析师）",
         "nextEarnings": "2027-03-11（预计）",
-        "asOf": "Yahoo Finance 自动更新于 2027-01-02 05:21 UTC+8",
+        "asOf": "Yahoo Finance 自动更新于 2027-01-02 10:10 UTC+8",
         "fcfStale": true,
         "fcfAsOf": "2026-08-31",
         "nextEarningsSource": "Yahoo Finance"
@@ -2786,25 +2764,25 @@
           "type": "行情与日K线",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/ORCL",
-          "updatedAt": "2027-01-02T05:21:29+08:00"
+          "updatedAt": "2027-01-02T10:10:11+08:00"
         },
         {
           "type": "估值与一致预期",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/ORCL",
-          "updatedAt": "2027-01-02T05:21:29+08:00"
+          "updatedAt": "2027-01-02T10:10:11+08:00"
         },
         {
           "type": "财报与财季截止日",
           "name": "SEC EDGAR XBRL / Yahoo Finance",
           "url": "https://www.sec.gov/edgar/browse/?CIK=0001341439",
-          "updatedAt": "2027-01-02T05:21:29+08:00"
+          "updatedAt": "2027-01-02T10:10:11+08:00"
         },
         {
           "type": "资讯",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/ORCL",
-          "updatedAt": "2027-01-02T05:21:29+08:00"
+          "updatedAt": "2027-01-02T10:10:11+08:00"
         }
       ],
       "stale": false,
@@ -2825,7 +2803,7 @@
       "lo52": 647000.0,
       "lo52Date": "2026-01-02",
       "marketCap": "792.61 万亿韩元",
-      "marketCapUsdB": 597.39,
+      "marketCapUsdB": 594.34,
       "lastCloseDate": "2026-12-30",
       "weekly": [
         {
@@ -3107,12 +3085,27 @@
         "target": "267.9 万韩元",
         "consensus": "强烈买入（39 位分析师）",
         "nextEarnings": "2027-01-27（预计）",
-        "asOf": "Yahoo Finance 自动更新于 2027-01-02 05:21 UTC+8",
+        "asOf": "Yahoo Finance 自动更新于 2027-01-02 10:10 UTC+8",
         "fcfStale": false,
         "fcfAsOf": "2026-09-30",
         "nextEarningsSource": "Yahoo Finance"
       },
       "news": [
+        {
+          "date": "2027-01-01",
+          "cat": "市场",
+          "title": "SK hynix (KOSE:A000660) Stock Sees Modest Fair Value Cut As Analyst Views Diverge",
+          "summary": "SK hynix is back in focus after at least one bearish analyst cut a price target from KRW 2.7m to KRW 1.6m, while fair value estimates in recent models have been nudged lower as well.",
+          "source": "Simply Wall St.",
+          "url": "https://finance.yahoo.com/markets/stocks/articles/sk-hynix-kose-a000660-stock-231329923.html",
+          "auto": true,
+          "translationMeta": {
+            "lastError": "google:rate_limited_skip; mymemory:rate_limited_skip | summary:google:rate_limited_skip; mymemory:rate_limited_skip",
+            "srcHash": "0227b997db8c",
+            "verified": false,
+            "updatedAt": "2027-01-02T02:10:13Z"
+          }
+        },
         {
           "date": "2027-01-01",
           "cat": "业务",
@@ -3266,28 +3259,6 @@
           },
           "titleZh": "Marvell Technology 与 SK Hynix：2027 年哪只科技股更值得买入？",
           "summaryZh": "SK 海力士报告截至2026年9月30日的12个月收入近2020亿美元，净利润率约为70%。"
-        },
-        {
-          "date": "2026-12-30",
-          "cat": "业务",
-          "title": "ASML Wins $6.9 Billion SK hynix Order With Deliveries Through 2028",
-          "summary": "The two-year purchase adds certainty for ASML while new export rules move toward becoming law.",
-          "source": "GuruFocus.com",
-          "url": "https://finance.yahoo.com/technology/articles/asml-wins-6-9-billion-215821683.html",
-          "auto": true,
-          "titleZh": "ASML 赢得 SK 海力士 69 亿美元订单，交付期限至 2028 年",
-          "summaryZh": "此次为期两年的采购为 ASML 增添了确定性，同时新的出口规则也即将成为法律。",
-          "translationMeta": {
-            "srcHash": "fe15c0017b51",
-            "verified": true,
-            "crossChecked": true,
-            "engines": [
-              "google",
-              "mymemory"
-            ],
-            "updatedAt": "2026-12-31T01:55:42Z",
-            "failCount": 0
-          }
         },
         {
           "date": "2026-12-18",
@@ -3614,25 +3585,25 @@
           "type": "行情与日K线",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/000660.KS",
-          "updatedAt": "2027-01-02T05:21:29+08:00"
+          "updatedAt": "2027-01-02T10:10:11+08:00"
         },
         {
           "type": "估值与一致预期",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/000660.KS",
-          "updatedAt": "2027-01-02T05:21:29+08:00"
+          "updatedAt": "2027-01-02T10:10:11+08:00"
         },
         {
           "type": "季度财报",
           "name": "SK hynix Newsroom",
           "url": "https://news.skhynix.com/en/",
-          "updatedAt": "2027-01-02T05:21:29+08:00"
+          "updatedAt": "2027-01-02T10:10:11+08:00"
         },
         {
           "type": "资讯",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/000660.KS",
-          "updatedAt": "2027-01-02T05:21:29+08:00"
+          "updatedAt": "2027-01-02T10:10:11+08:00"
         }
       ],
       "stale": false,
@@ -3935,7 +3906,7 @@
         "target": "407.37 美元",
         "consensus": "买入（43 位分析师）",
         "nextEarnings": "2027-01-27（预计）",
-        "asOf": "Yahoo Finance 自动更新于 2027-01-02 05:22 UTC+8",
+        "asOf": "Yahoo Finance 自动更新于 2027-01-02 10:10 UTC+8",
         "fcfStale": false,
         "fcfAsOf": "2026-09-30",
         "nextEarningsSource": "Yahoo Finance"
@@ -4063,11 +4034,11 @@
           "auto": true,
           "summaryZh": "Investing.com——周四，特斯拉为其最新的人形机器人提供了展示其步法的机会。当擎天柱伸手去抓某物却没有抓到时，就可以更好地了解擎天柱如何谋生。",
           "translationMeta": {
-            "lastError": "google:missing_or_scale_mismatch:3(3); mymemory:missing_or_scale_mismatch:3(3)",
+            "lastError": "google:rate_limited_skip; mymemory:rate_limited_skip | summary:google:rate_limited_skip; mymemory:rate_limited_skip",
             "srcHash": "9adf3da6d2a3",
             "verified": false,
             "failCount": 2,
-            "updatedAt": "2027-01-01T21:22:47Z"
+            "updatedAt": "2027-01-02T02:10:13Z"
           }
         },
         {
@@ -4555,25 +4526,25 @@
           "type": "行情与日K线",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/TSLA",
-          "updatedAt": "2027-01-02T05:21:29+08:00"
+          "updatedAt": "2027-01-02T10:10:11+08:00"
         },
         {
           "type": "估值与一致预期",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/TSLA",
-          "updatedAt": "2027-01-02T05:21:29+08:00"
+          "updatedAt": "2027-01-02T10:10:11+08:00"
         },
         {
           "type": "财报与财季截止日",
           "name": "SEC EDGAR XBRL / Yahoo Finance",
           "url": "https://www.sec.gov/edgar/browse/?CIK=0001318605",
-          "updatedAt": "2027-01-02T05:21:29+08:00"
+          "updatedAt": "2027-01-02T10:10:11+08:00"
         },
         {
           "type": "资讯",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/TSLA",
-          "updatedAt": "2027-01-02T05:21:29+08:00"
+          "updatedAt": "2027-01-02T10:10:11+08:00"
         }
       ],
       "stale": false,
@@ -4780,9 +4751,24 @@
         "consensus": "买入（40 位分析师）",
         "nextEarnings": "2027-02-09（预计）",
         "nextEarningsSource": "Yahoo Finance",
-        "asOf": "Yahoo Finance 自动更新于 2027-01-02 05:22 UTC+8"
+        "asOf": "Yahoo Finance 自动更新于 2027-01-02 10:10 UTC+8"
       },
       "news": [
+        {
+          "date": "2027-01-01",
+          "cat": "业务",
+          "title": "Hochul gives OpenAI, Google and Musk’s SpaceX 72 hours to report AI disasters—but most of the law’s triggers require the damage to be done first",
+          "summary": "Anthropic, Google, Meta, Microsoft, OpenAI and SpaceX are on New York’s new AI registry. Their individual incident reports won’t be made public.",
+          "source": "Fortune",
+          "url": "https://finance.yahoo.com/technology/ai/articles/hochul-gives-openai-google-musk-223700172.html",
+          "auto": true,
+          "translationMeta": {
+            "lastError": "google:rate_limited_skip; mymemory:rate_limited_skip | summary:google:rate_limited_skip; mymemory:rate_limited_skip",
+            "srcHash": "2fc40bee2eb1",
+            "verified": false,
+            "updatedAt": "2027-01-02T02:10:13Z"
+          }
+        },
         {
           "date": "2027-01-01",
           "cat": "业务",
@@ -5024,28 +5010,6 @@
             "updatedAt": "2027-01-01T02:05:31Z",
             "failCount": 0
           }
-        },
-        {
-          "date": "2026-12-31",
-          "cat": "市场",
-          "title": "Millions of Kids Just Got 2 Free Shares of SpaceX. Here's What Parents Should Do Next.",
-          "summary": "A surprise stock gift could be most valuable as a nudge to start investing for the long haul.",
-          "source": "Motley Fool",
-          "url": "https://www.fool.com/investing/2026/12/31/millions-of-kids-just-got-2-free-shares-of-spacex-here-s-what-parents-should-do-next/",
-          "auto": true,
-          "translationMeta": {
-            "srcHash": "108a4f8df0e3",
-            "verified": true,
-            "updatedAt": "2027-01-01T02:05:37Z",
-            "crossChecked": true,
-            "engines": [
-              "google",
-              "mymemory"
-            ],
-            "failCount": 0
-          },
-          "titleZh": "数百万孩子刚刚免费获得 2 股 SpaceX 股票。这是父母接下来应该做的。",
-          "summaryZh": "一份令人惊喜的股票礼物可能最有价值，可以推动你开始长期投资。"
         }
       ],
       "source": "行情、估值与资讯：Yahoo Finance；财报：SEC EDGAR XBRL / Yahoo Finance",
@@ -5054,25 +5018,25 @@
           "type": "行情与日K线",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/SPCX",
-          "updatedAt": "2027-01-02T05:21:29+08:00"
+          "updatedAt": "2027-01-02T10:10:11+08:00"
         },
         {
           "type": "估值与一致预期",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/SPCX",
-          "updatedAt": "2027-01-02T05:21:29+08:00"
+          "updatedAt": "2027-01-02T10:10:11+08:00"
         },
         {
           "type": "财报与财季截止日",
           "name": "SEC EDGAR XBRL / Yahoo Finance",
           "url": "https://www.sec.gov/edgar/browse/?CIK=0001181412",
-          "updatedAt": "2027-01-02T05:21:29+08:00"
+          "updatedAt": "2027-01-02T10:10:11+08:00"
         },
         {
           "type": "资讯",
           "name": "Yahoo Finance",
           "url": "https://finance.yahoo.com/quote/SPCX",
-          "updatedAt": "2027-01-02T05:21:29+08:00"
+          "updatedAt": "2027-01-02T10:10:11+08:00"
         }
       ],
       "stale": false,
@@ -5345,7 +5309,7 @@
     "quotes": {
       "name": "Yahoo Finance",
       "url": "https://finance.yahoo.com/",
-      "updatedAt": "2027-01-02T05:21:29+08:00"
+      "updatedAt": "2027-01-02T10:10:11+08:00"
     },
     "usFinancials": {
       "name": "SEC EDGAR XBRL",
@@ -5355,12 +5319,12 @@
     "krFinancials": {
       "name": "SK hynix Newsroom",
       "url": "https://news.skhynix.com/en/",
-      "updatedAt": "2027-01-02T05:21:29+08:00"
+      "updatedAt": "2027-01-02T10:10:11+08:00"
     },
     "news": {
       "name": "Yahoo Finance",
       "url": "https://finance.yahoo.com/",
-      "updatedAt": "2027-01-02T05:21:29+08:00"
+      "updatedAt": "2027-01-02T10:10:11+08:00"
     }
   }
 }

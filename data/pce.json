@@ -1,5 +1,5 @@
 {
- "updatedAt": "2027-01-01T21:19:15Z",
+ "updatedAt": "2027-01-02T02:10:30Z",
  "sourceUrl": "https://www.bea.gov/news/schedule",
  "schedule2026Url": "https://www.bea.gov/news/schedule/full",
  "schedule2027Url": "https://www.bea.gov/news/schedule/next-year",
@@ -25,7 +25,7 @@
   "2028": {
    "url": "https://www.bea.gov/news/schedule/next-year",
    "via": "internet_archive",
-   "archiveUrl": "https://web.archive.org/web/20270101211851/https://www.bea.gov/news/schedule/next-year",
+   "archiveUrl": "https://web.archive.org/web/20270102021006/https://www.bea.gov/news/schedule/next-year",
    "count": 12
   }
  },
