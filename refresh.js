@@ -9,6 +9,7 @@
   var LS_TOKEN = "stockdash_gh_pat_v1";
   var LS_TRACK = "stockdash_refresh_track_v1";
   var POLL_OPEN_MS = 9000, POLL_BG_MS = 20000, FIND_TIMEOUT_MS = 120000;
+  var API_TIMEOUT_MS = 12000, MAX_POLL_FAILS = 5, MAX_RUN_MS = 35 * 60 * 1000;
 
   var btn = document.getElementById("refresh-open");
   if (!btn) return;
@@ -43,6 +44,7 @@
   var notice = null;             // { kind: info|ok|warn|err, html }
   var jobs = null;
   var pollTimer = null, tickTimer = null, busy = false, trackSeq = 0;
+  var pollFails = 0;
   var liveBusy = false, liveMsg = null;
   var rerunWatch = null;         // 只重新部署：{ id, attempt, since }，等待重跑真正开始
   var tokenMsg = null;
@@ -53,7 +55,19 @@
   function safeUrl(u) { return window.StockDash && window.StockDash.safeUrl ? window.StockDash.safeUrl(u) : (/^https?:\/\//i.test(String(u || "")) ? String(u) : "#"); }
   function getToken() { try { return (localStorage.getItem(LS_TOKEN) || "").trim(); } catch (e) { return ""; } }
   function setToken(t) { try { if (t) localStorage.setItem(LS_TOKEN, t); else localStorage.removeItem(LS_TOKEN); return true; } catch (e) { return false; } }
-  function saveTrack() { try { if (track) localStorage.setItem(LS_TRACK, JSON.stringify({ id: track.id || null, dispatchedAt: track.dispatchedAt || null, scope: track.scope || null, prevMaxRunId: track.prevMaxRunId || null })); else localStorage.removeItem(LS_TRACK); } catch (e) {} }
+  function emitRefreshState() {
+    try {
+      if (typeof CustomEvent === "function" && document && typeof document.dispatchEvent === "function") {
+        document.dispatchEvent(new CustomEvent("stockdash:refreshstate", {
+          detail: { source: "center", phase: phase, scope: track ? activeScope() : null, runId: track ? track.id : null }
+        }));
+      }
+    } catch (e) {}
+  }
+  function saveTrack() {
+    try { if (track) localStorage.setItem(LS_TRACK, JSON.stringify({ id: track.id || null, dispatchedAt: track.dispatchedAt || null, scope: track.scope || null, prevMaxRunId: track.prevMaxRunId || null })); else localStorage.removeItem(LS_TRACK); } catch (e) {}
+    emitRefreshState();
+  }
   function loadTrack() { try { var o = JSON.parse(localStorage.getItem(LS_TRACK) || "null"); return o && (o.id || o.dispatchedAt) ? o : null; } catch (e) { return null; } }
   function fmtBj(iso) {
     if (!iso) return "—";
@@ -82,21 +96,36 @@
     if (auth && t) h["Authorization"] = "Bearer " + t;
     return h;
   }
+  function fetchWithTimeout(url, init, timeoutMs) {
+    var ms = typeof timeoutMs === "number" && timeoutMs > 0 ? timeoutMs : API_TIMEOUT_MS;
+    var reqInit = Object.assign({}, init || {});
+    var ctrl = typeof AbortController === "function" ? new AbortController() : null;
+    var timer = null;
+    if (ctrl) reqInit.signal = ctrl.signal;
+    function clear() { if (timer) { clearTimeout(timer); timer = null; } }
+    var timeoutP = new Promise(function (_, rej) {
+      timer = setTimeout(function () {
+        if (ctrl) ctrl.abort();
+        rej(new Error("请求超时（" + Math.round(ms / 1000) + " 秒）"));
+      }, ms);
+    });
+    return Promise.race([fetch(url, reqInit), timeoutP]).then(function (r) { clear(); return r; }, function (e) { clear(); throw e; });
+  }
   function api(path, opts) {
     opts = opts || {};
     var init = { method: opts.method || "GET", headers: headers(opts.auth !== false), cache: "no-store", mode: "cors" };
     if (opts.body) { init.body = JSON.stringify(opts.body); init.headers["Content-Type"] = "application/json"; }
-    return fetch(API + path, init).then(function (r) {
+    return fetchWithTimeout(API + path, init, opts.timeoutMs || API_TIMEOUT_MS).then(function (r) {
       return r.text().then(function (txt) {
         var data = null;
         try { data = txt ? JSON.parse(txt) : null; } catch (e) {}
-        return { status: r.status, ok: r.ok, data: data, remaining: r.headers.get("x-ratelimit-remaining") };
+        return { status: r.status, ok: r.ok, data: data, remaining: r.headers && r.headers.get ? r.headers.get("x-ratelimit-remaining") : null };
       });
     });
   }
   function errText(res, action) {
     var msg = res && res.data && res.data.message ? String(res.data.message) : "";
-    if (!res || res.status === 0) return "网络请求失败，请检查网络连接后重试。";
+    if (!res || res.status === 0) return "网络请求失败或超时，请检查网络连接后重试。";
     if (res.status === 401) return "GitHub 返回 401：Token 无效或已过期，请重新生成并保存 Token。";
     if (res.status === 403) {
       if (/rate limit/i.test(msg) || res.remaining === "0") return "GitHub 返回 403：接口请求次数已达上限，请稍后再试" + (getToken() ? "。" : "（保存 Token 可提高上限）。");
@@ -116,12 +145,19 @@
       latestRun = runs[0] || null;
       return { ok: true, error: "", runs: runs, status: res.status };
     }, function () {
-      latestErr = "网络请求失败，暂时无法读取 GitHub Actions 运行状态。";
+      latestErr = "网络请求失败或超时，暂时无法读取 GitHub Actions 运行状态。";
       return { ok: false, error: latestErr, runs: null, status: 0 };
     });
   }
+  function fetchRunRes(id) {
+    return api("/actions/runs/" + id).then(function (res) {
+      return res;
+    }, function () {
+      return { status: 0, ok: false, data: null, remaining: null };
+    });
+  }
   function fetchRun(id) {
-    return api("/actions/runs/" + id).then(function (res) { return res.ok ? res.data : null; }, function () { return null; });
+    return fetchRunRes(id).then(function (res) { return res && res.ok ? res.data : null; });
   }
   function fetchJobs(id) {
     return api("/actions/runs/" + id + "/jobs?per_page=20").then(function (res) { return res.ok ? (res.data && res.data.jobs) || [] : null; }, function () { return null; });
@@ -130,6 +166,18 @@
   // ------------------------------------------------------------ polling
   var polling = false;
   function stopPoll() { if (pollTimer) { clearTimeout(pollTimer); pollTimer = null; } }
+  function tripPollBreaker(kind, htmlMsg) {
+    stopPoll();
+    polling = false;
+    pollFails = 0;
+    phase = "idle";
+    track = null;
+    jobs = null;
+    rerunWatch = null;
+    notice = { kind: kind || "err", html: htmlMsg };
+    saveTrack();
+    renderAll();
+  }
   function schedulePoll(delayMs) {
     stopPoll();
     if (phase !== "finding" && phase !== "running") return;
@@ -146,15 +194,30 @@
       fetchLatest().then(function (r) {
         polling = false;
         if (phase !== "finding") return;
-        var runs = r && r.ok ? r.runs : [];
+        if (!r || !r.ok) {
+          var stCode = r ? r.status : 0;
+          if (stCode === 401 || stCode === 403 || stCode === 404) {
+            tripPollBreaker("err", "跟踪刷新进度中断：" + esc(r.error || errText(r, "读取运行记录")));
+            return;
+          }
+          pollFails++;
+          if (pollFails >= MAX_POLL_FAILS) {
+            tripPollBreaker("err", "连续 " + MAX_POLL_FAILS + " 次查询刷新任务失败（" + esc((r && r.error) || "网络异常") + "），已停止自动轮询。");
+            return;
+          }
+          renderAll(); schedulePoll();
+          return;
+        }
+        pollFails = 0;
+        var runs = r.runs || [];
         var minId = (track && track.prevMaxRunId) || 0;
         var since = track && track.dispatchedAt ? track.dispatchedAt - 60000 : 0;
         var isNew = function (x) {
           if (minId > 0) return Number(x.id) > minId;
           return new Date(x.created_at).getTime() >= since && x.status !== "completed";
         };
-        var found = (runs || []).filter(function (x) { return x.event === "workflow_dispatch" && isNew(x); })[0];
-        if (!found) found = (runs || []).filter(function (x) { return isActive(x) && isNew(x); })[0];
+        var found = runs.filter(function (x) { return x.event === "workflow_dispatch" && isNew(x); })[0];
+        if (!found) found = runs.filter(function (x) { return isActive(x) && isNew(x); })[0];
         if (found) {
           if (notice && notice.kind === "info") notice = null;
           track.id = found.id; track.run = found; saveTrack();
@@ -168,20 +231,42 @@
       return;
     }
     if (phase === "running" && track && track.id) {
+      var startedAt = track.run ? new Date(track.run.run_started_at || track.run.created_at).getTime() : (track.dispatchedAt || Date.now());
+      if (isFinite(startedAt) && Date.now() - startedAt > MAX_RUN_MS) {
+        tripPollBreaker("warn", '后台刷新跟踪已超过 35 分钟，已自动停止轮询。可<a href="' + WF_PAGE + '" target="_blank" rel="noopener noreferrer">前往 GitHub Actions 查看 ↗</a>或稍后点击「重新检查状态」。');
+        return;
+      }
       var mySeq = trackSeq;
       var runId = track.id;
       polling = true;
-      fetchRun(runId).then(function (run) {
+      fetchRunRes(runId).then(function (res) {
         if (mySeq !== trackSeq || phase !== "running" || !track || track.id !== runId) { polling = false; return; }
-        if (run && rerunWatch && rerunWatch.id === run.id && run.status === "completed" &&
+        if (!res || !res.ok || !res.data) {
+          polling = false;
+          var code = res ? res.status : 0;
+          if (code === 401 || code === 403 || code === 404) {
+            tripPollBreaker("err", "跟踪刷新进度中断：" + esc(errText(res, "查询刷新进度")));
+            return;
+          }
+          pollFails++;
+          if (pollFails >= MAX_POLL_FAILS) {
+            tripPollBreaker("err", "连续 " + MAX_POLL_FAILS + " 次查询刷新任务进度失败（" + esc(errText(res, "查询刷新进度")) + "），已停止轮询。");
+            return;
+          }
+          renderAll(); schedulePoll();
+          return;
+        }
+        pollFails = 0;
+        var run = res.data;
+        if (rerunWatch && rerunWatch.id === run.id && run.status === "completed" &&
             (run.run_attempt || 1) <= rerunWatch.attempt && Date.now() - rerunWatch.since < 90000) {
           // 重跑请求刚被接受，GitHub 可能还没把任务状态改回排队中：继续等待，不把上一次的失败当成结果
           polling = false;
           renderAll(); schedulePoll(); return;
         }
-        if (run) { track.run = run; if (latestRun && latestRun.id === run.id) latestRun = run; }
-        if (run && run.status === "completed") { polling = false; finish(run); return; }
-        if (run) rerunWatch = null;
+        track.run = run; if (latestRun && latestRun.id === run.id) latestRun = run;
+        if (run.status === "completed") { polling = false; finish(run); return; }
+        rerunWatch = null;
         return fetchJobs(runId).then(function (j) {
           polling = false;
           if (mySeq !== trackSeq || phase !== "running" || !track || track.id !== runId) return;
@@ -410,14 +495,14 @@
     if (!isValidTokenAscii(val)) { tokenMsg = { kind: "err", text: "Token 包含非法空白、换行或非 ASCII 字符，请重新从 GitHub 复制纯英文 Token。" }; renderToken(); return; }
     tokenMsg = { kind: "info", text: "正在测试连接…" }; renderToken();
     var h = { "Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28", "Authorization": "Bearer " + val };
-    fetch(API + "/actions/workflows/" + WF, { headers: h, cache: "no-store" }).then(function (r) {
+    fetchWithTimeout(API + "/actions/workflows/" + WF, { headers: h, cache: "no-store" }, API_TIMEOUT_MS).then(function (r) {
       if (r.ok) tokenMsg = { kind: "ok", text: "连接成功：Token 可以读取本仓库的 Actions。若触发刷新时提示权限不足，请确认已开启 Actions: Read and write。" };
       else if (r.status === 401) tokenMsg = { kind: "err", text: "401：Token 无效或已过期。" };
       else if (r.status === 403) tokenMsg = { kind: "err", text: "403：Token 权限不足或请求次数受限，请确认已开启 Actions 权限。" };
       else if (r.status === 404) tokenMsg = { kind: "err", text: "404：Token 无法访问本仓库的 Actions，请确认仓库访问范围与 Actions 权限。" };
       else tokenMsg = { kind: "err", text: "GitHub 返回 " + r.status + "。" };
       renderToken();
-    }, function () { tokenMsg = { kind: "err", text: "网络请求失败，无法测试连接。" }; renderToken(); });
+    }, function () { tokenMsg = { kind: "err", text: "网络请求失败或超时，无法测试连接。" }; renderToken(); });
   }
 
   // ------------------------------------------------------------ render
@@ -790,5 +875,22 @@
   document.addEventListener("stockdash:stalechecked", function () {
     if (modal && modal.querySelector("#rf-status")) renderStatus();
   });
+
+  document.addEventListener("stockdash:refreshstate", function (ev) {
+    var d = ev && ev.detail;
+    if (!d || d.source !== "macro") return;
+    if (d.phase === "done" && modal && !modal.hidden) {
+      fetchLatest().then(renderAll);
+    } else if ((d.phase === "running" || d.phase === "finding") && phase === "idle" && d.runId) {
+      fetchRun(d.runId).then(function (run) {
+        if (run && isActive(run) && phase === "idle") startTracking(run, d.scope);
+      });
+    }
+  });
+
+  window.StockRefreshCenter = {
+    getState: function () { return { phase: phase, busy: busy, pollFails: pollFails, track: track, notice: notice }; },
+    _api: api
+  };
 
 })();

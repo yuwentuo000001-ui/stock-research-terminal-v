@@ -353,6 +353,21 @@ html[data-theme="dark"] .mk-kr { color: #c4b5fd; background: rgba(167, 139, 250,
 .sec-item-meta { overflow-wrap: anywhere; }
 .sec-earn { display: inline-block; margin-left: 6px; font-size: 11px; border-radius: 4px; padding: 0 5px; background: var(--accent-soft); color: var(--accent); border: 1px solid var(--accent); }
 .sec-xbrl th:first-child, .sec-xbrl td:first-child { text-align: left; }
+.sec-yoy { font-size: 11px; line-height: 1.25; font-variant-numeric: tabular-nums; margin-top: 2px; color: var(--text-2); }
+.sec-yoy.up { color: var(--up); }
+.sec-yoy.down { color: var(--down); }
+.sec-xbrl-trend { margin: 6px 0 8px; padding: 8px 10px 6px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-2); }
+.sec-xbrl-legend { display: flex; align-items: center; gap: 12px; margin-bottom: 4px; flex-wrap: wrap; }
+.sec-xbrl-legend span { display: inline-flex; align-items: center; gap: 4px; }
+.sec-lg-rev, .sec-lg-ni { display: inline-block; width: 8px; height: 8px; border-radius: 2px; }
+.sec-lg-rev { background: var(--accent); opacity: 0.72; }
+.sec-lg-ni { background: var(--up); }
+.sec-xbrl-svg { display: block; width: 100%; max-width: 440px; height: 88px; }
+.sec-xbrl-axis { stroke: var(--border-strong); stroke-width: 1; }
+.sec-bar-rev { fill: var(--accent); opacity: 0.72; }
+.sec-bar-ni-pos { fill: var(--up); opacity: 0.88; }
+.sec-bar-ni-neg { fill: var(--down); opacity: 0.88; }
+.sec-xbrl-lbl { font-size: 9px; fill: var(--text-2); font-variant-numeric: tabular-nums; }
 
 /* 交互 K 线（原生绘制，零遮挡） */
 .kx-host { min-width: 0; display: flex; flex-direction: column; gap: 8px; }

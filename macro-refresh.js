@@ -11,7 +11,7 @@
   var LABELS = { fomc: "美联储 FOMC", nfp: "美国非农 NFP", cpi: "美国通胀 CPI", pce: "美国通胀 PCE" };
   var SRC = { fomc: "美联储官网", nfp: "美国劳工统计局 BLS", cpi: "美国劳工统计局 BLS", pce: "美国经济分析局 BEA" };
   var MODS = { fomc: "StockFomc", nfp: "StockNfp", cpi: "StockCpi", pce: "StockPce" };
-  var POLL_MS = 8000, FIND_TIMEOUT_MS = 120000;
+  var POLL_MS = 8000, FIND_TIMEOUT_MS = 120000, API_TIMEOUT_MS = 12000;
 
   // st: { scope, phase: dispatching|finding|running|reloading|done|failed|error, dispatchedAt, runId, run, jobs, before, attached, attachedScope, result, msg }
   var st = null;
@@ -22,12 +22,22 @@
   // [FIX-H8] 校验外部链接协议（仅允许 http/https），防止非安全 URL 拼入 href
   function safeUrl(u) { return window.StockDash && window.StockDash.safeUrl ? window.StockDash.safeUrl(u) : (/^https?:\/\//i.test(String(u || "")) ? String(u) : "#"); }
   function getToken() { try { return (localStorage.getItem(LS_TOKEN) || "").trim(); } catch (e) { return ""; } }
+  function emitRefreshState() {
+    try {
+      if (typeof CustomEvent === "function" && document && typeof document.dispatchEvent === "function") {
+        document.dispatchEvent(new CustomEvent("stockdash:refreshstate", {
+          detail: { source: "macro", scope: st ? st.scope : null, phase: st ? st.phase : "idle", runId: st ? st.runId : null }
+        }));
+      }
+    } catch (e) {}
+  }
   function save() {
     try {
       if (st && (st.phase === "finding" || st.phase === "running" || st.phase === "dispatching")) {
         localStorage.setItem(LS_STATE, JSON.stringify({ scope: st.scope, phase: st.phase, dispatchedAt: st.dispatchedAt, prevMaxRunId: st.prevMaxRunId || 0, runId: st.runId, before: st.before, attached: st.attached, attachedScope: st.attachedScope }));
       } else localStorage.removeItem(LS_STATE);
     } catch (e) {}
+    emitRefreshState();
   }
   function fmtBj(iso) {
     if (!iso) return "—";
@@ -72,20 +82,52 @@
     var t = getToken(); if (t) h["Authorization"] = "Bearer " + t;
     return h;
   }
+  function fetchWithTimeout(url, init, timeoutMs) {
+    var ms = typeof timeoutMs === "number" && timeoutMs > 0 ? timeoutMs : API_TIMEOUT_MS;
+    var reqInit = Object.assign({}, init || {});
+    if (window.AbortSignal && typeof window.AbortSignal.timeout === "function") {
+      reqInit.signal = window.AbortSignal.timeout(ms);
+      return fetch(url, reqInit);
+    }
+    var ctrl = typeof AbortController === "function" ? new AbortController() : null;
+    if (ctrl) reqInit.signal = ctrl.signal;
+    var timer = null, settled = false;
+    function clear() { settled = true; if (timer) { clearTimeout(timer); timer = null; } }
+    return new Promise(function (resolve, reject) {
+      Promise.resolve(fetch(url, reqInit)).then(function (r) {
+        if (settled) return;
+        clear();
+        resolve(r);
+      }, function (e) {
+        if (settled) return;
+        clear();
+        reject(e);
+      });
+      Promise.resolve().then(function () {}).then(function () {
+        if (settled) return;
+        timer = setTimeout(function () {
+          if (settled) return;
+          settled = true;
+          if (ctrl) ctrl.abort();
+          reject(new Error("请求超时（" + Math.round(ms / 1000) + " 秒）"));
+        }, ms);
+      });
+    });
+  }
   function api(path, opts) {
     opts = opts || {};
     var init = { method: opts.method || "GET", headers: headers(), cache: "no-store", mode: "cors" };
     if (opts.body) { init.body = JSON.stringify(opts.body); init.headers["Content-Type"] = "application/json"; }
-    return fetch(API + path, init).then(function (r) {
+    return fetchWithTimeout(API + path, init, opts.timeoutMs || API_TIMEOUT_MS).then(function (r) {
       return r.text().then(function (txt) {
         var data = null; try { data = txt ? JSON.parse(txt) : null; } catch (e) {}
-        return { status: r.status, ok: r.ok, data: data, remaining: r.headers.get("x-ratelimit-remaining") };
+        return { status: r.status, ok: r.ok, data: data, remaining: r.headers && r.headers.get ? r.headers.get("x-ratelimit-remaining") : null };
       });
     });
   }
   function errText(res) {
     var msg = res && res.data && res.data.message ? String(res.data.message) : "";
-    if (!res || res.status === 0) return "网络请求失败，请检查网络连接后重试。";
+    if (!res || res.status === 0) return "网络请求失败或超时，请检查网络连接后重试。";
     if (res.status === 401) return "GitHub 返回 401：Token 无效或已过期，请在「数据刷新中心」重新保存 Token。";
     if (res.status === 403) {
       if (/rate limit/i.test(msg) || res.remaining === "0") return "GitHub 返回 403：接口请求次数已达上限，请稍后再试。";
@@ -108,7 +150,7 @@
   function fetchJobs(id) { return api("/actions/runs/" + id + "/jobs?per_page=20").then(function (res) { return res.ok ? (res.data && res.data.jobs) || [] : null; }, function () { return null; }); }
 
   function fetchDataFile(scope) {
-    return fetch("data/" + scope + ".json?_r=" + Date.now(), { cache: "reload" }).then(function (r) {
+    return fetchWithTimeout("data/" + scope + ".json?_r=" + Date.now(), { cache: "reload" }, API_TIMEOUT_MS).then(function (r) {
       if (!r.ok) throw new Error("HTTP " + r.status);
       return r.json();
     });
@@ -476,4 +518,17 @@
     }
     render();
   })();
+
+  document.addEventListener("stockdash:refreshstate", function (ev) {
+    var d = ev && ev.detail;
+    if (!d || d.source !== "center") return;
+    if (d.phase === "done" && st && st.attached && st.runId && d.runId && st.runId === d.runId && st.phase === "running") {
+      poll();
+    }
+  });
+
+  window.StockMacroRefresh = {
+    getState: function () { return st ? Object.assign({}, st) : null; },
+    _fetchWithTimeout: fetchWithTimeout
+  };
 })();

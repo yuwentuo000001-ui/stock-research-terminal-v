@@ -203,6 +203,57 @@ class TestBackendP1(unittest.TestCase):
         self.assertTrue(update_cn_screener.is_financial_industry("证券Ⅱ"))
         self.assertFalse(update_cn_screener.is_financial_industry("电池"))
 
+    def test_build_status_includes_hk_screener_and_update_data_skips_unused_shards(self):
+        import json
+        import tempfile
+        from pathlib import Path
+        import update_data
+
+        keys = [k for k, _, _, _ in build_status.SOURCES]
+        self.assertIn("hk_screener", keys)
+
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            core_path = root / "sec_xbrl_core.json"
+            shard_dir = root / "sec_xbrl_shards"
+            shard_dir.mkdir()
+            core_path.write_text(
+                json.dumps({"tickers": {"NVDA": "0001045810"}, "ciks": {"0001045810": {"n": "NVIDIA"}}}),
+                encoding="utf-8",
+            )
+            (shard_dir / "A.json").write_text(
+                json.dumps({"tickers": {"AAPL": "0000320193"}, "ciks": {"0000320193": {"n": "Apple"}}}),
+                encoding="utf-8",
+            )
+            (shard_dir / "M.json").write_text(
+                json.dumps({"tickers": {"MSFT": "0000789019"}, "ciks": {"0000789019": {"n": "Microsoft"}}}),
+                encoding="utf-8",
+            )
+
+            loaded_paths = []
+            orig_load = update_data.load_json
+
+            def spy_load(p, default=None):
+                loaded_paths.append(Path(p).name)
+                return orig_load(p, default)
+
+            with mock.patch.object(update_data, "SEC_XBRL_CORE_PATH", core_path), \
+                 mock.patch.object(update_data, "SEC_XBRL_SHARD_DIR", shard_dir), \
+                 mock.patch.object(update_data, "load_json", side_effect=spy_load):
+                # 1. 追踪美股全部已在 core 中 + 港/A 股被忽略 -> 零分片读取
+                loaded_paths.clear()
+                res1 = update_data.load_sec_xbrl_for_tracked(["NVDA", "0700.HK", "600519.SS"])
+                self.assertEqual(loaded_paths, ["sec_xbrl_core.json"])
+                self.assertIn("0001045810", res1["ciks"])
+                self.assertNotIn("0000320193", res1["ciks"])
+
+                # 2. 缺失 AAPL 时仅补读 A.json，不扫描 M.json
+                loaded_paths.clear()
+                res2 = update_data.load_sec_xbrl_for_tracked(["NVDA", "AAPL"])
+                self.assertEqual(loaded_paths, ["sec_xbrl_core.json", "A.json"])
+                self.assertIn("0000320193", res2["ciks"])
+                self.assertNotIn("0000789019", res2["ciks"])
+
 
 if __name__ == "__main__":
     unittest.main()

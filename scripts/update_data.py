@@ -37,8 +37,13 @@ SEC_XBRL_CORE_PATH = ROOT / "data" / "sec_xbrl_core.json"
 SEC_XBRL_SHARD_DIR = ROOT / "data" / "sec_xbrl_shards"
 
 
-def load_sec_xbrl_for_tracked() -> dict:
-    """读取追踪美股的 SEC XBRL：优先核心包 data/sec_xbrl_core.json，再补充分片；兼容旧单体文件。"""
+def _is_non_us_ticker(ticker: str) -> bool:
+    u = str(ticker or "").strip().upper()
+    return any(u.endswith(suf) for suf in (".HK", ".SS", ".SZ", ".BJ", ".KS", ".KQ", ".T", ".TW", ".L"))
+
+
+def load_sec_xbrl_for_tracked(tracked_tickers=None) -> dict:
+    """读取追踪美股的 SEC XBRL：优先核心包 data/sec_xbrl_core.json，仅在有缺口时按首字母补读分片；兼容旧单体文件。"""
     doc = load_json(SEC_XBRL_CORE_PATH, None)
     if not isinstance(doc, dict):
         legacy = load_json(SEC_XBRL_PATH, None)
@@ -47,7 +52,27 @@ def load_sec_xbrl_for_tracked() -> dict:
         doc = {}
     ciks = dict(doc.get("ciks") or {})
     if SEC_XBRL_SHARD_DIR.is_dir():
-        for p in sorted(SEC_XBRL_SHARD_DIR.glob("*.json")):
+        shard_paths = None
+        if tracked_tickers is not None:
+            core_tickers = set()
+            for tk in (doc.get("tickers") or {}).keys():
+                core_tickers.add(str(tk).strip().upper())
+            for tk in (doc.get("coreTickers") or []):
+                core_tickers.add(str(tk).strip().upper())
+            need_keys = set()
+            for raw in tracked_tickers:
+                u = str(raw or "").strip().upper()
+                if not u or _is_non_us_ticker(u):
+                    continue
+                variants = (u, u.replace(".", "-"), u.replace("-", "."))
+                if any(v in core_tickers for v in variants):
+                    continue
+                ch = u[0]
+                need_keys.add(ch if "A" <= ch <= "Z" else "other")
+            shard_paths = [SEC_XBRL_SHARD_DIR / f"{k}.json" for k in sorted(need_keys) if (SEC_XBRL_SHARD_DIR / f"{k}.json").is_file()]
+        else:
+            shard_paths = sorted(SEC_XBRL_SHARD_DIR.glob("*.json"))
+        for p in shard_paths:
             d = load_json(p, {})
             for c, v in (d.get("ciks") or {}).items():
                 ciks.setdefault(c, v)
@@ -1022,7 +1047,7 @@ def main():
         return 1
     data = load_json(STOCKS_PATH, {"schemaVersion": 1, "stocks": []})
     by_ticker = {s.get("ticker"): s for s in data.get("stocks", [])}
-    sec_xbrl = load_sec_xbrl_for_tracked()
+    sec_xbrl = load_sec_xbrl_for_tracked([cfg.get("ticker") for cfg in watch if cfg.get("ticker")])
     sec_xbrl_ciks = sec_xbrl.get("ciks") or {}
     sec_filings_doc = load_json(ROOT / "data" / "sec_filings.json", {})
     sec_filings_ciks = (sec_filings_doc.get("ciks") if isinstance(sec_filings_doc, dict) else None) or {}

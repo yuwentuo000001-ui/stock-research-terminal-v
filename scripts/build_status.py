@@ -28,6 +28,7 @@ SOURCES = [
     ("earnings_archive", "data/earnings_archive.json", "财报档案", True),
     ("us_screener", "data/us_screener.json", "美股筛选", False),
     ("cn_screener", "data/cn_screener.json", "A股筛选", False),
+    ("hk_screener", "data/hk_screener.json", "港股筛选", False),
     ("universe", "data/universe.json", "搜索名单", False),
     ("sec_filings", "data/sec_filings.json", "SEC 公告快照", False),
 ]

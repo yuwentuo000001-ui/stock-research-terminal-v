@@ -119,6 +119,23 @@ class TestHkScreenerBuilder(unittest.TestCase):
         self.assertEqual(a["fcf"], 76213000000 - 126937000000)
         self.assertEqual(a["capexPartial"], 0)
 
+    def test_should_keep_existing_partial_data_guard(self):
+        prev = {"coveredCount": 2000, "fcfPositiveCount": 600, "fcfNegativeCount": 400}
+        # 覆盖数低于 500：无论有无错误均拒绝覆写
+        keep, _ = uhk.should_keep_existing(prev, {"rows": [0] * 499, "fcf_pos": 300, "fcf_neg": 200}, 0)
+        self.assertTrue(keep)
+        # 存在抓取错误且覆盖数骤降 > 20%：拒绝覆写
+        keep, reason = uhk.should_keep_existing(prev, {"rows": [0] * 1500, "fcf_pos": 500, "fcf_neg": 300}, 2)
+        self.assertTrue(keep)
+        self.assertIn("80%", reason)
+        # 存在抓取错误且 FCF 覆盖骤降 > 50%：拒绝覆写（防止 CapEx 分页失败导致 FCF 归零）
+        keep, reason = uhk.should_keep_existing(prev, {"rows": [0] * 1900, "fcf_pos": 200, "fcf_neg": 100}, 1)
+        self.assertTrue(keep)
+        self.assertIn("FCF", reason)
+        # 正常全量抓取：允许写盘
+        keep, _ = uhk.should_keep_existing(prev, {"rows": [0] * 1950, "fcf_pos": 580, "fcf_neg": 390}, 0)
+        self.assertFalse(keep)
+
 
 if __name__ == "__main__":
     unittest.main()

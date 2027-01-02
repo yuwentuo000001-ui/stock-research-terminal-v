@@ -15,10 +15,12 @@
   var LS_FINNHUB = "stockdash.finnhubKey.v1";
 
   var quotes = {};        // ticker -> {price, pct, prevClose, change, time, currency, key, source, realTime, tradeTs} | null
+  var quoteAt = {};       // ticker -> timestamp(ms)
   var extended = {};      // usTicker -> {type, label, price, change, pct, time, isoTime, volume, source, tradeTs} | null
   var extLastAt = {};     // usTicker -> timestamp(ms)
   var inflight = null;
   var extInflight = null;
+  var cnbcInflight = {};  // sortedSymbolsKey -> Promise
   var queuedTickers = [];
   var lastTickers = [];
   var lastAt = 0;
@@ -349,10 +351,13 @@
       if (u && isUsTicker(u) && syms.indexOf(u) < 0) syms.push(u);
     });
     if (!syms.length) return Promise.resolve({ regular: {}, extended: {} });
+    var inflightKey = syms.slice().sort().join("|");
+    if (cnbcInflight[inflightKey]) return cnbcInflight[inflightKey];
     var url = "https://quote.cnbc.com/quote-html-webservice/restQuote/symbolType/symbol?symbols=" +
       syms.map(encodeURIComponent).join("|") +
       "&requestMethod=itv&noform=1&partnerId=2&fund=1&exthrs=1&output=json&events=1";
-    return fetchJsonWithTimeout(url).then(function (json) {
+    var req = fetchJsonWithTimeout(url).then(function (json) {
+      delete cnbcInflight[inflightKey];
       var parsed = parseCnbcQuotes(json);
       var now = Date.now();
       syms.forEach(function (sym) {
@@ -372,9 +377,12 @@
       });
       return parsed;
     }, function () {
+      delete cnbcInflight[inflightKey];
       // CNBC 偶发超时或受限时静默降级，由腾讯常规盘兜底
       return { regular: {}, extended: {} };
     });
+    cnbcInflight[inflightKey] = req;
+    return req;
   }
 
   function rerenderIfOverview() {
@@ -458,6 +466,7 @@
           realTime: true,
           tradeTs: item.t
         };
+        quoteAt[sym] = Date.now();
         updated = true;
       }
       wsLastTradeAt = Math.max(wsLastTradeAt, item.t);
@@ -709,6 +718,7 @@
           }
           if (chosen) {
             quotes[tk] = chosen;
+            quoteAt[tk] = now;
             anyOk = true;
           } else if (!quotes[tk]) {
             quotes[tk] = null;
@@ -726,6 +736,52 @@
       }
     });
     return inflight;
+  }
+
+  // 将搜索/对比模块刚拉回的腾讯行情同步进共享缓存（不覆盖更新的 Finnhub 逐笔或 CNBC 实时报价）
+  function tickerFromTencentKey(k) {
+    var s = String(k || "");
+    if (s.indexOf("us") === 0) return s.slice(2).toUpperCase();
+    if (s.indexOf("hk") === 0) {
+      var hc = s.slice(2).replace(/^0+/, "") || "0";
+      while (hc.length < 4) hc = "0" + hc;
+      return hc + ".HK";
+    }
+    if (s.indexOf("sh") === 0) return s.slice(2) + ".SS";
+    if (s.indexOf("sz") === 0) return s.slice(2) + ".SZ";
+    if (s.indexOf("bj") === 0) return s.slice(2) + ".BJ";
+    return "";
+  }
+
+  function seedFromTencent(keyMap) {
+    if (!keyMap || typeof keyMap !== "object") return 0;
+    var now = Date.now();
+    var seeded = 0;
+    Object.keys(keyMap).forEach(function (k) {
+      var src = keyMap[k];
+      if (!src || !isFinite(src.price) || src.price <= 0) return;
+      var tk = tickerFromTencentKey(k);
+      if (!tk) return;
+      var existing = quotes[tk];
+      if (existing && (existing.source === "finnhub_ws" || (existing.source === "cnbc" && existing.realTime)) && quoteAt[tk] && (now - quoteAt[tk] < SLOW_REFRESH_MS)) {
+        return;
+      }
+      var isCn = k.indexOf("sh") === 0 || k.indexOf("sz") === 0 || k.indexOf("bj") === 0;
+      quotes[tk] = {
+        key: k,
+        price: src.price,
+        prevClose: isFinite(src.prevClose) ? src.prevClose : null,
+        pct: isFinite(src.pct) ? src.pct : null,
+        change: isFinite(src.change) ? src.change : null,
+        time: src.time || "",
+        currency: src.currency || (isCn ? "CNY" : (k.indexOf("hk") === 0 ? "HKD" : "USD")),
+        source: "tencent",
+        realTime: isCn
+      };
+      quoteAt[tk] = now;
+      seeded++;
+    });
+    return seeded;
   }
 
   // 由总览页/今日关注渲染时调用：tickers = 当前自选 + 持仓
@@ -822,6 +878,14 @@
     var q = quotes[String(ticker || "").toUpperCase()];
     return q || null;
   }
+  function getFresh(ticker, maxAgeMs) {
+    var tk = String(ticker || "").toUpperCase();
+    var q = quotes[tk];
+    if (!q) return null;
+    var at = quoteAt[tk] || lastAt || 0;
+    var ttl = typeof maxAgeMs === "number" && maxAgeMs > 0 ? maxAgeMs : currentIntervalMs();
+    return (Date.now() - at <= ttl) ? q : null;
+  }
   function getExtended(ticker) {
     var e = extended[String(ticker || "").toUpperCase()];
     return e || null;
@@ -880,7 +944,7 @@
     ensure: ensure, ensureExtended: ensureExtended, refresh: refresh, isLoading: isLoading, lastUpdatedAt: lastUpdatedAt,
     isFastMode: isFastMode, setFastMode: setFastMode, currentIntervalMs: currentIntervalMs, isActiveMarketSession: isActiveMarketSession,
     getFinnhubKey: getFinnhubKey, setFinnhubKey: setFinnhubKey, getWsState: getWsState,
-    get: get, getExtended: getExtended, isPending: isPending, describe: describe, statusOf: statusOf, keyOf: keyOf,
+    get: get, getFresh: getFresh, seedFromTencent: seedFromTencent, getExtended: getExtended, isPending: isPending, describe: describe, statusOf: statusOf, keyOf: keyOf,
     labelFor: labelFor, shortTagFor: shortTagFor,
     _parse: parseQuotes, _parseCnbc: parseCnbcQuotes, _parseExtended: parseCnbcExtended, _handleFinnhubTrades: handleFinnhubTrades
   };

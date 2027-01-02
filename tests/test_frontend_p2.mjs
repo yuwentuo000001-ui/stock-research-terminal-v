@@ -3569,5 +3569,412 @@ test("screener.js Direction 7: fixes fetchUsExt sort params, batch-add rank orde
   assert.deepEqual(Array.from(S.filteredRows(), (r) => r.sym), ["0700.HK"], "HK roe_15 filter should keep ROE >= 15% only");
 });
 
+test("livequote.js + search.js Direction 8: deduplicates concurrent CNBC/Tencent fetches, reuses TTL quotes, seeds StockLiveQuotes safely, and delegates fetchKline to StockKline.load", async () => {
+  const lqSrc = read("livequote.js");
+  const searchSrc = read("search.js");
+  const fetchCalls = [];
+  let resolveCnbc;
+  let resolveGt;
+  const gtPayload = new TextEncoder().encode(
+    'v_usAAPL="200~苹果~AAPL.OQ~235.50~230.00~231.00~50000000~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~2027-01-02 16:00:00~5.50~2.39~236.00~230.50~USD~0~0~1.2~34.2~0~0~0~0~35000~35500~0~6.88~240.00~164.00~0~48.5";'
+  );
+  const cnbcPayload = {
+    FormattedQuoteResult: {
+      FormattedQuote: {
+        symbol: "NVDA",
+        last: "150.25",
+        previous_day_closing: "145.00",
+        change: "5.25",
+        change_pct: "3.62",
+        realTime: "true",
+        curmktstatus: "POST_MKT",
+        currencyCode: "USD",
+        last_time: "2027-01-02T16:00:00.000-0500",
+        timeZone: "EST",
+        ExtendedMktQuote: {
+          type: "POST_MKT",
+          last: "151.10",
+          change: "0.85",
+          change_pct: "0.57",
+          last_timedate: "01-02 16:30 EST",
+          volume: "1.2M"
+        }
+      }
+    }
+  };
+
+  let klineLoadCalls = 0;
+  const stubEl = () => ({
+    innerHTML: "", hidden: false, style: {}, dataset: {}, value: "",
+    classList: { add() {}, remove() {}, toggle() {}, contains() { return false; } },
+    addEventListener() {}, setAttribute() {}, removeAttribute() {}, getAttribute() { return null; },
+    querySelector() { return null; }, querySelectorAll() { return []; }, appendChild() {}, focus() {}, blur() {}
+  });
+  const doc = {
+    hidden: false,
+    documentElement: stubEl(),
+    body: stubEl(),
+    getElementById: () => null,
+    querySelector: () => null,
+    querySelectorAll: () => [],
+    createElement: () => stubEl(),
+    addEventListener() {},
+    dispatchEvent() {}
+  };
+  const win = {
+    document: doc,
+    localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+    sessionStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+    StockDash: {
+      esc: (s) => String(s ?? ""),
+      state: { tab: "stocks", view: "NVDA", data: { stocks: [] }, stocks: [] },
+      findStock: () => null,
+      render() {},
+      refreshOverviewDom() {},
+      refreshStockQuoteDom() {}
+    },
+    StockDashHooks: {},
+    StockKline: {
+      load: async (stock, period) => {
+        klineLoadCalls++;
+        return {
+          bars: [
+            { d: "2026-12-30", o: 230, c: 232, h: 233, l: 229, v: 1000 },
+            { d: "2026-12-31", o: 232, c: 235.5, h: 236, l: 231, v: 1200 }
+          ],
+          period
+        };
+      }
+    },
+    TextDecoder,
+    AbortController,
+    setTimeout,
+    clearTimeout,
+    URL,
+    fetch: (url) => {
+      fetchCalls.push(String(url));
+      if (String(url).includes("quote.cnbc.com")) {
+        return new Promise((res) => {
+          resolveCnbc = () => res({ ok: true, status: 200, json: async () => cnbcPayload });
+        });
+      }
+      if (String(url).includes("qt.gtimg.cn/q=usAAPL")) {
+        return new Promise((res) => {
+          resolveGt = () => res({ ok: true, status: 200, arrayBuffer: async () => gtPayload.buffer });
+        });
+      }
+      const nvdaGt = new TextEncoder().encode(
+        'v_usNVDA="200~英伟达~NVDA.OQ~148.00~145.00~146.00~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~2027-01-02 16:00:00~3.00~2.07~149~145~USD";'
+      );
+      return Promise.resolve({ ok: true, status: 200, arrayBuffer: async () => nvdaGt.buffer });
+    }
+  };
+  win.window = win;
+  win.self = win;
+  const ctx = vm.createContext({ ...win, console, Date, Math, JSON, Object, Array, Number, String, Promise, RegExp, Error, Set, Map, isFinite, parseFloat, parseInt, encodeURIComponent, decodeURIComponent });
+  vm.runInContext(lqSrc, ctx);
+  vm.runInContext(searchSrc, ctx);
+
+  // 1. 并发调用 ensure(["NVDA"]) 与 ensureExtended(["NVDA"]) 时，CNBC 请求去重为 1 次
+  const pEnsure = win.StockLiveQuotes.refresh(["NVDA"]);
+  const pExt = win.StockLiveQuotes.ensureExtended(["NVDA"], true);
+  assert.equal(fetchCalls.filter((u) => u.includes("quote.cnbc.com")).length, 1, "concurrent CNBC requests for identical symbols should deduplicate to 1 fetch");
+  resolveCnbc();
+  await Promise.all([pEnsure, pExt]);
+  assert.equal(win.StockLiveQuotes.getFresh("NVDA", 60000).price, 150.25, "NVDA should keep CNBC realTime price");
+
+  // 2. search.js _fetchQuotes 并发去重 + TTL 复用 + 自动回填 StockLiveQuotes（且不覆盖已有 CNBC realTime）
+  const pQ1 = win.StockDashHooks._fetchQuotes(["usAAPL", "usAAPL"]);
+  const pQ2 = win.StockDashHooks._fetchQuotes(["usAAPL"]);
+  assert.equal(fetchCalls.filter((u) => u.includes("qt.gtimg.cn/q=usAAPL")).length, 1, "concurrent search fetchQuotes for same batch should coalesce");
+  resolveGt();
+  const [r1, r2] = await Promise.all([pQ1, pQ2]);
+  assert.equal(r1.usAAPL.price, 235.5);
+  assert.equal(r2.usAAPL.price, 235.5);
+  assert.equal(win.StockLiveQuotes.getFresh("AAPL", 60000).price, 235.5, "search.js fetchQuotes should seed StockLiveQuotes");
+
+  // 再次在 TTL 内调用 _fetchQuotes 不发新网络请求
+  const beforeCached = fetchCalls.length;
+  const rCached = await win.StockDashHooks._fetchQuotes(["usAAPL"]);
+  assert.equal(fetchCalls.length, beforeCached, "fresh search quote should be served from TTL cache without network fetch");
+  assert.equal(rCached.usAAPL.price, 235.5);
+
+  // seedFromTencent 不得覆盖更新的 CNBC realTime 报价
+  const seeded = win.StockLiveQuotes.seedFromTencent({ usNVDA: { price: 140.0, prevClose: 145.0, pct: -3.45, change: -5.0, time: "2027-01-02 16:00:00", currency: "USD" } });
+  assert.equal(seeded, 0, "seedFromTencent must not clobber fresh CNBC realTime quote");
+  assert.equal(win.StockLiveQuotes.get("NVDA").price, 150.25);
+
+  // 3. search.js _fetchKline 复用 window.StockKline.load，不重复发腾讯 K 线请求
+  const bars = await win.StockDashHooks._fetchKline({ symbol: "AAPL", market: "US", ex: "NASDAQ", currency: "USD", name: "Apple" }, r1.usAAPL, "day");
+  assert.equal(klineLoadCalls, 1, "search.js fetchKline should delegate to StockKline.load");
+  assert.equal(bars.length, 2);
+  assert.equal(fetchCalls.filter((u) => u.includes("ifzq.gtimg.cn")).length, 0, "should not make duplicate Tencent kline fetch when StockKline.load succeeds");
+});
+
+test("refresh.js + macro-refresh.js Direction 8: enforces fetch timeout, trips 401/5-fail circuit breakers in refresh.js, and emits cross-module refreshstate", async () => {
+  const rfSrc = read("refresh.js");
+  const mpSrc = read("macro-refresh.js");
+  const timers = [];
+  const dispatchedEvents = [];
+  const storage = new Map();
+  storage.set("stockdash_gh_pat_v1", "ghp_validtoken12345");
+  storage.set("stockdash_refresh_track_v1", JSON.stringify({ id: 77777, scope: "quick", dispatchedAt: Date.now() }));
+
+  let apiCalls = 0;
+  const fakeBtn = {
+    classList: { toggle() {}, add() {}, remove() {} },
+    setAttribute() {},
+    querySelector: () => ({ textContent: "" }),
+    addEventListener() {}
+  };
+  const listeners = new Map();
+  const doc = {
+    hidden: false,
+    documentElement: { classList: { add() {}, remove() {} } },
+    body: { appendChild() {} },
+    getElementById: (id) => (id === "refresh-open" ? fakeBtn : null),
+    querySelector: () => null,
+    addEventListener(ev, fn) {
+      if (!listeners.has(ev)) listeners.set(ev, []);
+      listeners.get(ev).push(fn);
+    },
+    dispatchEvent(ev) {
+      dispatchedEvents.push(ev);
+      (listeners.get(ev.type) || []).forEach((fn) => fn(ev));
+    }
+  };
+
+  const win = {
+    document: doc,
+    localStorage: {
+      getItem: (k) => (storage.has(k) ? storage.get(k) : null),
+      setItem: (k, v) => storage.set(k, String(v)),
+      removeItem: (k) => storage.delete(k)
+    },
+    CustomEvent: function (type, opts) { this.type = type; this.detail = opts && opts.detail; },
+    AbortController,
+    setTimeout: (fn, ms) => {
+      const id = timers.length + 1;
+      timers.push({ id, fn, ms, cleared: false });
+      return id;
+    },
+    clearTimeout: (id) => {
+      const t = timers.find((x) => x.id === id);
+      if (t) t.cleared = true;
+    },
+    setInterval: () => 1,
+    clearInterval() {},
+    fetch: (url) => {
+      apiCalls++;
+      if (String(url).includes("/runs?per_page=5")) {
+        return Promise.resolve({ ok: true, status: 200, headers: { get: () => "50" }, text: async () => JSON.stringify({ workflow_runs: [] }) });
+      }
+      if (apiCalls === 2) {
+        return Promise.resolve({ ok: true, status: 200, headers: { get: () => "49" }, text: async () => JSON.stringify({ id: 77777, status: "in_progress", created_at: new Date().toISOString() }) });
+      }
+      if (apiCalls === 3) {
+        return Promise.resolve({ ok: true, status: 200, headers: { get: () => "48" }, text: async () => JSON.stringify({ jobs: [] }) });
+      }
+      // 下一轮 poll 返回 401 -> 必须立即熔断并退出 running，不再调度新 poll
+      return Promise.resolve({ ok: false, status: 401, headers: { get: () => "0" }, text: async () => JSON.stringify({ message: "Bad credentials" }) });
+    }
+  };
+  win.window = win;
+  win.self = win;
+  const ctx = vm.createContext({ ...win, console, Date, Math, JSON, Object, Array, Number, String, Promise, RegExp, Error, isFinite });
+  vm.runInContext(rfSrc, ctx);
+  await new Promise((r) => setTimeout(r, 25));
+
+  assert.equal(win.StockRefreshCenter.getState().phase, "running", "init should resume tracking active run 77777");
+  const pollTimersBefore = timers.filter((t) => !t.cleared);
+  assert.equal(pollTimersBefore.length, 1, "should have 1 active poll timer");
+
+  // 触发下一轮轮询 -> 命中 401 熔断
+  pollTimersBefore[0].cleared = true;
+  pollTimersBefore[0].fn();
+  await new Promise((r) => setTimeout(r, 25));
+  const stAfter = win.StockRefreshCenter.getState();
+  assert.equal(stAfter.phase, "idle", "refresh.js must trip circuit breaker and return to idle on 401");
+  assert.ok(stAfter.notice && /401/.test(stAfter.notice.html), "notice should report 401 auth failure");
+  assert.equal(timers.filter((t) => !t.cleared).length, 0, "no active poll timer should remain after 401 circuit breaker");
+  assert.ok(dispatchedEvents.some((e) => e.type === "stockdash:refreshstate" && e.detail.source === "center"), "should emit stockdash:refreshstate event");
+
+  // 验证 api() 超时熔断（AbortController）
+  let aborted = false;
+  win.fetch = (_u, init) => new Promise((_res, rej) => {
+    if (init && init.signal) {
+      init.signal.addEventListener("abort", () => { aborted = true; rej(new Error("aborted")); });
+    }
+  });
+  // 使用真实短超时测试 macro-refresh.js _fetchWithTimeout 与 refresh.js _api
+  const realTimerCtx = vm.createContext({
+    window: {},
+    self: {},
+    document: { hidden: false, getElementById: () => null, addEventListener() {}, dispatchEvent() {} },
+    localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+    CustomEvent: function (type, opts) { this.type = type; this.detail = opts && opts.detail; },
+    AbortController,
+    setTimeout,
+    clearTimeout,
+    console, Date, Math, JSON, Object, Array, Number, String, Promise, RegExp, Error, isFinite,
+    fetch: (_u, init) => new Promise((_res, rej) => {
+      if (init && init.signal) {
+        init.signal.addEventListener("abort", () => { aborted = true; rej(new Error("aborted")); });
+      }
+    })
+  });
+  realTimerCtx.window = realTimerCtx;
+  realTimerCtx.self = realTimerCtx;
+  vm.runInContext(mpSrc, realTimerCtx);
+  await assert.rejects(() => realTimerCtx.StockMacroRefresh._fetchWithTimeout("https://api.github.com/slow", {}, 25), /超时|aborted/);
+  assert.equal(aborted, true, "macro-refresh fetchWithTimeout should abort hung fetch");
+});
+
+test("sec.js Direction 8: loads sec_filings.json lazily only on SEC failure, computes annual/quarterly XBRL YoY & net margin, and renders SVG trend chart", async () => {
+  const secSrc = read("sec.js");
+  const jsonUrls = [];
+  const box = {
+    isConnected: true,
+    innerHTML: "",
+    getAttribute: (k) => (k === "data-sec-ticker" ? "NVDA" : null)
+  };
+  let failSecDirect = false;
+  const docListeners = new Map();
+  const win = {
+    document: {
+      querySelectorAll: (sel) => (sel === ".sec-module[data-sec-ticker]" ? [box] : []),
+      addEventListener(ev, fn) {
+        if (!docListeners.has(ev)) docListeners.set(ev, []);
+        docListeners.get(ev).push(fn);
+      }
+    },
+    sessionStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+    StockDash: {
+      esc: (s) => String(s ?? ""),
+      state: { data: { updatedAt: "2027-01-01T00:00:00Z", stocks: [] } },
+      fetchJson: async (url) => {
+        jsonUrls.push(url);
+        if (url === "data/sec_xbrl_core.json") {
+          return {
+            updatedAt: "2027-01-01T00:00:00Z",
+            tickers: { NVDA: "0001045810" },
+            ciks: {
+              "0001045810": {
+                n: "NVIDIA CORP",
+                cur: "USD",
+                tax: "us-gaap",
+                q: [
+                  ["2026-10-25", "Q3", 35000000000, 19250000000, 0.78, 17600000000, 38500000000, "10-Q", "2026-11-20", 0],
+                  ["2026-07-26", "Q2", 30000000000, 16500000000, 0.67, 14500000000, 34800000000, "10-Q", "2026-08-28", 0],
+                  ["2025-10-26", "Q3", 25000000000, 12500000000, 0.50, 11000000000, 29000000000, "10-Q", "2025-11-20", 0]
+                ],
+                a: [
+                  ["2026-01-25", "FY", 130000000000, 72800000000, 2.94, 64000000000, 43000000000, "10-K", "2026-02-26", 0],
+                  ["2025-01-26", "FY", 100000000000, -5000000000, -0.20, 48000000000, 26000000000, "10-K", "2025-02-21", 0]
+                ]
+              }
+            }
+          };
+        }
+        if (url === "data/sec_filings.json") {
+          return { updatedAt: "2027-01-01T00:00:00Z", ciks: { "0001045810": { n: "NVIDIA CORP", f: [["10-Q", "2026-11-20", "2026-10-25", "0001045810-26-000100", "nvda.htm", "", "10-Q"]] } } };
+        }
+        throw new Error("unexpected " + url);
+      }
+    },
+    StockDashHooks: {},
+    AbortController,
+    setTimeout,
+    clearTimeout,
+    fetch: async () => {
+      if (failSecDirect) throw new Error("sec blocked");
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          name: "NVIDIA CORP",
+          filings: {
+            recent: {
+              form: ["10-Q"],
+              filingDate: ["2026-11-20"],
+              reportDate: ["2026-10-25"],
+              accessionNumber: ["0001045810-26-000100"],
+              primaryDocument: ["nvda.htm"],
+              items: [""],
+              primaryDocDescription: ["10-Q"]
+            }
+          }
+        })
+      };
+    }
+  };
+  win.window = win;
+  win.self = win;
+  const ctx = vm.createContext({ ...win, console, Date, Math, JSON, Object, Array, Number, String, Promise, RegExp, Error, isFinite, encodeURIComponent, parseInt });
+  vm.runInContext(secSrc, ctx);
+
+  // 1. 直连 SEC EDGAR 成功时，绝不提前下载 data/sec_filings.json
+  win.StockDashHooks.afterRender({}, {});
+  await new Promise((r) => setTimeout(r, 30));
+  assert.ok(!jsonUrls.includes("data/sec_filings.json"), "sec_filings.json must NOT be fetched when live SEC EDGAR succeeds");
+  assert.match(box.innerHTML, /实时直连 SEC EDGAR/);
+
+  // 2. XBRL 指标计算（季度同季同比、年度转盈保护与净利率）+ SVG 趋势图
+  const qMetrics = Array.from(win.StockSecXbrl.computeXbrlMetrics([
+    ["2026-10-25", "Q3", 35000000000, 19250000000],
+    ["2026-07-26", "Q2", 30000000000, 16500000000],
+    ["2025-10-26", "Q3", 25000000000, 12500000000]
+  ], "q"));
+  assert.equal(qMetrics[0].revYoY, 40.0, "Q3 YoY revenue growth should match same quarter prior year (+40.0%)");
+  assert.equal(qMetrics[0].niYoY, 54.0, "Q3 YoY net income growth should be +54.0%");
+  assert.equal(qMetrics[0].netMargin, 55.0, "Q3 net margin should be 55.0%");
+  assert.equal(qMetrics[1].revYoY, null, "Q2 without prior-year Q2 should have null YoY");
+
+  const aMetrics = Array.from(win.StockSecXbrl.computeXbrlMetrics([
+    ["2026-01-25", "FY", 130000000000, 72800000000],
+    ["2025-01-26", "FY", 100000000000, -5000000000]
+  ], "a"));
+  assert.equal(aMetrics[0].revYoY, 30.0);
+  assert.equal(aMetrics[0].niTurn, "转盈", "negative prior-year NI turning positive should label 转盈 instead of misleading %");
+  assert.equal(aMetrics[0].netMargin, 56.0);
+
+  // 切换到 XBRL 视图验证 SVG 趋势图与同比/净利率列渲染
+  (docListeners.get("click") || []).forEach((fn) => fn({
+    target: {
+      closest: (sel) => {
+        if (sel === "[data-sec-filter],[data-sec-refresh]") return { hasAttribute: (a) => a === "data-sec-filter", getAttribute: () => "xbrl", closest: () => box };
+        return null;
+      }
+    }
+  }));
+  assert.match(box.innerHTML, /sec-xbrl-svg/, "XBRL view should render inline SVG revenue/NI trend chart");
+  assert.match(box.innerHTML, /\+40\.0%/, "XBRL view should show quarterly YoY revenue growth");
+  assert.match(box.innerHTML, /转盈/, "XBRL view should show 转盈 badge when turning profitable");
+  assert.match(box.innerHTML, /55\.0%/, "XBRL view should show net margin column");
+
+  // 3. 当直连 SEC EDGAR 失败（刷新触发）时，才懒加载 data/sec_filings.json 兜底
+  failSecDirect = true;
+  (docListeners.get("click") || []).forEach((fn) => fn({
+    target: {
+      closest: (sel) => {
+        if (sel === "[data-sec-filter],[data-sec-refresh]") return { hasAttribute: (a) => a === "data-sec-filter", getAttribute: () => "all", closest: () => box };
+        return null;
+      }
+    }
+  }));
+  (docListeners.get("click") || []).forEach((fn) => fn({
+    target: {
+      closest: (sel) => {
+        if (sel === "[data-sec-filter],[data-sec-refresh]") return { hasAttribute: () => false, getAttribute: () => "0001045810", closest: () => box };
+        return null;
+      }
+    }
+  }));
+  await new Promise((r) => setTimeout(r, 30));
+  assert.ok(jsonUrls.includes("data/sec_filings.json"), "sec_filings.json should load lazily after direct SEC fetch fails");
+  assert.match(box.innerHTML, /静态快照缓存/);
+});
+
+
 
 
