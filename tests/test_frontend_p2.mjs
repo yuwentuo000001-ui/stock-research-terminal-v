@@ -2727,3 +2727,220 @@ test("today.js unifies sec.sub cache with own array, preserves Form 4 XSL URL, a
   assert.ok(appHost.innerHTML.includes("sec-f-13d") && appHost.innerHTML.includes("sec-f-13g"));
   assert.ok(!appHost.innerHTML.includes("sec-f-form4"), "ownership scope should filter out Form 4");
 });
+
+test("macro-calendar.js supports month grid view, keyword search, and watchlist/held-only earnings filter", async () => {
+  const ls = makeStorage();
+  const clickListeners = [];
+  const appHost = { innerHTML: "" };
+  const doc = {
+    addEventListener(ev, fn) { if (ev === "click") clickListeners.push(fn); },
+    querySelector(sel) { return sel === "#app" ? appHost : null; },
+    getElementById() { return null; }
+  };
+  const win = {
+    StockDash: {
+      state: { tab: "calendar", data: null },
+      watchlist: { isInWatchlist: (tk) => tk === "NVDA" },
+      fetchJson: async (p) => {
+        if (p === "data/fomc.json") {
+          return {
+            updatedAt: "2027-01-01T00:00:00Z",
+            meetings: [{
+              id: "fomc-20270127", year: 2027, monthLabel: "1 月", decisionDate: "2027-01-27",
+              status: "scheduled", sep: false,
+              beijing: { beijingDate: "2027-01-28", beijingTime: "03:00", beijingIso: "2027-01-28T03:00:00+08:00" }
+            }]
+          };
+        }
+        if (p === "data/stocks.json") {
+          return {
+            updatedAt: "2027-01-01T00:00:00Z",
+            stocks: [
+              { ticker: "NVDA", name: "英伟达", valuation: { nextEarnings: "2027-01-20（预计）" } },
+              { ticker: "INTC", name: "英特尔", valuation: { nextEarnings: "2027-01-22（预计）" } }
+            ]
+          };
+        }
+        return { updatedAt: "2027-01-01T00:00:00Z", releases: [] };
+      }
+    },
+    StockPortfolio: { getAll: () => ({}) },
+    StockDashHooks: {}
+  };
+  const ctx = vm.createContext({
+    window: win,
+    document: doc,
+    localStorage: ls,
+    console,
+    Date,
+    Math,
+    Number,
+    String,
+    Array,
+    Object,
+    RegExp,
+    JSON,
+    Promise,
+    Intl,
+    isFinite,
+    encodeURIComponent,
+    setTimeout,
+    clearTimeout,
+    setInterval: () => 1,
+    clearInterval() {}
+  });
+  vm.runInContext(read("macro-calendar.js"), ctx);
+  const MC = win.StockMacroCalendar;
+  assert.ok(MC && typeof MC.buildMonthGrid === "function" && typeof MC.filterEvents === "function");
+
+  await MC.loadAll();
+  MC.mount(appHost);
+
+  // 1. buildMonthGrid：2027-01-01 为周五 -> 周一开头前置 4 格（2026-12-28..31），共 35 格
+  const grid = MC.buildMonthGrid("2027-01", [
+    { id: "e1", type: "FOMC", beijingDate: "2027-01-28", ts: Date.parse("2027-01-28T03:00:00+08:00") },
+    { id: "e2", type: "EARNINGS", beijingDate: "2027-01-20", ts: Date.parse("2027-01-20T00:00:00+08:00") }
+  ], "2027-01-02");
+  assert.equal(grid.cells.length, 35);
+  assert.equal(grid.cells[0].ymd, "2026-12-28");
+  assert.equal(grid.cells[0].inMonth, false);
+  assert.equal(grid.monthEventCount, 2);
+  assert.equal(grid.cells.find((c) => c.ymd === "2027-01-02").isToday, true);
+  assert.equal(grid.cells.find((c) => c.ymd === "2027-01-28").events.length, 1);
+
+  // 2. filterEvents：仅自选财报过滤掉非自选 INTC，保留 NVDA 与宏观 FOMC；关键词检索有效
+  const sampleEvs = [
+    { id: "f1", type: "FOMC", year: 2027, title: "美联储 2027年1月 FOMC 议息会议", published: false, metrics: [] },
+    { id: "e1", type: "EARNINGS", year: 2027, ticker: "NVDA", stockName: "英伟达", title: "英伟达 (NVDA) 预计财报日", published: false, metrics: [] },
+    { id: "e2", type: "EARNINGS", year: 2027, ticker: "INTC", stockName: "英特尔", title: "英特尔 (INTC) 预计财报日", published: false, metrics: [] }
+  ];
+  const wlFiltered = MC.filterEvents(sampleEvs, { onlyWatchEarn: true });
+  assert.deepEqual(wlFiltered.map((x) => x.id), ["f1", "e1"]);
+  const qFiltered = MC.filterEvents(sampleEvs, { query: "nvda" });
+  assert.deepEqual(qFiltered.map((x) => x.id), ["e1"]);
+
+  // 3. 点击切换月历网格视图并验证 DOM 渲染
+  clickListeners.forEach((fn) => fn({
+    target: {
+      closest(sel) {
+        if (sel === "[data-mc-view]") return { getAttribute: () => "grid" };
+        return null;
+      }
+    }
+  }));
+  assert.equal(MC.getState().ui.viewMode, "grid");
+  assert.ok(appHost.innerHTML.includes("mc-cal-grid") && appHost.innerHTML.includes("mc-cal-ev"));
+});
+
+test("backup.js exports all local modules without secrets, parses with validation, and restores in replace/merge modes", () => {
+  const ls = makeStorage();
+  // 写入敏感凭据（绝不可出现在导出 JSON 中）
+  ls.setItem("stockdash_gh_pat_v1", "ghp_SUPER_SECRET_TOKEN");
+  ls.setItem("stockdash.finnhubKey.v1", "finnhub_SECRET_KEY");
+  // 写入全量业务数据
+  ls.setItem("stockdash.watchlist.v1", JSON.stringify({ version: 1, order: ["NVDA", "0700.HK"], custom: { "0700.HK": { symbol: "0700.HK", zh: "腾讯控股", market: "HK" } } }));
+  ls.setItem("stockdash.compare.v1", JSON.stringify({ tickers: ["NVDA", "AMD"], range: "6M" }));
+  ls.setItem("stockdash.screener.cards.v1", JSON.stringify([{ id: "c1", ticker: "AAPL" }]));
+  ls.setItem("stockdash.today.prefs.v1", JSON.stringify({ movePct: 2, days: 14, secScope: "insider" }));
+  ls.setItem("stockdash.klinePref", JSON.stringify({ tf: "week" }));
+  ls.setItem("stockdash.theme", "dark");
+  ls.setItem("stockdash.macroCal.fold.v1", JSON.stringify({ viewMode: "grid", onlyWatchEarn: true }));
+
+  const importedPortfolio = [];
+  const importedNotes = [];
+  const bodyChildren = [];
+  const doc = {
+    activeElement: null,
+    documentElement: {
+      attrs: {},
+      setAttribute(k, v) { this.attrs[k] = v; },
+      classList: { add() {}, remove() {} }
+    },
+    body: { appendChild(el) { bodyChildren.push(el); }, removeChild() {} },
+    createElement(tag) {
+      return {
+        tagName: tag.toUpperCase(),
+        className: "",
+        id: "",
+        hidden: true,
+        innerHTML: "",
+        addEventListener() {},
+        querySelector() { return null; }
+      };
+    },
+    addEventListener() {},
+    querySelector() { return null; }
+  };
+  const win = {
+    StockDash: {
+      bjToday: () => "2027-01-02",
+      render() {}
+    },
+    StockPortfolio: {
+      exportData: () => ({ NVDA: { ticker: "NVDA", shares: 10, avgCost: 120, trades: [{ side: "buy", shares: 10, price: 120 }] } }),
+      exportMeta: () => ({ baseCur: "USD", cash: { USD: 5000 }, snaps: [{ date: "2027-01-02", nav: 6500 }] }),
+      importData: (d, mode) => { importedPortfolio.push({ d, mode }); return { ok: true, count: Object.keys(d).length }; },
+      importMeta: () => true
+    },
+    StockNotes: {
+      exportData: () => ({ NVDA: { stance: "bull", targetPrice: 200 } }),
+      importData: (d, mode) => { importedNotes.push({ d, mode }); return { ok: true, count: Object.keys(d).length }; }
+    }
+  };
+  const ctx = vm.createContext({
+    window: win,
+    document: doc,
+    localStorage: ls,
+    console,
+    Date,
+    Math,
+    Number,
+    String,
+    Array,
+    Object,
+    RegExp,
+    JSON,
+    Promise,
+    isFinite,
+    setTimeout,
+    clearTimeout
+  });
+  vm.runInContext(read("backup.js"), ctx);
+  const B = win.StockBackup;
+  assert.ok(B && typeof B.collectBackup === "function");
+
+  // 1. 导出备份：包含 8 个活跃模块，且绝不包含任何敏感密钥
+  const docOut = B.collectBackup();
+  const serialized = JSON.stringify(docOut);
+  assert.equal(docOut.schema, B.SCHEMA);
+  assert.ok(!serialized.includes("ghp_SUPER_SECRET_TOKEN"), "must NEVER export GitHub PAT");
+  assert.ok(!serialized.includes("finnhub_SECRET_KEY"), "must NEVER export Finnhub API Key");
+  const sum = B.summarizeBackup(docOut);
+  assert.equal(sum.activeCount, 8);
+  assert.ok(sum.modules.portfolio.text.includes("1 只持仓") && sum.modules.portfolio.text.includes("1 天净值快照"));
+
+  // 2. 校验非法 JSON 报错 + 合法 JSON 解析
+  assert.equal(B.parseBackupJson("{bad").ok, false);
+  assert.equal(B.parseBackupJson(JSON.stringify({ foo: 1 })).ok, false);
+  const parsed = B.parseBackupJson(serialized);
+  assert.equal(parsed.ok, true);
+  assert.equal(parsed.summary.activeCount, 8);
+
+  // 3. 合并模式恢复：保留现有标的与筛选卡并去重追加
+  ls.setItem("stockdash.watchlist.v1", JSON.stringify({ version: 1, order: ["TSLA"], custom: {} }));
+  ls.setItem("stockdash.screener.cards.v1", JSON.stringify([{ id: "c0", ticker: "MSFT" }]));
+  const res = B.applyBackup(parsed.data, { mode: "merge", selected: ["watchlist", "portfolio", "notes", "screenerCards", "layoutPrefs"] });
+  assert.equal(res.ok, true);
+  const mergedWl = JSON.parse(ls.getItem("stockdash.watchlist.v1"));
+  assert.deepEqual(mergedWl.order, ["TSLA", "NVDA", "0700.HK"]);
+  const mergedCards = JSON.parse(ls.getItem("stockdash.screener.cards.v1"));
+  assert.equal(mergedCards.length, 2);
+  assert.equal(importedPortfolio[0].mode, "merge");
+  assert.equal(importedNotes[0].mode, "merge");
+  assert.equal(doc.documentElement.attrs["data-theme"], "dark");
+
+  // 4. 打开备份中心弹窗渲染完整面板
+  B.openModal();
+  assert.equal(bodyChildren.length, 1);
+  assert.ok(bodyChildren[0].innerHTML.includes("全量本地数据备份中心") && bodyChildren[0].innerHTML.includes("已自动排除 GitHub Token 与 Finnhub API Key"));
+});
