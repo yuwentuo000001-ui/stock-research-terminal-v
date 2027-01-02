@@ -33,7 +33,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
-from _common import atomic_write_json, http_get_bytes  # noqa: E402
+from _common import atomic_write_json, http_get_bytes, read_json  # noqa: E402
 
 DATA = os.path.join(ROOT, "data")
 UNIVERSE_PATH = os.path.join(DATA, "universe.json")
@@ -396,6 +396,28 @@ def build_hk_rows(hk_items, main_rows, capex_rows, org_rows):
     }
 
 
+def should_keep_existing(prev_doc, built, fetch_errors):
+    """上游分页故障保护：防止半残覆盖率或缺失 CapEx 数据覆写现有港股筛选索引。"""
+    rows_out = built.get("rows") or []
+    if len(rows_out) < 500:
+        return True, f"covered HK companies too few ({len(rows_out)}, errors={fetch_errors})"
+    if isinstance(prev_doc, dict) and fetch_errors > 0:
+        prev_covered = int(prev_doc.get("coveredCount") or 0)
+        if prev_covered >= 500 and len(rows_out) < int(prev_covered * 0.8):
+            return (
+                True,
+                f"coverage dropped sharply ({len(rows_out)} < 80% of prev {prev_covered}, errors={fetch_errors})",
+            )
+        prev_fcf = int(prev_doc.get("fcfPositiveCount") or 0) + int(prev_doc.get("fcfNegativeCount") or 0)
+        cur_fcf = int(built.get("fcf_pos") or 0) + int(built.get("fcf_neg") or 0)
+        if prev_fcf >= 200 and cur_fcf < int(prev_fcf * 0.5):
+            return (
+                True,
+                f"FCF coverage dropped sharply ({cur_fcf} < 50% of prev {prev_fcf}, errors={fetch_errors})",
+            )
+    return False, ""
+
+
 def build():
     global FETCH_ERRORS
     FETCH_ERRORS = 0
@@ -460,8 +482,10 @@ def build():
     built = build_hk_rows(hk_items, main_rows, capex_rows, org_rows)
     rows_out = built["rows"]
 
-    if len(rows_out) < 500:
-        log(f"Covered HK companies too few ({len(rows_out)}, errors={FETCH_ERRORS}); keeping existing hk_screener.json.")
+    prev_doc = read_json(OUT_PATH, None) if os.path.exists(OUT_PATH) else None
+    keep_old, keep_reason = should_keep_existing(prev_doc, built, FETCH_ERRORS)
+    if keep_old:
+        log(f"Keeping existing hk_screener.json: {keep_reason}.")
         return 0 if os.path.exists(OUT_PATH) else 1
 
     payload = {
@@ -482,7 +506,7 @@ def build():
         "rows": rows_out,
     }
 
-    atomic_write_json(OUT_PATH, payload)
+    atomic_write_json(OUT_PATH, payload, separators=(",", ":"))
     size_kb = os.path.getsize(OUT_PATH) / 1024.0
     log(
         f"Wrote {OUT_PATH}: {len(rows_out)}/{len(hk_items)} HK companies "

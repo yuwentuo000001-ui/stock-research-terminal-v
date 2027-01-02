@@ -418,12 +418,105 @@
     if (typeof v !== "number" || !isFinite(v)) return "—";
     return (v < 0 ? "−" : "") + Math.abs(v).toFixed(2);
   }
+  function parseIsoDayMs(s) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(s || ""));
+    if (!m) return NaN;
+    return Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  }
+  function computeXbrlMetrics(rows, kind) {
+    var list = Array.isArray(rows) ? rows : [];
+    var times = list.map(function (r) { return parseIsoDayMs(r && r[0]); });
+    var minDays = kind === "a" ? 320 : 330;
+    var maxDays = kind === "a" ? 410 : 400;
+    return list.map(function (r, idx) {
+      var rev = r && typeof r[2] === "number" && isFinite(r[2]) ? r[2] : null;
+      var ni = r && typeof r[3] === "number" && isFinite(r[3]) ? r[3] : null;
+      var netMargin = (rev !== null && rev > 0 && ni !== null) ? Math.round((ni / rev) * 1000) / 10 : null;
+      var prev = null;
+      var t0 = times[idx];
+      if (isFinite(t0)) {
+        for (var j = idx + 1; j < list.length; j++) {
+          var t1 = times[j];
+          if (!isFinite(t1)) continue;
+          var diffDays = (t0 - t1) / 86400000;
+          if (diffDays >= minDays && diffDays <= maxDays) { prev = list[j]; break; }
+        }
+      } else if (kind === "a" && idx + 1 < list.length) {
+        prev = list[idx + 1];
+      }
+      var revYoY = null;
+      if (prev && rev !== null && typeof prev[2] === "number" && isFinite(prev[2]) && prev[2] > 0) {
+        revYoY = Math.round(((rev - prev[2]) / prev[2]) * 1000) / 10;
+      }
+      var niYoY = null, niTurn = null;
+      if (prev && ni !== null && typeof prev[3] === "number" && isFinite(prev[3])) {
+        var pni = prev[3];
+        if (pni <= 0 && ni > 0) niTurn = "转盈";
+        else if (pni > 0 && ni < 0) niTurn = "转亏";
+        else if (pni > 0) niYoY = Math.round(((ni - pni) / pni) * 1000) / 10;
+      }
+      return { revYoY: revYoY, niYoY: niYoY, niTurn: niTurn, netMargin: netMargin };
+    });
+  }
+  function yoyHtml(val, turnLabel) {
+    if (turnLabel) return '<div class="sec-yoy ' + (turnLabel === "转盈" ? "up" : "down") + '">' + esc(turnLabel) + "</div>";
+    if (typeof val !== "number" || !isFinite(val)) return "";
+    var c = val > 0 ? "up" : val < 0 ? "down" : "";
+    return '<div class="sec-yoy ' + c + '">' + (val > 0 ? "+" : val < 0 ? "−" : "") + Math.abs(val).toFixed(1) + "%</div>";
+  }
+  function renderXbrlTrendSvg(rows, cur) {
+    var pts = (rows || []).slice(0, 8).filter(function (r) {
+      return r && ((typeof r[2] === "number" && isFinite(r[2])) || (typeof r[3] === "number" && isFinite(r[3])));
+    }).reverse();
+    if (pts.length < 2) return "";
+    var maxPos = 0, maxNeg = 0;
+    pts.forEach(function (r) {
+      var rev = typeof r[2] === "number" && isFinite(r[2]) ? r[2] : 0;
+      var ni = typeof r[3] === "number" && isFinite(r[3]) ? r[3] : 0;
+      if (rev > maxPos) maxPos = rev;
+      if (ni > maxPos) maxPos = ni;
+      if (ni < 0 && -ni > maxNeg) maxNeg = -ni;
+    });
+    if (maxPos <= 0 && maxNeg <= 0) return "";
+    var W = 360, H = 88, padL = 8, padR = 8, padT = 10, padB = 20;
+    var plotH = H - padT - padB;
+    var span = (maxPos + maxNeg) || 1;
+    var baseY = padT + (maxPos / span) * plotH;
+    var step = (W - padL - padR) / pts.length;
+    var barW = Math.max(6, Math.min(18, Math.floor((step - 8) / 2)));
+    var svg = '<div class="sec-xbrl-trend"><div class="sec-xbrl-legend muted small">' +
+      '<span><i class="sec-lg-rev"></i>营收</span><span><i class="sec-lg-ni"></i>净利润</span>' +
+      '<span>最近 ' + pts.length + ' 期趋势</span></div>' +
+      '<svg class="sec-xbrl-svg" viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="XBRL 营收与净利润趋势">';
+    svg += '<line x1="' + padL + '" y1="' + baseY.toFixed(1) + '" x2="' + (W - padR) + '" y2="' + baseY.toFixed(1) + '" class="sec-xbrl-axis"/>';
+    pts.forEach(function (r, idx) {
+      var cx = padL + idx * step + step / 2;
+      var rev = typeof r[2] === "number" && isFinite(r[2]) ? r[2] : null;
+      var ni = typeof r[3] === "number" && isFinite(r[3]) ? r[3] : null;
+      if (rev !== null && rev > 0) {
+        var rh = Math.max(1.5, (rev / span) * plotH);
+        svg += '<rect x="' + (cx - barW - 1).toFixed(1) + '" y="' + (baseY - rh).toFixed(1) + '" width="' + barW + '" height="' + rh.toFixed(1) + '" rx="2" class="sec-bar-rev"><title>' + esc(fmtD(r[0])) + " 营收 " + esc(bigNum(rev, cur)) + "</title></rect>";
+      }
+      if (ni !== null) {
+        var nh = Math.max(1.5, (Math.abs(ni) / span) * plotH);
+        var ny = ni >= 0 ? (baseY - nh) : baseY;
+        svg += '<rect x="' + (cx + 1).toFixed(1) + '" y="' + ny.toFixed(1) + '" width="' + barW + '" height="' + nh.toFixed(1) + '" rx="2" class="' + (ni >= 0 ? "sec-bar-ni-pos" : "sec-bar-ni-neg") + '"><title>' + esc(fmtD(r[0])) + " 净利润 " + esc(bigNum(ni, cur)) + "</title></rect>";
+      }
+      var lbl = String(r[0] || "").slice(2, 7);
+      svg += '<text x="' + cx.toFixed(1) + '" y="' + (H - 4) + '" text-anchor="middle" class="sec-xbrl-lbl">' + esc(lbl) + "</text>";
+    });
+    return svg + "</svg></div>";
+  }
   function xbrlTable(rows, cur, title) {
     if (!rows || !rows.length) return "";
+    var metrics = computeXbrlMetrics(rows, title === "q" ? "q" : "a");
     var h = '<div class="subhead"' + (title === "first" ? ' style="border-top:0;padding-top:0"' : "") + '><div class="h">' + (title === "q" ? "最近季度" : "最近财年") + "</div></div>";
-    h += '<div class="table-wrap"><table class="sec-xbrl"><thead><tr><th>报告期截止</th><th>营收</th><th>净利润</th><th>稀释每股收益</th><th>经营现金流</th><th>现金及等价物</th><th>来源</th></tr></thead><tbody>';
-    rows.forEach(function (r) {
-      h += "<tr><td>" + esc(fmtD(r[0])) + '</td><td>' + bigNum(r[2], cur) + "</td><td>" + bigNum(r[3], cur) + "</td><td>" + epsFmt(r[4]) + "</td><td>" +
+    h += renderXbrlTrendSvg(rows, cur);
+    h += '<div class="table-wrap"><table class="sec-xbrl"><thead><tr><th>报告期截止</th><th>营收 / 同比</th><th>净利润 / 同比</th><th>净利率</th><th>稀释每股收益</th><th>经营现金流</th><th>现金及等价物</th><th>来源</th></tr></thead><tbody>';
+    rows.forEach(function (r, idx) {
+      var m = metrics[idx] || {};
+      var nmStr = typeof m.netMargin === "number" && isFinite(m.netMargin) ? ((m.netMargin < 0 ? "−" : "") + Math.abs(m.netMargin).toFixed(1) + "%") : "—";
+      h += "<tr><td>" + esc(fmtD(r[0])) + "</td><td>" + bigNum(r[2], cur) + yoyHtml(m.revYoY, null) + "</td><td>" + bigNum(r[3], cur) + yoyHtml(m.niYoY, m.niTurn) + "</td><td>" + nmStr + "</td><td>" + epsFmt(r[4]) + "</td><td>" +
         bigNum(r[5], cur) + (r[9] ? '<span class="muted" title="由年初至今累计值推算的单季数">*</span>' : "") + "</td><td>" + bigNum(r[6], cur) + "</td><td>" +
         esc(r[7] || "") + '<div class="muted small">' + esc(fmtD(r[8])) + "</div></td></tr>";
     });
@@ -525,12 +618,26 @@
     return '<div class="sec-module" data-sec-ticker="' + esc(s.ticker) + '"><p class="muted small" style="margin:0">正在连接 SEC EDGAR…</p></div>';
   }
 
+  function ensureSubThenPaint(box, ticker, cik, mySeq, force) {
+    fetchSub(cik, force).then(function (st) {
+      if (mySeq !== seq || !box.isConnected || box.getAttribute("data-sec-ticker") !== ticker) return;
+      if (st && st.status === "fail" && !snap) {
+        paint(box, ticker, cik);
+        loadSnap().then(function () {
+          if (mySeq === seq && box.isConnected && box.getAttribute("data-sec-ticker") === ticker) paint(box, ticker, cik);
+        });
+        return;
+      }
+      paint(box, ticker, cik);
+    });
+  }
+
   function renderModule(box, ticker) {
     // [FIX-H9] 原先仅执行 ++seq 未保存比对，快切股票存在并发竞态；保存 mySeq 并在回调校验，且 xbrl 按 cik 累积而非覆写
+    // 按需加载 sec_filings.json：仅在浏览器直连 SEC EDGAR 失败时才拉取静态兜底快照
     var mySeq = ++seq;
-    Promise.all([loadSecXbrlForTicker(ticker), loadSnap()]).then(function (res) {
+    loadSecXbrlForTicker(ticker).then(function (info) {
       if (mySeq !== seq || !box.isConnected || box.getAttribute("data-sec-ticker") !== ticker) return;
-      var info = res[0];
       var cik = info.cik;
       if (!cik) {
         if (info.cikMapFailed) {
@@ -547,9 +654,7 @@
       if (info.company) xbrl.ciks[cik] = info.company;
       paint(box, ticker, cik);
       if (filter !== "xbrl") {
-        fetchSub(cik, false).then(function () {
-          if (mySeq === seq && box.isConnected && box.getAttribute("data-sec-ticker") === ticker) paint(box, ticker, cik);
-        });
+        ensureSubThenPaint(box, ticker, cik, mySeq, false);
       }
     });
   }
@@ -639,9 +744,7 @@
         var mySeq = ++seq;
         paint(box, ticker, cik);
         if (filter !== "xbrl" && (!subs[cik] || subs[cik].status !== "live")) {
-          fetchSub(cik, false).then(function () {
-            if (mySeq === seq && box.isConnected && box.getAttribute("data-sec-ticker") === ticker) paint(box, ticker, cik);
-          });
+          ensureSubThenPaint(box, ticker, cik, mySeq, false);
         }
       }
       return;
@@ -651,13 +754,13 @@
       subs[cik] = null;
       try { sessionStorage.removeItem("sec.sub." + cik); } catch (err) {}
       paint(box, ticker, cik);
-      fetchSub(cik, true).then(function () {
-        if (mySeq2 === seq && box.isConnected && box.getAttribute("data-sec-ticker") === ticker) paint(box, ticker, cik);
-      });
+      ensureSubThenPaint(box, ticker, cik, mySeq2, true);
     }
   });
 
   window.StockSecXbrl.compactSub = compactSub;
   window.StockSecXbrl.summarizeOwnership = summarizeOwnership;
   window.StockSecXbrl.docUrl = docUrl;
+  window.StockSecXbrl.computeXbrlMetrics = computeXbrlMetrics;
+  window.StockSecXbrl.renderXbrlTrendSvg = renderXbrlTrendSvg;
 })();

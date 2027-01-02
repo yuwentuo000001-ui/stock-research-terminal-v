@@ -438,14 +438,46 @@
     return res;
   }
   var quotesAt = {};
-  function fetchQuotes(keys) {
-    var clean = (keys || []).filter(Boolean);
+  var quotesInflight = {};
+  var klineInflight = {};
+  function fetchQuotes(keys, opts) {
+    opts = opts || {};
+    var clean = [];
+    (keys || []).forEach(function (k) {
+      if (k && clean.indexOf(k) < 0) clean.push(k);
+    });
     if (!clean.length) return Promise.resolve({});
-    return fetchGbk("https://qt.gtimg.cn/q=" + clean.join(",")).then(function (t) {
-      var res = parseQuotes(t);
-      var now = Date.now();
-      Object.keys(res).forEach(function (k) { quotes[k] = res[k]; quotesAt[k] = now; });
-      return res;
+    var now = Date.now();
+    var cachedRes = {};
+    var need = [];
+    clean.forEach(function (k) {
+      if (!opts.force && quotes[k] !== undefined && quotesAt[k] && (now - quotesAt[k] < QUOTE_TTL_MS)) {
+        cachedRes[k] = quotes[k];
+      } else {
+        need.push(k);
+      }
+    });
+    if (!need.length) return Promise.resolve(cachedRes);
+    var batchKey = need.slice().sort().join(",");
+    var p = quotesInflight[batchKey];
+    if (!p) {
+      p = fetchGbk("https://qt.gtimg.cn/q=" + need.join(",")).then(function (t) {
+        delete quotesInflight[batchKey];
+        var res = parseQuotes(t);
+        var ts = Date.now();
+        Object.keys(res).forEach(function (k) { quotes[k] = res[k]; quotesAt[k] = ts; });
+        if (window.StockLiveQuotes && typeof window.StockLiveQuotes.seedFromTencent === "function") {
+          window.StockLiveQuotes.seedFromTencent(res);
+        }
+        return res;
+      }, function (err) {
+        delete quotesInflight[batchKey];
+        throw err;
+      });
+      quotesInflight[batchKey] = p;
+    }
+    return p.then(function (res) {
+      return Object.keys(cachedRes).length ? Object.assign({}, cachedRes, res) : res;
     });
   }
   function parseBars(arr) {
@@ -462,6 +494,8 @@
     var ck = key + "|" + period;
     // [FIX-B4] 原先 klines 会话内永不过期且 fetch 无超时；补齐 5 分钟 TTL 与 10 秒超时
     if (klines[ck] && klinesAt[ck] && (Date.now() - klinesAt[ck] < KLINE_TTL_MS)) return Promise.resolve(klines[ck]);
+    if (klineInflight[ck]) return klineInflight[ck];
+    var suf = q && q.suffix && /\./.test(q.suffix) ? q.suffix : (meta.market === "US" ? meta.symbol + (meta.ex === "NYSE" ? ".N" : meta.ex === "AMEX" ? ".AM" : ".OQ") : "");
     var n = period === "day" ? 320 : 160;
     var urls;
     if (meta.market === "HK") {
@@ -472,7 +506,6 @@
         "https://web.ifzq.gtimg.cn/appstock/app/fqkline/get?param=" + key + "," + period + ",,," + n + ",qfq"
       ];
     } else {
-      var suf = q && q.suffix && /\./.test(q.suffix) ? q.suffix : meta.symbol + (meta.ex === "NYSE" ? ".N" : meta.ex === "AMEX" ? ".AM" : ".OQ");
       urls = ["https://web.ifzq.gtimg.cn/appstock/app/usfqkline/get?param=us" + suf + "," + period + ",,," + n + ",qfq"];
     }
     var idx = 0;
@@ -497,7 +530,32 @@
         throw err;
       });
     }
-    return tryNext();
+    var req;
+    if (window.StockKline && typeof window.StockKline.load === "function") {
+      req = window.StockKline.load({
+        ticker: meta.symbol, market: meta.market, ex: meta.ex, currency: meta.currency,
+        name: meta.name, usDirectSuffix: suf
+      }, period).then(function (res) {
+        var bars = res && Array.isArray(res.bars) ? res.bars : [];
+        if (!bars.length) return tryNext();
+        klines[ck] = bars;
+        klinesAt[ck] = Date.now();
+        delete klineFailAt[ck];
+        return bars;
+      }, function () {
+        return tryNext();
+      });
+    } else {
+      req = tryNext();
+    }
+    klineInflight[ck] = req.then(function (bars) {
+      delete klineInflight[ck];
+      return bars;
+    }, function (err) {
+      delete klineInflight[ck];
+      throw err;
+    });
+    return klineInflight[ck];
   }
 
   // ------------------------------------------------------------ formatting
@@ -2577,7 +2635,7 @@
       window.StockLiveQuotes.ensureExtended(usExtTickers, true);
     }
     if (!keys.length) return Promise.resolve({ count: 0 });
-    return fetchQuotes(keys).then(function (res) {
+    return fetchQuotes(keys, { force: true }).then(function (res) {
       paintChips();
       if (cur && cur.dynamic) {
         var curKey = gtSymbol(cur.meta);
@@ -2611,6 +2669,8 @@
   };
 
   window.StockDashHooks._parseQuotes = parseQuotes;
+  window.StockDashHooks._fetchQuotes = fetchQuotes;
+  window.StockDashHooks._fetchKline = fetchKline;
   window.StockDashHooks._buildCnFinData = buildCnFinData;
   window.StockDashHooks._buildHkFinData = buildHkFinData;
   window.StockDashHooks._renderDynCnHkFinInner = renderDynCnHkFinInner;
