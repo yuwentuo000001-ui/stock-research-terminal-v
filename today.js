@@ -33,7 +33,14 @@
     "8-K": "重大公告", "8-K/A": "重大公告修订",
     "20-F": "外国年报", "20-F/A": "外国年报修订",
     "6-K": "外国公告", "6-K/A": "外国公告修订",
-    "40-F": "加拿大年报"
+    "40-F": "加拿大年报", "40-F/A": "加拿大年报修订",
+    "4": "内部人交易", "4/A": "内部人交易修订",
+    "3": "内部人初始持股", "3/A": "内部人初始持股修订",
+    "5": "内部人年度持股", "5/A": "内部人年度持股修订",
+    "SC 13D": "5%+积极举牌", "SC 13D/A": "举牌持股变动",
+    "SC 13G": "5%+机构持股", "SC 13G/A": "机构持股变动",
+    "SCHEDULE 13D": "5%+积极举牌", "SCHEDULE 13D/A": "举牌持股变动",
+    "SCHEDULE 13G": "5%+机构持股", "SCHEDULE 13G/A": "机构持股变动"
   };
   var ITEM_ZH = {
     "1.01": "重大协议", "2.01": "资产收购/处置", "2.02": "业绩公告",
@@ -57,6 +64,7 @@
       hidden: {},
       moversFilter: "all",   // all | held | alert
       feedTicker: "ALL",     // ALL 或 ticker
+      secScope: "all",       // all | filings | insider | ownership
       hideRead: false,
       pulseCollapsed: false
     };
@@ -82,6 +90,9 @@
     }
     if (typeof raw.feedTicker === "string" && raw.feedTicker.trim()) {
       d.feedTicker = raw.feedTicker.trim();
+    }
+    if (raw.secScope === "all" || raw.secScope === "filings" || raw.secScope === "insider" || raw.secScope === "ownership") {
+      d.secScope = raw.secScope;
     }
     d.hideRead = !!raw.hideRead;
     d.pulseCollapsed = !!raw.pulseCollapsed;
@@ -508,11 +519,15 @@
     return fmtMoney(v, cur);
   }
 
-  function fmtSecUrl(cik, acc, doc) {
+  function fmtSecUrl(cik, acc, doc, form) {
     var cikNum = String(parseInt(cik, 10) || "");
     var accClean = String(acc || "").replace(/-/g, "");
     if (!cikNum || !accClean) return "https://www.sec.gov/edgar/searchedgar/companysearch";
     var file = String(doc || "");
+    var fm = String(form || "").toUpperCase();
+    if (SEC_INSIDER_FORMS[fm] && /^xsl[^/]+\/[^/]+$/i.test(file)) {
+      return "https://www.sec.gov/Archives/edgar/data/" + encodeURIComponent(cikNum) + "/" + encodeURIComponent(accClean) + "/" + file.split("/").map(encodeURIComponent).join("/");
+    }
     if (file.indexOf("/") >= 0) file = file.split("/").pop();
     return "https://www.sec.gov/Archives/edgar/data/" + encodeURIComponent(cikNum) + "/" + encodeURIComponent(accClean) + "/" + encodeURIComponent(file);
   }
@@ -541,13 +556,18 @@
   var SEC_SUB_TTL = 5 * 60 * 1000;
   var SEC_LIVE_TIMEOUT = 10000;
   var SEC_KEY_FORMS = { "10-K": 1, "10-K/A": 1, "10-KT": 1, "10-Q": 1, "10-Q/A": 1, "10-QT": 1, "8-K": 1, "8-K/A": 1, "20-F": 1, "20-F/A": 1, "6-K": 1, "6-K/A": 1, "40-F": 1, "40-F/A": 1 };
+  var SEC_INSIDER_FORMS = { "4": 1, "4/A": 1, "3": 1, "3/A": 1, "5": 1, "5/A": 1 };
+  var SEC_INST_FORMS = {
+    "SC 13D": 1, "SC 13D/A": 1, "SC 13G": 1, "SC 13G/A": 1,
+    "SCHEDULE 13D": 1, "SCHEDULE 13D/A": 1, "SCHEDULE 13G": 1, "SCHEDULE 13G/A": 1
+  };
 
   function readSecSubCache(cik) {
     try {
       var raw = sessionStorage.getItem("sec.sub." + cik);
       if (!raw) return null;
       var o = JSON.parse(raw);
-      if (!o || !Array.isArray(o.rows) || Date.now() - (o.at || 0) > SEC_SUB_TTL) return null;
+      if (!o || !Array.isArray(o.rows) || !Array.isArray(o.own) || Date.now() - (o.at || 0) > SEC_SUB_TTL) return null;
       return o;
     } catch (e) { return null; }
   }
@@ -557,13 +577,32 @@
   function compactSecSub(d) {
     var r = (d && d.filings && d.filings.recent) || {};
     var rows = [];
+    var own = [];
+    var insiderCnt = 0;
+    var instCnt = 0;
     var n = (r.form || []).length;
-    for (var i = 0; i < n && rows.length < 60; i++) {
-      if (!SEC_KEY_FORMS[r.form[i]]) continue;
-      rows.push([r.form[i], r.filingDate[i], r.reportDate[i] || "", r.accessionNumber[i], r.primaryDocument[i] || "",
-        (r.items && r.items[i]) || "", (r.primaryDocDescription && r.primaryDocDescription[i]) || ""]);
+    for (var i = 0; i < n && (rows.length < 60 || insiderCnt < 60 || instCnt < 30); i++) {
+      var fm = r.form[i];
+      if (SEC_KEY_FORMS[fm]) {
+        if (rows.length < 60) {
+          rows.push([fm, r.filingDate[i], (r.reportDate && r.reportDate[i]) || "", r.accessionNumber[i], (r.primaryDocument && r.primaryDocument[i]) || "",
+            (r.items && r.items[i]) || "", (r.primaryDocDescription && r.primaryDocDescription[i]) || ""]);
+        }
+      } else if (SEC_INSIDER_FORMS[fm]) {
+        if (insiderCnt < 60) {
+          insiderCnt++;
+          own.push([fm, r.filingDate[i], (r.reportDate && r.reportDate[i]) || "", r.accessionNumber[i], (r.primaryDocument && r.primaryDocument[i]) || "",
+            (r.items && r.items[i]) || "", (r.primaryDocDescription && r.primaryDocDescription[i]) || ""]);
+        }
+      } else if (SEC_INST_FORMS[fm]) {
+        if (instCnt < 30) {
+          instCnt++;
+          own.push([fm, r.filingDate[i], (r.reportDate && r.reportDate[i]) || "", r.accessionNumber[i], (r.primaryDocument && r.primaryDocument[i]) || "",
+            (r.items && r.items[i]) || "", (r.primaryDocDescription && r.primaryDocDescription[i]) || ""]);
+        }
+      }
     }
-    return { name: (d && d.name) || "", rows: rows, at: Date.now() };
+    return { name: (d && d.name) || "", rows: rows, own: own, at: Date.now() };
   }
   function fetchLiveSecSub(cik, force) {
     if (!force) {
@@ -664,7 +703,11 @@
           var nextCiks = Object.assign({}, snap.ciks || {});
           results.forEach(function (it) {
             if (it.res && it.res.ok && it.res.data && Array.isArray(it.res.data.rows)) {
-              nextCiks[it.cik] = { n: it.res.data.name || "", f: it.res.data.rows };
+              nextCiks[it.cik] = {
+                n: it.res.data.name || "",
+                f: it.res.data.rows,
+                own: Array.isArray(it.res.data.own) ? it.res.data.own : []
+              };
               liveOk++;
               if (it.res.data.at > maxAt) maxAt = it.res.data.at;
             }
@@ -917,9 +960,17 @@
     };
   }
 
+  function secBadgeClass(form) {
+    var fm = String(form || "").toUpperCase();
+    if (SEC_INSIDER_FORMS[fm]) return "sec-f-form4";
+    if (SEC_INST_FORMS[fm]) return fm.indexOf("13D") >= 0 ? "sec-f-13d" : "sec-f-13g";
+    return "";
+  }
+
   function collectSecFilings(todayStr) {
+    var emptyCounts = { all: 0, filings: 0, insider: 0, ownership: 0 };
     if (!secState.loaded || !secState.data || !secState.data.ciks) {
-      return { items: [], recentCount: 0, readCount: 0, fallback: false };
+      return { items: [], recentCount: 0, readCount: 0, fallback: false, counts: emptyCounts };
     }
     var activeRows = (SD.state.stocks || []).filter(function (s) { return !s.preview; });
     var filterTk = effectiveFeedTicker();
@@ -934,53 +985,92 @@
     });
     var ciksMap = secState.data.ciks;
     var all = [];
+    var seenKey = {};
+    function pushRow(cik, primary, stockLabel, r, kind) {
+      var form = String(r[0] || "").toUpperCase();
+      if (!FORM_ZH[form]) return;
+      var filed = String(r[1] || "");
+      var age = diffDays(todayStr, filed);
+      var itemsStr = String(r[5] || "");
+      var itemNotes = itemsStr.split(",").map(function (it) {
+        it = it.trim();
+        return ITEM_ZH[it] ? it + " " + ITEM_ZH[it] : "";
+      }).filter(Boolean).slice(0, 2).join(" · ");
+      var descNote = "";
+      if (!itemNotes) {
+        if (kind === "insider") descNote = (r[2] ? "交易日 " + r[2] + " · " : "") + "查看 Form " + form + " 内部人持股变动明细";
+        else if (kind === "ownership") descNote = form.indexOf("13D") >= 0 ? "5% 以上积极股东举牌/变动申报（13D）" : "5% 以上机构/被动持股申报（13G）";
+        else if (r[6] && String(r[6]).toUpperCase() !== form) descNote = String(r[6]);
+      }
+      var rkey = "sec:" + cik + ":" + String(r[3] || (form + ":" + filed));
+      if (seenKey[rkey]) return;
+      seenKey[rkey] = true;
+      all.push({
+        key: rkey,
+        kind: kind,
+        badgeCls: secBadgeClass(form),
+        ticker: primary.ticker,
+        stockName: stockLabel,
+        cik: cik,
+        form: form,
+        formZh: FORM_ZH[form] || form,
+        filed: filed,
+        reportDate: String(r[2] || ""),
+        ageDays: isFinite(age) ? age : 999,
+        itemNotes: itemNotes || descNote,
+        url: fmtSecUrl(cik, r[3], r[4], form),
+        read: isRead(rkey)
+      });
+    }
+
     Object.keys(cikToStocks).forEach(function (cik) {
       var stocks = cikToStocks[cik];
       var primary = stocks[0];
       var stockLabel = stocks.length > 1 ? stocks.map(function (x) { return x.name || x.ticker; })[0] + "（" + stocks.map(function (x) { return x.ticker; }).join("/") + "）" : (primary.name || primary.ticker);
       var entry = ciksMap[cik];
-      if (!entry || !Array.isArray(entry.f)) return;
-      entry.f.forEach(function (r) {
-        var form = String(r[0] || "").toUpperCase();
-        if (!FORM_ZH[form]) return;
-        var filed = String(r[1] || "");
-        var age = diffDays(todayStr, filed);
-        var itemsStr = String(r[5] || "");
-        var itemNotes = itemsStr.split(",").map(function (it) {
-          it = it.trim();
-          return ITEM_ZH[it] ? it + " " + ITEM_ZH[it] : "";
-        }).filter(Boolean).slice(0, 2).join(" · ");
-        var rkey = "sec:" + cik + ":" + String(r[3] || (form + ":" + filed));
-        all.push({
-          key: rkey,
-          ticker: primary.ticker,
-          stockName: stockLabel,
-          cik: cik,
-          form: form,
-          formZh: FORM_ZH[form] || form,
-          filed: filed,
-          reportDate: String(r[2] || ""),
-          ageDays: isFinite(age) ? age : 999,
-          itemNotes: itemNotes,
-          url: fmtSecUrl(cik, r[3], r[4]),
-          read: isRead(rkey)
+      if (!entry) return;
+      if (Array.isArray(entry.f)) {
+        entry.f.forEach(function (r) { pushRow(cik, primary, stockLabel, r, "filings"); });
+      }
+      if (Array.isArray(entry.own)) {
+        entry.own.forEach(function (r) {
+          var fm = String(r[0] || "").toUpperCase();
+          var kind = SEC_INSIDER_FORMS[fm] ? "insider" : (SEC_INST_FORMS[fm] ? "ownership" : "");
+          if (kind) pushRow(cik, primary, stockLabel, r, kind);
         });
-      });
+      }
     });
     all.sort(function (a, b) {
       if (a.filed !== b.filed) return a.filed > b.filed ? -1 : 1;
       return 0;
     });
-    var recent = all.filter(function (x) { return x.ageDays >= -1 && x.ageDays <= SEC_RECENT_DAYS; });
+
+    var counts = { all: 0, filings: 0, insider: 0, ownership: 0 };
+    all.forEach(function (x) {
+      var inWin = x.ageDays >= -1 && x.ageDays <= SEC_RECENT_DAYS;
+      if (inWin) {
+        counts.all++;
+        if (counts[x.kind] !== undefined) counts[x.kind]++;
+      }
+    });
+    var totals = { all: all.length, filings: 0, insider: 0, ownership: 0 };
+    all.forEach(function (x) { if (totals[x.kind] !== undefined) totals[x.kind]++; });
+
+    var scope = prefs.secScope || "all";
+    var scoped = scope === "all" ? all : all.filter(function (x) { return x.kind === scope; });
+    var recent = scoped.filter(function (x) { return x.ageDays >= -1 && x.ageDays <= SEC_RECENT_DAYS; });
     var fallback = recent.length === 0;
-    var baseList = fallback ? all : recent;
+    var baseList = fallback ? scoped : recent;
     var readCount = baseList.filter(function (x) { return x.read; }).length;
     var visible = prefs.hideRead ? baseList.filter(function (x) { return !x.read; }) : baseList;
+    var limit = scope === "all" ? (fallback ? 6 : 10) : (fallback ? 6 : 12);
     return {
-      items: visible.slice(0, fallback ? 5 : 8),
+      items: visible.slice(0, limit),
       recentCount: recent.length,
       readCount: readCount,
-      fallback: fallback
+      fallback: fallback,
+      counts: counts,
+      totals: totals
     };
   }
 
@@ -1254,13 +1344,15 @@
   }
 
   function renderSecCard(secData, includeToolbar, totalReadCount) {
+    var scope = prefs.secScope || "all";
+    var scopeLabel = scope === "insider" ? "内部人 Form 4" : scope === "ownership" ? "大股东 13D/13G" : scope === "filings" ? "定期/重大公告" : "全部重要申报";
     var sub = secState.loading && !secState.loaded
       ? "正在读取 SEC EDGAR 官方公告…"
       : secState.error
         ? "SEC 公告加载失败"
         : secData.fallback
-          ? "近 " + SEC_RECENT_DAYS + " 天无新提交，以下为自选美股最近披露"
-          : "自选美股近 " + SEC_RECENT_DAYS + " 天内共 " + secData.recentCount + " 份重要申报";
+          ? "近 " + SEC_RECENT_DAYS + " 天无新增" + scopeLabel + "，以下为自选美股最近披露"
+          : "自选美股近 " + SEC_RECENT_DAYS + " 天内共 " + secData.recentCount + " 份" + scopeLabel;
     var secSrcPill = "";
     if (secState.loaded) {
       var snapDate = secState.snapUpdatedAt ? String(secState.snapUpdatedAt).slice(0, 10) : "";
@@ -1275,24 +1367,43 @@
     var h = '<div class="td-sec-head"><div><h3>SEC 近期重要公告' + secSrcPill + '</h3><span class="muted small">' + esc(sub) + "</span></div></div>";
     if (includeToolbar) h += renderFeedControlsBar(totalReadCount);
 
+    var cnts = secData.counts || { all: 0, filings: 0, insider: 0, ownership: 0 };
+    var tots = secData.totals || cnts;
+    function cntSuffix(k) {
+      var n = cnts[k] || 0;
+      if (n > 0) return " (" + n + ")";
+      var t = tots[k] || 0;
+      return t > 0 ? " (" + t + ")" : "";
+    }
+    var scopeBar = '<div class="td-filter-bar td-sec-scopes" role="group" aria-label="SEC 公告类型筛选">' +
+      [["all", "全部"], ["filings", "定期/重大"], ["insider", "内部人 Form 4"], ["ownership", "大股东 13D/13G"]].map(function (o) {
+        var on = scope === o[0];
+        return '<button type="button" class="btn td-fbtn' + (on ? " is-active" : "") + '" data-td-sec-scope="' + o[0] + '" aria-pressed="' + on + '">' + esc(o[1] + cntSuffix(o[0])) + "</button>";
+      }).join("") +
+    "</div>";
+
     if (secState.loading && !secState.loaded) {
       return '<section class="card td-section">' + h + '<p class="muted small" style="margin:0">加载中…</p></section>';
     }
     if (secState.error && !secState.loaded) {
       return '<section class="card td-section">' + h + '<div class="search-note">无法加载 data/sec_filings.json（' + esc(secState.error) + '）。<button type="button" class="btn" data-td-retry-sec="1" style="margin-left:8px">重试</button></div></section>';
     }
+    h += scopeBar;
     if (!secData.items.length) {
       var msg = prefs.hideRead && secData.readCount > 0
         ? "当前筛选下的 SEC 公告已全部标为已读。"
-        : "当前筛选下暂无 SEC 公告记录（仅美股向 SEC EDGAR 申报）。";
+        : (scope === "insider" || scope === "ownership") && secState.liveCount === 0
+          ? "内部人 Form 4 与大股东 13D/13G 需浏览器直连 SEC EDGAR（当前仅展示静态快照，可稍后刷新重试）。"
+          : "当前筛选下暂无对应 SEC 公告记录（仅美股向 SEC EDGAR 申报）。";
       return '<section class="card td-section">' + h + '<p class="muted small" style="margin:0">' + esc(msg) + "</p></section>";
     }
     h += '<ul class="td-feed">' + secData.items.map(function (f) {
       var isNew = f.ageDays <= NEWS_RECENT_DAYS;
+      var badgeCls = f.badgeCls ? " " + esc(f.badgeCls) : "";
       return '<li class="td-feed-item' + (f.read ? " is-read" : "") + '">' +
         '<div class="td-feed-meta">' +
           '<button type="button" class="td-stk-chip" data-td-stock="' + esc(f.ticker) + '" data-td-sub="filings">' + esc(f.stockName) + "</button>" +
-          '<span class="td-form-badge">' + esc(f.form) + " · " + esc(f.formZh) + "</span>" +
+          '<span class="td-form-badge' + badgeCls + '">' + esc(f.form) + " · " + esc(f.formZh) + "</span>" +
           (isNew ? '<span class="td-pill-now">近48h</span>' : "") +
           (f.read ? '<span class="td-read-pill">已读</span>' : "") +
           '<span class="muted small">提交于 ' + esc(f.filed) + "</span>" +
@@ -1346,6 +1457,7 @@
     var secData = collectSecFilings(todayStr);
     var staleTxt = SD.staleSummary ? SD.staleSummary() : "";
     var hiddenCount = ALL_SECTIONS.filter(function (k) { return !!prefs.hidden[k]; }).length;
+    var hubBtnHtml = window.StockNotes && typeof window.StockNotes.renderHubBtn === "function" ? window.StockNotes.renderHubBtn() : "";
 
     var hero = '<header class="td-head">' +
       '<div class="td-head-top">' +
@@ -1353,7 +1465,10 @@
           '<h2 class="stock-title">今日关注</h2>' +
           '<span class="td-date">' + esc(bjHeaderDate(todayStr)) + "</span>" +
         "</div>" +
-        '<button type="button" class="btn td-cfg-trigger' + (settingsOpen ? " is-active" : "") + '" data-td-toggle-settings="1" aria-expanded="' + settingsOpen + '">' + GEAR_SVG + '<span>关注设置</span></button>' +
+        '<div class="td-head-acts">' +
+          hubBtnHtml +
+          '<button type="button" class="btn td-cfg-trigger' + (settingsOpen ? " is-active" : "") + '" data-td-toggle-settings="1" aria-expanded="' + settingsOpen + '">' + GEAR_SVG + '<span>关注设置</span></button>' +
+        "</div>" +
       "</div>" +
       '<div class="td-kpi-grid">' +
         '<button type="button" class="td-kpi-card' + (evData.today.length ? " is-hot" : "") + '" data-td-jump="schedule"><span class="td-kpi-lbl">今日日程</span><b class="td-kpi-num">' + evData.today.length + "</b></button>" +
@@ -1488,7 +1603,7 @@
     var t = e.target && e.target.closest ? e.target.closest(
       "[data-td-event],[data-td-stock],[data-td-tab],[data-td-jump],[data-td-retry-macro],[data-td-retry-sec]," +
       "[data-td-toggle-settings],[data-td-reset-prefs],[data-td-move-preset],[data-td-day-preset]," +
-      "[data-td-sec-top],[data-td-sec-up],[data-td-sec-down],[data-td-mfilter],[data-td-fticker]," +
+      "[data-td-sec-top],[data-td-sec-up],[data-td-sec-down],[data-td-mfilter],[data-td-fticker],[data-td-sec-scope]," +
       "[data-td-refresh-quotes],[data-td-refresh-pulse],[data-td-toggle-pulse]," +
       "[data-td-read-toggle],[data-td-toggle-hideread],[data-td-clear-read]"
     ) : null;
@@ -1497,6 +1612,16 @@
       if (!t) { redrawIfActive(); return; }
     }
     if (!t) return;
+
+    if (t.hasAttribute("data-td-sec-scope")) {
+      var sc = t.getAttribute("data-td-sec-scope");
+      if (sc === "all" || sc === "filings" || sc === "insider" || sc === "ownership") {
+        prefs.secScope = sc;
+        savePrefs();
+        redrawIfActive();
+      }
+      return;
+    }
 
     if (t.hasAttribute("data-td-refresh-pulse")) {
       ensureMarketPulse(true);
@@ -1729,6 +1854,9 @@
     parsePulseTencent: parsePulseTencent,
     fmtPulseDelta: fmtPulseDelta,
     pulseItems: PULSE_ITEMS,
+    compactSecSub: compactSecSub,
+    fmtSecUrl: fmtSecUrl,
+    collectSecFilings: collectSecFilings,
     refresh: function () {
       if (SD.invalidateJsonCache) {
         ["data/sec_filings.json", "data/stocks.json", "data/fomc.json", "data/nfp.json", "data/cpi.json", "data/pce.json"].forEach(function (p) {
