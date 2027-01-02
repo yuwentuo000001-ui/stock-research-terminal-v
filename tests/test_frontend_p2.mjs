@@ -2356,6 +2356,121 @@ test("sec.js separates Form 4 & SC 13D/13G into own array, preserves Form 4 XSL 
   assert.ok(secBox.innerHTML.includes("sec-f-13d") && secBox.innerHTML.includes("sec-f-13g"), "ownership tab should render SC 13D and SCHEDULE 13G/A with distinct badges");
 });
 
+test("macro-charts.js renders FOMC/NFP/CPI/PCE SVG charts, FOMC Redline Diff, and macro overview", async () => {
+  const fomcData = JSON.parse(read("data/fomc.json"));
+  const nfpData = JSON.parse(read("data/nfp.json"));
+  const cpiData = JSON.parse(read("data/cpi.json"));
+  const pceData = JSON.parse(read("data/pce.json"));
+
+  const ovBox = { isConnected: true, innerHTML: "" };
+  const doc = {
+    addEventListener() {},
+    querySelectorAll(sel) { return sel === "[data-macro-overview]" ? [ovBox] : []; },
+    querySelector() { return null; }
+  };
+  const win = {
+    StockDash: {
+      esc: (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])),
+      bjToday: () => "2027-01-02",
+      fetchJson: async (p) => {
+        if (p === "data/fomc.json") return fomcData;
+        if (p === "data/nfp.json") return nfpData;
+        if (p === "data/cpi.json") return cpiData;
+        if (p === "data/pce.json") return pceData;
+        throw new Error("unexpected path: " + p);
+      },
+      setTab() {}
+    },
+    StockDashHooks: {}
+  };
+  const ctx = vm.createContext({
+    window: win,
+    document: doc,
+    console,
+    Date,
+    Math,
+    Number,
+    String,
+    Array,
+    Object,
+    RegExp,
+    Promise,
+    isFinite
+  });
+  vm.runInContext(read("macro-charts.js"), ctx);
+  const MC = win.StockMacroCharts;
+  assert.ok(MC, "StockMacroCharts should be exported");
+
+  // 1. 数据提取：FOMC / NFP / CPI（含 null 同比缺口）/ PCE（展开合并发布多月）
+  const fomcPts = MC.extractFomcSeries(fomcData.meetings);
+  assert.ok(fomcPts.length >= 8, "should extract all held FOMC meetings");
+  assert.ok(fomcPts[0].date < fomcPts[fomcPts.length - 1].date, "FOMC series sorted ascending");
+
+  const nfpInit = MC.extractNfpSeries(nfpData.releases, "initial");
+  const nfpRev = MC.extractNfpSeries(nfpData.releases, "revised");
+  assert.equal(nfpInit.length, nfpRev.length);
+  assert.notEqual(nfpInit[0].payroll, nfpRev[0].payroll, "revised mode should reflect BLS revision");
+
+  const cpiYoy = MC.extractCpiSeries(cpiData.releases, "yoy");
+  const cpiMom = MC.extractCpiSeries(cpiData.releases, "mom");
+  assert.ok(cpiYoy.some((p) => p.headline === null), "CPI YoY should preserve missing-YoY gap as null");
+  assert.ok(cpiMom.every((p) => typeof p.headline === "number"), "CPI MoM should remain populated");
+
+  const pceYoy = MC.extractPceSeries(pceData.releases, "yoy");
+  assert.ok(pceYoy.some((p) => p.ym === "2025-10") && pceYoy.some((p) => p.ym === "2025-11"), "merged PCE release must expand into individual months");
+
+  // 2. 宏观政策矩阵 + 实际利率
+  const matrix = MC.buildMacroMatrix(fomcData, nfpData, cpiData, pceData);
+  const decRow = matrix.find((r) => r.ym === "2026-11");
+  assert.ok(decRow && typeof decRow.fedMid === "number" && typeof decRow.pceCoreYoy === "number" && typeof decRow.realRate === "number");
+  assert.ok(Math.abs(decRow.realRate - (decRow.fedMid - decRow.pceCoreYoy)) < 0.02, "realRate = fedMid - pceCoreYoy");
+
+  // 3. 4 个子页 SVG 图表不含 NaN / Infinity
+  const charts = [
+    MC.renderFomcChartCard(fomcData.meetings),
+    MC.renderNfpChartCard(nfpData.releases, "initial"),
+    MC.renderNfpChartCard(nfpData.releases, "revised"),
+    MC.renderCpiChartCard(cpiData.releases, "yoy"),
+    MC.renderCpiChartCard(cpiData.releases, "mom"),
+    MC.renderPceChartCard(pceData.releases, "yoy"),
+    MC.renderPceChartCard(pceData.releases, "mom")
+  ];
+  charts.forEach((html, i) => {
+    assert.ok(html.includes("<svg") && html.includes("</svg>"), `chart #${i} should render SVG`);
+    assert.ok(!/NaN|Infinity/.test(html), `chart #${i} must not contain NaN or Infinity`);
+  });
+
+  // 4. FOMC 词级 Redline Diff：跨不同段落数（5 段 vs 4 段）智能对齐且准确识别增删
+  const tok = MC.diffTokens("Inflation remains somewhat elevated.", "Inflation remains stubbornly elevated and sticky.");
+  assert.ok(tok.changed && tok.added >= 3 && tok.removed >= 1);
+  const mPrev = fomcData.meetings.find((m) => m.id === "fomc-20260429");
+  const mCurr = fomcData.meetings.find((m) => m.id === "fomc-20260617");
+  assert.ok(mPrev && mCurr);
+  const pDiff = MC.diffParagraphs(mPrev.statementEn, mCurr.statementEn);
+  assert.ok(pDiff.blocks.length >= 4 && (pDiff.totalAdded + pDiff.totalRemoved) > 0);
+  const diffHtml = MC.renderFomcDiffTab(mCurr, fomcData.meetings, { baseId: mPrev.id, onlyChanged: false });
+  assert.ok(diffHtml.includes("fomc-diff-bar") && (diffHtml.includes("fomc-diff-ins") || diffHtml.includes("fomc-diff-del")));
+  const plainDiff = MC.getFomcDiffPlainText(mCurr, fomcData.meetings, mPrev.id);
+  assert.ok(plainDiff.includes("FOMC Statement Diff:"));
+
+  // 5. 宏观全景端到端渲染
+  assert.ok(win.StockDashHooks.moduleHtml("overview", null).includes("data-macro-overview"));
+  win.StockDashHooks.afterRender(null, {});
+  await new Promise((r) => setTimeout(r, 30));
+  assert.ok(ovBox.innerHTML.includes("mov-kpi-grid"), "macro overview should render 4 KPI cards");
+  assert.ok(ovBox.innerHTML.includes("mov-combo") && ovBox.innerHTML.includes("<svg"), "macro overview should render combined chart");
+  assert.ok(ovBox.innerHTML.includes("mov-diff-card"), "macro overview should render latest FOMC diff teaser");
+  assert.ok(ovBox.innerHTML.includes("mov-table"), "macro overview should render macro policy matrix table");
+  assert.ok(!/NaN|Infinity/.test(ovBox.innerHTML), "macro overview HTML must not contain NaN or Infinity");
+
+  // 6. 静态接线契约校验（app.js / fomc.js / nfp.js / cpi.js / pce.js）
+  assert.ok(/MACRO_SUBS\s*=\s*\["overview",\s*"fomc",\s*"nfp",\s*"cpi",\s*"pce"\]/.test(read("app.js")));
+  assert.ok(read("fomc.js").includes("renderFomcDiffTab") && read("fomc.js").includes("renderFomcChartCard"));
+  assert.ok(read("nfp.js").includes("renderNfpChartCard"));
+  assert.ok(read("cpi.js").includes("renderCpiChartCard"));
+  assert.ok(read("pce.js").includes("renderPceChartCard"));
+});
+
 
 
 
