@@ -2944,3 +2944,162 @@ test("backup.js exports all local modules without secrets, parses with validatio
   assert.equal(bodyChildren.length, 1);
   assert.ok(bodyChildren[0].innerHTML.includes("全量本地数据备份中心") && bodyChildren[0].innerHTML.includes("已自动排除 GitHub Token 与 Finnhub API Key"));
 });
+
+test("portfolio.js Direction 5: US F10 diagnostics, sortable table, curve range & late benchmark align, complete-quote snapshot guard, cash auto-link, trade undo/archive/CSV, and merge sync", async () => {
+  const src = read("portfolio.js");
+  const storage = makeStorage();
+  const ss = makeStorage();
+  // 预置筛选器缓存：CN 近 12 月每股派息 & US 行业/股息（另一个 US 股走 Eastmoney US F10 懒加载）
+  ss.setItem("stockdash.screener.us.ext.v1", JSON.stringify({
+    MSFT: { status: "ok", industry: "软件服务", divRate: 0.8 }
+  }));
+  ss.setItem("stockdash.screener.cn.ext.v1", JSON.stringify({
+    "600519.SS": { status: "ok", ttmDivPerShare: 50, ttmHasBonusShare: false }
+  }));
+
+  const stockList = [
+    { ticker: "NVDA", name: "英伟达", currency: "USD", market: "US", price: 150, dayPct: 2.0 },
+    { ticker: "MSFT", name: "微软", currency: "USD", market: "US", price: 400, dayPct: -1.0 },
+    { ticker: "600519.SS", name: "贵州茅台", currency: "CNY", market: "CN", price: 1000, dayPct: 1.0 }
+  ];
+  const win = {
+    StockDash: {
+      state: {
+        tab: "overview",
+        view: "overview",
+        stocks: stockList,
+        data: { fxRates: { USDHKD: 7.8, USDCNY: 7.0, USDKRW: 1350, updatedAt: "2027-01-02T10:00:00+08:00" } }
+      },
+      findStock(tk) { return this.state.stocks.find((x) => x.ticker === tk) || null; },
+      baseStockMap() { return {}; },
+      bjToday() { return "2027-01-02"; },
+      render() {}
+    },
+    localStorage: storage,
+    sessionStorage: ss,
+    document: { addEventListener() {}, querySelector() { return null; }, getElementById() { return null; } },
+    fetch(url) {
+      if (url.includes("RPT_USF10_INFO_ORGPROFILE") && url.includes("NVDA")) {
+        return Promise.resolve({ ok: true, json: () => Promise.resolve({ result: { data: [{ SECURITY_CODE: "NVDA", BELONG_INDUSTRY: "半导体" }] } }) });
+      }
+      if (url.includes("RPT_USF10_DATA_MAININDICATOR") && url.includes("NVDA")) {
+        return Promise.resolve({ ok: true, json: () => Promise.resolve({ result: { data: [{ SECURITY_CODE: "NVDA", DIVIDEND_RATE: 0.04 }] } }) });
+      }
+      if (url.includes("cn_screener.json")) {
+        const row = new Array(24).fill(null);
+        row[0] = "600519.SS"; row[21] = "白酒Ⅱ";
+        return Promise.resolve({ ok: true, json: () => Promise.resolve({ rows: [row] }) });
+      }
+      return Promise.resolve({ ok: false, status: 404, json: () => Promise.resolve({}) });
+    },
+    TextEncoder,
+    TextDecoder,
+    btoa: (s) => Buffer.from(s, "binary").toString("base64"),
+    atob: (s) => Buffer.from(s, "base64").toString("binary"),
+    Intl
+  };
+  win.window = win;
+  vm.runInContext(src, vm.createContext(win));
+  const P = win.StockPortfolio;
+
+  // 1. 自由代码标准化（不破坏 normTicker）
+  assert.equal(P.normInputTicker("600519"), "600519.SS");
+  assert.equal(P.normInputTicker("000001"), "000001.SZ");
+  assert.equal(P.normInputTicker("700"), "0700.HK");
+
+  // 2. 现金自动联动 + 完整流水建仓、分红、撤回重算、全仓清仓归档
+  assert.equal(P.setCashMap({ USD: 50000, HKD: 0, CNY: 0, KRW: 0 }), true);
+  const b1 = P.recordTrade("NVDA", { side: "buy", shares: 100, price: 100, fee: 10, date: "2026-11-01", linkCash: true });
+  assert.equal(b1.ok, true);
+  assert.equal(P.getMeta().cash.USD, 39990, "buy with linkCash should deduct shares*price+fee");
+  const b2 = P.recordTrade("NVDA", { side: "buy", shares: 50, price: 130, fee: 0, date: "2026-11-15", linkCash: true });
+  assert.equal(b2.ok, true);
+  assert.equal(P.getMeta().cash.USD, 33490);
+  const d1 = P.recordTrade("NVDA", { side: "dividend", amount: 120, date: "2026-12-01", note: "Q3分红", linkCash: true });
+  assert.equal(d1.ok, true);
+  assert.equal(P.getMeta().cash.USD, 33610, "dividend with linkCash should add cash");
+  // 撤回第二笔买入（b2）-> 重放剩余流水，持股回到 100、均价回到 100.10、分红保留 120
+  const undoB2 = P.deleteTrade("NVDA", b2.trade.id, "active");
+  assert.equal(undoB2.ok, true);
+  assert.equal(P.get("NVDA").shares, 100);
+  assert.ok(Math.abs(P.get("NVDA").avgCost - 100.1) < 1e-6);
+  assert.equal(P.get("NVDA").dividendTotal, 120);
+
+  // 建仓 MSFT（10 股 @ 350）和 600519.SS（7 股 @ 900），再加一只暂缺行情的标的验证自动快照保护
+  assert.equal(P.set("MSFT", { shares: 10, avgCost: 350, currency: "USD" }), true);
+  assert.equal(P.set("600519.SS", { shares: 7, avgCost: 900, currency: "CNY" }), true);
+  assert.equal(P.set("UNPRICED", { shares: 10, avgCost: 50, currency: "USD" }), true);
+  P.renderOverviewPanel();
+  assert.equal(P.getSnapshots().length, 0, "auto snapshot must NOT write when any holding lacks a valid price");
+  assert.equal(P.remove("UNPRICED"), true);
+
+  // 3. 全部持仓有价 -> 自动快照落盘，且触发 NVDA 美股 F10 + CN 筛选缓存懒加载
+  const html = P.renderOverviewPanel();
+  assert.equal(P.getSnapshots().length, 1, "auto snapshot should record once all holdings have valid prices");
+  await new Promise((r) => setTimeout(r, 30));
+  const groups = P.computeGroups();
+  const sum = P.computeSummary(groups);
+  const diag = P.computeDiagnostics(groups, sum);
+  assert.equal(diag.indCoveredCount, 3, "NVDA (US F10), MSFT (screener cache), and 600519.SS (CN screener) should all resolve industry");
+  assert.ok(diag.industries.some((x) => x.name === "半导体") && diag.industries.some((x) => x.name === "软件服务") && diag.industries.some((x) => x.name === "白酒Ⅱ"));
+  assert.equal(diag.yieldCoveredCount, 3, "all 3 holdings should resolve real dividend yields (US F10 + screener cache + CN TTM)");
+  const html2 = P.renderOverviewPanel();
+  assert.ok(html2.includes("覆盖加权") && html2.includes("全组合"), "diagnostics card should show both covered weighted yield and portfolio-wide yield");
+  assert.ok(html2.includes("当日盈亏") && html2.includes("综合回报") && html2.includes("交易流水"), "overview table should render dayPnl, totalReturn, and ledger trigger");
+
+  // 4. 表头排序验证（按当日盈亏升序：MSFT -40 排在 NVDA +294.12 之前）
+  assert.equal(P.setSort("dayPnl"), true); // default desc
+  let usdItems = P.computeGroups().find((g) => g.currency === "USD").items;
+  assert.equal(usdItems[0].ticker, "NVDA");
+  assert.equal(P.setSort("dayPnl"), true); // toggle asc
+  usdItems = P.computeGroups().find((g) => g.currency === "USD").items;
+  assert.equal(usdItems[0].ticker, "MSFT");
+
+  // 5. 净值曲线区间筛选 + 超过基准历史起点时自动向后对齐（不再整条基准消失）
+  assert.equal(P.upsertSnapshot({ date: "2024-01-05", baseCur: "USD", totalAssets: 40000, manual: true }), true);
+  assert.equal(P.upsertSnapshot({ date: "2026-12-01", baseCur: "USD", totalAssets: 50000, manual: true }), true);
+  assert.equal(P.upsertSnapshot({ date: "2027-01-02", baseCur: "USD", totalAssets: 60000, manual: true }), true);
+  const shortBench = [
+    { date: "2026-12-01", close: 500 },
+    { date: "2027-01-02", close: 550 } // +10%
+  ];
+  const fullCurve = P.buildEquityCurve(P.getSnapshots(), shortBench, "ALL");
+  assert.equal(fullCurve.hasBench, true, "benchmark should align from first overlapping snapshot even when earliest snapshot predates benchmark history");
+  assert.equal(fullCurve.benchAlignedFrom, "2026-12-01");
+  assert.ok(Math.abs(fullCurve.benchReturn - 10) < 1e-6);
+  // 2026-12-01 (50000) -> 2027-01-02 (60000) = +20%, bench +10% => overlapping alpha +10%
+  assert.ok(Math.abs(fullCurve.alpha - 10) < 1e-6);
+  const ytdCurve = P.buildEquityCurve(P.getSnapshots(), shortBench, "1M");
+  assert.equal(ytdCurve.count, 1, "1M range should filter snapshots within 31 days of latest snapshot");
+  const curveHtml = P.renderOverviewPanel();
+  assert.ok(curveHtml.includes('preserveAspectRatio="xMidYMid meet"'), "equity curve SVG must not use preserveAspectRatio='none'");
+
+  // 6. 全仓清仓自动归档全部流水到 meta.closedTrades + CSV 导出 + 合并导入保留快照与归档流水
+  const sellAll = P.recordTrade("NVDA", { side: "sell", shares: 100, price: 150, fee: 0, date: "2027-01-02", linkCash: true });
+  assert.equal(sellAll.ok, true);
+  assert.equal(sellAll.closed, true);
+  assert.equal(P.getMeta().cash.USD, 48610, "sell with linkCash should add proceeds");
+  const closedList = P.getAllTrades({ ticker: "NVDA" });
+  assert.equal(closedList.length, 3, "all 3 NVDA trades (buy, dividend, final sell) should be archived in closedTrades");
+  assert.ok(closedList.every((t) => t.source === "closed"));
+  const csv = P.exportTradesCsv();
+  assert.ok(csv.startsWith("\uFEFF日期,持仓状态") && csv.includes("NVDA") && csv.includes("现金分红"));
+
+  // 合并导入保留现有快照与持仓并追加新条目
+  const mergeRes = P.importData({
+    v: 2,
+    p: { AAPL: { shares: 20, avgCost: 200, currency: "USD" } },
+    m: { snaps: [{ date: "2026-12-15", baseCur: "USD", totalAssets: 55000, manual: true }] }
+  }, "merge");
+  assert.equal(mergeRes.ok, true);
+  assert.ok(P.get("MSFT") && P.get("AAPL"), "merge import must preserve existing MSFT while adding AAPL");
+  assert.equal(P.getSnapshots().length, 4, "merge import must merge snapshots by date instead of overwriting");
+
+  // 撤回归档卖出流水应回冲 closedRealized
+  const prevClosedReal = P.getMeta().closedRealized.USD;
+  const sellArchived = closedList.find((t) => t.side === "sell");
+  const delClosed = P.deleteTrade("NVDA", sellArchived.id, "closed");
+  assert.equal(delClosed.ok, true);
+  assert.ok(Math.abs(P.getMeta().closedRealized.USD - (prevClosedReal - sellArchived.realized)) < 0.02);
+});
+
