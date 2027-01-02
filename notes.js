@@ -464,6 +464,432 @@
     updatePlanPreview();
   }
 
+  // ------------------------------------------------------------ Research Notes Hub (集中工作台)
+  var hubModalEl = null;
+  var hubLastFocus = null;
+  var hubState = { filter: "all", sort: "default", query: "" };
+  var hubStatusMsg = "";
+  var hubStatusTimer = null;
+
+  function computeRR(price, target, stop) {
+    if (!isNum(price) || !(price > 0) || !isNum(target) || !isNum(stop)) return null;
+    if (!(target > price && price > stop)) return null;
+    var risk = price - stop;
+    return risk > 0 ? (target - price) / risk : null;
+  }
+
+  function buildHubRows(opts) {
+    opts = opts || {};
+    var filter = opts.filter || "all";
+    var sort = opts.sort || "default";
+    var query = String(opts.query || "").trim().toLowerCase();
+    var holdingsMap = window.StockPortfolio && typeof window.StockPortfolio.getAll === "function"
+      ? window.StockPortfolio.getAll()
+      : {};
+
+    var all = Object.keys(notes).map(function (tk) {
+      var n = notes[tk];
+      var info = resolveStockPrice(tk);
+      var cur = n.currency || info.currency;
+      var ev = evaluateAlert(tk, info.price, info.currency);
+      var rr = computeRR(info.price, n.targetPrice, n.stopPrice);
+      var stMeta = n.stance && STANCE_MAP[n.stance] ? STANCE_MAP[n.stance] : null;
+      return {
+        ticker: tk,
+        name: info.name || tk,
+        currency: cur,
+        price: isNum(info.price) ? info.price : null,
+        stance: n.stance || "",
+        stanceLabel: stMeta ? stMeta.label : "未设立场",
+        stanceCls: stMeta ? stMeta.cls : "",
+        targetPrice: isNum(n.targetPrice) ? n.targetPrice : null,
+        stopPrice: isNum(n.stopPrice) ? n.stopPrice : null,
+        targetPct: ev && isNum(ev.targetPct) ? ev.targetPct : null,
+        stopPct: ev && isNum(ev.stopPct) ? ev.stopPct : null,
+        hitTarget: !!(ev && ev.hitTarget),
+        hitStop: !!(ev && ev.hitStop),
+        hasAlert: !!(ev && (ev.hitTarget || ev.hitStop)),
+        rr: isNum(rr) ? rr : null,
+        isHeld: !!holdingsMap[tk],
+        thesis: n.thesis || "",
+        catalysts: n.catalysts || "",
+        risks: n.risks || "",
+        updatedAt: n.updatedAt || ""
+      };
+    });
+
+    var counts = { all: all.length, alert: 0, hitTarget: 0, hitStop: 0, bull: 0, hold: 0, watch: 0, avoid: 0 };
+    all.forEach(function (r) {
+      if (r.hasAlert) counts.alert++;
+      if (r.hitTarget) counts.hitTarget++;
+      if (r.hitStop) counts.hitStop++;
+      if (r.stance && counts[r.stance] !== undefined) counts[r.stance]++;
+    });
+
+    var rows = all.filter(function (r) {
+      if (filter === "alert" && !r.hasAlert) return false;
+      if (filter !== "all" && filter !== "alert" && r.stance !== filter) return false;
+      if (query) {
+        var hay = (r.ticker + " " + r.name + " " + r.stanceLabel + " " + r.thesis + " " + r.catalysts + " " + r.risks).toLowerCase();
+        if (hay.indexOf(query) < 0) return false;
+      }
+      return true;
+    });
+
+    rows.sort(function (a, b) {
+      if (sort === "rr") {
+        var ra = isNum(a.rr) ? a.rr : -1;
+        var rb = isNum(b.rr) ? b.rr : -1;
+        if (rb !== ra) return rb - ra;
+      } else if (sort === "upside") {
+        var ua = isNum(a.targetPct) ? a.targetPct : -1e9;
+        var ub = isNum(b.targetPct) ? b.targetPct : -1e9;
+        if (ub !== ua) return ub - ua;
+      } else if (sort === "stop") {
+        // 距止损越近（绝对值越小或已跌破为正）越靠前
+        var sa = isNum(a.stopPct) ? Math.abs(a.stopPct) : 1e9;
+        var sb = isNum(b.stopPct) ? Math.abs(b.stopPct) : 1e9;
+        if (a.hitStop !== b.hitStop) return a.hitStop ? -1 : 1;
+        if (sa !== sb) return sa - sb;
+      } else if (sort === "updated") {
+        if (a.updatedAt !== b.updatedAt) return a.updatedAt < b.updatedAt ? 1 : -1;
+      } else {
+        if (a.hitStop !== b.hitStop) return a.hitStop ? -1 : 1;
+        if (a.hitTarget !== b.hitTarget) return a.hitTarget ? -1 : 1;
+        if (a.updatedAt !== b.updatedAt) return a.updatedAt < b.updatedAt ? 1 : -1;
+      }
+      return a.ticker.localeCompare(b.ticker);
+    });
+
+    return { rows: rows, all: all, counts: counts };
+  }
+
+  function exportMarkdown(opts) {
+    var res = buildHubRows(opts || { filter: "all", sort: "default", query: "" });
+    var lines = [
+      "# 股票投研笔记与交易计划备忘录",
+      "",
+      "- 导出日期：" + todayYmd(),
+      "- 计划总数：" + res.counts.all + " 只（重点看多 " + res.counts.bull + " · 等待买点 " + res.counts.watch + " · 持有观察 " + res.counts.hold + " · 谨慎回避 " + res.counts.avoid + "）",
+      "- 触价预警：已达目标 " + res.counts.hitTarget + " 只 / 触及止损 " + res.counts.hitStop + " 只",
+      ""
+    ];
+    if (!res.rows.length) {
+      lines.push("> 当前暂无研究笔记记录。");
+      return lines.join("\n");
+    }
+    lines.push("## 交易计划速览");
+    lines.push("");
+    lines.push("| 股票 | 立场 | 现价 | 目标价 (空间) | 止损位 (缓冲) | 盈亏比 R/R | 状态 | 更新日 |");
+    lines.push("| --- | --- | --- | --- | --- | --- | --- | --- |");
+    res.rows.forEach(function (r) {
+      var tpTxt = isNum(r.targetPrice) ? fmtPrice(r.targetPrice, r.currency) + (isNum(r.targetPct) ? " (" + fmtPct(r.targetPct) + ")" : "") : "—";
+      var spTxt = isNum(r.stopPrice) ? fmtPrice(r.stopPrice, r.currency) + (isNum(r.stopPct) ? " (" + fmtPct(r.stopPct) + ")" : "") : "—";
+      var rrTxt = isNum(r.rr) ? r.rr.toFixed(2) + " : 1" : "—";
+      var stTxt = r.hitStop ? "触及止损" : r.hitTarget ? "已达目标" : (r.isHeld ? "持仓跟踪" : "观察中");
+      lines.push("| " + r.name + " (" + r.ticker + ") | " + r.stanceLabel + " | " + fmtPrice(r.price, r.currency) + " | " + tpTxt + " | " + spTxt + " | " + rrTxt + " | " + stTxt + " | " + (r.updatedAt || "—") + " |");
+    });
+    lines.push("");
+    lines.push("## 个股研究明细");
+    lines.push("");
+    res.rows.forEach(function (r) {
+      lines.push("### " + r.name + " (" + r.ticker + ") · " + r.stanceLabel + (r.isHeld ? " [持仓]" : ""));
+      if (isNum(r.targetPrice) || isNum(r.stopPrice)) {
+        lines.push("- **交易计划**：现价 " + fmtPrice(r.price, r.currency) +
+          (isNum(r.targetPrice) ? " / 目标价 " + fmtPrice(r.targetPrice, r.currency) : "") +
+          (isNum(r.stopPrice) ? " / 止损位 " + fmtPrice(r.stopPrice, r.currency) : "") +
+          (isNum(r.rr) ? " / 盈亏比 " + r.rr.toFixed(2) + " : 1" : ""));
+      }
+      if (r.thesis) lines.push("- **核心逻辑**：" + r.thesis.replace(/\r?\n+/g, " "));
+      if (r.catalysts) lines.push("- **关键催化剂**：" + r.catalysts.replace(/\r?\n+/g, " "));
+      if (r.risks) lines.push("- **核心风险**：" + r.risks.replace(/\r?\n+/g, " "));
+      lines.push("- **更新时间**：" + (r.updatedAt || "—"));
+      lines.push("");
+    });
+    return lines.join("\n");
+  }
+
+  function renderHubBtn() {
+    var res = buildHubRows({ filter: "all" });
+    var n = res.counts.all;
+    var alertN = res.counts.alert;
+    return '<button type="button" class="btn nt-hub-btn" data-nt-hub-open="1">' +
+      '<span>📝 研究工作台' + (n ? " (" + n + ")" : "") + "</span>" +
+      (alertN ? '<span class="nt-hub-alert-dot" title="' + alertN + ' 只触及目标/止损预警">' + alertN + "</span>" : "") +
+    "</button>";
+  }
+
+  function hubCandidates() {
+    var SD = window.StockDash;
+    var list = [];
+    var seen = {};
+    function push(tk, name) {
+      var norm = normTicker(tk);
+      if (!norm || seen[norm]) return;
+      seen[norm] = true;
+      list.push({ ticker: norm, name: name || norm, hasNote: !!notes[norm] });
+    }
+    if (SD && SD.state && Array.isArray(SD.state.stocks)) {
+      SD.state.stocks.forEach(function (s) { if (s && !s.preview && s.ticker) push(s.ticker, s.name); });
+    }
+    if (window.StockPortfolio && typeof window.StockPortfolio.getAll === "function") {
+      var hm = window.StockPortfolio.getAll();
+      Object.keys(hm).forEach(function (tk) { push(tk, (hm[tk] && hm[tk].name) || tk); });
+    }
+    return list;
+  }
+
+  function setHubStatus(text) {
+    hubStatusMsg = text || "";
+    if (hubStatusTimer) clearTimeout(hubStatusTimer);
+    if (hubModalEl) {
+      var el = hubModalEl.querySelector("#nt-hub-status");
+      if (el) el.textContent = hubStatusMsg;
+    }
+    if (hubStatusMsg) {
+      hubStatusTimer = setTimeout(function () {
+        hubStatusMsg = "";
+        if (hubModalEl) {
+          var el2 = hubModalEl.querySelector("#nt-hub-status");
+          if (el2) el2.textContent = "";
+        }
+      }, 3000);
+    }
+  }
+
+  function ensureHubModal() {
+    if (hubModalEl) return hubModalEl;
+    hubModalEl = document.createElement("div");
+    hubModalEl.className = "earn-modal nt-hub-modal";
+    hubModalEl.id = "nt-hub-modal";
+    hubModalEl.hidden = true;
+    document.body.appendChild(hubModalEl);
+
+    hubModalEl.addEventListener("click", function (e) {
+      if (e.target.hasAttribute("data-nt-hub-close") || e.target.closest("[data-nt-hub-close]")) {
+        closeHubModal();
+        return;
+      }
+      var fBtn = e.target.closest("[data-nt-hub-filter]");
+      if (fBtn) {
+        hubState.filter = fBtn.getAttribute("data-nt-hub-filter") || "all";
+        renderHubModal();
+        return;
+      }
+      var goBtn = e.target.closest("[data-nt-hub-go]");
+      if (goBtn) {
+        var goTk = goBtn.getAttribute("data-nt-hub-go") || "";
+        closeHubModal();
+        if (goTk && window.StockDash && typeof window.StockDash.openStock === "function") {
+          window.StockDash.openStock(goTk, "market");
+        }
+        return;
+      }
+      var newBtn = e.target.closest("[data-nt-hub-new]");
+      if (newBtn) {
+        var sel = hubModalEl.querySelector("#nt-hub-add-sel");
+        var inp = hubModalEl.querySelector("#nt-hub-add-inp");
+        var rawTk = (inp && inp.value.trim()) || (sel && sel.value) || "";
+        var tk = normTicker(rawTk);
+        if (!tk) { setHubStatus("请先选择自选股或输入有效股票代码（如 NVDA、0700.HK、600519.SS）。"); return; }
+        if (inp) inp.value = "";
+        openEditModal(tk);
+        return;
+      }
+      var copyBtn = e.target.closest("[data-nt-hub-copy-md]");
+      if (copyBtn) {
+        var md = exportMarkdown({ filter: hubState.filter, sort: hubState.sort, query: hubState.query });
+        var done = function (ok) { setHubStatus(ok ? "已复制 Markdown 投研备忘录，可直接粘贴到 Notion / Obsidian。" : "复制失败，请使用「下载 .md」按钮。"); };
+        if (window.StockDash && typeof window.StockDash.copyText === "function") {
+          window.StockDash.copyText(md).then(done);
+        } else if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(md).then(function () { done(true); }, function () { done(false); });
+        } else {
+          done(false);
+        }
+        return;
+      }
+      var dlBtn = e.target.closest("[data-nt-hub-dl-md]");
+      if (dlBtn) {
+        var mdText = exportMarkdown({ filter: hubState.filter, sort: hubState.sort, query: hubState.query });
+        try {
+          var blob = new Blob([mdText], { type: "text/markdown;charset=utf-8" });
+          var url = URL.createObjectURL(blob);
+          var a = document.createElement("a");
+          a.href = url;
+          a.download = "stock-research-notes-" + todayYmd() + ".md";
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+          setHubStatus("已导出 Markdown 备忘录文件。");
+        } catch (err) {
+          setHubStatus("当前环境不支持文件下载，请点击「复制 Markdown」。");
+        }
+        return;
+      }
+    });
+
+    hubModalEl.addEventListener("change", function (e) {
+      if (e.target && e.target.id === "nt-hub-sort") {
+        hubState.sort = e.target.value || "default";
+        renderHubModal();
+      }
+    });
+
+    hubModalEl.addEventListener("input", function (e) {
+      if (e.target && e.target.id === "nt-hub-q") {
+        hubState.query = e.target.value || "";
+        var listBox = hubModalEl.querySelector("#nt-hub-list");
+        if (listBox) listBox.innerHTML = renderHubListHtml(buildHubRows(hubState));
+      }
+    });
+
+    document.addEventListener("keydown", function (e) {
+      if (!hubModalEl || hubModalEl.hidden) return;
+      if (modalEl && !modalEl.hidden) return; // 单股编辑弹窗优先响应 Esc / Tab
+      if (window.StockDash && window.StockDash.handleModalKeydown) {
+        window.StockDash.handleModalKeydown(hubModalEl, e, closeHubModal);
+      } else if (e.key === "Escape") {
+        closeHubModal();
+      }
+    });
+    return hubModalEl;
+  }
+
+  function renderHubListHtml(res) {
+    if (!res.all.length) {
+      return '<div class="search-note">尚未记录任何个股研究笔记。在上方选择股票或输入代码点击「+ 新建笔记」，即可设置目标价、止损位、核心逻辑并同步叠加至 K 线。</div>';
+    }
+    if (!res.rows.length) {
+      return '<div class="search-note">当前筛选或搜索条件下没有匹配的研究笔记。</div>';
+    }
+    return '<div class="nt-hub-cards">' + res.rows.map(function (r) {
+      var alertBadge = r.hitStop
+        ? '<span class="td-tag td-tag-down">触及止损位</span>'
+        : r.hitTarget ? '<span class="td-tag td-tag-up">已达目标价</span>' : "";
+      var stanceBadge = r.stanceCls ? '<span class="nt-stance ' + esc(r.stanceCls) + '">' + esc(r.stanceLabel) + "</span>" : '<span class="tag">未设立场</span>';
+      var heldBadge = r.isHeld ? '<span class="td-tag td-tag-held">持仓</span>' : "";
+      var tpSub = isNum(r.targetPct) ? ' <em class="' + (r.targetPct >= 0 ? "up" : "down") + '">(' + esc(fmtPct(r.targetPct)) + ")</em>" : "";
+      var spSub = isNum(r.stopPct) ? ' <em class="' + (r.stopPct <= 0 ? "down" : "up") + '">(' + esc(fmtPct(r.stopPct)) + ")</em>" : "";
+      var rrHtml = isNum(r.rr)
+        ? '<span><i class="k">盈亏比 R/R</i> <b class="' + (r.rr >= 2 ? "up" : "") + '">' + r.rr.toFixed(2) + " : 1</b></span>"
+        : '<span><i class="k">盈亏比 R/R</i> <b>—</b></span>';
+      var notesParts = [];
+      if (r.thesis) notesParts.push('<div class="nt-hub-note-row"><span class="k">核心逻辑</span><span>' + esc(r.thesis) + "</span></div>");
+      if (r.catalysts) notesParts.push('<div class="nt-hub-note-row"><span class="k">关键催化</span><span>' + esc(r.catalysts) + "</span></div>");
+      if (r.risks) notesParts.push('<div class="nt-hub-note-row"><span class="k">核心风险</span><span>' + esc(r.risks) + "</span></div>");
+
+      return '<article class="nt-hub-card' + (r.hitStop ? " is-stop" : r.hitTarget ? " is-target" : "") + '">' +
+        '<div class="nt-hub-c-hd">' +
+          '<div class="nt-hub-c-id"><b>' + esc(r.name) + '</b><span class="muted small">' + esc(r.ticker) + "</span>" + stanceBadge + heldBadge + alertBadge + "</div>" +
+          '<div class="nt-hub-c-ops">' +
+            '<span class="muted small">' + esc(r.updatedAt ? "更新 " + r.updatedAt : "") + "</span>" +
+            '<button type="button" class="btn pf-btn-sm" data-nt-hub-go="' + esc(r.ticker) + '">看个股</button>' +
+            '<button type="button" class="btn pf-btn-sm" data-nt-edit="' + esc(r.ticker) + '">编辑</button>' +
+          "</div>" +
+        "</div>" +
+        '<div class="nt-hub-metrics">' +
+          '<span><i class="k">当前价</i> <b>' + esc(fmtPrice(r.price, r.currency)) + "</b></span>" +
+          '<span><i class="k">目标价</i> <b>' + esc(fmtPrice(r.targetPrice, r.currency)) + "</b>" + tpSub + "</span>" +
+          '<span><i class="k">止损位</i> <b>' + esc(fmtPrice(r.stopPrice, r.currency)) + "</b>" + spSub + "</span>" +
+          rrHtml +
+        "</div>" +
+        (notesParts.length ? '<div class="nt-hub-notes">' + notesParts.join("") + "</div>" : "") +
+      "</article>";
+    }).join("") + "</div>";
+  }
+
+  function renderHubModal() {
+    var m = ensureHubModal();
+    var res = buildHubRows(hubState);
+    var c = res.counts;
+    var cands = hubCandidates();
+    var candOpts = '<option value="">从自选 / 持仓选择…</option>' + cands.map(function (x) {
+      return '<option value="' + esc(x.ticker) + '">' + esc(x.name + " (" + x.ticker + ")" + (x.hasNote ? " · 已有笔记" : "")) + "</option>";
+    }).join("");
+
+    var filterDefs = [
+      ["all", "全部 (" + c.all + ")"],
+      ["alert", "触价预警 (" + c.alert + ")"],
+      ["bull", "重点看多 (" + c.bull + ")"],
+      ["watch", "等待买点 (" + c.watch + ")"],
+      ["hold", "持有观察 (" + c.hold + ")"],
+      ["avoid", "谨慎回避 (" + c.avoid + ")"]
+    ];
+    var filterBtns = filterDefs.map(function (o) {
+      return '<button type="button" data-nt-hub-filter="' + o[0] + '" aria-pressed="' + (hubState.filter === o[0]) + '">' + esc(o[1]) + "</button>";
+    }).join("");
+
+    var sortDefs = [
+      ["default", "预警优先 / 最近更新"],
+      ["rr", "盈亏比 R/R（高→低）"],
+      ["upside", "距目标空间（大→小）"],
+      ["stop", "距止损缓冲（紧→宽）"],
+      ["updated", "最近更新"]
+    ];
+    var sortOpts = sortDefs.map(function (o) {
+      return '<option value="' + o[0] + '"' + (hubState.sort === o[0] ? " selected" : "") + ">" + esc(o[1]) + "</option>";
+    }).join("");
+
+    m.innerHTML = '<div class="em-backdrop" data-nt-hub-close="1"></div>' +
+      '<div class="em-dialog nt-hub-dialog" role="dialog" aria-modal="true" aria-label="研究笔记与交易计划工作台">' +
+        '<div class="em-head">' +
+          '<div class="em-titles">' +
+            '<div class="em-company">研究笔记工作台（' + c.all + ' 只标的）</div>' +
+            '<div class="em-sub">一屏复盘全部立场、目标空间、止损缓冲与盈亏比；数据保存在本机并随配置码同步</div>' +
+          "</div>" +
+          '<button type="button" class="em-close" data-nt-hub-close="1" aria-label="关闭">×</button>' +
+        "</div>" +
+        '<div class="em-body">' +
+          '<div class="nt-hub-kpis">' +
+            '<div class="nt-hub-kpi"><span class="k">已记录标的</span><b>' + c.all + "</b></div>" +
+            '<div class="nt-hub-kpi' + (c.hitTarget ? " is-up" : "") + '"><span class="k">已达目标价</span><b>' + c.hitTarget + "</b></div>" +
+            '<div class="nt-hub-kpi' + (c.hitStop ? " is-down" : "") + '"><span class="k">触及止损位</span><b>' + c.hitStop + "</b></div>" +
+            '<div class="nt-hub-kpi"><span class="k">重点看多 / 等买点</span><b>' + c.bull + " / " + c.watch + "</b></div>" +
+          "</div>" +
+          '<div class="nt-hub-add">' +
+            '<select id="nt-hub-add-sel" class="pf-input" aria-label="选择股票新建研究计划">' + candOpts + "</select>" +
+            '<input id="nt-hub-add-inp" class="pf-input" type="text" placeholder="或输入任意代码如 AAPL / 0700.HK" aria-label="输入任意股票代码">' +
+            '<button type="button" class="btn em-btn-primary" data-nt-hub-new="1">+ 新建 / 编辑</button>' +
+          "</div>" +
+          '<div class="nt-hub-toolbar">' +
+            '<div class="filters" role="group" aria-label="立场与预警筛选">' + filterBtns + "</div>" +
+            '<div class="nt-hub-tools-r">' +
+              '<input id="nt-hub-q" class="pf-input nt-hub-q" type="search" value="' + esc(hubState.query) + '" placeholder="搜代码/逻辑/催化/风险…" aria-label="检索研究笔记">' +
+              '<select id="nt-hub-sort" class="pf-input nt-hub-sort" aria-label="排序方式">' + sortOpts + "</select>" +
+            "</div>" +
+          "</div>" +
+          '<div id="nt-hub-list">' + renderHubListHtml(res) + "</div>" +
+          '<div class="nt-hub-foot">' +
+            '<div class="nt-hub-foot-acts">' +
+              '<button type="button" class="btn" data-nt-hub-copy-md="1">复制 Markdown 备忘录</button>' +
+              '<button type="button" class="btn" data-nt-hub-dl-md="1">下载 .md 文件</button>' +
+              '<span id="nt-hub-status" class="muted small" aria-live="polite">' + esc(hubStatusMsg) + "</span>" +
+            "</div>" +
+          "</div>" +
+        "</div>" +
+      "</div>";
+  }
+
+  function openHubModal() {
+    hubLastFocus = document.activeElement;
+    hubStatusMsg = "";
+    renderHubModal();
+    hubModalEl.hidden = false;
+    document.documentElement.classList.add("earn-lock");
+    var c = hubModalEl.querySelector(".em-close");
+    if (c) setTimeout(function () { c.focus(); }, 20);
+  }
+
+  function closeHubModal() {
+    if (!hubModalEl || hubModalEl.hidden) return;
+    hubModalEl.hidden = true;
+    if (!document.querySelector(".earn-modal:not([hidden])")) document.documentElement.classList.remove("earn-lock");
+    if (hubLastFocus && hubLastFocus.focus) try { hubLastFocus.focus({ preventScroll: true }); } catch (e) {}
+    hubLastFocus = null;
+  }
+
   function openEditModal(ticker) {
     var tk = normTicker(ticker);
     if (!tk) return;
@@ -481,12 +907,19 @@
   function closeModal() {
     if (!modalEl || modalEl.hidden) return;
     modalEl.hidden = true;
+    if (hubModalEl && !hubModalEl.hidden) renderHubModal();
     if (!document.querySelector(".earn-modal:not([hidden])")) document.documentElement.classList.remove("earn-lock");
     if (ntLastFocus && ntLastFocus.focus) try { ntLastFocus.focus({ preventScroll: true }); } catch (e) {}
     ntLastFocus = null;
   }
 
   document.addEventListener("click", function (e) {
+    var hubBtn = e.target && e.target.closest ? e.target.closest("[data-nt-hub-open]") : null;
+    if (hubBtn) {
+      e.stopPropagation();
+      openHubModal();
+      return;
+    }
     var btn = e.target && e.target.closest ? e.target.closest("[data-nt-edit]") : null;
     if (!btn) return;
     e.stopPropagation();
@@ -502,8 +935,14 @@
     exportData: exportData,
     importData: importData,
     evaluateAlert: evaluateAlert,
+    computeRR: computeRR,
+    buildHubRows: buildHubRows,
+    exportMarkdown: exportMarkdown,
+    renderHubBtn: renderHubBtn,
     renderStockActionBtn: renderStockActionBtn,
     renderStockStrip: renderStockStrip,
+    openHubModal: openHubModal,
+    closeHubModal: closeHubModal,
     openEditModal: openEditModal
   };
 })();

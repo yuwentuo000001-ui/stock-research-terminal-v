@@ -3030,3 +3030,189 @@ html[data-theme="dark"] .td-tag-warn { color: #fbbf24; }
   .df-bar { gap: 6px; }
 }
 
+/* ---------- 研究笔记集中工作台（notes.js Hub） ---------- */
+.nt-hub-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.nt-hub-alert-dot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  background: var(--neg);
+  color: #fff;
+  line-height: 1;
+}
+.nt-hub-modal { z-index: 10040; }
+.nt-modal { z-index: 10060; }
+.nt-hub-dialog { max-width: 820px; width: min(94vw, 820px); }
+.nt-hub-kpis {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.nt-hub-kpi {
+  padding: 9px 11px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.nt-hub-kpi .k { font-size: 11.5px; color: var(--text-3); }
+.nt-hub-kpi b { font-size: 18px; font-variant-numeric: tabular-nums; }
+.nt-hub-kpi.is-up { border-color: rgba(21, 128, 61, 0.35); }
+.nt-hub-kpi.is-up b { color: var(--pos); }
+.nt-hub-kpi.is-down { border-color: rgba(220, 38, 38, 0.35); }
+.nt-hub-kpi.is-down b { color: var(--neg); }
+.nt-hub-add {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.nt-hub-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+.nt-hub-tools-r {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.nt-hub-q { width: 190px; }
+.nt-hub-sort { width: 175px; }
+.nt-hub-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.nt-hub-card {
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+}
+.nt-hub-card.is-target { border-left: 3px solid var(--pos); }
+.nt-hub-card.is-stop { border-left: 3px solid var(--neg); }
+.nt-hub-c-hd {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+.nt-hub-c-id {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.nt-hub-c-ops {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.nt-hub-metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--surface-2);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+.nt-hub-metrics > span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.nt-hub-metrics .k {
+  font-style: normal;
+  font-size: 11px;
+  color: var(--text-3);
+}
+.nt-hub-metrics em {
+  font-style: normal;
+  font-size: 11.5px;
+  font-weight: 500;
+}
+.nt-hub-notes {
+  margin-top: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--text-2);
+}
+.nt-hub-note-row {
+  display: grid;
+  grid-template-columns: 64px 1fr;
+  gap: 8px;
+}
+.nt-hub-note-row .k {
+  color: var(--text-3);
+  font-weight: 600;
+  font-size: 11.5px;
+}
+.nt-hub-foot {
+  margin-top: 14px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+.nt-hub-foot-acts {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* ---------- 今日关注顶栏操作组与 SEC 内部人/举牌标签 ---------- */
+.td-head-acts {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.td-sec-scopes { margin: 0 0 10px; }
+.td-form-badge.sec-f-form4 {
+  background: rgba(124, 58, 237, 0.12);
+  color: var(--c4);
+  border-color: rgba(124, 58, 237, 0.28);
+}
+.td-form-badge.sec-f-13d {
+  background: rgba(220, 38, 38, 0.12);
+  color: var(--neg);
+  border-color: rgba(220, 38, 38, 0.3);
+}
+.td-form-badge.sec-f-13g {
+  background: rgba(8, 145, 178, 0.12);
+  color: var(--c3);
+  border-color: rgba(8, 145, 178, 0.3);
+}
+@media (max-width: 720px) {
+  .nt-hub-kpis,
+  .nt-hub-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .nt-hub-add { grid-template-columns: 1fr; }
+  .nt-hub-q,
+  .nt-hub-sort { width: 100%; }
+}
+
+

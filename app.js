@@ -1153,7 +1153,10 @@
       window.StockLiveQuotes.ensure(activeRows.map(function (x) { return x.ticker; }).concat(heldTickers));
     }
     var h = '<div class="section-head"><h2 class="stock-title">总览对比 <span class="n">当前自选共 ' + activeRows.length + ' 只 · 各市场最新行情</span></h2>' +
-      '<div class="toolbar spacer">' + (window.StockCompare ? window.StockCompare.renderOverviewBtn() : "") + '<button type="button" class="btn" data-action="manage-watchlist">⚙ 管理自选</button></div></div>' +
+      '<div class="toolbar spacer">' +
+        (window.StockNotes && typeof window.StockNotes.renderHubBtn === "function" ? window.StockNotes.renderHubBtn() : "") +
+        (window.StockCompare ? window.StockCompare.renderOverviewBtn() : "") +
+        '<button type="button" class="btn" data-action="manage-watchlist">⚙ 管理自选</button></div></div>' +
       (state.data.stale ? '<div class="stale-banner">数据截至 ' + esc(state.data.dataAsOf || state.data.asOfClose || "—") + '，本次自动更新部分失败（' + esc(state.data.lastError || "") + '），受影响标的当前展示为历史缓存。</div>' : "") +
       '<div id="tv-tape-wrap" class="tv-tape-wrap"><div class="muted small" style="margin-bottom:4px">实时报价 · TradingView</div><div id="tv-tape" class="tradingview-widget-container tv-tape"></div></div>';
     h += '<div id="ov-live-status">' + liveStatusHtml(activeRows) + "</div>";

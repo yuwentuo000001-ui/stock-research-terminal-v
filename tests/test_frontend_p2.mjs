@@ -2356,6 +2356,263 @@ test("sec.js separates Form 4 & SC 13D/13G into own array, preserves Form 4 XSL 
   assert.ok(secBox.innerHTML.includes("sec-f-13d") && secBox.innerHTML.includes("sec-f-13g"), "ownership tab should render SC 13D and SCHEDULE 13G/A with distinct badges");
 });
 
+test("notes.js Hub aggregates plans, computes R/R, filters/sorts, exports Markdown, and renders hub button & modal", () => {
+  const ls = makeStorage();
+  const bodyChildren = [];
+  const doc = {
+    activeElement: null,
+    documentElement: { classList: { add() {}, remove() {} } },
+    body: { appendChild(el) { bodyChildren.push(el); }, removeChild() {} },
+    createElement(tag) {
+      return {
+        tagName: tag.toUpperCase(),
+        className: "",
+        id: "",
+        hidden: true,
+        innerHTML: "",
+        addEventListener() {},
+        querySelector() { return null; },
+        querySelectorAll() { return []; }
+      };
+    },
+    addEventListener() {},
+    querySelector() { return null; }
+  };
+  const stockMap = {
+    NVDA: { ticker: "NVDA", name: "英伟达", currency: "USD", price: 150 },
+    TSLA: { ticker: "TSLA", name: "特斯拉", currency: "USD", price: 210 },
+    ORCL: { ticker: "ORCL", name: "甲骨文", currency: "USD", price: 95 }
+  };
+  const win = {
+    StockDash: {
+      bjToday: () => "2027-01-02",
+      state: { stocks: Object.values(stockMap) },
+      findStock: (tk) => stockMap[tk] || null,
+      overviewMetricOf: (s) => ({ price: s.price, currency: s.currency }),
+      withLiveQuote: (s, m) => m
+    },
+    StockPortfolio: {
+      getAll: () => ({ NVDA: { ticker: "NVDA", shares: 10, avgCost: 120 } })
+    }
+  };
+  const ctx = vm.createContext({
+    window: win,
+    document: doc,
+    localStorage: ls,
+    console,
+    Date,
+    Math,
+    Number,
+    String,
+    Array,
+    Object,
+    RegExp,
+    JSON,
+    Promise,
+    isFinite,
+    setTimeout,
+    clearTimeout
+  });
+  vm.runInContext(read("notes.js"), ctx);
+  const N = win.StockNotes;
+  assert.ok(N && typeof N.buildHubRows === "function" && typeof N.exportMarkdown === "function");
+
+  // 录入 3 条不同立场/预警状态的计划
+  assert.equal(N.set("NVDA", { stance: "bull", targetPrice: 210, stopPrice: 130, currency: "USD", thesis: "AI 算力景气延续", catalysts: "Rubin 放量", updatedAt: "2027-01-02" }), true); // R/R = 60/20 = 3.0
+  assert.equal(N.set("TSLA", { stance: "hold", targetPrice: 200, stopPrice: 150, currency: "USD", thesis: "已达目标价", updatedAt: "2027-01-01" }), true); // hitTarget
+  assert.equal(N.set("ORCL", { stance: "watch", targetPrice: 140, stopPrice: 100, currency: "USD", risks: "资本开支承压", updatedAt: "2026-12-30" }), true); // hitStop
+
+  // 1. 盈亏比计算与边界保护
+  assert.equal(N.computeRR(150, 210, 130), 3);
+  assert.equal(N.computeRR(210, 200, 150), null); // 已超目标价返回 null
+  assert.equal(N.computeRR(95, 140, 100), null);  // 已跌破止损返回 null
+
+  // 2. 默认排序：触及止损 > 已达目标 > 其余
+  const defRes = N.buildHubRows({ filter: "all", sort: "default" });
+  assert.equal(defRes.counts.all, 3);
+  assert.equal(defRes.counts.alert, 2);
+  assert.equal(defRes.counts.hitStop, 1);
+  assert.equal(defRes.counts.hitTarget, 1);
+  assert.deepEqual(defRes.rows.map((r) => r.ticker), ["ORCL", "TSLA", "NVDA"]);
+  assert.equal(defRes.rows.find((r) => r.ticker === "NVDA").isHeld, true);
+
+  // 3. 盈亏比排序 + 关键词搜索 + 仅预警筛选
+  const rrRes = N.buildHubRows({ filter: "all", sort: "rr" });
+  assert.equal(rrRes.rows[0].ticker, "NVDA");
+  assert.equal(rrRes.rows[0].rr, 3);
+  const qRes = N.buildHubRows({ filter: "all", query: "Rubin" });
+  assert.deepEqual(qRes.rows.map((r) => r.ticker), ["NVDA"]);
+  const alertRes = N.buildHubRows({ filter: "alert" });
+  assert.equal(alertRes.rows.length, 2);
+
+  // 4. 入口按钮含总数与触价预警角标
+  const btnHtml = N.renderHubBtn();
+  assert.ok(btnHtml.includes("研究工作台 (3)") && btnHtml.includes("nt-hub-alert-dot"));
+
+  // 5. Markdown 导出包含表格、盈亏比与明细段落
+  const md = N.exportMarkdown();
+  assert.ok(md.includes("# 股票投研笔记与交易计划备忘录"));
+  assert.ok(md.includes("3.00 : 1") && md.includes("AI 算力景气延续") && md.includes("触及止损"));
+
+  // 6. 打开工作台弹窗渲染完整 UI
+  N.openHubModal();
+  assert.equal(bodyChildren.length, 1);
+  assert.ok(bodyChildren[0].innerHTML.includes("研究笔记工作台（3 只标的）"));
+  assert.ok(bodyChildren[0].innerHTML.includes("nt-hub-cards") && bodyChildren[0].innerHTML.includes("Rubin 放量"));
+});
+
+test("today.js unifies sec.sub cache with own array, preserves Form 4 XSL URL, and filters Form 4 / 13D / 13G", async () => {
+  const ls = makeStorage();
+  const ss = makeStorage();
+  const clickListeners = [];
+  const appHost = {
+    isConnected: true,
+    innerHTML: "",
+    contains() { return false; },
+    querySelector() { return null; }
+  };
+  const doc = {
+    activeElement: null,
+    addEventListener(ev, fn) { if (ev === "click") clickListeners.push(fn); },
+    querySelector() { return null; },
+    querySelectorAll() { return []; }
+  };
+
+  const mockSubmissions = {
+    name: "NVIDIA CORP",
+    filings: {
+      recent: {
+        form: ["10-Q", "4", "SC 13D", "SCHEDULE 13G/A"],
+        filingDate: ["2026-12-29", "2026-12-30", "2026-12-26", "2026-12-24"],
+        reportDate: ["2026-10-25", "2026-12-29", "", ""],
+        accessionNumber: ["0001045810-26-000201", "0001045810-26-000202", "0001045810-26-000203", "0001045810-26-000204"],
+        primaryDocument: ["xsl/nvda-10q.htm", "xslF345X05/wk-form4.xml", "sc13d.htm", "sc13ga.htm"],
+        items: ["", "", "", ""],
+        primaryDocDescription: ["10-Q", "FORM 4", "SC 13D", "SC 13G/A"]
+      }
+    }
+  };
+  // 写入旧格式（无 own）的缓存，验证 today.js 会将其视为过期并重新直连 SEC 写入带 own 的统一缓存
+  ss.setItem("sec.sub.0001045810", JSON.stringify({ name: "NVIDIA", rows: [], at: Date.now() }));
+
+  let secFetched = 0;
+  const win = {
+    StockDash: {
+      esc: (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])),
+      isNum: (v) => typeof v === "number" && isFinite(v),
+      bjToday: () => "2027-01-02",
+      safeUrl: (u) => (/^https?:\/\//i.test(u || "") ? u : "#"),
+      state: {
+        tab: "today",
+        stocks: [{ ticker: "NVDA", name: "英伟达", currency: "USD", price: 150, dayPct: 1.2, secFilings: { cik: "0001045810" }, news: [] }]
+      },
+      fetchJson: async (p) => {
+        if (p === "data/sec_filings.json") return { updatedAt: "2027-01-01T00:00:00Z", ciks: { "0001045810": { n: "NVIDIA", f: [] } } };
+        throw new Error("unexpected " + p);
+      }
+    },
+    StockNotes: {
+      renderHubBtn: () => '<button type="button" class="btn nt-hub-btn" data-nt-hub-open="1">📝 研究工作台 (2)</button>'
+    },
+    StockMacroCalendar: {
+      loadAll: async () => ({ events: [] })
+    },
+    StockDashHooks: {}
+  };
+
+  const ctx = vm.createContext({
+    window: win,
+    document: doc,
+    localStorage: ls,
+    sessionStorage: ss,
+    fetch: async (url) => {
+      if (String(url).includes("data.sec.gov/submissions/CIK0001045810.json")) {
+        secFetched++;
+        return { ok: true, status: 200, json: async () => mockSubmissions };
+      }
+      return { ok: false, status: 404, text: async () => "", json: async () => ({}) };
+    },
+    AbortController: undefined,
+    console,
+    Date,
+    Math,
+    Number,
+    String,
+    Array,
+    Object,
+    RegExp,
+    JSON,
+    Promise,
+    Intl,
+    isFinite,
+    encodeURIComponent,
+    setTimeout,
+    clearTimeout
+  });
+  vm.runInContext(read("today.js"), ctx);
+  const T = win.StockToday;
+  assert.ok(T && typeof T.compactSecSub === "function" && typeof T.fmtSecUrl === "function");
+
+  // 1. compactSecSub 与 fmtSecUrl 契约
+  const comp = T.compactSecSub(mockSubmissions);
+  assert.equal(comp.rows.length, 1);
+  assert.equal(comp.own.length, 3);
+  assert.equal(
+    T.fmtSecUrl("0001045810", "0001045810-26-000202", "xslF345X05/wk-form4.xml", "4"),
+    "https://www.sec.gov/Archives/edgar/data/1045810/000104581026000202/xslF345X05/wk-form4.xml"
+  );
+  assert.equal(
+    T.fmtSecUrl("0001045810", "0001045810-26-000201", "xsl/nvda-10q.htm", "10-Q"),
+    "https://www.sec.gov/Archives/edgar/data/1045810/000104581026000201/nvda-10q.htm"
+  );
+
+  // 2. mount 触发直连 SEC 并把带 own 的结构写回共享缓存
+  T.mount(appHost);
+  await new Promise((r) => setTimeout(r, 40));
+  assert.equal(secFetched, 1, "stale sessionStorage cache without .own must trigger live refetch");
+  const updatedCache = JSON.parse(ss.getItem("sec.sub.0001045810"));
+  assert.ok(Array.isArray(updatedCache.own) && updatedCache.own.length === 3, "shared sec.sub cache must preserve .own for sec.js");
+  assert.ok(appHost.innerHTML.includes("data-nt-hub-open"), "Today header should embed Notes Hub button");
+  assert.ok(appHost.innerHTML.includes("内部人 Form 4") && appHost.innerHTML.includes("大股东 13D/13G"), "SEC section should show ownership scope pills");
+  assert.ok(appHost.innerHTML.includes("sec-f-form4") && appHost.innerHTML.includes("sec-f-13d"), "all scope should render Form 4 & SC 13D badges");
+
+  // 3. 点击切换到「仅内部人 Form 4」
+  clickListeners.forEach((fn) => fn({
+    target: {
+      closest(sel) {
+        if (sel.includes("[data-td-sec-scope]")) {
+          return {
+            hasAttribute: (k) => k === "data-td-sec-scope",
+            getAttribute: (k) => (k === "data-td-sec-scope" ? "insider" : null)
+          };
+        }
+        return null;
+      }
+    }
+  }));
+  assert.equal(T.getPrefs().secScope, "insider");
+  assert.ok(appHost.innerHTML.includes("sec-f-form4") && appHost.innerHTML.includes("xslF345X05/wk-form4.xml"));
+  assert.ok(!appHost.innerHTML.includes("sec-f-13d"), "insider scope should filter out 13D");
+
+  // 4. 点击切换到「仅大股东 13D/13G」
+  clickListeners.forEach((fn) => fn({
+    target: {
+      closest(sel) {
+        if (sel.includes("[data-td-sec-scope]")) {
+          return {
+            hasAttribute: (k) => k === "data-td-sec-scope",
+            getAttribute: (k) => (k === "data-td-sec-scope" ? "ownership" : null)
+          };
+        }
+        return null;
+      }
+    }
+  }));
+  assert.equal(T.getPrefs().secScope, "ownership");
+  assert.ok(appHost.innerHTML.includes("sec-f-13d") && appHost.innerHTML.includes("sec-f-13g"));
+  assert.ok(!appHost.innerHTML.includes("sec-f-form4"), "ownership scope should filter out Form 4");
+});
+
 
 
 
