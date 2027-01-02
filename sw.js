@@ -21,6 +21,7 @@ const SHELL_URLS = [
   "./search.js?v=" + ASSET_VER,
   "./sec.js?v=" + ASSET_VER,
   "./earnings.js?v=" + ASSET_VER,
+  "./macro-charts.js?v=" + ASSET_VER,
   "./fomc.js?v=" + ASSET_VER,
   "./nfp.js?v=" + ASSET_VER,
   "./cpi.js?v=" + ASSET_VER,

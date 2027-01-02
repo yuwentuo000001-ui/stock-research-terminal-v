@@ -3030,6 +3030,341 @@ html[data-theme="dark"] .td-tag-warn { color: #fbbf24; }
   .df-bar { gap: 6px; }
 }
 
+/* ---------- 宏观趋势图（macro-charts.js） ---------- */
+.mch-slot { margin: 12px 0 14px; }
+.mch-card {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 12px 14px 10px;
+}
+.mch-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 6px;
+}
+.mch-title {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 13.5px;
+}
+.mch-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.mch-legend,
+.mch-legend-btns {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  color: var(--text-2);
+}
+.mch-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.mch-sw {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+}
+.mch-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+.mch-ln {
+  display: inline-block;
+  width: 14px;
+  height: 2.5px;
+  border-radius: 2px;
+}
+.mch-lg-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 12px;
+  cursor: pointer;
+}
+.mch-lg-btn.is-off {
+  opacity: 0.45;
+  text-decoration: line-through;
+}
+.mch-readout {
+  font-size: 12.5px;
+  color: var(--text-2);
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  margin-bottom: 8px;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+}
+.mch-readout b { color: var(--text); font-weight: 600; }
+.mch-tag {
+  display: inline-block;
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-size: 11px;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.mch-svg-wrap { width: 100%; overflow-x: auto; }
+.mch-svg {
+  display: block;
+  width: 100%;
+  min-width: 440px;
+  height: auto;
+  max-height: 245px;
+}
+.mch-hit { cursor: pointer; }
+
+/* ---------- FOMC 声明词级 Redline Diff ---------- */
+.fomc-diff-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  margin-bottom: 10px;
+}
+.fomc-diff-sel {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  color: var(--text-2);
+}
+.fomc-diff-sel select {
+  padding: 4px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 12.5px;
+}
+.fomc-diff-stats,
+.fomc-diff-ops {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.fomc-diff-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 600;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--text-2);
+}
+.fomc-diff-pill.is-ins {
+  color: var(--pos);
+  background: rgba(21, 128, 61, 0.1);
+  border-color: rgba(21, 128, 61, 0.3);
+}
+.fomc-diff-pill.is-del {
+  color: var(--neg);
+  background: rgba(220, 38, 38, 0.1);
+  border-color: rgba(220, 38, 38, 0.3);
+}
+html[data-theme="dark"] .fomc-diff-pill.is-ins {
+  background: rgba(74, 222, 128, 0.14);
+  border-color: rgba(74, 222, 128, 0.35);
+}
+html[data-theme="dark"] .fomc-diff-pill.is-del {
+  background: rgba(248, 113, 113, 0.14);
+  border-color: rgba(248, 113, 113, 0.35);
+}
+.fomc-diff-legend {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  color: var(--text-2);
+  margin-bottom: 10px;
+}
+.fomc-diff-key { margin-left: auto; }
+.fomc-diff-body { display: flex; flex-direction: column; gap: 10px; }
+.fomc-diff-para {
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+}
+.fomc-diff-para.is-eq { opacity: 0.78; background: var(--surface-2); }
+.fomc-diff-para.is-mod { border-left: 3px solid var(--accent); }
+.fomc-diff-para.is-ins { border-left: 3px solid var(--pos); }
+.fomc-diff-para.is-del { border-left: 3px solid var(--neg); }
+.fomc-diff-phead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.fomc-diff-para p {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.72;
+  color: var(--text);
+}
+.fd-b {
+  font-size: 11px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-weight: 600;
+}
+.fd-b-eq { background: var(--surface); color: var(--text-3); border: 1px solid var(--border); }
+.fd-b-mod { background: var(--accent-soft); color: var(--accent); }
+.fd-b-ins { background: rgba(21, 128, 61, 0.12); color: var(--pos); }
+.fd-b-del { background: rgba(220, 38, 38, 0.12); color: var(--neg); }
+.fomc-diff-ins {
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 2px;
+  background: rgba(21, 128, 61, 0.14);
+  color: var(--pos);
+  padding: 0 2px;
+  border-radius: 3px;
+  font-weight: 500;
+}
+.fomc-diff-del {
+  text-decoration: line-through;
+  background: rgba(220, 38, 38, 0.12);
+  color: var(--neg);
+  padding: 0 2px;
+  border-radius: 3px;
+}
+html[data-theme="dark"] .fomc-diff-ins { background: rgba(74, 222, 128, 0.18); }
+html[data-theme="dark"] .fomc-diff-del { background: rgba(248, 113, 113, 0.18); }
+
+/* ---------- 宏观全景（Macro Overview） ---------- */
+.mov-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 14px;
+}
+.mov-kpi {
+  text-align: left;
+  padding: 12px 13px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text);
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  transition: border-color 0.15s ease, transform 0.15s ease;
+}
+.mov-kpi:hover { border-color: var(--accent); transform: translateY(-1px); }
+.mov-kpi-hd {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.mov-kpi-go { font-size: 11.5px; color: var(--accent); }
+.mov-kpi-val {
+  font-size: 20px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+.mov-kpi-sub { font-size: 12px; color: var(--text-2); line-height: 1.4; }
+.mov-kpi-next { font-size: 11.5px; color: var(--text-3); margin-top: auto; }
+.mov-combo { margin-bottom: 14px; }
+.mov-diff-card {
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  margin-bottom: 14px;
+}
+.mov-diff-hd {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+  font-size: 13.5px;
+}
+.mov-diff-p {
+  margin: 6px 0 0;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  font-size: 12.8px;
+  line-height: 1.65;
+  color: var(--text);
+}
+.mov-matrix-wrap { margin-bottom: 10px; }
+.mov-sec-hd {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+  font-size: 13.5px;
+}
+.mov-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+.mov-table th,
+.mov-table td {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  white-space: nowrap;
+}
+.mov-table th {
+  font-size: 11.5px;
+  color: var(--text-3);
+  font-weight: 500;
+  background: var(--surface-2);
+}
+@media (max-width: 900px) {
+  .mov-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 600px) {
+  .mov-kpi-grid { grid-template-columns: 1fr; }
+  .fomc-diff-key { margin-left: 0; }
+}
+
 /* ---------- 研究笔记集中工作台（notes.js Hub） ---------- */
 .nt-hub-btn {
   display: inline-flex;
@@ -3214,5 +3549,3 @@ html[data-theme="dark"] .td-tag-warn { color: #fbbf24; }
   .nt-hub-q,
   .nt-hub-sort { width: 100%; }
 }
-
-

@@ -7,10 +7,10 @@
   var TABS = ["today", "overview", "stocks", "screener", "macro", "calendar"];
   var STOCK_SUBS = { market: ["price", "valuation"], earnings: ["financials", "analysis"], filings: ["sec", "news"] };
   var STOCK_SUB_LABELS = { market: "行情估值", earnings: "财报分析", filings: "公告新闻" };
-  var MACRO_SUBS = ["fomc", "nfp", "cpi", "pce"];
-  var MACRO_SUB_LABELS = { fomc: "美联储 FOMC", nfp: "美国非农 NFP", cpi: "美国通胀 CPI", pce: "美国通胀 PCE" };
+  var MACRO_SUBS = ["overview", "fomc", "nfp", "cpi", "pce"];
+  var MACRO_SUB_LABELS = { overview: "宏观全景", fomc: "美联储 FOMC", nfp: "美国非农 NFP", cpi: "美国通胀 CPI", pce: "美国通胀 PCE" };
   var LS_TABS = "stockdash.tabs.v1";
-  var MODULE_TITLES = { price: "股价波动", financials: "财报数据", analysis: "财报档案 · 分公司卡片", valuation: "估值与催化", news: "情报搜集", sec: "SEC 官方公告", fomc: "美联储 FOMC 会议", nfp: "美国非农数据（NFP）", cpi: "美国 CPI 通胀数据", pce: "美国 PCE 通胀数据" };
+  var MODULE_TITLES = { price: "股价波动", financials: "财报数据", analysis: "财报档案 · 分公司卡片", valuation: "估值与催化", news: "情报搜集", sec: "SEC 官方公告", overview: "宏观全景", fomc: "美联储 FOMC 会议", nfp: "美国非农数据（NFP）", cpi: "美国 CPI 通胀数据", pce: "美国 PCE 通胀数据" };
   var LS_LAYOUT = "stockdash.layout.v1";
   var LS_THEME = "stockdash.theme";
   var LS_PRICEMODE = "stockdash.priceMode";
@@ -40,7 +40,7 @@
     dragId: null,
     tab: "today",          // today | overview | stocks | screener | macro | calendar
     stockSub: "market",    // market | earnings | filings
-    macroSub: "fomc",      // fomc | nfp | cpi | pce
+    macroSub: "overview",  // overview | fomc | nfp | cpi | pce
     lastStock: null
   };
 
@@ -1631,11 +1631,11 @@
   }
 
   function renderMacroTab() {
-    var sub = MACRO_SUBS.indexOf(state.macroSub) >= 0 ? state.macroSub : "fomc";
+    var sub = MACRO_SUBS.indexOf(state.macroSub) >= 0 ? state.macroSub : "overview";
     var body = window.StockDashHooks && window.StockDashHooks.moduleHtml ? window.StockDashHooks.moduleHtml(sub, null) || "" : "";
     return '<div class="section-head macro-head"><h2 class="stock-title">宏观数据 <span class="n">美联储 FOMC · 非农 · CPI · PCE（官方来源）</span></h2></div>' +
       subtabsHtml("macro", MACRO_SUBS, MACRO_SUB_LABELS, sub) +
-      '<div class="macro-partial" id="macro-partial" data-scope="' + sub + '"></div>' +
+      (sub === "overview" ? "" : '<div class="macro-partial" id="macro-partial" data-scope="' + sub + '"></div>') +
       '<section class="card macro-card" data-module="' + sub + '"><div class="card-body">' + (body || '<p class="muted">宏观数据模块加载中…</p>') + "</div></section>";
   }
 

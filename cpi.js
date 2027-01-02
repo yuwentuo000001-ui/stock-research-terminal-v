@@ -274,6 +274,11 @@
   function iaLink(url, label) {
     return url ? '（<a href="' + esc(safeUrl(url)) + '" target="_blank" rel="noopener noreferrer">' + esc(label) + " ↗</a>）" : "";
   }
+  var chartMode = "yoy";
+  function chartHtml() {
+    var MC = window.StockMacroCharts;
+    return MC && typeof MC.renderCpiChartCard === "function" ? '<div class="mch-slot">' + MC.renderCpiChartCard(data.releases, chartMode) + "</div>" : "";
+  }
   function paint(box) {
     var staleHtml = data.stale ? '<div class="stale-banner">数据截至 ' + esc(data.dataAsOf || (data.updatedAt || "").slice(0, 10) || "—") + '，本次自动更新失败，当前展示为历史缓存' + (data.lastError ? "（" + esc(data.lastError) + "）" : "") + "。</div>" : "";
     var iaNote = "";
@@ -282,7 +287,7 @@
         iaLink(data.scheduleArchiveUrl, "Internet Archive 日程快照") +
         '；CPI 指数水平与据此计算的同比、环比直连 <a href="' + esc(API_URL) + '" target="_blank" rel="noopener noreferrer">BLS 官方公共数据 API ↗</a> 获取。</div>';
     }
-    box.innerHTML = staleHtml + summaryHtml() + timelineHtml() + filtersHtml() + '<div class="fomc-cards cpi-cards">' + cardsHtml() + "</div>" + iaNote +
+    box.innerHTML = staleHtml + summaryHtml() + chartHtml() + timelineHtml() + filtersHtml() + '<div class="fomc-cards cpi-cards">' + cardsHtml() + "</div>" + iaNote +
       '<p class="note fomc-foot">数据来源：<a href="' + esc(API_URL) + '" target="_blank" rel="noopener noreferrer">BLS Public Data API（api.bls.gov）↗</a>：CUSR0000SA0 / CUUR0000SA0（CPI-U 全部项目，季调 / 未季调）、CUSR0000SA0L1E / CUUR0000SA0L1E（核心 CPI）；' +
       '<a href="' + esc(safeUrl(SCHED_URL)) + '" target="_blank" rel="noopener noreferrer">BLS CPI 官方发布日程 ↗</a> · <a href="' + esc(safeUrl(ARCH_URL)) + '" target="_blank" rel="noopener noreferrer">CPI 新闻稿存档 ↗</a>' +
       (data.usedInternetArchive ? "（bls.gov 网页经由 Internet Archive 官方页面快照" + iaLink(data.scheduleArchiveUrl, "日程快照") + "）" : "") +
@@ -448,8 +453,18 @@
   }
 
   document.addEventListener("click", function (e) {
-    var t = e.target.closest && e.target.closest("[data-cpi-filter],[data-cpi-card],[data-cpi-node],[data-cpi-close],[data-cpi-tab],[data-cpi-copy],[data-cpi-collapse]");
+    var t = e.target.closest && e.target.closest("[data-cpi-filter],[data-cpi-card],[data-cpi-node],[data-cpi-close],[data-cpi-tab],[data-cpi-copy],[data-cpi-collapse],[data-mch-cpi-mode]");
     if (!t) return;
+    if (t.hasAttribute("data-mch-cpi-mode")) {
+      var nextM = t.getAttribute("data-mch-cpi-mode");
+      if (nextM === "yoy" || nextM === "mom") {
+        chartMode = nextM;
+        var slot = t.closest("[data-cpi]");
+        var ch = slot && slot.querySelector(".mch-slot");
+        if (ch && data) ch.outerHTML = chartHtml();
+      }
+      return;
+    }
     if (t.hasAttribute("data-cpi-close")) { closeModal(); return; }
     if (t.hasAttribute("data-cpi-tab")) { if (modalState) { modalState.tab = t.getAttribute("data-cpi-tab"); renderModal(); } return; }
     if (t.hasAttribute("data-cpi-copy")) { if (modalState) { var mm = byId(modalState.id); if (mm) copyText(englishText(mm), modal.querySelector(".em-copy-status")); } return; }

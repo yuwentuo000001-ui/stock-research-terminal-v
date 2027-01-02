@@ -252,9 +252,13 @@
     }
     return String(iso);
   }
+  function chartHtml() {
+    var MC = window.StockMacroCharts;
+    return MC && typeof MC.renderFomcChartCard === "function" ? '<div class="mch-slot">' + MC.renderFomcChartCard(data.meetings) + "</div>" : "";
+  }
   function paint(box) {
     var staleHtml = data.stale ? '<div class="stale-banner">数据截至 ' + esc(data.dataAsOf || (data.updatedAt || "").slice(0, 10) || "—") + '，本次自动更新失败，当前展示为历史缓存' + (data.lastError ? "（" + esc(data.lastError) + "）" : "") + "。</div>" : "";
-    box.innerHTML = staleHtml + summaryHtml() + timelineHtml() + filtersHtml() + '<div class="fomc-cards">' + cardsHtml() + "</div>" +
+    box.innerHTML = staleHtml + summaryHtml() + chartHtml() + timelineHtml() + filtersHtml() + '<div class="fomc-cards">' + cardsHtml() + "</div>" +
       '<p class="note fomc-foot">数据来源：<a href="' + esc(safeUrl(data.sourceUrl || "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm")) + '" target="_blank" rel="noopener noreferrer">美联储官网 federalreserve.gov ↗</a>（FOMC 官方日程与声明）；2026 年中文要点为人工翻译自美联储官方声明，未来新增会议自动生成摘要并明确标注；英文原件在详情中完整留存。' + (data.updatedAt ? "同步于 " + esc(fmtBjTime(data.updatedAt)) + "。" : "") + "</p>";
   }
   function repaintCards(box) {
@@ -341,10 +345,23 @@
     var body = modal.querySelector("#fomc-modal-body");
     if (isHeld(m)) {
       tabs.hidden = false;
-      tabs.innerHTML = [["zh", "中文核心要点"], ["en", "英文原件留存"]].map(function (t) {
+      var tabList = [["zh", "中文核心要点"]];
+      if (window.StockMacroCharts && typeof window.StockMacroCharts.renderFomcDiffTab === "function") {
+        tabList.push(["diff", "声明措辞对比 (Diff)"]);
+      }
+      tabList.push(["en", "英文原件留存"]);
+      tabs.innerHTML = tabList.map(function (t) {
         return '<button type="button" role="tab" data-fomc-tab="' + t[0] + '" aria-selected="' + (modalState.tab === t[0]) + '">' + t[1] + "</button>";
       }).join("");
-      body.innerHTML = modalState.tab === "en" ? heldEn(m) : heldZh(m);
+      if (modalState.tab === "en") body.innerHTML = heldEn(m);
+      else if (modalState.tab === "diff" && window.StockMacroCharts && typeof window.StockMacroCharts.renderFomcDiffTab === "function") {
+        body.innerHTML = window.StockMacroCharts.renderFomcDiffTab(m, data ? data.meetings : [], {
+          baseId: modalState.diffBaseId || "",
+          onlyChanged: !!modalState.diffOnlyChanged
+        });
+      } else {
+        body.innerHTML = heldZh(m);
+      }
     } else {
       tabs.hidden = true;
       tabs.innerHTML = "";
@@ -356,7 +373,7 @@
     if (!byId(id)) return;
     ensureModal();
     lastFocus = document.activeElement;
-    modalState = { id: id, tab: tab || "zh" };
+    modalState = { id: id, tab: tab || "zh", diffBaseId: "", diffOnlyChanged: false };
     renderModal();
     modal.hidden = false;
     document.documentElement.classList.add("earn-lock");
@@ -389,11 +406,35 @@
     return true;
   }
 
+  document.addEventListener("change", function (e) {
+    var sel = e.target && e.target.closest ? e.target.closest("[data-fomc-diff-base]") : null;
+    if (!sel || !modalState) return;
+    modalState.diffBaseId = sel.value || "";
+    renderModal();
+  });
+
   document.addEventListener("click", function (e) {
-    var t = e.target.closest && e.target.closest("[data-fomc-filter],[data-fomc-card],[data-fomc-node],[data-fomc-close],[data-fomc-tab],[data-fomc-copy],[data-fomc-collapse]");
+    var t = e.target.closest && e.target.closest("[data-fomc-filter],[data-fomc-card],[data-fomc-node],[data-fomc-close],[data-fomc-tab],[data-fomc-copy],[data-fomc-collapse],[data-fomc-diff-filter],[data-fomc-diff-copy]");
     if (!t) return;
     if (t.hasAttribute("data-fomc-close")) { closeModal(); return; }
     if (t.hasAttribute("data-fomc-tab")) { if (modalState) { modalState.tab = t.getAttribute("data-fomc-tab"); renderModal(); } return; }
+    if (t.hasAttribute("data-fomc-diff-filter")) {
+      if (modalState) {
+        modalState.diffOnlyChanged = t.getAttribute("data-fomc-diff-filter") === "changed";
+        renderModal();
+      }
+      return;
+    }
+    if (t.hasAttribute("data-fomc-diff-copy")) {
+      if (modalState && window.StockMacroCharts && typeof window.StockMacroCharts.getFomcDiffPlainText === "function") {
+        var dm = byId(modalState.id);
+        if (dm) {
+          var txt = window.StockMacroCharts.getFomcDiffPlainText(dm, data ? data.meetings : [], modalState.diffBaseId || "");
+          if (txt) copyText(txt, modal.querySelector(".em-copy-status"));
+        }
+      }
+      return;
+    }
     if (t.hasAttribute("data-fomc-copy")) { if (modalState) { var mm = byId(modalState.id); if (mm) copyText(englishText(mm), modal.querySelector(".em-copy-status")); } return; }
     if (t.hasAttribute("data-fomc-collapse")) { toggleCollapse(t.getAttribute("data-fomc-collapse")); return; }
     if (t.hasAttribute("data-fomc-filter")) {
