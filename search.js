@@ -967,6 +967,7 @@
   var EM_DC_URL = "https://datacenter-web.eastmoney.com/api/data/v1/get";
   var dynFinCache = {};   // ticker -> { status: "loading"|"ready"|"error", at, periods, divInfo, market, error }
   var dynFinSeq = {};     // ticker -> request sequence
+  var dynFinPromises = {}; // ticker -> in-flight Promise
   var dynFinUi = {};      // ticker -> { scope: "all"|"annual", mode: "rev"|"margin"|"cf" }
 
   function isCnHkMarket(mk) { return mk === "CN" || mk === "HK"; }
@@ -1487,30 +1488,38 @@
   }
 
   function loadDynFin(s, force) {
-    if (!s || !isCnHkMarket(s.market)) return;
+    if (!s || !isCnHkMarket(s.market)) return Promise.resolve(null);
     var tk = s.ticker;
     var cached = dynFinCache[tk];
     if (!force && cached && cached.status !== "loading" && (Date.now() - cached.at < DYN_FIN_TTL_MS)) {
       paintDynFinHosts(s);
-      return;
+      return Promise.resolve(cached);
     }
-    if (!force && cached && cached.status === "loading") {
+    if (!force && cached && cached.status === "loading" && dynFinPromises[tk]) {
       paintDynFinHosts(s);
-      return;
+      return dynFinPromises[tk];
     }
     var mySeq = (dynFinSeq[tk] || 0) + 1;
     dynFinSeq[tk] = mySeq;
     dynFinCache[tk] = { status: "loading", at: Date.now(), periods: [], divInfo: null, market: s.market };
     paintDynFinHosts(s);
-    fetchDynFinData(s).then(function (data) {
-      if (dynFinSeq[tk] !== mySeq) return;
-      dynFinCache[tk] = { status: "ready", at: Date.now(), periods: data.periods, divInfo: data.divInfo, market: data.market };
-      paintDynFinHosts(s);
+    var p = fetchDynFinData(s).then(function (data) {
+      if (dynFinSeq[tk] === mySeq) {
+        dynFinCache[tk] = { status: "ready", at: Date.now(), periods: data.periods, divInfo: data.divInfo, market: data.market };
+        delete dynFinPromises[tk];
+        paintDynFinHosts(s);
+      }
+      return dynFinCache[tk];
     }).catch(function (err) {
-      if (dynFinSeq[tk] !== mySeq) return;
-      dynFinCache[tk] = { status: "error", at: Date.now(), periods: [], divInfo: null, market: s.market, error: err ? err.message : "请求失败" };
-      paintDynFinHosts(s);
+      if (dynFinSeq[tk] === mySeq) {
+        dynFinCache[tk] = { status: "error", at: Date.now(), periods: [], divInfo: null, market: s.market, error: err ? err.message : "请求失败" };
+        delete dynFinPromises[tk];
+        paintDynFinHosts(s);
+      }
+      return dynFinCache[tk];
     });
+    dynFinPromises[tk] = p;
+    return p;
   }
 
   function dynFinancials(s) {
@@ -2668,6 +2677,7 @@
     if (hq && SD.stockHeaderQuote) hq.innerHTML = SD.stockHeaderQuote(cur);
   };
 
+  window.StockDashHooks.getOrLoadCnHkFin = function (s, force) { return loadDynFin(s, force); };
   window.StockDashHooks._parseQuotes = parseQuotes;
   window.StockDashHooks._fetchQuotes = fetchQuotes;
   window.StockDashHooks._fetchKline = fetchKline;

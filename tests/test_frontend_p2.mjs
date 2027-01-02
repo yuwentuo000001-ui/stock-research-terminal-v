@@ -3975,6 +3975,263 @@ test("sec.js Direction 8: loads sec_filings.json lazily only on SEC failure, com
   assert.match(box.innerHTML, /静态快照缓存/);
 });
 
+test("app.js Direction 3: parses Chinese money units with currency guard, computes 52W/target/PE-delta/FCF-yield insights, and renders upgraded moduleValuation", () => {
+  const appSrc = read("app.js");
+  const stubEl = () => ({
+    innerHTML: "", hidden: false, style: {}, dataset: {}, value: "", textContent: "",
+    classList: { add() {}, remove() {}, toggle() {}, contains() { return false; } },
+    addEventListener() {}, setAttribute() {}, removeAttribute() {}, getAttribute() { return null; },
+    querySelector() { return null; }, querySelectorAll() { return []; }, appendChild() {}, focus() {}
+  });
+  const win = {
+    document: {
+      readyState: "loading",
+      documentElement: stubEl(),
+      body: stubEl(),
+      getElementById: () => stubEl(),
+      querySelector: () => stubEl(),
+      querySelectorAll: () => [],
+      createElement: () => stubEl(),
+      addEventListener() {},
+      dispatchEvent() {}
+    },
+    localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+    sessionStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+    location: { origin: "https://example.com", hash: "", href: "https://example.com/", protocol: "https:", hostname: "example.com" },
+    navigator: {},
+    matchMedia: () => ({ matches: false, addEventListener() {} }),
+    addEventListener() {},
+    scrollTo() {},
+    setTimeout: () => 1,
+    clearTimeout() {},
+    URL,
+    CustomEvent: function (t, o) { this.type = t; this.detail = o && o.detail; },
+    StockLiveQuotes: {
+      get: (tk) => (tk === "NVDA" ? { price: 150.0, pct: 2.5, prevClose: 146.34, time: "2027-01-02 15:00:00", currency: "USD", source: "cnbc", realTime: true } : null),
+      getExtended: () => null,
+      describe: () => ({ kind: "live" })
+    }
+  };
+  win.window = win;
+  win.self = win;
+  const ctx = vm.createContext({ ...win, console, Date, Math, JSON, Object, Array, Number, String, Promise, RegExp, Error, isFinite, parseFloat, parseInt, encodeURIComponent, decodeURIComponent });
+  vm.runInContext(appSrc, ctx);
+
+  const SD = win.StockDash;
+  // 1. parseZhMoney 货币单位解析与币种防错配
+  assert.equal(SD.parseZhMoney("3.24 万亿美元", "USD"), 3.24e12);
+  assert.equal(SD.parseZhMoney("1,487 亿美元", "USD"), 1.487e11);
+  assert.equal(SD.parseZhMoney("−432 亿美元", "USD"), -4.32e10);
+  assert.equal(SD.parseZhMoney("净负债 120 亿美元", "USD"), -1.2e10);
+  assert.equal(SD.parseZhMoney("267.9 万韩元", "KRW"), 2679000);
+  assert.equal(SD.parseZhMoney("792.61 万亿韩元", "KRW"), 792.61e12);
+  assert.equal(SD.parseZhMoney("231.90 美元", "HKD"), null, "mismatched currency must return null");
+
+  // 2. NVDA（含实时价 150 覆盖快照 134.85）估值指标计算与渲染
+  const nvda = {
+    ticker: "NVDA",
+    name: "英伟达",
+    currency: "USD",
+    price: 134.85,
+    lo52: 100,
+    lo52Date: "2026-04-01",
+    hi52: 200,
+    hi52Date: "2026-11-15",
+    marketCap: "3.00 万亿美元",
+    valuation: {
+      peTtm: 20.0,
+      peFwd: 10.0,
+      ocfTtm: "1,800 亿美元",
+      fcfTtm: "1,500 亿美元",
+      fcfStale: true,
+      fcfAsOf: "2026-07-31",
+      cash: "800 亿美元",
+      debt: "400 亿美元",
+      netCash: "净现金 400 亿美元",
+      target: "180.00 美元",
+      consensus: "买入（59 位分析师）",
+      nextEarnings: "2027-02-24（预计）"
+    }
+  };
+  const ins = SD.computeValuationInsights(nvda);
+  assert.equal(ins.curPrice, 150.0, "should use fresh live quote price");
+  assert.equal(ins.range52.posPct, 50, "150 in [100, 200] should be 50%");
+  assert.equal(ins.range52.fromHiPct, -25, "150 vs 200 high should be -25%");
+  assert.equal(ins.range52.fromLoPct, 50, "150 vs 100 low should be +50%");
+  assert.equal(ins.target.upsidePct, 20, "180 target vs 150 live price should be +20%");
+  assert.equal(ins.target.posPct, 80, "180 target in [100, 200] should sit at 80%");
+  assert.equal(ins.pe.deltaPct, -50, "PE Fwd 10 vs TTM 20 should be -50%");
+  assert.equal(ins.pe.impliedGrowthPct, 100, "PE TTM/Fwd - 1 should imply +100% earnings growth");
+  assert.equal(ins.fcfYieldPct, 5, "150B FCF / 3000B mcap should be 5%");
+  assert.equal(ins.cashDebtRatio, 2, "80B cash / 40B debt should be 2x");
+  assert.ok(Math.abs(ins.netCashPct - 1.3333) < 0.01);
+
+  const html = SD.moduleValuation(nvda);
+  assert.match(html, /val-range-card/, "should render 52W range visual card");
+  assert.match(html, /val-range-target/, "should render target marker inside 52W track");
+  assert.match(html, /目标价空间 \+20\.00%/);
+  assert.match(html, /FCF 收益率 5\.00%/);
+  assert.match(html, /历史口径（截至 2026-07-31/);
+  assert.match(html, /较 TTM −50\.00% · 隐含盈利 \+100\.00%/);
+  assert.match(html, /现金 \/ 总债务 2\.00x/);
+
+  // 3. 韩股 KRW 单位（万韩元 / 万亿韩元）正确计算目标价空间与 FCF 收益率
+  const hynix = {
+    ticker: "000660.KS",
+    name: "SK 海力士",
+    currency: "KRW",
+    price: 1000000,
+    lo52: 600000,
+    hi52: 2600000,
+    marketCap: "800 万亿韩元",
+    valuation: { fcfTtm: "120 万亿韩元", target: "150 万韩元", netCash: "净负债 40 万亿韩元" }
+  };
+  const krIns = SD.computeValuationInsights(hynix);
+  assert.equal(krIns.target.upsidePct, 50);
+  assert.equal(krIns.fcfYieldPct, 15);
+  assert.equal(krIns.netCashPct, -5, "净负债 should produce negative netCashPct");
+});
+
+test("earnings.js Direction 3: builds native CN/HK multi-period earnings cards with bank GM & HK CapEx guards, filters by period type, and opens Chinese F10 modal", async () => {
+  const earnSrc = read("earnings.js");
+  const docListeners = new Map();
+  let createdModal = null;
+  const makeModalEl = () => {
+    const titleEl = { textContent: "" };
+    const subEl = { textContent: "" };
+    const bodyEl = { innerHTML: "", scrollTop: 0 };
+    const closeEl = { focus() {} };
+    const zhTabBtn = { textContent: "", hidden: false, attrs: { "data-earn-tab": "zh" }, getAttribute(k) { return this.attrs[k] || null; }, setAttribute(k, v) { this.attrs[k] = v; } };
+    const enTabBtn = { textContent: "", hidden: false, attrs: { "data-earn-tab": "en" }, getAttribute(k) { return this.attrs[k] || null; }, setAttribute(k, v) { this.attrs[k] = v; } };
+    return {
+      className: "",
+      hidden: true,
+      innerHTML: "",
+      querySelector(sel) {
+        if (sel === ".em-company") return titleEl;
+        if (sel === ".em-sub") return subEl;
+        if (sel === ".em-body") return bodyEl;
+        if (sel === ".em-close") return closeEl;
+        return null;
+      },
+      querySelectorAll(sel) {
+        if (sel === "[data-earn-tab]") return [zhTabBtn, enTabBtn];
+        return [];
+      },
+      _parts: { titleEl, subEl, bodyEl, zhTabBtn, enTabBtn }
+    };
+  };
+  const box = {
+    isConnected: true,
+    innerHTML: "",
+    attrs: { "data-earn-ticker": "0700.HK", "data-earn-market": "HK", "data-earn-name": "腾讯控股", "data-earn-dynamic": "1" },
+    getAttribute(k) { return this.attrs[k] || null; }
+  };
+  let finCalls = 0;
+  const hkEntry = {
+    status: "ready",
+    market: "HK",
+    divInfo: { profile: "末期派 HK$5.30", fullProfile: "末期每股派息 5.30 港元", exDate: "2026-05-18" },
+    periods: [
+      {
+        date: "2025-12-31", label: "2025年报", isAnnual: true, isFin: false,
+        rev: 7517.66e8, revYoY: 13.9, ni: 2248.42e8, niYoY: 18.2,
+        gm: 56.21, nm: 30.57, roe: 21.1, dta: 39.13, eps: 24.5,
+        ocf: 3030.52e8, capex: 253.93e8, fcf: null, capexPartial: true, dpsHkd: 5.3, divRate: 1.51, cur: "CNY"
+      },
+      {
+        date: "2025-06-30", label: "2025中报", isAnnual: false, isFin: false,
+        rev: 3650e8, revYoY: 11.4, ni: 1080e8, niYoY: 15.0,
+        gm: 55.4, nm: 29.6, roe: 10.4, dta: 40.1, eps: 11.8,
+        ocf: 1450e8, capex: 120e8, fcf: 1330e8, capexPartial: false, dpsHkd: null, divRate: null, cur: "CNY"
+      }
+    ]
+  };
+
+  const win = {
+    document: {
+      documentElement: { classList: { add() {}, remove() {} } },
+      body: { appendChild(el) { createdModal = el; } },
+      querySelector: () => null,
+      querySelectorAll: (sel) => (sel === ".earn[data-earn-ticker]" ? [box] : []),
+      createElement: () => makeModalEl(),
+      addEventListener(ev, fn) {
+        if (!docListeners.has(ev)) docListeners.set(ev, []);
+        docListeners.get(ev).push(fn);
+      }
+    },
+    sessionStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+    StockDash: {
+      esc: (s) => String(s ?? ""),
+      fetchJson: async (url) => {
+        if (url === "data/earnings_archive.json") return { companies: [] };
+        throw new Error("unexpected " + url);
+      }
+    },
+    StockDashHooks: {
+      getOrLoadCnHkFin: async () => {
+        finCalls++;
+        return hkEntry;
+      }
+    },
+    setTimeout,
+    clearTimeout
+  };
+  win.window = win;
+  win.self = win;
+  const ctx = vm.createContext({ ...win, console, Date, Math, JSON, Object, Array, Number, String, Promise, RegExp, Error, isFinite, parseInt, encodeURIComponent });
+  vm.runInContext(earnSrc, ctx);
+
+  // 1. 港股页面自动加载并渲染多期原生业绩卡 + 官方披露易链接
+  win.StockDashHooks.afterRender({}, {});
+  await new Promise((r) => setTimeout(r, 30));
+  assert.equal(finCalls, 1, "should fetch CN/HK F10 once via shared StockDashHooks.getOrLoadCnHkFin");
+  assert.match(box.innerHTML, /港股年报/, "should render HK annual earnings card");
+  assert.match(box.innerHTML, /港股中报/, "should render HK interim earnings card");
+  assert.match(box.innerHTML, /中文 · 东方财富 F10/);
+  assert.match(box.innerHTML, /港交所披露易/, "should preserve official HKEX disclosure links underneath");
+
+  // 2. 点击「年报」筛选仅保留年报卡，排除中报卡
+  (docListeners.get("click") || []).forEach((fn) => fn({
+    target: { closest: () => ({ hasAttribute: (a) => a === "data-earn-type", getAttribute: () => "annual" }) }
+  }));
+  assert.match(box.innerHTML, /2025年报/);
+  assert.ok(!box.innerHTML.includes("2025中报"), "annual filter should hide interim HK card");
+
+  // 3. 打开年报卡片详情弹窗：隐藏英文 Tab、展示东方财富 F10 徽章、HK CapEx 缺失说明与港交所直链（无 Google 翻译）
+  const idMatch = /data-earn-open="([^"]+)"/.exec(box.innerHTML);
+  assert.ok(idMatch, "rendered HK card should carry data-earn-open id");
+  (docListeners.get("click") || []).forEach((fn) => fn({
+    target: {
+      closest: () => ({
+        hasAttribute: (a) => a === "data-earn-open",
+        getAttribute: (a) => (a === "data-earn-open" ? idMatch[1] : "0700.HK")
+      })
+    }
+  }));
+  assert.ok(createdModal && !createdModal.hidden, "detail modal should open for HK F10 report");
+  assert.equal(createdModal._parts.enTabBtn.hidden, true, "English original tab must be hidden for native Chinese F10 reports");
+  assert.match(createdModal._parts.bodyEl.innerHTML, /基于东方财富 F10 真实财报数据整理/);
+  assert.match(createdModal._parts.bodyEl.innerHTML, /仅含无形\/其他，未单列固定资产/, "HK CapEx partial guard must be shown in modal");
+  assert.match(createdModal._parts.bodyEl.innerHTML, /HK\$5\.300/, "HKD DPS should be shown in modal table");
+  assert.ok(!createdModal._parts.bodyEl.innerHTML.includes("translate.google.com"), "native Chinese F10 modal must not render Google Translate link");
+
+  // 4. A 股银行毛利率保护：buildCnHkReports 不输出银行毛利率，改展示净利率 + ROE
+  const cnBankReps = Array.from(win.StockEarnings.buildCnHkReports("600036.SS", "招商银行", "CN", {
+    periods: [{
+      date: "2025-12-31", label: "2025年报", isAnnual: true, isFin: true,
+      rev: 3375e8, revYoY: -0.5, ni: 1484e8, niYoY: 1.2,
+      gm: 99.0, nm: 44.0, roe: 14.5, dta: 90.2, eps: 5.66, ocf: 2100e8, capex: 50e8, fcf: 2050e8, cur: "CNY"
+    }]
+  }));
+  assert.equal(cnBankReps.length, 1);
+  assert.equal(cnBankReps[0].formLabel, "A股年报");
+  assert.ok(!cnBankReps[0].coreMetrics.some((c) => c.label === "毛利率"), "CN bank card must not display gross margin chip");
+  assert.ok(cnBankReps[0].coreMetrics.some((c) => c.label === "净利率"), "CN bank card should fall back to net margin + ROE chip");
+  assert.ok(!cnBankReps[0].detailZh.financialTable.some((r) => r.label.includes("毛利率")), "CN bank detail table must guard against gross margin");
+});
+
+
 
 
 

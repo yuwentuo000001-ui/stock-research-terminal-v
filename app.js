@@ -1348,23 +1348,145 @@
     return '<p class="muted">正在加载官方财报档案（SEC EDGAR / 公司官方业绩新闻稿）…</p>';
   }
 
+  var ZH_CUR_MAP = { "美元": "USD", "韩元": "KRW", "港元": "HKD", "人民币": "CNY", "欧元": "EUR", "日元": "JPY", "英镑": "GBP" };
+  function parseZhMoney(raw, expectedCurrency) {
+    if (typeof raw === "number") return isFinite(raw) ? raw : null;
+    if (!raw) return null;
+    var str = String(raw).trim();
+    if (!str || str === "—") return null;
+    var isNetDebt = /净负债/.test(str);
+    var m = /([+\-−–]?)\s*([\d,]+(?:\.\d+)?)\s*(万亿|亿|万)?\s*(美元|韩元|港元|人民币|欧元|日元|英镑)?/.exec(str);
+    if (!m) return null;
+    var detectedCur = m[4] ? ZH_CUR_MAP[m[4]] : null;
+    if (expectedCurrency && detectedCur && detectedCur !== String(expectedCurrency).toUpperCase()) return null;
+    var base = parseFloat(m[2].replace(/,/g, ""));
+    if (!isFinite(base)) return null;
+    var mult = m[3] === "万亿" ? 1e12 : m[3] === "亿" ? 1e8 : m[3] === "万" ? 1e4 : 1;
+    var neg = m[1] === "-" || m[1] === "−" || m[1] === "–" || isNetDebt;
+    return (neg ? -1 : 1) * base * mult;
+  }
+
+  function computeValuationInsights(s) {
+    var v = (s && s.valuation) || {};
+    var cur = String((s && s.currency) || "USD").toUpperCase();
+    var live = s ? withLiveQuote(s) : null;
+    var curPrice = live && isNum(live.price) && live.price > 0 ? live.price : (s && isNum(s.price) && s.price > 0 ? s.price : null);
+
+    var range52 = null;
+    if (s && isNum(s.lo52) && isNum(s.hi52) && s.lo52 > 0 && s.hi52 > s.lo52 && curPrice !== null) {
+      var rawPos = ((curPrice - s.lo52) / (s.hi52 - s.lo52)) * 100;
+      range52 = {
+        lo: s.lo52,
+        hi: s.hi52,
+        cur: curPrice,
+        posPct: Math.max(0, Math.min(100, rawPos)),
+        fromHiPct: ((curPrice - s.hi52) / s.hi52) * 100,
+        fromLoPct: ((curPrice - s.lo52) / s.lo52) * 100
+      };
+    }
+
+    var targetVal = parseZhMoney(v.target, cur);
+    var target = null;
+    if (targetVal !== null && targetVal > 0 && curPrice !== null) {
+      var tPos = range52 ? ((targetVal - range52.lo) / (range52.hi - range52.lo)) * 100 : null;
+      target = {
+        value: targetVal,
+        upsidePct: ((targetVal - curPrice) / curPrice) * 100,
+        posPct: tPos !== null && tPos >= 0 && tPos <= 100 ? tPos : null
+      };
+    }
+
+    var pe = null;
+    if (isNum(v.peTtm) && v.peTtm > 0 && isNum(v.peFwd) && v.peFwd > 0) {
+      pe = {
+        peTtm: v.peTtm,
+        peFwd: v.peFwd,
+        deltaPct: ((v.peFwd - v.peTtm) / v.peTtm) * 100,
+        impliedGrowthPct: ((v.peTtm / v.peFwd) - 1) * 100
+      };
+    }
+
+    var mcapVal = parseZhMoney(s && s.marketCap, cur);
+    var fcfVal = parseZhMoney(v.fcfTtm, cur);
+    var ocfVal = parseZhMoney(v.ocfTtm, cur);
+    var cashVal = parseZhMoney(v.cash, cur);
+    var debtVal = parseZhMoney(v.debt, cur);
+    var netCashVal = parseZhMoney(v.netCash, cur);
+
+    return {
+      curPrice: curPrice,
+      range52: range52,
+      target: target,
+      pe: pe,
+      fcfYieldPct: (mcapVal !== null && mcapVal > 0 && fcfVal !== null) ? (fcfVal / mcapVal) * 100 : null,
+      ocfYieldPct: (mcapVal !== null && mcapVal > 0 && ocfVal !== null) ? (ocfVal / mcapVal) * 100 : null,
+      netCashPct: (mcapVal !== null && mcapVal > 0 && netCashVal !== null) ? (netCashVal / mcapVal) * 100 : null,
+      cashDebtRatio: (cashVal !== null && cashVal >= 0 && debtVal !== null && debtVal > 0) ? (cashVal / debtVal) : null
+    };
+  }
+
   function moduleValuation(s) {
     var v = s.valuation || {};
-    var fcfSub = v.fcfStale ? ("历史口径（截至 " + (v.fcfAsOf || "前期") + "，最新季现金流未齐）") : (v.fcfAsOf ? "截至 " + v.fcfAsOf : "");
-    var h = '<div class="stats">' +
+    var ins = computeValuationInsights(s);
+    var h = "";
+
+    if (ins.range52) {
+      var r = ins.range52;
+      var hiBadge = "距高点 " + fmtPct(r.fromHiPct);
+      var loBadge = "距低点 " + fmtPct(r.fromLoPct);
+      var targetTag = "";
+      if (ins.target) {
+        var tc = ins.target.upsidePct >= 0 ? "up" : "down";
+        targetTag = '<span class="val-pill ' + tc + '">目标价空间 ' + fmtPct(ins.target.upsidePct) + "</span>";
+      }
+      h += '<div class="val-range-card">' +
+        '<div class="val-range-head"><span class="val-range-title">52 周价格位置</span>' +
+        '<span class="val-range-meta">当前分位 <b>' + r.posPct.toFixed(0) + "%</b> · " + esc(hiBadge) + " · " + esc(loBadge) + "</span>" + targetTag + "</div>" +
+        '<div class="val-range-track" role="img" aria-label="52 周价格区间位置 ' + r.posPct.toFixed(0) + '%">' +
+        '<div class="val-range-fill" style="width:' + r.posPct.toFixed(1) + '%"></div>' +
+        '<span class="val-range-dot" style="left:' + r.posPct.toFixed(1) + '%" title="当前价 ' + esc(fmtPrice(r.cur, s.currency)) + '"></span>' +
+        (ins.target && ins.target.posPct !== null
+          ? '<span class="val-range-target" style="left:' + ins.target.posPct.toFixed(1) + '%" title="分析师平均目标价 ' + esc(v.target || "") + '"></span>'
+          : "") +
+        "</div>" +
+        '<div class="val-range-ends"><span>52W 低 ' + esc(fmtPrice(r.lo, s.currency)) + (s.lo52Date ? ' <em class="muted">' + esc(s.lo52Date) + "</em>" : "") + "</span>" +
+        "<span>当前 " + esc(fmtPrice(r.cur, s.currency)) + "</span>" +
+        "<span>52W 高 " + esc(fmtPrice(r.hi, s.currency)) + (s.hi52Date ? ' <em class="muted">' + esc(s.hi52Date) + "</em>" : "") + "</span></div>" +
+        "</div>";
+    }
+
+    var peFwdSub = "";
+    if (ins.pe) {
+      peFwdSub = "较 TTM " + fmtPct(ins.pe.deltaPct) + " · 隐含盈利 " + fmtPct(ins.pe.impliedGrowthPct);
+    }
+    var ocfSub = isNum(ins.ocfYieldPct) ? ("OCF 收益率 " + ins.ocfYieldPct.toFixed(2) + "%") : "";
+    var fcfSubParts = [];
+    if (isNum(ins.fcfYieldPct)) fcfSubParts.push("FCF 收益率 " + ins.fcfYieldPct.toFixed(2) + "%");
+    if (v.fcfStale) fcfSubParts.push("历史口径（截至 " + (v.fcfAsOf || "前期") + "，最新季现金流未齐）");
+    else if (v.fcfAsOf) fcfSubParts.push("截至 " + v.fcfAsOf);
+    var fcfSub = fcfSubParts.join(" · ");
+    var cashSub = isNum(ins.cashDebtRatio) ? ("现金 / 总债务 " + ins.cashDebtRatio.toFixed(2) + "x") : "";
+    var netCashSub = isNum(ins.netCashPct) ? ("占总市值 " + (ins.netCashPct > 0 ? "+" : ins.netCashPct < 0 ? "−" : "") + Math.abs(ins.netCashPct).toFixed(2) + "%") : "";
+    var targetSubParts = [];
+    if (ins.target) targetSubParts.push((ins.target.upsidePct >= 0 ? "隐含上行 " : "高于目标价 ") + fmtPct(ins.target.upsidePct));
+    if (v.consensus) targetSubParts.push("评级：" + v.consensus);
+    var targetSub = targetSubParts.join(" · ");
+    var targetCls = ins.target ? (ins.target.upsidePct > 0 ? "up" : ins.target.upsidePct < 0 ? "down" : "") : "";
+
+    h += '<div class="stats">' +
       stat("市盈率（TTM）", isNum(v.peTtm) ? v.peTtm.toFixed(2) + " 倍" : "不适用", isNum(v.peTtm) ? "" : "亏损或暂无数据") +
-      stat("预期市盈率", isNum(v.peFwd) ? v.peFwd.toFixed(2) + " 倍" : "—") +
-      stat("经营现金流（TTM）", v.ocfTtm || "—") +
+      stat("预期市盈率", isNum(v.peFwd) ? v.peFwd.toFixed(2) + " 倍" : "—", peFwdSub) +
+      stat("经营现金流（TTM）", v.ocfTtm || "—", ocfSub) +
       stat("自由现金流（TTM）", v.fcfTtm || "—", fcfSub) +
-      stat("现金及等价物", v.cash || "—") +
+      stat("现金及等价物", v.cash || "—", cashSub) +
       stat("总债务", v.debt || "—") +
-      stat("净现金 / 净负债", v.netCash || "—") +
-      stat("分析师平均目标价", v.target || "—", v.consensus ? "评级：" + v.consensus : "") +
+      stat("净现金 / 净负债", v.netCash || "—", netCashSub) +
+      stat("分析师平均目标价", v.target || "—", targetSub, targetCls) +
       "</div>";
     var neText = v.nextEarnings || "官方未公布 / 暂无权威日程";
     var neBadge = v.nextEarningsSource ? ' <span class="src-badge src-auto">' + esc(v.nextEarningsSource) + "</span>" : "";
     h += '<div class="subhead"><div class="h">下次财报</div><div class="secondary">' + esc(neText) + neBadge + "</div></div>";
-    h += '<p class="note">估值、现金流与资产负债数据来源：' + esc(v.asOf || "Yahoo Finance") + '（<a href="https://finance.yahoo.com/quote/' + encodeURIComponent(s.ticker) + '" target="_blank" rel="noopener noreferrer">Yahoo Finance ↗</a>）。TTM 为过去 12 个月。下次财报日期仅展示 Yahoo Finance 实时抓取日程，以公司官方公告为准。</p>';
+    h += '<p class="note">估值、现金流与资产负债数据来源：' + esc(v.asOf || "Yahoo Finance") + '（<a href="https://finance.yahoo.com/quote/' + encodeURIComponent(s.ticker) + '" target="_blank" rel="noopener noreferrer">Yahoo Finance ↗</a>）。TTM 为过去 12 个月，FCF 收益率与目标价空间按当前价实时计算。下次财报日期仅展示 Yahoo Finance 实时抓取日程，以公司官方公告为准。</p>';
     return h;
   }
 
@@ -2216,7 +2338,10 @@
     fetchJson: fetchJson,
     invalidateJsonCache: invalidateJsonCache,
     extractEarningsEvents: extractEarningsEvents,
-    enrichKlineEvents: enrichKlineEvents
+    enrichKlineEvents: enrichKlineEvents,
+    parseZhMoney: parseZhMoney,
+    computeValuationInsights: computeValuationInsights,
+    moduleValuation: moduleValuation
   };
 
   // ---------------------------------------------------------------- boot
