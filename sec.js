@@ -19,18 +19,30 @@
   var xbrl = null;        // 当前展示股票的 XBRL 视图 {updatedAt, ciks:{cik: company}}
   var snap = null, snapLoading = null;
   var subs = {};          // cik -> {status: loading|live|fail, data, at, error}
-  var filter = "all";     // all | periodic | current | xbrl
+  var filter = "all";     // all | periodic | current | insider | ownership | xbrl
   var TTL = 5 * 60 * 1000;
   var seq = 0;
 
   var KEY_FORMS = { "10-K": 1, "10-K/A": 1, "10-Q": 1, "10-Q/A": 1, "8-K": 1, "8-K/A": 1, "20-F": 1, "20-F/A": 1, "6-K": 1, "6-K/A": 1, "40-F": 1, "40-F/A": 1, "10-KT": 1, "10-QT": 1 };
   var PERIODIC = { "10-K": 1, "10-K/A": 1, "10-Q": 1, "10-Q/A": 1, "20-F": 1, "20-F/A": 1, "40-F": 1, "40-F/A": 1, "10-KT": 1, "10-QT": 1 };
   var CURRENT = { "8-K": 1, "8-K/A": 1, "6-K": 1, "6-K/A": 1 };
+  var INSIDER_FORMS = { "4": 1, "4/A": 1, "3": 1, "3/A": 1, "5": 1, "5/A": 1 };
+  var INST_OWN_FORMS = {
+    "SC 13D": 1, "SC 13D/A": 1, "SC 13G": 1, "SC 13G/A": 1,
+    "SCHEDULE 13D": 1, "SCHEDULE 13D/A": 1, "SCHEDULE 13G": 1, "SCHEDULE 13G/A": 1
+  };
   var FORM_DESC = {
     "10-K": "年度报告", "10-K/A": "年度报告（修订）", "10-Q": "季度报告", "10-Q/A": "季度报告（修订）",
     "8-K": "重大事件报告", "8-K/A": "重大事件报告（修订）", "20-F": "外国公司年度报告", "20-F/A": "外国公司年度报告（修订）",
     "6-K": "外国公司报告", "6-K/A": "外国公司报告（修订）", "40-F": "加拿大公司年度报告", "40-F/A": "加拿大公司年度报告（修订）",
-    "10-KT": "过渡期年度报告", "10-QT": "过渡期季度报告"
+    "10-KT": "过渡期年度报告", "10-QT": "过渡期季度报告",
+    "4": "内部人持股变动（Form 4）", "4/A": "内部人持股变动（修订）",
+    "3": "内部人初始持股申报（Form 3）", "3/A": "内部人初始持股申报（修订）",
+    "5": "内部人年度持股汇总（Form 5）", "5/A": "内部人年度持股汇总（修订）",
+    "SC 13D": "5% 以上积极大股东举牌（13D）", "SC 13D/A": "5% 以上积极大股东持股变动（13D/A）",
+    "SC 13G": "5% 以上机构/被动持股申报（13G）", "SC 13G/A": "5% 以上机构/被动持股变动（13G/A）",
+    "SCHEDULE 13D": "5% 以上积极大股东举牌（13D）", "SCHEDULE 13D/A": "5% 以上积极大股东持股变动（13D/A）",
+    "SCHEDULE 13G": "5% 以上机构/被动持股申报（13G）", "SCHEDULE 13G/A": "5% 以上机构/被动持股变动（13G/A）"
   };
   var ITEMS = {
     "1.01": "签订重大协议", "1.02": "终止重大协议", "1.03": "破产或接管", "1.05": "重大网络安全事件",
@@ -181,7 +193,7 @@
       var raw = sessionStorage.getItem("sec.sub." + cik);
       if (!raw) return null;
       var o = JSON.parse(raw);
-      if (Date.now() - o.at > TTL) return null;
+      if (!o || !Array.isArray(o.own) || Date.now() - o.at > TTL) return null;
       return o;
     } catch (e) { return null; }
   }
@@ -189,15 +201,34 @@
     try { sessionStorage.setItem("sec.sub." + cik, JSON.stringify(o)); } catch (e) {}
   }
   function compactSub(d) {
-    var r = (d.filings && d.filings.recent) || {};
+    var r = (d && d.filings && d.filings.recent) || {};
     var rows = [];
+    var own = [];
+    var insiderCnt = 0;
+    var instCnt = 0;
     var n = (r.form || []).length;
-    for (var i = 0; i < n && rows.length < 60; i++) {
-      if (!KEY_FORMS[r.form[i]]) continue;
-      rows.push([r.form[i], r.filingDate[i], r.reportDate[i] || "", r.accessionNumber[i], r.primaryDocument[i] || "",
-        (r.items && r.items[i]) || "", (r.primaryDocDescription && r.primaryDocDescription[i]) || ""]);
+    for (var i = 0; i < n && (rows.length < 60 || insiderCnt < 60 || instCnt < 30); i++) {
+      var fm = r.form[i];
+      if (KEY_FORMS[fm]) {
+        if (rows.length < 60) {
+          rows.push([fm, r.filingDate[i], (r.reportDate && r.reportDate[i]) || "", r.accessionNumber[i], (r.primaryDocument && r.primaryDocument[i]) || "",
+            (r.items && r.items[i]) || "", (r.primaryDocDescription && r.primaryDocDescription[i]) || ""]);
+        }
+      } else if (INSIDER_FORMS[fm]) {
+        if (insiderCnt < 60) {
+          insiderCnt++;
+          own.push([fm, r.filingDate[i], (r.reportDate && r.reportDate[i]) || "", r.accessionNumber[i], (r.primaryDocument && r.primaryDocument[i]) || "",
+            (r.items && r.items[i]) || "", (r.primaryDocDescription && r.primaryDocDescription[i]) || ""]);
+        }
+      } else if (INST_OWN_FORMS[fm]) {
+        if (instCnt < 30) {
+          instCnt++;
+          own.push([fm, r.filingDate[i], (r.reportDate && r.reportDate[i]) || "", r.accessionNumber[i], (r.primaryDocument && r.primaryDocument[i]) || "",
+            (r.items && r.items[i]) || "", (r.primaryDocDescription && r.primaryDocDescription[i]) || ""]);
+        }
+      }
     }
-    return { name: d.name || "", rows: rows, at: Date.now() };
+    return { name: (d && d.name) || "", rows: rows, own: own, at: Date.now() };
   }
   function fetchSub(cik, force) {
     var cur = subs[cik];
@@ -249,6 +280,9 @@
     if (!isFinite(cikInt) || cikInt <= 0 || !acc) return "#";
     var base = "https://www.sec.gov/Archives/edgar/data/" + cikInt + "/" + encodeURIComponent(acc) + "/";
     var doc = String(row[4] || "");
+    if (INSIDER_FORMS[row[0]] && /^xsl[^/]+\/[^/]+$/i.test(doc)) {
+      return base + doc.split("/").map(encodeURIComponent).join("/");
+    }
     if (doc.indexOf("/") >= 0) doc = doc.split("/").pop();   // xsl 渲染路径 -> 原始文件
     return doc ? base + encodeURIComponent(doc) : base;
   }
@@ -258,6 +292,8 @@
     if (f.indexOf("10-Q") === 0) return "sec-f-quarter";
     if (f.indexOf("8-K") === 0) return "sec-f-8k";
     if (f.indexOf("6-K") === 0) return "sec-f-6k";
+    if (INSIDER_FORMS[f]) return "sec-f-form4";
+    if (INST_OWN_FORMS[f]) return f.indexOf("13D") >= 0 ? "sec-f-13d" : "sec-f-13g";
     return "";
   }
   function itemText(row) {
@@ -277,22 +313,89 @@
   }
   function companyUrl(cik) { return "https://www.sec.gov/edgar/browse/?CIK=" + encodeURIComponent(cik); }
 
-  function filingsHtml(cik, rows, kind) {
-    var list = rows.filter(function (r) {
+  function summarizeOwnership(own, nowMs) {
+    var list = Array.isArray(own) ? own : [];
+    var refMs = (typeof nowMs === "number" && isFinite(nowMs)) ? nowMs : Date.now();
+    var cutoffMs = refMs - 90 * 86400000;
+    var form4_90d = 0;
+    var insiderTotal = 0;
+    var instTotal = 0;
+    var latestForm4Date = "";
+    var latestInstDate = "";
+    var latestInstForm = "";
+    for (var i = 0; i < list.length; i++) {
+      var r = list[i];
+      if (!Array.isArray(r) || !r[0]) continue;
+      var fm = r[0];
+      var fd = String(r[1] || "");
+      if (INSIDER_FORMS[fm]) {
+        insiderTotal++;
+        if (fm === "4" || fm === "4/A") {
+          if (!latestForm4Date || fd > latestForm4Date) latestForm4Date = fd;
+          var t = Date.parse(fd + "T00:00:00Z");
+          if (isFinite(t) && t >= cutoffMs && t <= refMs + 86400000) form4_90d++;
+        }
+      } else if (INST_OWN_FORMS[fm]) {
+        instTotal++;
+        if (!latestInstDate || fd > latestInstDate) {
+          latestInstDate = fd;
+          latestInstForm = fm;
+        }
+      }
+    }
+    return {
+      form4_90d: form4_90d,
+      insiderTotal: insiderTotal,
+      instTotal: instTotal,
+      latestForm4Date: latestForm4Date,
+      latestInstDate: latestInstDate,
+      latestInstForm: latestInstForm
+    };
+  }
+
+  function ownershipSummaryHtml(own) {
+    var sum = summarizeOwnership(own);
+    var f4Txt = sum.form4_90d > 0
+      ? ("近 90 天 Form 4：<b>" + sum.form4_90d + "</b> 份" + (sum.latestForm4Date ? "（最新 " + esc(fmtD(sum.latestForm4Date)) + "）" : ""))
+      : (sum.insiderTotal > 0 ? ("近 90 天 Form 4：<b>0</b> 份（历史 " + sum.insiderTotal + " 份）") : "近期无 Form 4 申报");
+    var instTxt = sum.latestInstDate
+      ? ("最新 13D/13G：<b>" + esc(fmtD(sum.latestInstDate)) + "</b>（" + esc(sum.latestInstForm) + " · 共 " + sum.instTotal + " 份）")
+      : "近期无 13D/13G 申报";
+    return '<div class="sec-own-summary" aria-label="内部人与大股东持股申报概览">' +
+      '<button type="button" class="sec-own-chip' + (filter === "insider" ? " is-active" : "") + '" data-sec-filter="insider">' + f4Txt + "</button>" +
+      '<button type="button" class="sec-own-chip' + (filter === "ownership" ? " is-active" : "") + '" data-sec-filter="ownership">' + instTxt + "</button>" +
+    "</div>";
+  }
+
+  function filingsHtml(cik, rows, kind, own) {
+    var srcList = (kind === "insider" || kind === "ownership") ? (own || []) : (rows || []);
+    var list = srcList.filter(function (r) {
       if (kind === "periodic") return PERIODIC[r[0]];
       if (kind === "current") return CURRENT[r[0]];
+      if (kind === "insider") return INSIDER_FORMS[r[0]];
+      if (kind === "ownership") return INST_OWN_FORMS[r[0]];
       return true;
-    }).slice(0, 15);
-    if (!list.length) return '<p class="muted small" style="margin:0">最近的 SEC 申报记录中没有此类公告。</p>';
+    }).slice(0, kind === "insider" ? 20 : 15);
+    if (!list.length) {
+      var emptyMsg = kind === "insider"
+        ? "最近的 SEC 申报记录中没有内部人持股变动（Form 4/3/5）。"
+        : kind === "ownership"
+          ? "最近的 SEC 申报记录中没有 5% 以上大股东披露（SC 13D/13G）。"
+          : "最近的 SEC 申报记录中没有此类公告。";
+      return '<p class="muted small" style="margin:0">' + emptyMsg + "</p>";
+    }
     var h = '<ul class="sec-list">';
     list.forEach(function (r) {
       var it = itemText(r);
+      var metaDate = kind === "insider" && r[2]
+        ? ("申报日 " + esc(fmtD(r[1])) + " · 交易日 " + esc(fmtD(r[2])))
+        : ("申报日 " + esc(fmtD(r[1])) + (r[2] ? " · 报告期 " + esc(fmtD(r[2])) : ""));
       h += '<li class="sec-item">' +
         '<span class="sec-form ' + formClass(r[0]) + '">' + esc(r[0]) + "</span>" +
         '<div class="sec-item-main">' +
         '<div class="sec-item-title"><a href="' + esc(docUrl(cik, r)) + '" target="_blank" rel="noopener noreferrer">' + esc(it.text || r[0]) + " ↗</a>" +
         (it.earnings ? '<span class="sec-earn">业绩</span>' : "") + "</div>" +
-        '<div class="sec-item-meta muted small">申报日 ' + esc(fmtD(r[1])) + (r[2] ? " · 报告期 " + esc(fmtD(r[2])) : "") +
+        '<div class="sec-item-meta muted small">' + metaDate +
         (it.extra ? " · " + esc(it.extra) : "") + " · " + esc(r[3]) + "</div>" +
         "</div></li>";
     });
@@ -351,7 +454,14 @@
   }
 
   function pills() {
-    var opts = [["all", "全部重要公告"], ["periodic", "季报·年报 (10-Q/10-K/20-F)"], ["current", "业绩与重大公告 (8-K/6-K)"], ["xbrl", "官方 XBRL 财报"]];
+    var opts = [
+      ["all", "全部重要公告"],
+      ["periodic", "季报·年报 (10-Q/10-K/20-F)"],
+      ["current", "业绩与重大公告 (8-K/6-K)"],
+      ["insider", "内部人 Form 4"],
+      ["ownership", "大股东 13D/13G"],
+      ["xbrl", "官方 XBRL 财报"]
+    ];
     return '<div class="filters sec-filters" role="group" aria-label="SEC 公告筛选">' + opts.map(function (o) {
       return '<button type="button" data-sec-filter="' + o[0] + '" aria-pressed="' + (filter === o[0]) + '">' + o[1] + "</button>";
     }).join("") + "</div>";
@@ -472,6 +582,9 @@
       '<a class="btn" href="' + esc(companyUrl(cik)) + '" target="_blank" rel="noopener noreferrer">SEC EDGAR 公司页 ↗</a></div></div>';
     if (st && (st.status === "live" || st.status === "session_cache") && st.data.at) {
       h += '<div class="muted small">公告列表读取于 ' + esc(new Date(st.data.at).toLocaleString("zh-CN", { timeZone: "Asia/Shanghai", hour12: false })) + "（北京时间）；SEC 在收到申报后通常几分钟内更新。</div>";
+      if (filter !== "xbrl" && Array.isArray(st.data.own)) {
+        h += ownershipSummaryHtml(st.data.own);
+      }
     }
     h += pills();
     if (filter === "xbrl") {
@@ -479,7 +592,7 @@
     } else if (!st || st.status === "loading") {
       h += '<p class="muted small" style="margin:0">正在从 SEC EDGAR 读取最新公告…</p>';
     } else if (st.status === "live" || st.status === "session_cache") {
-      h += filingsHtml(cik, st.data.rows, filter);
+      h += filingsHtml(cik, st.data.rows, filter, st.data.own);
     } else {
       var sn = snap && snap.ciks && snap.ciks[cik];
       var emb = null;
@@ -488,9 +601,13 @@
         if (emb) sn = { n: emb.secFilings.name, f: emb.secFilings.filings, embedded: true };
       }
       var snAt = (snap && snap.updatedAt) || (emb && emb.secFilings && emb.secFilings.updatedAt) || (SD.state && SD.state.data && SD.state.data.updatedAt) || "";
-      h += '<div class="search-note">浏览器暂时无法直连 SEC EDGAR（' + esc(st.error || "网络错误") + "）。" +
-        (sn ? "以下为 GitHub 每日自动保存的 SEC 公告快照" + (snAt ? "（" + esc(String(snAt).slice(0, 10)) + "）" : "") + "。" : "可点击下方链接直接在 SEC 官网查看该公司的全部公告。") + "</div>";
-      if (sn) h += filingsHtml(cik, sn.f || [], filter);
+      if (filter === "insider" || filter === "ownership") {
+        h += '<div class="search-note">浏览器暂时无法直连 SEC EDGAR（' + esc(st.error || "网络错误") + "）。静态每日快照仅归档财报与重大事件（10-K/10-Q/8-K 等），内部人交易（Form 4）与大股东披露（SC 13D/13G）需直连 SEC EDGAR 查看，可点击「刷新」重试或前往 SEC 官网。</div>";
+      } else {
+        h += '<div class="search-note">浏览器暂时无法直连 SEC EDGAR（' + esc(st.error || "网络错误") + "）。" +
+          (sn ? "以下为 GitHub 每日自动保存的 SEC 公告快照" + (snAt ? "（" + esc(String(snAt).slice(0, 10)) + "）" : "") + "。" : "可点击下方链接直接在 SEC 官网查看该公司的全部公告。") + "</div>";
+        if (sn) h += filingsHtml(cik, sn.f || [], filter, []);
+      }
       h += '<div class="ext-links">' + extLink("SEC EDGAR 公司页面", companyUrl(cik)) + "</div>";
     }
     box.innerHTML = h;
@@ -539,4 +656,8 @@
       });
     }
   });
+
+  window.StockSecXbrl.compactSub = compactSub;
+  window.StockSecXbrl.summarizeOwnership = summarizeOwnership;
+  window.StockSecXbrl.docUrl = docUrl;
 })();

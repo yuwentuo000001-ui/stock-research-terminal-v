@@ -311,6 +311,41 @@ html[data-theme="dark"] .mk-kr { color: #c4b5fd; background: rgba(167, 139, 250,
 .sec-f-quarter { background: #2563eb; }
 .sec-f-8k { background: #d97706; }
 .sec-f-6k { background: #0891b2; }
+.sec-f-form4 { background: #059669; }
+.sec-f-13d { background: #be185d; }
+.sec-f-13g { background: #4f46e5; }
+.sec-own-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  margin: 6px 0 8px;
+}
+.sec-own-chip {
+  appearance: none;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text-2);
+  border-radius: 999px;
+  padding: 3px 10px;
+  font: inherit;
+  font-size: 12px;
+  line-height: 1.35;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-variant-numeric: tabular-nums;
+}
+.sec-own-chip:hover { border-color: var(--accent); color: var(--text); }
+.sec-own-chip.is-active {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent);
+  font-weight: 600;
+}
+.sec-own-chip b { color: var(--text); font-weight: 650; }
+.sec-own-chip.is-active b { color: var(--accent); }
 .sec-item-main { min-width: 0; flex: 1; }
 .sec-item-title { overflow-wrap: anywhere; }
 .sec-item-title a { text-decoration: none; color: var(--text); }
