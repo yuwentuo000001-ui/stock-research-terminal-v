@@ -1947,6 +1947,146 @@ test("search.js renders native multi-period F10 financials and valuation/dividen
   assert.ok(finHost.innerHTML.includes("部分期未单列固定资产开支，不计算 FCF"), "cashflow chart mode should note intangible-only CapEx periods");
 });
 
+test("kline.js maps portfolio B/S trades with currency guard, computes relative strength vs market benchmark, and renders markers & RS pane", async () => {
+  const src = read("kline.js");
+  const storage = makeStorage();
+  const mockTrades = [
+    { date: "2026-10-03", side: "buy", shares: 50, price: 102, note: "首仓" },   // 周六，顺延吸附至周一 2026-10-05
+    { date: "2026-10-05", side: "buy", shares: 50, price: 104, note: "加仓" },   // 同柱两笔买入 -> B×2
+    { date: "2026-10-08", side: "sell", shares: 40, price: 130, note: "止盈" },  // 末根 K 柱卖出 -> S
+  ];
+  const spyDays = [
+    ["2026-10-01", "500", "500", "502", "498", "1000000"],
+    ["2026-10-02", "501", "505", "506", "500", "1000000"],
+    ["2026-10-05", "505", "510", "512", "504", "1000000"],
+    ["2026-10-06", "510", "520", "522", "509", "1000000"],
+    ["2026-10-08", "520", "550", "552", "518", "1000000"], // +10%
+  ];
+  const nvdaDays = [
+    ["2026-10-01", "100", "100", "102", "98", "5000000"],
+    ["2026-10-02", "101", "104", "106", "100", "5000000"],
+    ["2026-10-05", "103", "106", "108", "101", "5000000"],
+    ["2026-10-06", "106", "115", "118", "105", "5000000"],
+    ["2026-10-08", "116", "130", "132", "114", "5000000"], // +30% -> Alpha = +20%
+  ];
+
+  const win = {
+    localStorage: storage,
+    document: { documentElement: {} },
+    getComputedStyle: () => ({ getPropertyValue: () => "#2563eb" }),
+    setTimeout,
+    clearTimeout,
+    StockPortfolio: {
+      get: (sym) => (sym === "NVDA" ? { shares: 60, avgCost: 103, currency: "USD", trades: mockTrades } : sym === "0700.HK" ? { shares: 100, avgCost: 400, currency: "USD", trades: mockTrades } : null),
+    },
+    fetch: (url) => {
+      if (url.includes("usSPY.AM")) {
+        return Promise.resolve({ ok: true, json: () => Promise.resolve({ data: { "usSPY.AM": { qfqday: spyDays } } }) });
+      }
+      if (url.includes("usNVDA")) {
+        return Promise.resolve({ ok: true, json: () => Promise.resolve({ data: { "usNVDA.OQ": { qfqday: nvdaDays } } }) });
+      }
+      return Promise.resolve({ ok: true, arrayBuffer: () => Promise.resolve(new ArrayBuffer(0)), json: () => Promise.resolve({}) });
+    },
+    TextDecoder,
+  };
+  win.window = win;
+  vm.runInContext(src, vm.createContext(win));
+  const K = win.StockKline;
+
+  // 1. resolveTrades 币种守卫
+  const okTrades = K.resolveTrades({ symbol: "NVDA" }, "USD");
+  assert.equal(okTrades.length, 3);
+  const badCurTrades = K.resolveTrades({ symbol: "0700.HK" }, "HKD");
+  assert.equal(badCurTrades.length, 0, "mismatched currency trades must be ignored");
+
+  // 2. mapTradesToBars 日K/周K/月K 映射与周末吸附
+  const viewBars = [
+    { d: "2026-10-01", o: 100, h: 102, l: 98, c: 100, v: 10 },
+    { d: "2026-10-02", o: 101, h: 106, l: 100, c: 104, v: 10 },
+    { d: "2026-10-05", o: 103, h: 108, l: 101, c: 106, v: 10 },
+    { d: "2026-10-06", o: 106, h: 118, l: 105, c: 115, v: 10 },
+    { d: "2026-10-08", o: 116, h: 132, l: 114, c: 130, v: 10 },
+  ];
+  const dayMap = K.mapTradesToBars(okTrades, viewBars, "day");
+  assert.equal(dayMap[2].buys.length, 2, "Saturday 10-03 and Monday 10-05 buys should merge on bar 2 (2026-10-05)");
+  assert.equal(dayMap[4].sells.length, 1, "2026-10-08 sell should map to bar 4");
+
+  const monthMap = K.mapTradesToBars(okTrades, [{ d: "2026-10-31", c: 130 }], "month");
+  assert.equal(monthMap[0].buys.length, 2);
+  assert.equal(monthMap[0].sells.length, 1);
+
+  // 3. benchmarkFor 自动按市场匹配基准
+  assert.equal(K.benchmarkFor({ market: "US" }).id, "SPY");
+  assert.equal(K.benchmarkFor({ market: "HK" }).id, "HSI");
+  assert.equal(K.benchmarkFor({ market: "CN" }).id, "CSI300");
+
+  // 4. computeRelativeSeries 数学计算与节假日向前回溯对齐
+  const benchBars = [
+    { d: "2026-10-01", c: 500 },
+    { d: "2026-10-02", c: 505 },
+    // 故意缺少 2026-10-05 验证向前回溯到 2026-10-02
+    { d: "2026-10-06", c: 520 },
+    { d: "2026-10-08", c: 550 },
+  ];
+  const rs = K.computeRelativeSeries(viewBars, benchBars, "day");
+  assert.ok(rs && Math.abs(rs.stockPct[4] - 30) < 1e-6);
+  assert.ok(Math.abs(rs.benchPct[4] - 10) < 1e-6);
+  assert.ok(Math.abs(rs.alphaPct[4] - 20) < 1e-6);
+  assert.ok(Math.abs(rs.benchPct[2] - 1) < 1e-6, "missing benchmark day should snap back to 2026-10-02 (+1%)");
+
+  // 5. 端到端 mount 渲染：买卖点 B×2 / S + 顶部交易 pill + RS 相对强弱副图
+  const readoutEl = makeEl("div");
+  const indStripEl = makeEl("div");
+  const subReadoutEl = makeEl("text");
+  const svgEl = makeEl("svg");
+  svgEl.querySelector = (sel) => (sel === ".kx-sub-readout" ? subReadoutEl : null);
+  const plotEl = makeEl("div");
+  plotEl.clientWidth = 600;
+  plotEl.querySelector = (sel) => (sel === "svg" ? svgEl : null);
+  const footEl = makeEl("div");
+  const auxEl = makeEl("div");
+  const toolsListeners = [];
+  const toolsEl = makeEl("div");
+  toolsEl.addEventListener = (_ev, fn) => toolsListeners.push(fn);
+  const host = makeEl("div");
+  host.isConnected = true;
+  host.clientWidth = 600;
+  host.querySelector = (sel) => {
+    if (sel === "#kx-readout") return readoutEl;
+    if (sel === "#kx-ind-strip") return indStripEl;
+    if (sel === "#kx-plot") return plotEl;
+    if (sel === "#kx-foot") return footEl;
+    if (sel === "#kx-aux-toggles") return auxEl;
+    if (sel === ".kx-tools") return toolsEl;
+    return null;
+  };
+  host.querySelectorAll = () => [];
+
+  K.mount(host, { market: "US", symbol: "NVDA", ex: "NASDAQ", currency: "USD", name: "英伟达", usDirectSuffix: "NVDA.OQ" });
+  await new Promise((r) => setTimeout(r, 40));
+
+  assert.ok(auxEl.innerHTML.includes("买卖点"), "aux toggles should expose 买卖点 button when trades exist");
+  assert.ok(plotEl.innerHTML.includes("kx-tr-marker is-buy") && plotEl.innerHTML.includes("B×2"), "SVG should draw grouped B×2 marker");
+  assert.ok(plotEl.innerHTML.includes("kx-tr-marker is-sell") && plotEl.innerHTML.includes(">S<"), "SVG should draw S marker");
+  assert.ok(readoutEl.innerHTML.includes("kx-tr-pill is-sell") && readoutEl.innerHTML.includes("止盈"), "latest bar readout should show trade pill");
+
+  // 切换到 RS 强弱副图
+  toolsListeners.forEach((fn) => fn({
+    target: {
+      closest: () => ({
+        hasAttribute: (k) => k === "data-kx-sub",
+        getAttribute: (k) => (k === "data-kx-sub" ? "RS" : null),
+      }),
+    },
+  }));
+  await new Promise((r) => setTimeout(r, 40));
+
+  assert.ok(plotEl.innerHTML.includes("kx-rs-stock") && plotEl.innerHTML.includes("kx-rs-bench"), "RS sub-pane should draw stock and benchmark paths");
+  assert.ok(subReadoutEl.textContent.includes("强弱(vs 标普500)") && subReadoutEl.textContent.includes("+30.00%") && subReadoutEl.textContent.includes("+10.00%") && subReadoutEl.textContent.includes("+20.00%"), "RS readout should display stock, benchmark, and alpha percentages");
+});
+
+
 
 
 

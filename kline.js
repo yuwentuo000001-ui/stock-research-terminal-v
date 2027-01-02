@@ -17,14 +17,15 @@
   } catch (e) {}
   function savePref() { try { localStorage.setItem("stockdash.klinePref", JSON.stringify(pref)); } catch (e) {} }
 
-  var indPref = { overlay: "MA", sub: "VOL", showCost: true, showEvents: true, showPlan: true };
+  var indPref = { overlay: "MA", sub: "VOL", showCost: true, showEvents: true, showPlan: true, showTrades: true };
   try {
     var savedInd = JSON.parse(localStorage.getItem("stockdash.kline.ind.v1") || "null");
     if (savedInd && ["MA", "BOLL", "NONE"].indexOf(savedInd.overlay) >= 0) indPref.overlay = savedInd.overlay;
-    if (savedInd && ["VOL", "MACD", "RSI"].indexOf(savedInd.sub) >= 0) indPref.sub = savedInd.sub;
+    if (savedInd && ["VOL", "MACD", "RSI", "RS"].indexOf(savedInd.sub) >= 0) indPref.sub = savedInd.sub;
     if (savedInd && typeof savedInd.showCost === "boolean") indPref.showCost = savedInd.showCost;
     if (savedInd && typeof savedInd.showEvents === "boolean") indPref.showEvents = savedInd.showEvents;
     if (savedInd && typeof savedInd.showPlan === "boolean") indPref.showPlan = savedInd.showPlan;
+    if (savedInd && typeof savedInd.showTrades === "boolean") indPref.showTrades = savedInd.showTrades;
   } catch (e) {}
   function saveIndPref() { try { localStorage.setItem("stockdash.kline.ind.v1", JSON.stringify(indPref)); } catch (e) {} }
 
@@ -286,9 +287,12 @@
   // src: { market: "US"|"HK"|"CN"|"KR", symbol, ex, suffix, local: {daily: [[d,o,h,l,c,v]...], weekly:[{d,c}]} }
   function gtKey(src) {
     if (src.market === "HK") {
-      var c = String(src.symbol).replace(/\.HK$/i, "");
-      while (c.length < 5) c = "0" + c;
-      return "hk" + c;
+      var c = String(src.symbol).replace(/\.HK$/i, "").trim();
+      if (/^\d+$/.test(c)) {
+        while (c.length < 5) c = "0" + c;
+        return "hk" + c;
+      }
+      return "hk" + c.toUpperCase();
     }
     if (src.market === "CN" || /\.(SS|SZ|BJ)$/i.test(String(src.symbol || ""))) {
       var s = String(src.symbol || "").toUpperCase();
@@ -319,6 +323,7 @@
     function withSuffix(suf) {
       return tencentBars("https://web.ifzq.gtimg.cn/appstock/app/usfqkline/get?param=us" + suf + "," + period + ",,," + n + ",qfq", period);
     }
+    if (src.usDirectSuffix) return withSuffix(src.usDirectSuffix);
     var guess = sym.replace(/-/g, ".") + (src.ex === "NYSE" ? ".N" : src.ex === "AMEX" ? ".AM" : ".OQ");
     return usSuffixFromQuote(sym).then(function (suf) {
       return withSuffix(suf || guess).catch(function (e) {
@@ -521,6 +526,158 @@
     return map;
   }
 
+  function resolveTrades(src, cur) {
+    var rawList = null;
+    if (src && Array.isArray(src.trades)) {
+      var sc = src.tradesCurrency ? String(src.tradesCurrency).toUpperCase() : cur;
+      if (!cur || !sc || sc === cur) rawList = src.trades;
+    } else if (window.StockPortfolio && typeof window.StockPortfolio.get === "function" && src && src.symbol) {
+      var h = window.StockPortfolio.get(src.symbol);
+      if (h && Array.isArray(h.trades) && h.trades.length) {
+        var hc = h.currency ? String(h.currency).toUpperCase() : cur;
+        if (!cur || !hc || hc === cur) rawList = h.trades;
+      }
+    }
+    if (!rawList || !rawList.length) return [];
+    var out = [];
+    rawList.forEach(function (tr) {
+      if (!tr || typeof tr !== "object") return;
+      var side = tr.side === "sell" ? "sell" : tr.side === "buy" ? "buy" : "";
+      var d = String(tr.date || "").trim().slice(0, 10);
+      var shares = Number(tr.shares);
+      var price = Number(tr.price);
+      if (!side || !/^\d{4}-\d{2}-\d{2}$/.test(d) || !isNum(shares) || shares <= 0 || !isNum(price) || price <= 0) return;
+      var fee = Number(tr.fee || 0);
+      out.push({
+        date: d,
+        side: side,
+        shares: shares,
+        price: price,
+        fee: isNum(fee) && fee >= 0 ? fee : 0,
+        note: typeof tr.note === "string" ? tr.note.trim() : ""
+      });
+    });
+    out.sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; });
+    return out;
+  }
+
+  function mapTradesToBars(trades, bars, period) {
+    var map = {};
+    if (!trades || !trades.length || !bars || !bars.length) return map;
+    function pushAt(idx, tr) {
+      if (!map[idx]) map[idx] = { buys: [], sells: [], all: [] };
+      if (tr.side === "buy") map[idx].buys.push(tr);
+      else map[idx].sells.push(tr);
+      map[idx].all.push(tr);
+    }
+    if (period === "month") {
+      var byYm = {};
+      bars.forEach(function (b, i) { byYm[String(b.d || "").slice(0, 7)] = i; });
+      trades.forEach(function (tr) {
+        var idx = byYm[tr.date.slice(0, 7)];
+        if (idx !== undefined) pushAt(idx, tr);
+      });
+      return map;
+    }
+    if (period === "week") {
+      var byWk = {};
+      bars.forEach(function (b, i) {
+        var wk = weekKeyOf(b.d);
+        if (wk) byWk[wk] = i;
+      });
+      trades.forEach(function (tr) {
+        var idx = byWk[weekKeyOf(tr.date)];
+        if (idx !== undefined) pushAt(idx, tr);
+      });
+      return map;
+    }
+    // 日K：精确匹配或向后顺延最多 4 个自然日吸附至紧随其后的交易日
+    var firstDay = ymdToDayNum(bars[0].d);
+    var lastDay = ymdToDayNum(bars[bars.length - 1].d);
+    var barDays = bars.map(function (b) { return ymdToDayNum(b.d); });
+    trades.forEach(function (tr) {
+      var td = ymdToDayNum(tr.date);
+      if (!isFinite(td) || td < firstDay - 3 || td > lastDay) return;
+      var best = -1;
+      for (var i = 0; i < barDays.length; i++) {
+        var diff = barDays[i] - td;
+        if (diff >= 0 && diff <= 4) { best = i; break; }
+      }
+      if (best >= 0) pushAt(best, tr);
+    });
+    return map;
+  }
+
+  function benchmarkFor(src) {
+    var mk = String((src && src.market) || "US").toUpperCase();
+    if (mk === "HK") return { id: "HSI", label: "恒生指数", market: "HK", symbol: "HSI", ex: "HKEX" };
+    if (mk === "CN") return { id: "CSI300", label: "沪深300", market: "CN", symbol: "000300.SS", ex: "SSE" };
+    return { id: "SPY", label: "标普500", market: "US", symbol: "SPY", ex: "AMEX", usDirectSuffix: "SPY.AM" };
+  }
+
+  function computeRelativeSeries(viewBars, benchBars, period) {
+    if (!viewBars || viewBars.length < 2 || !benchBars || benchBars.length < 2) return null;
+    var aligned = new Array(viewBars.length);
+    if (period === "month") {
+      var byYm = {};
+      benchBars.forEach(function (b) { byYm[String(b.d || "").slice(0, 7)] = b.c; });
+      for (var i = 0; i < viewBars.length; i++) {
+        var ym = String(viewBars[i].d || "").slice(0, 7);
+        aligned[i] = isNum(byYm[ym]) ? byYm[ym] : null;
+      }
+    } else if (period === "week") {
+      var byWk = {};
+      benchBars.forEach(function (b) {
+        var wk = weekKeyOf(b.d);
+        if (wk) byWk[wk] = b.c;
+      });
+      for (var j = 0; j < viewBars.length; j++) {
+        var w = weekKeyOf(viewBars[j].d);
+        aligned[j] = isNum(byWk[w]) ? byWk[w] : null;
+      }
+    } else {
+      // 日K：精确匹配，节假日错位时向前回溯最多 7 个自然日
+      var bDays = benchBars.map(function (b) { return { day: ymdToDayNum(b.d), c: b.c }; });
+      var ptr = 0;
+      for (var k = 0; k < viewBars.length; k++) {
+        var vd = ymdToDayNum(viewBars[k].d);
+        if (!isFinite(vd)) { aligned[k] = null; continue; }
+        while (ptr + 1 < bDays.length && bDays[ptr + 1].day <= vd) ptr++;
+        var cand = bDays[ptr];
+        if (cand && cand.day <= vd && vd - cand.day <= 7 && isNum(cand.c) && cand.c > 0) aligned[k] = cand.c;
+        else aligned[k] = null;
+      }
+    }
+    var baseIdx = -1;
+    for (var m = 0; m < viewBars.length; m++) {
+      if (isNum(viewBars[m].c) && viewBars[m].c > 0 && isNum(aligned[m]) && aligned[m] > 0) { baseIdx = m; break; }
+    }
+    if (baseIdx < 0) return null;
+    var baseS = viewBars[baseIdx].c, baseB = aligned[baseIdx];
+    var stockPct = new Array(viewBars.length);
+    var benchPct = new Array(viewBars.length);
+    var alphaPct = new Array(viewBars.length);
+    var validCnt = 0;
+    for (var p = 0; p < viewBars.length; p++) {
+      if (p < baseIdx || !isNum(viewBars[p].c) || !isNum(aligned[p])) {
+        stockPct[p] = null; benchPct[p] = null; alphaPct[p] = null;
+      } else {
+        stockPct[p] = (viewBars[p].c / baseS - 1) * 100;
+        benchPct[p] = (aligned[p] / baseB - 1) * 100;
+        alphaPct[p] = stockPct[p] - benchPct[p];
+        validCnt++;
+      }
+    }
+    if (validCnt < 2) return null;
+    return { baseIdx: baseIdx, stockPct: stockPct, benchPct: benchPct, alphaPct: alphaPct };
+  }
+
+  function fmtSharesCompact(v) {
+    if (!isNum(v)) return "—";
+    if (Math.abs(v - Math.round(v)) < 1e-6) return Math.round(v).toLocaleString("en-US");
+    return Number(v.toFixed(4)).toLocaleString("en-US", { maximumFractionDigits: 4 });
+  }
+
   // ------------------------------------------------------------ component
   function segHtml(kind, value, opts) {
     return '<div class="seg kx-seg" role="group">' + opts.map(function (o) {
@@ -531,12 +688,21 @@
   function mount(host, src) {
     if (!host) return;
     var cur = src.currency || "USD";
+    var benchMeta = benchmarkFor(src);
     var st = {
       all: [], view: [], ind: null, offset: 0, source: "", active: -1, pinned: false, seq: 0, geom: null,
       costBasis: resolveCostBasis(src, cur),
       planLevels: resolvePlanLevels(src, cur),
+      trades: resolveTrades(src, cur),
+      tradeMap: {},
       events: normalizeEvents(src.events),
-      eventMap: {}
+      eventMap: {},
+      benchMeta: benchMeta,
+      benchState: "idle", // idle | loading | ready | error
+      benchBars: null,
+      benchPeriod: "",
+      benchSeq: 0,
+      rs: null
     };
     host.classList.add("kx");
     host.innerHTML =
@@ -546,7 +712,7 @@
         segHtml("range", pref.range, [["1M", "1月"], ["3M", "3月"], ["6M", "6月"], ["1Y", "1年"]]) +
         '<div class="kx-ind-groups">' +
           segHtml("overlay", indPref.overlay, [["MA", "MA"], ["BOLL", "BOLL"], ["NONE", "无"]]) +
-          segHtml("sub", indPref.sub, [["VOL", "成交量"], ["MACD", "MACD"], ["RSI", "RSI"]]) +
+          segHtml("sub", indPref.sub, [["VOL", "成交量"], ["MACD", "MACD"], ["RSI", "RSI"], ["RS", "强弱"]]) +
           '<div class="kx-aux-toggles" id="kx-aux-toggles"></div>' +
         "</div>" +
       "</div>" +
@@ -569,6 +735,9 @@
       if (st.planLevels) {
         html += '<button type="button" class="kx-tog-btn' + (indPref.showPlan ? " is-on" : "") + '" data-kx-toggle-plan="1" aria-pressed="' + (!!indPref.showPlan) + '">目标/止损</button>';
       }
+      if (st.trades.length) {
+        html += '<button type="button" class="kx-tog-btn' + (indPref.showTrades ? " is-on" : "") + '" data-kx-toggle-trades="1" aria-pressed="' + (!!indPref.showTrades) + '">买卖点</button>';
+      }
       if (st.events.length) {
         html += '<button type="button" class="kx-tog-btn' + (indPref.showEvents ? " is-on" : "") + '" data-kx-toggle-events="1" aria-pressed="' + (!!indPref.showEvents) + '">财报日</button>';
       }
@@ -576,6 +745,34 @@
       auxToggles.style.display = html ? "" : "none";
     }
     renderAuxToggles();
+
+    function ensureBench() {
+      if (indPref.sub !== "RS") return;
+      if (st.benchPeriod === pref.period && (st.benchState === "ready" || st.benchState === "loading")) return;
+      var bseq = ++st.benchSeq;
+      st.benchPeriod = pref.period;
+      st.benchState = "loading";
+      st.benchBars = null;
+      st.rs = null;
+      load(st.benchMeta, pref.period).then(function (r) {
+        if (bseq !== st.benchSeq || !host.isConnected) return;
+        st.benchBars = r.bars;
+        st.benchState = "ready";
+        if (st.view.length >= 2 && indPref.sub === "RS") {
+          draw();
+          showReadout(st.pinned && st.active >= 0 ? st.active : -1, st.pinned && st.active >= 0);
+        }
+      }).catch(function () {
+        if (bseq !== st.benchSeq || !host.isConnected) return;
+        st.benchBars = null;
+        st.benchState = "error";
+        st.rs = null;
+        if (st.view.length >= 2 && indPref.sub === "RS") {
+          draw();
+          showReadout(st.pinned && st.active >= 0 ? st.active : -1, st.pinned && st.active >= 0);
+        }
+      });
+    }
 
     host.querySelector(".kx-tools").addEventListener("click", function (e) {
       var b = e.target.closest("button");
@@ -595,12 +792,18 @@
       } else if (b.hasAttribute("data-kx-sub")) {
         indPref.sub = b.getAttribute("data-kx-sub");
         saveIndPref();
+        if (indPref.sub === "RS") ensureBench();
+        updateFoot();
       } else if (b.hasAttribute("data-kx-toggle-cost")) {
         indPref.showCost = !indPref.showCost;
         saveIndPref();
         renderAuxToggles();
       } else if (b.hasAttribute("data-kx-toggle-plan")) {
         indPref.showPlan = !indPref.showPlan;
+        saveIndPref();
+        renderAuxToggles();
+      } else if (b.hasAttribute("data-kx-toggle-trades")) {
+        indPref.showTrades = !indPref.showTrades;
         saveIndPref();
         renderAuxToggles();
       } else if (b.hasAttribute("data-kx-toggle-events")) {
@@ -627,6 +830,7 @@
       if (!st.source) return;
       foot.textContent = (st.source === "tencent" ? "K 线数据：腾讯证券公开行情（前复权）" : "K 线数据：每日更新的本地数据（Yahoo Finance）") +
         (st.events.length ? "；财报日节点来自 SEC EDGAR / 财报档案" : "") +
+        (indPref.sub === "RS" ? "；相对强弱基准：" + st.benchMeta.label + "（腾讯前复权）" : "") +
         "。左右拖动或按住图表可逐根查看；上下滑动仍可滚动页面。技术指标均由真实 OHLCV 实时计算，仅供参考。";
     }
 
@@ -647,6 +851,7 @@
     function reload() {
       var seq = ++st.seq;
       if (!st.all.length) plot.innerHTML = '<div class="kx-placeholder muted small">正在加载 K 线…</div>';
+      if (indPref.sub === "RS") ensureBench();
       load(src, pref.period).then(function (r) {
         if (seq !== st.seq || !host.isConnected) return;
         st.all = r.bars; st.source = r.source;
@@ -740,6 +945,20 @@
         subEl.textContent = "RSI6 " + fmtRsi(ind.rsi6[gi]) +
           "  RSI12 " + fmtRsi(ind.rsi12[gi]) +
           "  RSI24 " + fmtRsi(ind.rsi24[gi]);
+      } else if (indPref.sub === "RS") {
+        var bLbl = st.benchMeta ? st.benchMeta.label : "基准";
+        var vi = gi - st.offset;
+        if (st.rs && vi >= 0 && vi < st.rs.stockPct.length && isNum(st.rs.stockPct[vi]) && isNum(st.rs.benchPct[vi])) {
+          subEl.textContent = "强弱(vs " + bLbl + ")  个股 " + fmtPct(st.rs.stockPct[vi]) +
+            "  基准 " + fmtPct(st.rs.benchPct[vi]) +
+            "  超额 " + fmtPct(st.rs.alphaPct[vi]);
+        } else if (st.benchState === "loading") {
+          subEl.textContent = "强弱(vs " + bLbl + ")  正在加载基准曲线…";
+        } else if (st.benchState === "error") {
+          subEl.textContent = "强弱(vs " + bLbl + ")  基准行情暂不可用";
+        } else {
+          subEl.textContent = "强弱(vs " + bLbl + ")  区间重叠数据不足";
+        }
       }
     }
 
@@ -748,7 +967,10 @@
       var ind = st.ind;
       if (bars.length < 2 || !ind) { plot.innerHTML = '<p class="muted">暂无 K 线数据</p>'; return; }
       st.eventMap = (st.events.length && indPref.showEvents) ? mapEventsToBars(st.events, bars, pref.period) : {};
+      st.tradeMap = (st.trades.length && indPref.showTrades) ? mapTradesToBars(st.trades, bars, pref.period) : {};
+      st.rs = (indPref.sub === "RS" && st.benchState === "ready" && st.benchBars) ? computeRelativeSeries(bars, st.benchBars, pref.period) : null;
       var hasVisibleEvents = Object.keys(st.eventMap).length > 0;
+      var hasVisibleTrades = Object.keys(st.tradeMap).length > 0;
       var W = Math.max(240, Math.floor(plot.clientWidth || host.clientWidth || 320));
       var H = W < 520 ? 375 : 445;
       var axisW = W < 400 ? 58 : 64;
@@ -760,8 +982,8 @@
       var stripTop = priceTop + priceH, stripH = 20;
       var volTop = stripTop + stripH, volBot = H - dateH;
       var volH = volBot - volTop;
-      var padT = priceH * 0.11;
-      var padB = hasVisibleEvents ? Math.max(priceH * 0.09, 24) : priceH * 0.09;
+      var padT = hasVisibleTrades ? Math.max(priceH * 0.12, 22) : priceH * 0.11;
+      var padB = (hasVisibleEvents && hasVisibleTrades) ? Math.max(priceH * 0.12, 34) : (hasVisibleEvents || hasVisibleTrades) ? Math.max(priceH * 0.09, 24) : priceH * 0.09;
 
       var lo = Infinity, hi = -Infinity;
       bars.forEach(function (b, i) {
@@ -809,7 +1031,7 @@
       var grid = cssVar("--border"), txt = cssVar("--text-3"), txt2 = cssVar("--text-2");
       var up = cssVar("--up"), down = cssVar("--down"), accent = cssVar("--accent");
       var onAccent = cssVar("--on-accent") || "#fff";
-      var c1 = cssVar("--c1"), c2 = cssVar("--c2"), c4 = cssVar("--c4");
+      var c1 = cssVar("--c1"), c2 = cssVar("--c2"), c4 = cssVar("--c4"), c5 = cssVar("--c5") || "#db2777";
       var surf = cssVar("--surface");
       var costCol = cssVar("--c2") || "#d97706";
 
@@ -817,6 +1039,16 @@
         var d = "", started = false;
         for (var i = 0; i < bars.length; i++) {
           var v = arr[st.offset + i];
+          if (!isNum(v)) { started = false; continue; }
+          d += (started ? "L" : "M") + x(i).toFixed(1) + " " + yFn(v).toFixed(1);
+          started = true;
+        }
+        return d;
+      }
+      function viewLinePath(arr, yFn) {
+        var d = "", started = false;
+        for (var i = 0; i < bars.length; i++) {
+          var v = arr[i];
           if (!isNum(v)) { started = false; continue; }
           d += (started ? "L" : "M") + x(i).toFixed(1) + " " + yFn(v).toFixed(1);
           started = true;
@@ -922,6 +1154,46 @@
       if (showPlanLines && isNum(st.planLevels.targetPrice)) drawRefLine(st.planLevels.targetPrice, targetY, st.targetOutOfRange, up, "kx-target-layer", "4 3");
       if (showPlanLines && isNum(st.planLevels.stopPrice)) drawRefLine(st.planLevels.stopPrice, stopY, st.stopOutOfRange, down, "kx-stop-layer", "4 3");
 
+      // Buy / Sell trade markers (B below candle low, S above candle high)
+      if (hasVisibleTrades) {
+        var trMinY = priceTop + 9;
+        var trMaxY = priceTop + priceH - (hasVisibleEvents ? 27 : 10);
+        Object.keys(st.tradeMap).forEach(function (k) {
+          var idx = Number(k);
+          var grp = st.tradeMap[idx];
+          var bar = bars[idx];
+          var tx = x(idx);
+          if (grp.buys.length) {
+            var bLbl = grp.buys.length > 1 ? ("B×" + grp.buys.length) : "B";
+            var bW = bLbl.length > 1 ? 24 : 15;
+            var bCy = Math.max(trMinY, Math.min(trMaxY, y(bar.l) + 12));
+            var bTip = grp.buys.map(function (tr) {
+              return "买入 " + tr.date + " " + fmtSharesCompact(tr.shares) + "股 @ " + fmtP(tr.price, cur) + (tr.note ? " · " + tr.note : "");
+            }).join(" / ");
+            s += '<g class="kx-tr-marker is-buy" data-tr-idx="' + idx + '">' +
+              "<title>" + esc(bTip) + "</title>" +
+              '<polygon points="' + tx.toFixed(1) + "," + (bCy - 10).toFixed(1) + " " + (tx - 3.2).toFixed(1) + "," + (bCy - 6.5).toFixed(1) + " " + (tx + 3.2).toFixed(1) + "," + (bCy - 6.5).toFixed(1) + '" fill="' + accent + '"/>' +
+              '<rect x="' + (tx - bW / 2).toFixed(1) + '" y="' + (bCy - 7).toFixed(1) + '" width="' + bW + '" height="14" rx="4" fill="' + accent + '"/>' +
+              '<text x="' + tx.toFixed(1) + '" y="' + (bCy + 3.5).toFixed(1) + '" text-anchor="middle" font-size="9" font-weight="750" fill="' + onAccent + '">' + bLbl + "</text>" +
+              "</g>";
+          }
+          if (grp.sells.length) {
+            var sLbl = grp.sells.length > 1 ? ("S×" + grp.sells.length) : "S";
+            var sW = sLbl.length > 1 ? 24 : 15;
+            var sCy = Math.max(trMinY, Math.min(trMaxY, y(bar.h) - 12));
+            var sTip = grp.sells.map(function (tr) {
+              return "卖出 " + tr.date + " " + fmtSharesCompact(tr.shares) + "股 @ " + fmtP(tr.price, cur) + (tr.note ? " · " + tr.note : "");
+            }).join(" / ");
+            s += '<g class="kx-tr-marker is-sell" data-tr-idx="' + idx + '">' +
+              "<title>" + esc(sTip) + "</title>" +
+              '<polygon points="' + tx.toFixed(1) + "," + (sCy + 10).toFixed(1) + " " + (tx - 3.2).toFixed(1) + "," + (sCy + 6.5).toFixed(1) + " " + (tx + 3.2).toFixed(1) + "," + (sCy + 6.5).toFixed(1) + '" fill="' + c5 + '"/>' +
+              '<rect x="' + (tx - sW / 2).toFixed(1) + '" y="' + (sCy - 7).toFixed(1) + '" width="' + sW + '" height="14" rx="4" fill="' + c5 + '"/>' +
+              '<text x="' + tx.toFixed(1) + '" y="' + (sCy + 3.5).toFixed(1) + '" text-anchor="middle" font-size="9" font-weight="750" fill="#fff">' + sLbl + "</text>" +
+              "</g>";
+          }
+        });
+      }
+
       // Earnings release date markers along bottom padding of price pane (non-occluding)
       if (hasVisibleEvents) {
         var evCy = priceTop + priceH - 10;
@@ -995,6 +1267,32 @@
           var d = linePath(m[0], yR);
           if (d) s += '<path d="' + d + '" fill="none" stroke="' + m[1] + '" stroke-width="1.2" opacity="0.92"/>';
         });
+      } else if (indPref.sub === "RS") {
+        if (st.rs) {
+          var rLo = 0, rHi = 0;
+          for (var ri = 0; ri < bars.length; ri++) {
+            if (isNum(st.rs.stockPct[ri])) { rLo = Math.min(rLo, st.rs.stockPct[ri]); rHi = Math.max(rHi, st.rs.stockPct[ri]); }
+            if (isNum(st.rs.benchPct[ri])) { rLo = Math.min(rLo, st.rs.benchPct[ri]); rHi = Math.max(rHi, st.rs.benchPct[ri]); }
+          }
+          var rSpan = (rHi - rLo) || 4;
+          rLo -= rSpan * 0.12;
+          rHi += rSpan * 0.12;
+          function yRs(v) { return volTop + 4 + (1 - (v - rLo) / (rHi - rLo)) * (volH - 8); }
+          var yRs0 = yRs(0);
+          s += '<line x1="' + Lp + '" x2="' + Rp + '" y1="' + yRs0.toFixed(1) + '" y2="' + yRs0.toFixed(1) + '" stroke="' + grid + '" stroke-dasharray="2 3"/>';
+          var dBench = viewLinePath(st.rs.benchPct, yRs);
+          var dStock = viewLinePath(st.rs.stockPct, yRs);
+          if (dBench) s += '<path class="kx-rs-bench" d="' + dBench + '" fill="none" stroke="' + c2 + '" stroke-width="1.25" stroke-dasharray="4 3" opacity="0.9"/>';
+          if (dStock) s += '<path class="kx-rs-stock" d="' + dStock + '" fill="none" stroke="' + accent + '" stroke-width="1.5" opacity="0.96"/>';
+          s += '<text x="' + (Rp + 6) + '" y="' + (volTop + 11) + '" font-size="10" fill="' + txt + '">' + esc((rHi > 0 ? "+" : "") + rHi.toFixed(0) + "%") + "</text>";
+          if (yRs0 > volTop + 16 && yRs0 < volBot - 12) {
+            s += '<text x="' + (Rp + 6) + '" y="' + (yRs0 + 3.5).toFixed(1) + '" font-size="10" fill="' + txt + '">0%</text>';
+          }
+          s += '<text x="' + (Rp + 6) + '" y="' + (volBot - 3) + '" font-size="10" fill="' + txt + '">' + esc((rLo > 0 ? "+" : "") + rLo.toFixed(0) + "%") + "</text>";
+        } else {
+          var rsMsg = st.benchState === "loading" ? "正在加载基准行情…" : st.benchState === "error" ? "基准行情暂不可用" : "区间基准数据不足";
+          s += '<text x="' + ((Lp + Rp) / 2).toFixed(1) + '" y="' + (volTop + volH / 2 + 4).toFixed(1) + '" text-anchor="middle" font-size="11" fill="' + txt + '">' + esc(rsMsg) + "</text>";
+        }
       }
 
       s += '<line x1="0" x2="' + W + '" y1="' + (volBot + 0.5) + '" y2="' + (volBot + 0.5) + '" stroke="' + grid + '"/>';
@@ -1049,7 +1347,7 @@
         svg.querySelectorAll(".kx-ytick").forEach(function (tk) {
           tk.style.visibility = tk.getAttribute("data-cost-hidden") === "1" ? "hidden" : "";
         });
-        svg.querySelectorAll(".kx-ev-marker.is-active").forEach(function (m) { m.classList.remove("is-active"); });
+        svg.querySelectorAll(".kx-ev-marker.is-active, .kx-tr-marker.is-active").forEach(function (m) { m.classList.remove("is-active"); });
         return;
       }
       var b = st.view[i], cx = g.x(i), cy = g.y(b.c);
@@ -1069,6 +1367,9 @@
       });
       svg.querySelectorAll(".kx-ev-marker").forEach(function (m) {
         m.classList.toggle("is-active", Number(m.getAttribute("data-ev-idx")) === i);
+      });
+      svg.querySelectorAll(".kx-tr-marker").forEach(function (m) {
+        m.classList.toggle("is-active", Number(m.getAttribute("data-tr-idx")) === i);
       });
       badge.querySelector("rect").setAttribute("y", by.toFixed(1));
       var bt = badge.querySelector("text");
@@ -1098,6 +1399,15 @@
           (ev.title ? ' <span class="muted">— ' + esc(ev.title) + "</span>" : "") +
           "</span>";
       }).join("") + "</div>" : "";
+      var trGrp = (indPref.showTrades && st.tradeMap && st.tradeMap[idx]) ? st.tradeMap[idx] : null;
+      var trHtml = trGrp && trGrp.all.length ? '<div class="kx-r-tr">' + trGrp.all.map(function (tr) {
+        var isBuy = tr.side === "buy";
+        return '<span class="kx-tr-pill ' + (isBuy ? "is-buy" : "is-sell") + '"><i>' + (isBuy ? "B" : "S") + "</i><b>" + (isBuy ? "买入" : "卖出") + "</b> " +
+          esc(fmtSharesCompact(tr.shares)) + " 股 @ " + esc(fmtP(tr.price, cur)) +
+          (tr.date !== b.d ? ' <span class="muted">(' + esc(tr.date) + ")</span>" : "") +
+          (tr.note ? ' <span class="muted">— ' + esc(tr.note) + "</span>" : "") +
+          "</span>";
+      }).join("") + "</div>" : "";
       readout.classList.toggle("is-active", !!active);
       readout.setAttribute("data-idx", String(idx));
       readout.setAttribute("data-date", b.d);
@@ -1114,6 +1424,7 @@
           "<span><i>低</i>" + esc(fmtPlain(b.l, cur)) + "</span>" +
           "<span><i>量</i>" + esc(b.v ? fmtVol(b.v) : "—") + "</span>" +
         "</div>" +
+        trHtml +
         evHtml +
         '<div class="kx-r3 muted">' + (active ? "当前" + per + "涨跌相对上一" + per + "收盘价" : "显示最新一根 K 线 · 在图表上左右拖动可查看历史") + "</div>";
       updateIndReadouts(st.offset + idx, b);
@@ -1268,6 +1579,10 @@
     indPref: indPref,
     resolveCostBasis: resolveCostBasis,
     resolvePlanLevels: resolvePlanLevels,
+    resolveTrades: resolveTrades,
+    mapTradesToBars: mapTradesToBars,
+    benchmarkFor: benchmarkFor,
+    computeRelativeSeries: computeRelativeSeries,
     normalizeEvents: normalizeEvents,
     mapEventsToBars: mapEventsToBars
   };
