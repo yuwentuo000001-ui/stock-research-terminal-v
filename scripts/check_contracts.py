@@ -107,6 +107,32 @@ def check_data_contracts(errors):
         if missing_arch:
             errors.append(f"earnings_archive.json 缺少 config.json 中的追踪股: {missing_arch}")
 
+    # 6. 宏观发布日程业务红线：禁止周末发布日、PCE releaseDatesCheck 失配或跨年参考月错位
+    import datetime as _dt
+    for rel in ("data/pce.json", "data/cpi.json", "data/nfp.json"):
+        mdoc = loaded.get(rel)
+        if not isinstance(mdoc, dict):
+            continue
+        if rel == "data/pce.json":
+            rdc = mdoc.get("releaseDatesCheck")
+            if isinstance(rdc, dict) and rdc.get("ok") is False:
+                errors.append(f"data/pce.json releaseDatesCheck 校验失败: {rdc.get('note') or '日期不一致'}")
+        for r in (mdoc.get("releases") or []):
+            if not isinstance(r, dict) or not r.get("releaseDate"):
+                continue
+            ds = str(r["releaseDate"])
+            try:
+                d = _dt.date.fromisoformat(ds)
+            except ValueError:
+                errors.append(f"{rel} 存在非法发布日期: {ds}")
+                continue
+            if d.weekday() >= 5:
+                errors.append(f"{rel} 存在周末发布日（疑似跨年年份偏移）: {r.get('id') or ds} ({ds})")
+            if rel == "data/pce.json":
+                ref_years = [int(m["year"]) for m in (r.get("refMonths") or []) if isinstance(m, dict) and m.get("year")]
+                if ref_years and (d.year - max(ref_years) > 1 or min(ref_years) > d.year):
+                    errors.append(f"data/pce.json 参考月份与发布年份跨年错位: {r.get('id') or ds} release={ds} refs={ref_years}")
+
     return len(loaded)
 
 
@@ -138,19 +164,27 @@ def check_static_contracts(errors):
         if expected_entry not in sw:
             errors.append(f"sw.js SHELL_URLS 缺少 index.html 引用的资源: {asset}")
 
-    # 2. today.js 与 sec.js 的 SEC 表单白名单一致
+    # 2. today.js、scripts/build_sec.py 与 sec.js 的 SEC 表单白名单一致
     with open(os.path.join(ROOT, "sec.js"), encoding="utf-8") as f:
         sec_js = f.read()
     with open(os.path.join(ROOT, "today.js"), encoding="utf-8") as f:
         today_js = f.read()
+    with open(os.path.join(ROOT, "scripts", "build_sec.py"), encoding="utf-8") as f:
+        build_sec_py = f.read()
     m_sec = re.search(r"var\s+KEY_FORMS\s*=\s*\{([^}]+)\}", sec_js)
     m_today = re.search(r"var\s+SEC_KEY_FORMS\s*=\s*\{([^}]+)\}", today_js)
+    m_py = re.search(r"KEY_FORMS\s*=\s*\{([^}]+)\}", build_sec_py)
     if m_sec and m_today:
         sec_forms = set(re.findall(r'"([^"]+)"\s*:', m_sec.group(1)))
         today_forms = set(re.findall(r'"([^"]+)"\s*:', m_today.group(1)))
         missing_forms = sorted(sec_forms - today_forms)
         if missing_forms:
             errors.append(f"today.js SEC_KEY_FORMS 缺少 sec.js KEY_FORMS 中的表单: {missing_forms}")
+        if m_py:
+            py_forms = set(re.findall(r'"([^"]+)"', m_py.group(1)))
+            missing_py = sorted(sec_forms - py_forms)
+            if missing_py:
+                errors.append(f"scripts/build_sec.py KEY_FORMS 缺少 sec.js KEY_FORMS 中的表单: {missing_py}")
 
     # 3. Python 语法编译检查
     for py_file in sorted(glob.glob(os.path.join(ROOT, "scripts", "*.py"))):

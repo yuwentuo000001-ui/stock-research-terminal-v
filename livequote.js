@@ -392,8 +392,12 @@
     if (SD.state.tab === "overview") {
       if (typeof SD.refreshOverviewDom === "function") SD.refreshOverviewDom();
       else if (SD.render) SD.render();
-    } else if (SD.state.tab === "today" && SD.render) {
-      SD.render();
+    } else if (SD.state.tab === "today") {
+      if (window.StockToday && typeof window.StockToday.patchLiveDom === "function") {
+        window.StockToday.patchLiveDom();
+      } else if (SD.render) {
+        SD.render();
+      }
     } else if (SD.state.tab === "stocks") {
       // [FIX-B4] 个股研究页实时报价到达后仅局部刷新顶部报价、自选芯片与行情卡片，不整页重绘避免重载 K 线 / TradingView iframe
       if (typeof SD.refreshStockQuoteDom === "function") SD.refreshStockQuoteDom();

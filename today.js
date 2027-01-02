@@ -1488,7 +1488,7 @@
 
     return '<div class="td-wrap">' +
       hero +
-      renderMarketPulse() +
+      '<div data-td-pulse-box="1">' + renderMarketPulse() + "</div>" +
       renderSettingsPanel() +
       hiddenNotice +
       staleBanner +
@@ -1538,6 +1538,49 @@
     restoreTodayFocus(focusSnap);
   }
 
+  // 实时行情/风向标/倒计时局部刷新：不重建新闻与设置区，避免打断“看原文”展开、输入框焦点与清空确认态
+  function patchLiveDom(opts) {
+    opts = opts || {};
+    if (!isTodayActive() || !hostEl || !hostEl.isConnected || !hostEl.querySelector) return false;
+    var movers = collectMovers();
+    var mvBox = hostEl.querySelector('[data-td-sec-box="movers"]');
+    if (mvBox) {
+      var inMovers = document.activeElement && mvBox.contains && mvBox.contains(document.activeElement);
+      var focusSnap = inMovers ? captureTodayFocus() : null;
+      mvBox.innerHTML = renderMoversSection(movers);
+      if (focusSnap) restoreTodayFocus(focusSnap);
+    }
+    var kpiMv = hostEl.querySelector('[data-td-jump="movers"]');
+    if (kpiMv) {
+      if (kpiMv.classList) kpiMv.classList.toggle("is-hot", movers.alerts.length > 0);
+      var numEl = kpiMv.querySelector ? kpiMv.querySelector(".td-kpi-num") : null;
+      if (numEl) numEl.textContent = String(movers.alerts.length);
+    }
+    var pulseBox = hostEl.querySelector('[data-td-pulse-box="1"]');
+    if (pulseBox) {
+      pulseBox.innerHTML = renderMarketPulse();
+    }
+    if (opts.includeSchedule) {
+      var todayStr = bjToday();
+      var evData = collectEvents(todayStr);
+      var scBox = hostEl.querySelector('[data-td-sec-box="schedule"]');
+      if (scBox) scBox.innerHTML = renderScheduleSection(evData, todayStr);
+    }
+    return true;
+  }
+
+  var autoTickTimer = null;
+  function ensureAutoTick() {
+    if (autoTickTimer || typeof setInterval !== "function") return;
+    if (typeof document === "undefined" || typeof document.visibilityState !== "string") return;
+    autoTickTimer = setInterval(function () {
+      if (document.hidden || !isTodayActive() || !hostEl || !hostEl.isConnected) return;
+      ensureMarketPulse(false);
+      patchLiveDom({ includeSchedule: true });
+    }, 60000);
+    if (autoTickTimer && typeof autoTickTimer.unref === "function") autoTickTimer.unref();
+  }
+
   function disarmClearRead() {
     clearReadArmed = false;
     if (clearReadTimer) { clearTimeout(clearReadTimer); clearReadTimer = null; }
@@ -1549,6 +1592,7 @@
     triggerLiveData(false);
     ensureMacroEvents();
     ensureSecFilings();
+    ensureAutoTick();
     appEl.innerHTML = renderHtml();
   }
 
@@ -1849,6 +1893,7 @@
   window.StockDashHooks.renderToday = mount;
   window.StockToday = {
     mount: mount,
+    patchLiveDom: patchLiveDom,
     getPrefs: function () { return sanitizePrefs(prefs); },
     parsePulseCnbc: parsePulseCnbc,
     parsePulseTencent: parsePulseTencent,

@@ -46,7 +46,7 @@ SUB_URL = "https://data.sec.gov/submissions/CIK%s.json"
 # [FIX-B3] 统一由 _common.sec_user_agent() 提供合规 SEC UA（优先环境变量 SEC_USER_AGENT）
 SEC_UA = sec_user_agent()
 
-KEY_FORMS = {"10-K", "10-K/A", "10-Q", "10-Q/A", "8-K", "8-K/A", "20-F", "20-F/A", "6-K", "6-K/A", "40-F", "40-F/A"}
+KEY_FORMS = {"10-K", "10-K/A", "10-Q", "10-Q/A", "8-K", "8-K/A", "20-F", "20-F/A", "6-K", "6-K/A", "40-F", "40-F/A", "10-KT", "10-QT"}
 
 
 def log(*a):

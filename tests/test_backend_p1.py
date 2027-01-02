@@ -254,6 +254,32 @@ class TestBackendP1(unittest.TestCase):
                 self.assertIn("0000320193", res2["ciks"])
                 self.assertNotIn("0000789019", res2["ciks"])
 
+    def test_pce_validate_schedule_rows_rejects_wayback_shift_and_weekends(self):
+        import datetime as dt
+
+        # 合法 2027 日程（周四发布，ref 覆盖 2026-12 与 2027-01）应通过
+        good = [
+            {"releaseDate": dt.date(2027, 1, 28), "refs": [(2026, 12)]},
+            {"releaseDate": dt.date(2027, 2, 25), "refs": [(2027, 1)]},
+        ]
+        ok, _ = update_pce.validate_schedule_rows(good, 2027)
+        self.assertTrue(ok)
+
+        # Wayback 回退去年旧日程（所有 refs 最大年份仅 2027，却被套进 2028）：必须拦截
+        wayback_stale = [
+            {"releaseDate": dt.date(2028, 1, 28), "refs": [(2026, 12)]},
+            {"releaseDate": dt.date(2028, 12, 22), "refs": [(2027, 11)]},
+        ]
+        ok_stale, reason_stale = update_pce.validate_schedule_rows(wayback_stale, 2028)
+        self.assertFalse(ok_stale)
+        self.assertIn("2027", reason_stale)
+
+        # 周末发布日（2028-04-29 为周六）：必须拦截
+        weekend = [{"releaseDate": dt.date(2028, 4, 29), "refs": [(2028, 3)]}]
+        ok_wknd, reason_wknd = update_pce.validate_schedule_rows(weekend, 2028)
+        self.assertFalse(ok_wknd)
+        self.assertIn("周末", reason_wknd)
+
 
 if __name__ == "__main__":
     unittest.main()

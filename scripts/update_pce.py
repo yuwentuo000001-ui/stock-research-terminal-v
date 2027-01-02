@@ -56,12 +56,12 @@ NIPA_PAGE_URL = "https://apps.bea.gov/iTable/?reqid=19&step=2&isuri=1&categories
 FRED = {"headline": "PCEPI", "core": "PCEPILFE"}
 FRED_CSV = "https://fred.stlouisfed.org/graph/fredgraph.csv?id=%s"
 OUT = os.path.join(ROOT, "data", "pce.json")
-# 动态滚动年份：至少包含 2026，并始终包含当前年份与下一年（2026 年时为 [2026, 2027]，进入 2027 年后自动包含 2028）
-NOW_YEAR = dt.datetime.now(dt.timezone.utc).year
-YEARS = sorted(set([2026, NOW_YEAR, NOW_YEAR + 1]))
-UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
 ET_TZ = ZoneInfo("America/New_York")
 BJ = ZoneInfo("Asia/Shanghai")
+# 动态滚动年份（按美东时间 ET，与 CPI/NFP/FOMC 保持一致）：至少包含 2026，并始终包含当前年份与下一年
+NOW_YEAR = dt.datetime.now(ET_TZ).year
+YEARS = sorted(set([2026, NOW_YEAR, NOW_YEAR + 1]))
+UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
 MONTHS = {m: i + 1 for i, m in enumerate(["January", "February", "March", "April", "May", "June", "July",
                                           "August", "September", "October", "November", "December"])}
 NOTES = []
@@ -508,6 +508,27 @@ def _reuse_cached_release(cached, url, refs, release_date, today_et):
     return parsed, cached.get("sourceVia") or "bea.gov", cached.get("archiveSnapshotUrl")
 
 
+def validate_schedule_rows(rows, expected_year):
+    """校验单年 PCE 日程页是否真实属于 expected_year，拦截 Wayback 旧年快照或周末错位日期。"""
+    if not rows:
+        return False, "未解析到 Personal Income and Outlays"
+    ref_years = [int(ry) for r in rows for (ry, _rm) in (r.get("refs") or [])]
+    if ref_years and max(ref_years) < expected_year:
+        return (
+            False,
+            "日程参考月份最大年份为 %d（小于目标年份 %d），疑似 Wayback 返回去年旧日程" % (max(ref_years), expected_year),
+        )
+    weekend = [r["releaseDate"].isoformat() for r in rows if r["releaseDate"].weekday() >= 5]
+    if weekend:
+        return False, "存在周末发布日 %s（疑似年份偏移）" % weekend[:3]
+    for r in rows:
+        d = r["releaseDate"]
+        rys = [int(ry) for (ry, _rm) in (r.get("refs") or [])]
+        if rys and (d.year - max(rys) > 1 or min(rys) > d.year):
+            return False, "发布日 %s 与参考月份年份 %s 跨年错位" % (d.isoformat(), rys)
+    return True, ""
+
+
 def main():
     now_et = dt.datetime.now(ET_TZ)
     today_et = now_et.date()
@@ -530,8 +551,12 @@ def main():
                 ym = re.search(r"<h1[^>]*>[^<]*?(20\d{2})\s+News\s+Release\s+Schedule", page, re.I) or re.search(r"<title[^>]*>[^<]*?(20\d{2})[^<]*Schedule", page, re.I)
                 y = int(ym.group(1)) if ym else fallback_y
                 rows = parse_schedule(page, y)
-                if not rows:
-                    raise RuntimeError("%d 年日程未解析到 Personal Income and Outlays" % y)
+                ok_rows, bad_reason = validate_schedule_rows(rows, y)
+                if not ok_rows:
+                    raise RuntimeError("%d 年日程校验未通过（%s）" % (y, bad_reason))
+                if str(y) in sched_meta:
+                    log("跳过重复年份 %d 日程（%s，已由主日程页覆盖）" % (y, u))
+                    continue
                 year_to_url[y] = u
                 sched_meta[str(y)] = {"url": u, "via": via, "archiveUrl": arch, "count": len(rows)}
                 sched.extend(rows)
@@ -557,6 +582,11 @@ def main():
             d0 = dt.date.fromisoformat(o0["releaseDate"])
             refs0 = [(int(m["year"]), int(m["month"])) for m in (o0.get("refMonths") or []) if "year" in m and "month" in m]
             if not refs0:
+                continue
+            # 自愈保护：剔除历史上因跨年偏移写入的周末发布日或参考月跨年错位缓存
+            ref_ys = [ry for (ry, _rm) in refs0]
+            if d0.weekday() >= 5 or (d0.year - max(ref_ys) > 1) or (min(ref_ys) > d0.year):
+                log("丢弃异常缓存日程 %s（release=%s, refs=%s）" % (rid0, d0.isoformat(), refs0))
                 continue
             sched.append({
                 "releaseDate": d0,
