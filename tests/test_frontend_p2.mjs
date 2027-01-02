@@ -2086,6 +2086,135 @@ test("kline.js maps portfolio B/S trades with currency guard, computes relative 
   assert.ok(subReadoutEl.textContent.includes("强弱(vs 标普500)") && subReadoutEl.textContent.includes("+30.00%") && subReadoutEl.textContent.includes("+10.00%") && subReadoutEl.textContent.includes("+20.00%"), "RS readout should display stock, benchmark, and alpha percentages");
 });
 
+test("portfolio.js records cash dividends (active, closed carry-over, v2 sync) and computes structure diagnostics with alerts and F10 dividend yield", async () => {
+  const src = read("portfolio.js");
+  const storage = makeStorage();
+  const win = {
+    StockDash: {
+      state: {
+        view: "overview",
+        stocks: [
+          { ticker: "NVDA", name: "英伟达", currency: "USD", market: "US", price: 150, dayPct: 1.0 },
+          { ticker: "MSFT", name: "微软", currency: "USD", market: "US", price: 100, dayPct: 0.4 },
+          { ticker: "0700.HK", name: "腾讯控股", currency: "HKD", market: "HK", price: 390, dayPct: 0.5 },
+          { ticker: "600519.SH", name: "贵州茅台", currency: "CNY", market: "CN", price: 1400, dayPct: 0.2 }
+        ],
+        data: { fxRates: { USDHKD: 7.8, USDCNY: 7.0, USDKRW: 1350, updatedAt: "2027-01-02T10:00:00+08:00" } }
+      },
+      findStock(tk) { return this.state.stocks.find((x) => x.ticker === tk) || null; },
+      baseStockMap() { return {}; },
+      bjToday() { return "2027-01-02"; },
+      render() {}
+    },
+    localStorage: storage,
+    document: { addEventListener() {}, querySelector() { return null; }, getElementById() { return null; } },
+    fetch(url) {
+      if (url.includes("hk_screener.json")) {
+        const row = new Array(25).fill(null);
+        row[0] = "0700.HK"; row[20] = "资讯科技"; row[22] = 1.2;
+        return Promise.resolve({ ok: true, json: () => Promise.resolve({ rows: [row] }) });
+      }
+      if (url.includes("cn_screener.json")) {
+        const row = new Array(24).fill(null);
+        row[0] = "600519.SS"; row[20] = 19.5; row[21] = "白酒Ⅱ";
+        return Promise.resolve({ ok: true, json: () => Promise.resolve({ rows: [row] }) });
+      }
+      return Promise.resolve({ ok: false, status: 404, json: () => Promise.resolve({}) });
+    },
+    TextEncoder,
+    TextDecoder,
+    btoa: (s) => Buffer.from(s, "binary").toString("base64"),
+    atob: (s) => Buffer.from(s, "base64").toString("binary"),
+    Intl
+  };
+  win.window = win;
+  vm.runInContext(src, vm.createContext(win));
+  const P = win.StockPortfolio;
+
+  // 1. 建仓 + 记入现金分红（不改动持股与均价）
+  assert.equal(P.set("NVDA", { shares: 100, avgCost: 100, currency: "USD" }), true);     // 15,000 USD
+  assert.equal(P.set("0700.HK", { shares: 100, avgCost: 350, currency: "HKD" }), true);  // 39,000 HKD = 5,000 USD
+  assert.equal(P.set("600519.SH", { shares: 10, avgCost: 1300, currency: "CNY" }), true); // 14,000 CNY = 2,000 USD
+  assert.equal(P.set("MSFT", { shares: 10, avgCost: 90, currency: "USD" }), true);       // 1,000 USD
+  assert.equal(P.setCashMap({ USD: 2000, HKD: 0, CNY: 0, KRW: 0 }), true);               // 总资产 25,000 USD
+
+  const divRes1 = P.recordTrade("0700.HK", { side: "dividend", amount: 390, date: "2026-06-15", note: "2025末期息" });
+  assert.equal(divRes1.ok, true);
+  assert.equal(divRes1.shares, 100, "dividend must not change shares");
+  assert.equal(divRes1.avgCost, 350, "dividend must not change avgCost");
+  assert.equal(divRes1.dividendTotal, 390);
+  const hkPos = P.get("0700.HK");
+  assert.equal(hkPos.dividendTotal, 390);
+  assert.equal(hkPos.trades.length, 1);
+  assert.equal(hkPos.trades[0].side, "dividend");
+
+  // 对未持仓股票记分红 -> 自动记入 closedDividends
+  const divUnheld = P.recordTrade("AAPL", { side: "dividend", amount: 50, date: "2026-08-01", note: "清仓后补发" });
+  assert.equal(divUnheld.ok, true);
+  assert.equal(divUnheld.shares, 0);
+  assert.equal(P.getMeta().closedDividends.USD, 50);
+
+  // 2. 总览渲染触发懒加载 hk_screener.json & cn_screener.json（验证 r[21] 行业与 .SS/.SH 别名）
+  const html = P.renderOverviewPanel();
+  assert.ok(html.includes('id="pf-diag-card"') && html.includes("组合结构诊断与股息"), "overview should render diagnostics card");
+  assert.ok(html.includes("+ 记一笔分红") && html.includes("累计现金分红"), "overview should render dividend action and KPI");
+  await new Promise((r) => setTimeout(r, 30));
+
+  const groups = P.computeGroups();
+  const sum = P.computeSummary(groups);
+  assert.equal(sum.hasAnyDividend, true);
+  // 390 HKD / 7.8 = 50 USD + 50 USD = 100 USD
+  assert.ok(Math.abs(sum.totalDividend - 100) < 1e-6, "totalDividend should convert HKD + closed USD dividends");
+
+  // 验证懒加载索引自动解析（HK r[20]/r[22] 与 CN r[21] 且 600519.SH 匹配 600519.SS）
+  const diagAuto = P.computeDiagnostics(groups, sum);
+  assert.equal(diagAuto.indCoveredCount, 2, "HK and CN holdings should match screener industry via lazy fetch");
+  assert.ok(diagAuto.industries.some((x) => x.name === "白酒Ⅱ") && diagAuto.industries.some((x) => x.name === "资讯科技"), "should parse CN r[21] (not debt ratio r[20]) and HK r[20]");
+  assert.equal(diagAuto.yieldCoveredCount, 1, "HK r[22] yield should be read while CN/US without yield are not fabricated");
+  assert.ok(Math.abs(diagAuto.estAnnualDiv - 60) < 1e-6, "5000 USD * 1.2% = 60 USD");
+
+  // 验证显式 refOverride 的集中度、HHI 有效持仓数与加权股息
+  const refOverride = {
+    "0700.HK": { ind: "互联网", divRate: 1.2 },
+    "600519.SH": { ind: "白酒", divRate: 3.5 }
+  };
+  const diag = P.computeDiagnostics(groups, sum, refOverride);
+  assert.ok(diag && diag.equityCount === 4);
+  assert.equal(diag.top1.ticker, "NVDA");
+  // NVDA 15000 / 25000 = 60%
+  assert.ok(Math.abs(diag.top1.assetPct - 60) < 1e-6);
+  // Top3 = (15000+5000+2000)/25000 = 88%
+  assert.ok(Math.abs(diag.top3Pct - 88) < 1e-6);
+  // 有效持仓数 = 1 / ((15/23)^2 + (5/23)^2 + (2/23)^2 + (1/23)^2) = 529 / 255 ≈ 2.0745
+  assert.ok(Math.abs(diag.effectiveN - (529 / 255)) < 1e-3);
+  assert.equal(diag.indCoveredCount, 2, "only stocks with real ref industry should count as covered");
+  assert.equal(diag.yieldCoveredCount, 2, "only stocks with real F10 yield should count");
+  // 预期年股息（USD）= 5000*1.2% + 2000*3.5% = 60 + 70 = 130 USD
+  assert.ok(Math.abs(diag.estAnnualDiv - 130) < 1e-6);
+  assert.ok(diag.alerts.some((a) => a.level === "high" && a.text.includes("单股集中偏高")), "should trigger high single-stock alert > 40%");
+  assert.ok(diag.alerts.some((a) => a.text.includes("前三大重仓")), "should trigger Top-3 alert > 65%");
+
+  // 3. 全仓卖出时，历史累计分红自动转入 closedDividends 不丢失
+  const divNvda = P.recordTrade("NVDA", { side: "dividend", amount: 25, date: "2026-09-01" });
+  assert.equal(divNvda.ok, true);
+  const sellAll = P.recordTrade("NVDA", { side: "sell", shares: 100, price: 160, date: "2026-10-01" });
+  assert.equal(sellAll.ok, true);
+  assert.equal(sellAll.closed, true);
+  assert.equal(P.get("NVDA"), null);
+  assert.equal(P.getMeta().closedDividends.USD, 75, "closing NVDA should carry its 25 USD dividend into closedDividends.USD (50+25)");
+
+  // 4. v2 同步包完整往返保留分红与流水
+  const exported = P.exportData();
+  const metaSnap = P.exportMeta();
+  assert.equal(metaSnap.closedDividends.USD, 75);
+  assert.equal(P.clearAll(), true);
+  assert.equal(P.importData({ v: 2, p: exported, m: metaSnap }, "replace").ok, true);
+  assert.equal(P.get("0700.HK").dividendTotal, 390);
+  assert.equal(P.get("0700.HK").trades[0].side, "dividend");
+  assert.equal(P.getMeta().closedDividends.USD, 75);
+});
+
+
 
 
 

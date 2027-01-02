@@ -2366,6 +2366,16 @@ html[data-theme="dark"] .td-tag-warn { color: #fbbf24; }
   background: color-mix(in srgb, var(--down) 16%, transparent);
   color: var(--down);
 }
+.pf-tr-side.is-div {
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  color: var(--accent);
+}
+.pf-ledger-sums {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
 .pf-tr-real { margin-left: auto; font-weight: 650; }
 @media (max-width: 767px) {
   .pf-agg-total { font-size: 22px; }
@@ -2799,6 +2809,78 @@ html[data-theme="dark"] .td-tag-warn { color: #fbbf24; }
 @media (max-width: 767px) {
   .pf-curve-svg { height: 176px; }
   .pf-snap-form-row { grid-template-columns: 1fr; }
+}
+
+/* ---------- 个人组合结构诊断与股息卡 ---------- */
+.pf-curve-badge.is-warn {
+  background: color-mix(in srgb, #d97706 14%, transparent);
+  border-color: color-mix(in srgb, #d97706 36%, transparent);
+  color: #b45309;
+}
+[data-theme="dark"] .pf-curve-badge.is-warn { color: #fbbf24; }
+.pf-diag-card {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  padding: 13px 15px;
+  margin-bottom: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.pf-diag-card.is-collapsed { gap: 6px; padding: 10px 15px; }
+.pf-diag-kpis {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(146px, 1fr));
+  gap: 8px 10px;
+  font-variant-numeric: tabular-nums;
+}
+.pf-diag-kpis > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 9px;
+  border-radius: 8px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+}
+.pf-diag-kpis .pf-mv { text-align: left; font-size: 13px; }
+.pf-diag-alerts {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.pf-diag-alert {
+  font-size: 12px;
+  line-height: 1.45;
+  padding: 7px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text-2);
+}
+.pf-diag-alert.is-high {
+  background: color-mix(in srgb, var(--down) 11%, transparent);
+  border-color: color-mix(in srgb, var(--down) 34%, transparent);
+  color: var(--down);
+}
+.pf-diag-alert.is-warn {
+  background: color-mix(in srgb, #d97706 11%, transparent);
+  border-color: color-mix(in srgb, #d97706 34%, transparent);
+  color: #b45309;
+}
+[data-theme="dark"] .pf-diag-alert.is-warn { color: #fbbf24; }
+.pf-diag-alert.is-info {
+  background: var(--accent-soft);
+  border-color: color-mix(in srgb, var(--accent) 28%, transparent);
+  color: var(--text);
+}
+.pf-diag-ok {
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--up) 8%, transparent);
+  border: 1px solid color-mix(in srgb, var(--up) 24%, transparent);
+  line-height: 1.45;
 }
 
 /* ==================== A股 / 港股搜索标的原生多期财报 ==================== */
