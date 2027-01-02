@@ -1789,6 +1789,165 @@ test("screener.js supports HKEX third market tab with live F10 core business, ma
   assert.deepEqual(JSON.parse(storage.getItem("stockdash.screener.cards.v1")), ["NVDA"], "US saved cards must remain intact");
 });
 
+test("search.js renders native multi-period F10 financials and valuation/dividend enrichment for CN and HK stocks with bank GM & HK CapEx guards", async () => {
+  const src = read("search.js");
+  const docListeners = new Map();
+  const finHost = makeEl("div");
+  finHost.setAttribute("id", "dyn-cn-hk-fin");
+  const valHost = makeEl("div");
+  valHost.setAttribute("id", "dyn-cn-hk-val");
+  const doc = {
+    documentElement: makeEl("html"),
+    body: makeEl("body"),
+    activeElement: null,
+    createElement: (tag) => makeEl(tag),
+    addEventListener(ev, fn) {
+      if (!docListeners.has(ev)) docListeners.set(ev, []);
+      docListeners.get(ev).push(fn);
+    },
+    querySelector(sel) {
+      if (sel === "#dyn-cn-hk-fin") return finHost;
+      if (sel === "#dyn-cn-hk-val") return valHost;
+      return null;
+    },
+    querySelectorAll() { return []; },
+  };
+
+  const mockFetch = (url) => {
+    let payload = { result: { data: [] } };
+    if (url.includes("RPT_HKF10_FN_MAININDICATOR") && url.includes("00700.HK")) {
+      payload = {
+        result: {
+          data: [
+            {
+              SECUCODE: "00700.HK", REPORT_DATE: "2026-09-30 00:00:00", REPORT_TYPE: "2026年三季报", DATE_TYPE_CODE: "004",
+              OPERATE_INCOME: 608579000000, OPERATE_INCOME_YOY: 9.18, HOLDER_PROFIT: 177727000000, HOLDER_PROFIT_YOY: 6.69,
+              GROSS_PROFIT_RATIO: 56.79, NET_PROFIT_RATIO: 29.99, ROE_AVG: 15.02, NETCASH_OPERATE: 156713000000,
+              DEBT_ASSET_RATIO: 44.69, BASIC_EPS: 19.70, DPS_HKD: 5.3, DIVIDEND_RATE: 1.51, ORG_TYPE: "一般企业",
+            },
+            {
+              SECUCODE: "00700.HK", REPORT_DATE: "2025-12-31 00:00:00", REPORT_TYPE: "2025年年报", DATE_TYPE_CODE: "001",
+              OPERATE_INCOME: 751766000000, OPERATE_INCOME_YOY: 13.86, HOLDER_PROFIT: 224842000000, HOLDER_PROFIT_YOY: 15.85,
+              GROSS_PROFIT_RATIO: 56.21, NET_PROFIT_RATIO: 30.57, ROE_AVG: 21.10, NETCASH_OPERATE: 303052000000,
+              DEBT_ASSET_RATIO: 39.13, BASIC_EPS: 24.51, DPS_HKD: 5.3, DIVIDEND_RATE: 1.51, ORG_TYPE: "一般企业",
+            },
+          ],
+        },
+      };
+    } else if (url.includes("RPT_HKF10_FN_CASHFLOW_PC") && url.includes("00700.HK")) {
+      // 仅披露无形资产开支，未单列购建固定资产
+      payload = {
+        result: {
+          data: [
+            { SECUCODE: "00700.HK", REPORT_DATE: "2025-12-31 00:00:00", DATE_TYPE_CODE: "001", STD_ITEM_NAME: "购建无形资产及其他资产", AMOUNT: -25393000000 },
+          ],
+        },
+      };
+    } else if (url.includes("RPT_HKF10_INFO_DIVIDEND") && url.includes("00700.HK")) {
+      payload = {
+        result: {
+          data: [
+            { SECUCODE: "00700.HK", EX_DIVIDEND_DATE: "2026-05-15 00:00:00", ASSIGN_PERIOD: "2025末期", PLAN_EXPLAIN: "每股派港币5.3元", ASSIGN_PROGRESS: "实施分配", IS_DIVIDEND: "1" },
+          ],
+        },
+      };
+    }
+    return Promise.resolve({
+      ok: true,
+      json: () => Promise.resolve(payload),
+      arrayBuffer: () => Promise.resolve(new ArrayBuffer(0)),
+    });
+  };
+
+  const hkStock = {
+    ticker: "0700.HK", name: "腾讯控股", market: "HK", currency: "HKD", dynamic: true, tvSymbol: "HKEX:700",
+    meta: { symbol: "0700.HK", zh: "腾讯控股", en: "TENCENT", ex: "HKEX", market: "HK", code: "0700" },
+  };
+  const win = {
+    document: doc,
+    localStorage: makeStorage(),
+    sessionStorage: makeStorage(),
+    setTimeout,
+    clearTimeout,
+    TextDecoder,
+    StockDashHooks: {},
+    StockDash: {
+      state: { tab: "stocks", view: "0700.HK", cols: "2", order: ["price", "financials", "valuation"], hidden: {}, collapsed: {}, stocks: [] },
+      esc: (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])),
+      isNum: (v) => typeof v === "number" && isFinite(v),
+      safeUrl: (u) => (/^https?:\/\//i.test(u || "") ? u : "#"),
+      theme: () => "light",
+      seg: () => "",
+      cardHtml: (_id, body) => body,
+      subModules: () => ["financials", "valuation"],
+      findStock: (tk) => (tk === "0700.HK" ? hkStock : null),
+      saveLayout() {},
+      render() {},
+    },
+    fetch: mockFetch,
+  };
+  win.window = win;
+  vm.runInContext(src, vm.createContext(win));
+  const H = win.StockDashHooks;
+
+  // 1. 纯逻辑单测：A股普通公司（完整 FCF）vs A股银行（屏蔽毛利率）vs 港股阿里（含 PPE 完整 FCF）
+  const cnData = H._buildCnFinData(
+    [
+      { REPORT_DATE: "2025-12-31 00:00:00", REPORT_DATE_NAME: "2025年报", REPORT_TYPE: "年报", ORG_TYPE: "一般企业", TOTALOPERATEREVE: 174144000000, TOTALOPERATEREVETZ: 15.66, PARENTNETPROFIT: 86228000000, PARENTNETPROFITTZ: 15.38, XSMLL: 91.93, XSJLL: 52.27, ROEJQ: 36.02, ZCFZL: 19.04, EPSJB: 68.64 },
+      { REPORT_DATE: "2025-09-30 00:00:00", REPORT_DATE_NAME: "2025三季报", REPORT_TYPE: "三季报", ORG_TYPE: "一般企业", TOTALOPERATEREVE: 123123000000, TOTALOPERATEREVETZ: 16.9, PARENTNETPROFIT: 60828000000, PARENTNETPROFITTZ: 15.0, XSMLL: 91.5, XSJLL: 51.8, ROEJQ: 24.5, ZCFZL: 15.2, EPSJB: 48.4 },
+    ],
+    [{ REPORT_DATE: "2025-12-31 00:00:00", NETCASH_OPERATE: 92464000000, CONSTRUCT_LONG_ASSET: 5500000000 }],
+    [{ REPORT_DATE: "2025-12-31 00:00:00", IMPL_PLAN_PROFILE: "10派276.24元(含税,扣税后248.62元)", EX_DIVIDEND_DATE: "2026-06-20 00:00:00", ASSIGN_PROGRESS: "实施分配" }]
+  );
+  assert.equal(cnData.periods.length, 2);
+  assert.equal(cnData.periods[0].fcf, 92464000000 - 5500000000);
+  assert.equal(cnData.periods[0].capexPartial, false);
+  assert.equal(cnData.divInfo.profile, "10派276.24元");
+  assert.equal(cnData.divInfo.exDate, "2026-06-20");
+
+  const bankData = H._buildCnFinData(
+    [{ REPORT_DATE: "2026-09-30 00:00:00", REPORT_DATE_NAME: "2026三季报", REPORT_TYPE: "三季报", ORG_TYPE: "银行", TOTALOPERATEREVE: 264852000000, PARENTNETPROFIT: 116476000000, XSMLL: 88.0, XSJLL: 44.23, ROEJQ: 10.12, ZCFZL: 89.90 }],
+    [], []
+  );
+  assert.equal(bankData.periods[0].isFin, true);
+  assert.equal(bankData.periods[0].gm, null, "bank gross margin must be nulled");
+
+  const babaData = H._buildHkFinData(
+    [{ REPORT_DATE: "2026-03-31 00:00:00", REPORT_TYPE: "2026年年报", DATE_TYPE_CODE: "001", ORG_TYPE: "一般企业", OPERATE_INCOME: 1023670000000, HOLDER_PROFIT: 103592000000, GROSS_PROFIT_RATIO: 39.81, NET_PROFIT_RATIO: 9.98, NETCASH_OPERATE: 76213000000 }],
+    [
+      { REPORT_DATE: "2026-03-31 00:00:00", DATE_TYPE_CODE: "001", STD_ITEM_NAME: "购建固定资产", AMOUNT: -126063000000 },
+      { REPORT_DATE: "2026-03-31 00:00:00", DATE_TYPE_CODE: "001", STD_ITEM_NAME: "购建无形资产及其他资产", AMOUNT: -874000000 },
+    ],
+    []
+  );
+  assert.equal(babaData.periods[0].capexPartial, false);
+  assert.equal(babaData.periods[0].capex, 126937000000);
+  assert.equal(babaData.periods[0].fcf, 76213000000 - 126937000000);
+
+  // 2. 端到端渲染：港股 0700.HK 挂载 dyn-fin 并验证方案 A 守卫 + 图表模式切换 + 估值分红补齐
+  finHost.setAttribute("data-tk", "0700.HK");
+  valHost.setAttribute("data-tk", "0700.HK");
+  const dyn = H.renderDynamic(hkStock);
+  assert.ok(dyn.mounts.includes("dyn-fin"), "CN/HK dynamic stock should register dyn-fin mount");
+  H.afterRender(hkStock, dyn);
+  await new Promise((r) => setTimeout(r, 40));
+
+  assert.ok(finHost.innerHTML.includes('<svg class="df-svg"') && finHost.innerHTML.includes("2026年三季报") && finHost.innerHTML.includes("2025年年报"), "should render multi-period SVG chart and table");
+  assert.ok(finHost.innerHTML.includes("未单列PPE"), "table should flag intangible-only HK CapEx period");
+  assert.ok(valHost.innerHTML.includes("未单列固定资产开支") && valHost.innerHTML.includes("每股派HK$5.3") && valHost.innerHTML.includes("1.51%"), "valuation card should show Scheme A FCF guard and HKD dividend/yield");
+
+  // 切换至 仅年报 + 经营现金流/FCF 模式
+  (docListeners.get("click") || []).forEach((fn) => fn({
+    target: { closest: (sel) => (sel === "[data-df-scope]" ? { getAttribute: (k) => (k === "data-df-scope" ? "annual" : "0700.HK") } : null) },
+  }));
+  (docListeners.get("click") || []).forEach((fn) => fn({
+    target: { closest: (sel) => (sel === "[data-df-mode]" ? { getAttribute: (k) => (k === "data-df-mode" ? "cf" : "0700.HK") } : null) },
+  }));
+  assert.ok(finHost.innerHTML.includes("2025年年报") && !finHost.innerHTML.includes("2026年三季报"), "annual scope should filter out interim reports");
+  assert.ok(finHost.innerHTML.includes("部分期未单列固定资产开支，不计算 FCF"), "cashflow chart mode should note intangible-only CapEx periods");
+});
+
+
 
 
 
