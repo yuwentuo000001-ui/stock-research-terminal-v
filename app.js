@@ -2021,6 +2021,7 @@
             '<p class="muted small" style="margin:0 0 8px">无需登录账号：复制配置码发到手机或电脑，粘贴导入即可同步全部自选股与排序。</p>' +
             '<div class="wl-sync-row">' +
               '<button type="button" class="btn" data-wl-copy>复制配置码</button>' +
+              '<button type="button" class="btn" data-backup-open="1">全量 JSON 备份中心 →</button>' +
             "</div>" +
             '<input id="wl-export-code" class="wl-code-out" type="text" readonly value="' + esc(exportedCode || "") + '"' + (exportedCode ? "" : " hidden") + ' aria-label="导出的自选股配置码">' +
             '<textarea id="wl-import-input" class="wl-import-ta" rows="2" placeholder="在此粘贴另一台设备复制的配置码…" aria-label="粘贴自选股配置码"></textarea>' +

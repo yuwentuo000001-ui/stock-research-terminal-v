@@ -23,9 +23,13 @@
   };
 
   var ui = {
-    year: "ALL",    // "ALL" | "2026" | "2027"
-    type: "ALL",    // "ALL" | "FOMC" | "NFP" | "CPI" | "PCE"
-    status: "ALL",  // "ALL" | "upcoming" | "published"
+    year: "ALL",          // "ALL" | "2026" | "2027"
+    type: "ALL",          // "ALL" | "FOMC" | "NFP" | "CPI" | "PCE" | "EARNINGS"
+    status: "ALL",        // "ALL" | "upcoming" | "published"
+    viewMode: "list",     // "list" | "grid"
+    gridMonth: "",        // "YYYY-MM"
+    query: "",
+    onlyWatchEarn: false,
     foldUpcoming: false,
     foldPublished: false
   };
@@ -102,13 +106,17 @@
       var o = JSON.parse(raw);
       if (typeof o.foldUpcoming === "boolean") ui.foldUpcoming = o.foldUpcoming;
       if (typeof o.foldPublished === "boolean") ui.foldPublished = o.foldPublished;
+      if (o.viewMode === "list" || o.viewMode === "grid") ui.viewMode = o.viewMode;
+      if (typeof o.onlyWatchEarn === "boolean") ui.onlyWatchEarn = o.onlyWatchEarn;
     } catch (e) {}
   }
   function saveFoldState() {
     try {
       localStorage.setItem(LS_FOLD, JSON.stringify({
         foldUpcoming: ui.foldUpcoming,
-        foldPublished: ui.foldPublished
+        foldPublished: ui.foldPublished,
+        viewMode: ui.viewMode,
+        onlyWatchEarn: ui.onlyWatchEarn
       }));
     } catch (e) {}
   }
@@ -610,6 +618,215 @@
     }).join("");
   }
 
+  function isHeldOrWatched(ticker) {
+    if (!ticker) return false;
+    if (isInWatchlist(ticker)) return true;
+    try {
+      if (window.StockPortfolio && typeof window.StockPortfolio.getAll === "function") {
+        var hm = window.StockPortfolio.getAll();
+        if (hm && hm[ticker]) return true;
+      }
+    } catch (e) {}
+    return false;
+  }
+
+  function filterEvents(events, opts) {
+    opts = opts || {};
+    var year = opts.year || "ALL";
+    var type = opts.type || "ALL";
+    var status = opts.status || "ALL";
+    var onlyWatchEarn = !!opts.onlyWatchEarn;
+    var q = String(opts.query || "").trim().toLowerCase();
+    return (Array.isArray(events) ? events : []).filter(function (e) {
+      if (!e) return false;
+      if (year !== "ALL" && String(e.year) !== year) return false;
+      if (type !== "ALL" && e.type !== type) return false;
+      if (status === "upcoming" && e.published) return false;
+      if (status === "published" && !e.published) return false;
+      if (onlyWatchEarn && e.type === "EARNINGS" && !isHeldOrWatched(e.ticker)) return false;
+      if (q) {
+        var metricStr = (e.metrics || []).map(function (m) { return (m.label || "") + " " + (m.value || ""); }).join(" ");
+        var hay = (
+          String(e.title || "") + " " + String(e.type || "") + " " +
+          String(e.ticker || "") + " " + String(e.stockName || "") + " " +
+          String(e.beijingDate || "") + " " + String(e.summaryZh || "") + " " + metricStr
+        ).toLowerCase();
+        if (hay.indexOf(q) < 0) return false;
+      }
+      return true;
+    });
+  }
+
+  function pad2(n) { return (n < 10 ? "0" : "") + n; }
+
+  function shiftYm(ym, delta) {
+    var p = String(ym || "").split("-");
+    if (p.length !== 2) return ym;
+    var y = Number(p[0]), m = Number(p[1]) - 1 + delta;
+    var d = new Date(Date.UTC(y, m, 1));
+    return d.getUTCFullYear() + "-" + pad2(d.getUTCMonth() + 1);
+  }
+
+  /**
+   * 构建标准 7 列月历网格（周一 ~ 周日），每格含公历日期、是否本月、是否今日与当日事件列表
+   */
+  function buildMonthGrid(ym, events, todayOverride) {
+    var p = String(ym || "").split("-");
+    var y = Number(p[0]), m = Number(p[1]);
+    if (!isFinite(y) || !isFinite(m) || m < 1 || m > 12) {
+      var td = todayOverride || beijingToday();
+      y = Number(td.slice(0, 4));
+      m = Number(td.slice(5, 7));
+    }
+    var targetYm = y + "-" + pad2(m);
+    var today = todayOverride || beijingToday();
+    var byDate = {};
+    (Array.isArray(events) ? events : []).forEach(function (ev) {
+      if (!ev || !ev.beijingDate) return;
+      if (!byDate[ev.beijingDate]) byDate[ev.beijingDate] = [];
+      byDate[ev.beijingDate].push(ev);
+    });
+    Object.keys(byDate).forEach(function (k) {
+      byDate[k].sort(function (a, b) { return evSortTs(a) - evSortTs(b); });
+    });
+
+    var firstDow = new Date(Date.UTC(y, m - 1, 1)).getUTCDay(); // 0=Sun..6=Sat
+    var lead = (firstDow + 6) % 7; // 周一为第 0 列
+    var daysInMonth = new Date(Date.UTC(y, m, 0)).getUTCDate();
+    var totalCells = Math.ceil((lead + daysInMonth) / 7) * 7;
+    var cells = [];
+    var monthEventCount = 0;
+
+    for (var i = 0; i < totalCells; i++) {
+      var d = new Date(Date.UTC(y, m - 1, 1 - lead + i));
+      var cy = d.getUTCFullYear();
+      var cm = d.getUTCMonth() + 1;
+      var cd = d.getUTCDate();
+      var ymd = cy + "-" + pad2(cm) + "-" + pad2(cd);
+      var inMonth = (cy === y && cm === m);
+      var evs = byDate[ymd] || [];
+      if (inMonth) monthEventCount += evs.length;
+      cells.push({
+        ymd: ymd,
+        day: cd,
+        inMonth: inMonth,
+        isToday: ymd === today,
+        events: evs
+      });
+    }
+    return {
+      ym: targetYm,
+      year: y,
+      month: m,
+      heading: y + " 年 " + m + " 月",
+      monthEventCount: monthEventCount,
+      cells: cells
+    };
+  }
+
+  function resolveActiveGridMonth(filtered) {
+    var todayYm = beijingToday().slice(0, 7);
+    if (/^\d{4}-\d{2}$/.test(ui.gridMonth || "")) {
+      if (ui.year === "ALL" || ui.gridMonth.slice(0, 4) === ui.year) return ui.gridMonth;
+    }
+    if (ui.year === "ALL" || todayYm.slice(0, 4) === ui.year) return todayYm;
+    var first = (filtered || []).slice().sort(function (a, b) { return evSortTs(a) - evSortTs(b); })[0];
+    if (first && first.monthKey && /^\d{4}-\d{2}$/.test(first.monthKey)) return first.monthKey;
+    return ui.year + "-01";
+  }
+
+  function renderMonthGridView(filtered) {
+    var ym = resolveActiveGridMonth(filtered);
+    ui.gridMonth = ym;
+    var grid = buildMonthGrid(ym, filtered);
+    var availMonths = [];
+    cache.events.forEach(function (e) {
+      if (e && e.monthKey && /^\d{4}-\d{2}$/.test(e.monthKey) && availMonths.indexOf(e.monthKey) < 0) {
+        availMonths.push(e.monthKey);
+      }
+    });
+    if (availMonths.indexOf(ym) < 0) availMonths.push(ym);
+    availMonths.sort();
+
+    var monthOpts = availMonths.map(function (mk) {
+      return '<option value="' + esc(mk) + '"' + (mk === ym ? " selected" : "") + ">" + esc(fmtMonthHeading(mk)) + "</option>";
+    }).join("");
+
+    var weekdays = ["周一", "周二", "周三", "周四", "周五", "周六", "周日"];
+    var monthEvents = filtered.filter(function (e) { return e.monthKey === ym; })
+      .sort(function (a, b) { return evSortTs(a) - evSortTs(b); });
+
+    var cellsHtml = grid.cells.map(function (c) {
+      var cls = "mc-cal-cell" + (c.inMonth ? "" : " is-out") + (c.isToday ? " is-today" : "") + (c.events.length ? " has-ev" : "");
+      var chips = c.events.map(function (ev) {
+        var tm = TYPE_META[ev.type] || { short: ev.type, cls: "" };
+        var shortTitle = ev.type === "EARNINGS"
+          ? (ev.stockName || ev.ticker) + " 财报"
+          : (ev.type === "FOMC" ? "FOMC 决议" : ev.type === "NFP" ? "非农 NFP" : ev.type === "CPI" ? "美国 CPI" : "美国 PCE");
+        var timePrefix = ev.beijingTime ? ev.beijingTime + " " : "";
+        return '<button type="button" class="mc-cal-ev ' + esc(tm.cls) + (ev.published ? " is-pub" : " is-up") + '" data-mc-open="' + esc(ev.id) + '" title="' + esc(ev.title + " · " + ev.beijingDate + (ev.beijingTime ? " " + ev.beijingTime : "")) + '">' +
+          '<span class="mc-cal-ev-t">' + esc(timePrefix + shortTitle) + "</span>" +
+        "</button>";
+      }).join("");
+      return '<div class="' + cls + '">' +
+        '<div class="mc-cal-day"><span>' + c.day + "</span>" + (c.isToday ? '<em class="mc-cal-today">今</em>' : "") + "</div>" +
+        '<div class="mc-cal-evs">' + chips + "</div>" +
+      "</div>";
+    }).join("");
+
+    var h = '<section class="card mc-cal-wrap" aria-label="宏观与财报月历网格">' +
+      '<div class="mc-cal-bar">' +
+        '<div class="mc-cal-nav">' +
+          '<button type="button" class="btn pf-btn-sm" data-mc-month-nav="-1" aria-label="上一个月">◀ 上月</button>' +
+          '<select id="mc-month-sel" class="mc-month-sel" aria-label="选择月份">' + monthOpts + "</select>" +
+          '<button type="button" class="btn pf-btn-sm" data-mc-month-nav="1" aria-label="下一个月">下月 ▶</button>' +
+          '<button type="button" class="btn pf-btn-sm" data-mc-month-today="1">回到今月</button>' +
+        "</div>" +
+        '<div class="mc-cal-meta muted small">本月匹配 <b>' + grid.monthEventCount + '</b> 项事件 · 点击事件胶囊查看详情与导出 .ics</div>' +
+      "</div>" +
+      '<div class="mc-cal-scroll"><div class="mc-cal-grid">' +
+        weekdays.map(function (w) { return '<div class="mc-cal-wk">' + w + "</div>"; }).join("") +
+        cellsHtml +
+      "</div></div>";
+
+    if (monthEvents.length) {
+      h += '<div class="mc-cal-list">' +
+        '<div class="mc-month-head"><span>' + esc(grid.heading) + '事件明细</span><span class="muted small">' + monthEvents.length + " 项</span></div>" +
+        '<div class="mc-grid">' + monthEvents.map(renderCard).join("") + "</div>" +
+      "</div>";
+    } else {
+      h += '<p class="muted small" style="margin:10px 0 0">本月在当前筛选条件下暂无事件，可切换月份或清空搜索词查看。</p>';
+    }
+    h += "</section>";
+    return h;
+  }
+
+  function renderResultsBody(filtered, upcoming, published) {
+    if (ui.viewMode === "grid") return renderMonthGridView(filtered);
+    var h = "";
+    // Upcoming section
+    if (ui.status !== "published") {
+      h += '<section class="mc-section">' +
+        '<div class="mc-sec-head">' +
+          '<h3>即将公布 <span class="muted small">共 ' + upcoming.length + " 项 · 按时间正序（最近在前）</span></h3>" +
+          '<button type="button" class="mc-sec-toggle" data-mc-fold="upcoming" aria-expanded="' + (!ui.foldUpcoming) + '">' + (ui.foldUpcoming ? "展开 ▾" : "收起 ▴") + "</button>" +
+        "</div>" +
+        (ui.foldUpcoming ? '<div class="mc-folded-hint">已折叠 ' + upcoming.length + ' 项未公布事件，点击「展开未公布」查看。</div>' : renderMonthGrouped(upcoming)) +
+      "</section>";
+    }
+    // Published section
+    if (ui.status !== "upcoming") {
+      h += '<section class="mc-section">' +
+        '<div class="mc-sec-head">' +
+          '<h3>已公布 <span class="muted small">共 ' + published.length + " 项 · 按时间倒序（最新在前）</span></h3>" +
+          '<button type="button" class="mc-sec-toggle" data-mc-fold="published" aria-expanded="' + (!ui.foldPublished) + '">' + (ui.foldPublished ? "展开 ▾" : "收起 ▴") + "</button>" +
+        "</div>" +
+        (ui.foldPublished ? '<div class="mc-folded-hint">已折叠 ' + published.length + ' 项已公布事件，点击「展开已公布」查看。</div>' : renderMonthGrouped(published)) +
+      "</section>";
+    }
+    return h;
+  }
+
   function renderView() {
     syncDynamicEvents();
     // 年份按钮根据已加载事件中的年份动态生成（升序）
@@ -640,24 +857,23 @@
     // 状态「全部」计数：在当前「年份 + 事件类型」筛选下的总数（不受状态筛选影响）
     var statusAllCount = cache.events.filter(function (e) { return matchYear(e) && matchType(e); }).length;
 
-    var filtered = cache.events.filter(function (e) {
-      if (ui.year !== "ALL" && String(e.year) !== ui.year) return false;
-      if (ui.type !== "ALL" && e.type !== ui.type) return false;
-      if (ui.status === "upcoming" && e.published) return false;
-      if (ui.status === "published" && !e.published) return false;
-      return true;
-    });
-
+    var filtered = filterEvents(cache.events, ui);
     var upcoming = filtered.filter(function (e) { return !e.published; })
       .sort(function (a, b) { return evSortTs(a) - evSortTs(b); });
     var published = filtered.filter(function (e) { return e.published; })
       .sort(function (a, b) { return evSortTs(b) - evSortTs(a); });
-    var exportUpcoming = cache.events.filter(function (e) { return !e.published && matchYear(e) && matchType(e); })
+    var exportUpcoming = filterEvents(cache.events, { year: ui.year, type: ui.type, status: "upcoming", onlyWatchEarn: ui.onlyWatchEarn, query: ui.query })
       .sort(function (a, b) { return evSortTs(a) - evSortTs(b); });
 
     var h = '<div class="section-head">' +
       '<h2 class="stock-title">宏观日历 <span class="n">美联储 FOMC · 非农 NFP · 美国 CPI · 美国 PCE · 自选股预计财报日（北京时间 UTC+8）</span></h2>' +
-      "</div>";
+      '<div class="toolbar spacer">' +
+        '<div class="seg" role="group" aria-label="日历视图切换">' +
+          '<button type="button" data-mc-view="list" aria-pressed="' + (ui.viewMode === "list") + '">列表视图</button>' +
+          '<button type="button" data-mc-view="grid" aria-pressed="' + (ui.viewMode === "grid") + '">月历网格</button>' +
+        "</div>" +
+      "</div>" +
+    "</div>";
 
     if (cache.failedSources && cache.failedSources.length) {
       h += '<div class="mc-load-warn" role="status">部分数据源加载失败：' + esc(cache.failedSources.join("、")) + '，其余数据源已正常显示。请稍后刷新重试。</div>';
@@ -694,34 +910,22 @@
           }).join("") +
         "</div>" +
         '<div class="mc-fold-actions">' +
-          '<button type="button" class="btn mc-fold-btn mc-ics-btn" data-mc-ics-batch="1"' + (exportUpcoming.length ? "" : " disabled") + ' title="导出当前年份 / 事件筛选下所有即将公布的事件（含预计财报日），可导入手机日历并带提醒">📅 导出日历 (.ics) · 即将公布 (' + exportUpcoming.length + ")</button>" +
-          (ui.status !== "published" ? '<button type="button" class="btn mc-fold-btn" data-mc-fold="upcoming" aria-expanded="' + (!ui.foldUpcoming) + '">' + (ui.foldUpcoming ? "展开未公布" : "折叠未公布") + " (" + upcoming.length + ")</button>" : "") +
-          (ui.status !== "upcoming" ? '<button type="button" class="btn mc-fold-btn" data-mc-fold="published" aria-expanded="' + (!ui.foldPublished) + '">' + (ui.foldPublished ? "展开已公布" : "折叠已公布") + " (" + published.length + ")</button>" : "") +
+          '<button type="button" class="btn mc-fold-btn mc-ics-btn" data-mc-ics-batch="1"' + (exportUpcoming.length ? "" : " disabled") + ' title="导出当前筛选下所有即将公布的事件（含预计财报日），可导入手机日历并带提醒">📅 导出日历 (.ics) · 即将公布 (' + exportUpcoming.length + ")</button>" +
+          (ui.viewMode === "list" && ui.status !== "published" ? '<button type="button" class="btn mc-fold-btn" data-mc-fold="upcoming" aria-expanded="' + (!ui.foldUpcoming) + '">' + (ui.foldUpcoming ? "展开未公布" : "折叠未公布") + " (" + upcoming.length + ")</button>" : "") +
+          (ui.viewMode === "list" && ui.status !== "upcoming" ? '<button type="button" class="btn mc-fold-btn" data-mc-fold="published" aria-expanded="' + (!ui.foldPublished) + '">' + (ui.foldPublished ? "展开已公布" : "折叠已公布") + " (" + published.length + ")</button>" : "") +
+        "</div>" +
+      "</div>" +
+      '<div class="mc-filter-row mc-search-row">' +
+        '<span class="mc-filter-label">检索</span>' +
+        '<div class="mc-search-controls">' +
+          '<input id="mc-search-input" class="pf-input mc-search-inp" type="search" value="' + esc(ui.query) + '" placeholder="搜事件/股票代码/指标（如 FOMC、NVDA、降息）…" aria-label="检索宏观与财报事件">' +
+          '<button type="button" class="mc-pill' + (ui.onlyWatchEarn ? " mc-t-earn" : "") + '" data-mc-only-wl="1" aria-pressed="' + (!!ui.onlyWatchEarn) + '">仅自选/持仓财报</button>' +
+          (ui.query ? '<button type="button" class="btn pf-btn-sm" data-mc-clear-q="1">清空搜索</button>' : "") +
         "</div>" +
       "</div>" +
     "</div>";
 
-    // Upcoming section
-    if (ui.status !== "published") {
-      h += '<section class="mc-section">' +
-        '<div class="mc-sec-head">' +
-          '<h3>即将公布 <span class="muted small">共 ' + upcoming.length + " 项 · 按时间正序（最近在前）</span></h3>" +
-          '<button type="button" class="mc-sec-toggle" data-mc-fold="upcoming" aria-expanded="' + (!ui.foldUpcoming) + '">' + (ui.foldUpcoming ? "展开 ▾" : "收起 ▴") + "</button>" +
-        "</div>" +
-        (ui.foldUpcoming ? '<div class="mc-folded-hint">已折叠 ' + upcoming.length + ' 项未公布事件，点击「展开未公布」查看。</div>' : renderMonthGrouped(upcoming)) +
-      "</section>";
-    }
-
-    // Published section
-    if (ui.status !== "upcoming") {
-      h += '<section class="mc-section">' +
-        '<div class="mc-sec-head">' +
-          '<h3>已公布 <span class="muted small">共 ' + published.length + " 项 · 按时间倒序（最新在前）</span></h3>" +
-          '<button type="button" class="mc-sec-toggle" data-mc-fold="published" aria-expanded="' + (!ui.foldPublished) + '">' + (ui.foldPublished ? "展开 ▾" : "收起 ▴") + "</button>" +
-        "</div>" +
-        (ui.foldPublished ? '<div class="mc-folded-hint">已折叠 ' + published.length + ' 项已公布事件，点击「展开已公布」查看。</div>' : renderMonthGrouped(published)) +
-      "</section>";
-    }
+    h += '<div id="mc-results-body">' + renderResultsBody(filtered, upcoming, published) + "</div>";
 
     // Data source footer
     h += '<div class="src-foot mc-src-foot">' +
@@ -885,9 +1089,7 @@
   }
 
   function exportBatchIcs() {
-    function matchYear(e) { return ui.year === "ALL" || String(e.year) === ui.year; }
-    function matchType(e) { return ui.type === "ALL" || e.type === ui.type; }
-    var list = cache.events.filter(function (e) { return !e.published && matchYear(e) && matchType(e); })
+    var list = filterEvents(cache.events, { year: ui.year, type: ui.type, status: "upcoming", onlyWatchEarn: ui.onlyWatchEarn, query: ui.query })
       .sort(function (a, b) { return evSortTs(a) - evSortTs(b); });
     var res = buildIcs(list, "股票投研看板 · 宏观日历");
     if (!res.count) return;
@@ -1193,7 +1395,75 @@
     }
   });
 
+  function patchResultsBody() {
+    if (!isCalendarActive()) return;
+    var box = document.getElementById("mc-results-body");
+    if (!box) { rerenderIfActive(); return; }
+    var filtered = filterEvents(cache.events, ui);
+    var upcoming = filtered.filter(function (e) { return !e.published; })
+      .sort(function (a, b) { return evSortTs(a) - evSortTs(b); });
+    var published = filtered.filter(function (e) { return e.published; })
+      .sort(function (a, b) { return evSortTs(b) - evSortTs(a); });
+    box.innerHTML = renderResultsBody(filtered, upcoming, published);
+  }
+
+  document.addEventListener("input", function (e) {
+    if (!isCalendarActive()) return;
+    if (e.target && e.target.id === "mc-search-input") {
+      ui.query = e.target.value || "";
+      patchResultsBody();
+    }
+  });
+
+  document.addEventListener("change", function (e) {
+    if (!isCalendarActive()) return;
+    if (e.target && e.target.id === "mc-month-sel") {
+      var val = e.target.value || "";
+      if (/^\d{4}-\d{2}$/.test(val)) {
+        ui.gridMonth = val;
+        rerenderIfActive();
+      }
+    }
+  });
+
   document.addEventListener("click", function (e) {
+    var vw = e.target.closest && e.target.closest("[data-mc-view]");
+    if (vw) {
+      var m = vw.getAttribute("data-mc-view");
+      if (m === "list" || m === "grid") {
+        ui.viewMode = m;
+        saveFoldState();
+        rerenderIfActive();
+      }
+      return;
+    }
+    var mNav = e.target.closest && e.target.closest("[data-mc-month-nav]");
+    if (mNav) {
+      var delta = Number(mNav.getAttribute("data-mc-month-nav"));
+      if (isFinite(delta) && delta !== 0) {
+        ui.gridMonth = shiftYm(ui.gridMonth || beijingToday().slice(0, 7), delta);
+        if (ui.year !== "ALL" && ui.gridMonth.slice(0, 4) !== ui.year) ui.year = "ALL";
+        rerenderIfActive();
+      }
+      return;
+    }
+    if (e.target.closest && e.target.closest("[data-mc-month-today]")) {
+      ui.gridMonth = beijingToday().slice(0, 7);
+      if (ui.year !== "ALL" && ui.gridMonth.slice(0, 4) !== ui.year) ui.year = "ALL";
+      rerenderIfActive();
+      return;
+    }
+    if (e.target.closest && e.target.closest("[data-mc-only-wl]")) {
+      ui.onlyWatchEarn = !ui.onlyWatchEarn;
+      saveFoldState();
+      rerenderIfActive();
+      return;
+    }
+    if (e.target.closest && e.target.closest("[data-mc-clear-q]")) {
+      ui.query = "";
+      rerenderIfActive();
+      return;
+    }
     var y = e.target.closest && e.target.closest("[data-mc-year]");
     if (y) { ui.year = y.getAttribute("data-mc-year"); rerenderIfActive(); return; }
     var tp = e.target.closest && e.target.closest("[data-mc-type]");
@@ -1254,6 +1524,8 @@
     reload: function () { invalidateCache(); return loadAll(true); },
     openModal: openModal,
     buildIcs: buildIcs,
+    buildMonthGrid: buildMonthGrid,
+    filterEvents: filterEvents,
     getState: function () { return { ui: ui, count: cache.events.length }; }
   };
 })();
